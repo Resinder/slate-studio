@@ -6,7 +6,7 @@ import cv2, psutil
 import numpy as np
 from pathlib import Path
 from config import *
-import animate, draw, engines, finish, grade, models, motion, planner, spoken, stills
+import animate, draw, engines, finish, grade, models, motion, planner, remote, spoken, stills
 from draw import N
 
 # ---- HTTP helpers ----
@@ -75,7 +75,7 @@ def comfy_run(graph, timeout=1200, every=False):
     """Run a graph and return the file it saved (every: a list of all), which stays in COMFY_OUT until the job ends.
     timeout: seconds without a sign of life. A slow card may take as long as it needs.
     When the memory runs out, ComfyUI gives everything back and the same graph gets one more try. It also gets one when ComfyUI ends meanwhile or loses the graphics card."""
-    check_stop(); release("voice"); LOW.clear(); YIELDS.set(); fell=False
+    check_stop(); release("voice"); LOW.clear(); remote.far() or YIELDS.set(); fell=False  # far: its memory is not the one that runs out here
     try:
         while True:
             try: return run_graph(graph,timeout,every)
@@ -94,12 +94,12 @@ def comfy_run(graph, timeout=1200, every=False):
 LOST = re.compile(r"\b(CUDA|HIP)( \w+)? error|(CUDA|HIP)_ERROR|cudnn|illegal state|\bdevice\b.{0,40}\b(lost|removed|suspended)",re.I)
 def run_graph(graph, timeout, every):
     engines.ready("comfy",check_stop); program=engines.ALL["comfy"].proc
-    with engines.asked("comfy"): pid = jpost(COMFY+"/prompt", {"prompt":graph}, timeout=120)["prompt_id"]
+    with engines.asked("comfy"): remote.send(graph); pid = jpost(COMFY+"/prompt", {"prompt":graph}, timeout=120)["prompt_id"]
     log=engines.ALL["comfy"].log; size=quiet=lost=0; last=time.monotonic()
     while True:
         now=time.monotonic(); quiet+=min(10,now-last); last=now  # a night asleep is no work
         try:
-            if size!=(size:=log.stat().st_size): quiet=0  # ComfyUI writes every step there
+            if size!=(size:=remote.pulse(log)): quiet=0  # ComfyUI writes every step there
         except OSError: pass
         if STOP.is_set() or LOW.is_set() or quiet>timeout:
             for url,body in (("/queue",{"delete":[pid]}),("/interrupt",{"prompt_id":pid})):
@@ -122,7 +122,7 @@ def run_graph(graph, timeout, every):
                 if LOST.search(why) and "out of memory" not in why.lower(): raise engines.lost("comfy",program,why)
                 raise RuntimeError(f"ComfyUI stopped at {e.get('node_type')}: {why[:400]}" if e else "ComfyUI: "+json.dumps(st)[:300])
             if st.get("completed") or st.get("status_str")=="success":
-                saved=[COMFY_OUT/it.get("subfolder","")/it["filename"] for o in h[pid].get("outputs",{}).values() for v in o.values() if isinstance(v,list)
+                with engines.asked("comfy"): saved=[remote.fetch(it) for o in h[pid].get("outputs",{}).values() for v in o.values() if isinstance(v,list)
                        for it in v if isinstance(it,dict) and it.get("filename") and it.get("type")=="output"]  # LoadVideo shows its input here
                 if not saved: raise RuntimeError("ComfyUI finished without producing a file")
                 return saved if every else saved[0]
@@ -351,12 +351,13 @@ def g_lines(texts, like, lang="", **more):
 SAY = 300  # seconds for one line; a voice that needs longer hangs
 def _say(said, letters, like, seed, out, me="voice", lang="", text="", words=""):
     """One request to one of engines.VOICES. Now and then the engine repeats itself, stops early, or rests where the text (when it is given) has no mark: then another try with the next seed; the best one stays.
-    The natural voice sometimes goes on as somebody else, which is heard by its height: more than 3 semitones from like is another person."""
+    A copied voice sometimes comes out as somebody else, which is heard by its height: more than 3 semitones from like is another person
+    (the lines of one breath lie that far apart). Asked of the natural voice, and of VoxCPM2 where nothing but the text is said: a mood lifts a voice."""
     url={"voice":VOICE,"steady":STEADY,"acting":ACTED,"natural":NATURAL}[me]; most=letters/6+5 if me=="acting" else letters/3+2  # seconds. Acted lines took up to 15 for 84 letters; beyond that it only made noises
     for other in engines.VOICES:  # voice and steady need up to 15 GB together, beside what the screen takes; acting 12.5 alone, natural 8.5
         if other!=me and engines.ALL[other].state!="stopped" and models.hardware()["vram"]<(30 if {"acting","natural"}&{me,other} else 20)*models.GB: engines.ALL[other].stop()
     how={"voice":{"flow_steps":25,"cfg_scale":1.8},"steady":{},"acting":{"temperature":1.0,"top_p":0.9,"top_k":30},"natural":{"speaker_ref_text":words}}[me]
-    body={"input":said,**how,**({"lang":lang} if me in ("acting","natural") and lang or me=="steady" and lang in READS else {}),**({"speaker_ref_b64":base64.b64encode(Path(like).read_bytes()).decode()} if like else {})}; tries=[]; own=height(read_wav(like)) if me=="natural" else 0
+    body={"input":said,**how,**({"lang":lang} if me in ("acting","natural") and lang or me=="steady" and lang in READS else {}),**({"speaker_ref_b64":base64.b64encode(Path(like).read_bytes()).decode()} if like else {})}; tries=[]; own=height(read_wav(like)) if me=="natural" or me=="voice" and like and said==text else 0
     for n in range(4 if own else 3):
         for again in (True,False):
             check_stop(); engines.ready(me,check_stop)
@@ -567,9 +568,9 @@ def first_frame(prompt, model, w, h, tag, lora="", weight=0.8):
     """Draw the picture a clip of w×h starts with, larger than the clip (stills.py) -> its name in ComfyUI's input folder."""
     return to_input(stills.large(lambda W,H: picture(prompt+FINE,model,W,H,lora,weight),w,h,draw.taught(model)),tag)
 
-def klein(prompt, refs, w, h, seed=None):
+def klein(prompt, refs, w, h, seed=None, part=None):
     """Draw a picture with FLUX.2 klein -> file. refs: the pictures the prompt calls "image 1", "image 2", ...: people, places
-    or things to show again, or the picture to change."""
+    or things to show again, or the picture to change. part: a picture that is white where the first of them is drawn anew; around it the noise leaves it alone (paint.py)."""
     w,h=(max(256,round(x/16)*16) for x in (w,h))
     g={"m":N("UNETLoader",unet_name="flux-2-klein-4b-fp8.safetensors",weight_dtype="default"),"c":N("CLIPLoader",clip_name="qwen_3_4b.safetensors",type="flux2",device="default"),"v":N("VAELoader",vae_name="flux2-vae.safetensors"),
        "p":N("CLIPTextEncode",clip=["c",0],text=prompt),"z":N("ConditioningZeroOut",conditioning=["p",0]),"l":N("EmptyFlux2LatentImage",width=w,height=h,batch_size=1),
@@ -579,6 +580,7 @@ def klein(prompt, refs, w, h, seed=None):
         g|={f"i{i}":N("LoadImage",image=to_input(f,"ref")),f"t{i}":N("ImageScaleToTotalPixels",image=[f"i{i}",0],upscale_method="lanczos",megapixels=1.0,resolution_steps=16),f"e{i}":N("VAEEncode",pixels=[f"t{i}",0],vae=["v",0]),
             f"rp{i}":N("ReferenceLatent",conditioning=pos,latent=[f"e{i}",0]),f"rn{i}":N("ReferenceLatent",conditioning=neg,latent=[f"e{i}",0])}
         pos,neg=[f"rp{i}",0],[f"rn{i}",0]
+    if part: g|={"lm":N("LoadImageMask",image=to_input(part,"part"),channel="red"),"l":N("SetLatentNoiseMask",samples=["e0",0],mask=["lm",0])}
     g|={"g":N("CFGGuider",model=["m",0],positive=pos,negative=neg,cfg=1.0),"a":N("SamplerCustomAdvanced",noise=["r",0],guider=["g",0],sampler=["k",0],sigmas=["s",0],latent_image=["l",0]),
         "d":N("VAEDecode",samples=["a",0],vae=["v",0]),"o":N("SaveImage",images=["d",0],filename_prefix="slate_still")}
     return comfy_run(g)
@@ -656,7 +658,7 @@ def talk(start, wav, prompt, sec, w, h, out, fps=32):
 def smooth(g, images, times):
     """Add to a graph what draws the pictures between its frames: times as many of them -> the link to take instead."""
     if times==1: return images
-    if not (MODELS/"frame_interpolation"/SMOOTH).is_file(): raise RuntimeError("Smooth motion needs one more file (70 MB), which belongs to Slate Studio's video model. Download it on the Models page.")
+    if not ((f:=MODELS/"frame_interpolation"/SMOOTH).is_file() or remote.has(f)): raise RuntimeError("Smooth motion needs one more file (70 MB), which belongs to Slate Studio's video model. Download it on the Models page.")
     g|={"fm":N("FrameInterpolationModelLoader",model_name=SMOOTH),"fi":N("FrameInterpolate",interp_model=["fm",0],images=images,multiplier=times)}
     return ["fi",0]
 

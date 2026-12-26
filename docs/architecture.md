@@ -3,7 +3,7 @@
 ## Layout
 ```
 backend/    (one short group per line: add a file to its group, so that two branches seldom meet on a line)
-            config.py, engines.py, families.py, draw.py, stills.py, animate.py, pipeline.py
+            config.py, engines.py, families.py, draw.py, stills.py, paint.py, animate.py, pipeline.py
             planner.py, props.py, pens.py, writer.py, reviewer.py
             film.py, motion.py, stage.py, posed.py
             titles.py, grade.py, finish.py, export.py, review.py (with review.html)
@@ -26,7 +26,7 @@ frontend/   (plain JavaScript, no build step)
             home.js, works.js, search.js, trash.js, kept.js
             mentions.js, channels.js, timeline.js, insert.js, rough.js, finish.js, trim.js, tones.js, stretch.js, enhance.js, improve.js, captions.js
             panels.js, craft.js, stage.js, cast.js
-            quick.js, pictures.js, brushes.js, vector.js
+            quick.js, pictures.js, brushes.js, paint.js, vector.js
             logo.js, poster.js, brands.js, print.js
             solid.js
             dub.js, names.js
@@ -58,6 +58,10 @@ docs/       roadmap, needs analysis and design docs; help.md, which the program 
   after `ready` has started the engine again; `film._retry` does not repeat a `Fell`. A ComfyUI that still answers but lost the graphics card (sleep, a driver reset; `LOST` in pipeline.py) is stopped by `lost` and goes the same way. The log of the last run that fell at work stays as `<name>.old.log`, also for the report.
   An engine that ends three times in a row stays off, and the page shows its last words. Nothing starts before `start()`,
   so tests and scripts can import everything.
+- **remote.py**: engines on another computer ([docker.md](docker.md)). `config.py` reads their addresses (`SLATE_COMFY`, `SLATE_VOICE`, ...) into `AFAR`; `engines.Away` stands in for each, which
+  is only asked whether it answers. Files go through `COMFY_IN` and `COMFY_OUT` as always: `run_graph` calls `send`, which uploads those that the graph names, and `fetch`, which brings the results. On this
+  computer both do nothing. `models.there` also counts what the other ComfyUI lists; Slate knows only its own models there, because it cannot look into the files (with `SLATE_MODELS` it can).
+  `SLATE_WHISPER` replaces whisper.cpp in `dub.listen`; whether words can be heard at all says `dub.hears()`, `can("hears")` on the page. `SLATE_HOME` moves everything that Slate keeps and installs (`config.STATE`).
 - **families.py**: the kinds of picture models Slate can draw with, as data: how a file and an add-on are told, the parts, the settings, the words on the page. A new kind
   is one entry there and one line in `test_draw.py`. `tools/compare_models.py` draws the same eight pictures with several models, for judging a new one.
 - **draw.py**: ComfyUI graphs for pictures from words. Knows which family a model file belongs to, which text encoders and
@@ -68,6 +72,9 @@ docs/       roadmap, needs analysis and design docs; help.md, which the program 
   draws at the film's size as before. `tools/compare_stills.py` draws both ways with the same seeds and prints the seconds.
 - **animate.py**: which model animates: Slate's Wan 2.2, LTX-2 (`QUICK`; its graph is `pipeline.quick_i2v`), or the user's own Wan 2.2 image-to-video models. Finds the two files of each (high and low; `models.half`
   reads that from their names), what they still need, and whether the speed-up is built in. `pick` gives `comfy_i2v` its files.
+- **paint.py**: a part of a picture drawn anew. The model gets the part with as much again around it, at one megapixel (`around`), with noise only where it was painted (`part` in `pipeline.klein`). Of what comes back only
+  the painted part is put into the picture, with an edge that gets soft inwards, so every other pixel is the same as before (`test_paint.py`). To take something out, its place is filled from its surroundings first: the model would draw again what it sees.
+  `web/paint.py`: `POST /paint` makes a picture to look at (`paint_<job>.png`, the last ten stay) and changes nothing else. `/paint/keep`, `/film/{fid}/painted`, `/poster/{id}/picture` (`placed`) or a photo of the library take it.
 - **pipeline.py**: the media engine. Runs graphs (`comfy_run`), pictures (`picture`), clips (`comfy_i2v`), generators
   (`g_music`, `g_sfx`, `g_voice`), pictures drawn from reference pictures, lip sync, ffmpeg helpers (`concat_clips`, `upscale_video`, `detail`, `build_track`, `master_mix`), and
   `render_one_scene`, which splits a long scene into chained clips. `probe` and the `own_*` helpers turn an uploaded
@@ -357,7 +364,7 @@ memory.
 - **The natural voice**: FireRedTTS3, once installed, reads the narrator and every calm line of a character. It needs a recording to copy *and its words*: `film.words_in` knows them for lines
   of the film and for a made narrator (`tellers[].said`), not for a recording that the user brought; that one goes on with VoxCPM2 or ZONOS3-Mini. `natural.py` loads the makers' code as it is and sets three things from outside:
   sdpa in place of flash_attn, the language model in bfloat16, and no word tables in the codec (1.6 GB that speech never reads). Where torchaudio is missing it stands in for the two functions that are used.
-  On an RTX card with 16 GB a passage took about 2.2 times its length, and the model 8 GB. It sometimes goes on as another person: `P._say` compares how high each take speaks (`P.height`) with the recording, takes up to four, and keeps the nearest.
+  On an RTX card with 16 GB a passage took about 2.2 times its length, and the model 8 GB. It sometimes goes on as another person: `P._say` compares how high each take speaks (`P.height`) with the recording, takes up to four, and keeps the nearest. VoxCPM2's calm lines are compared too: of 108 lines said alone in six voices, 11 lay more than 3 semitones from the voice they copied, up to 7; the others were as near as lines read in one breath.
 - **Uploads** (`POST /film/{id}/upload`): `use` says what the file is for.
   - `picture`: a picture becomes the scene's start picture. A video becomes a take with a `source`; it is never scored
     or redone, and is refitted from its source when the format or the narration changes. Without `scene`, a new scene
@@ -507,6 +514,7 @@ Somebody who says only a few words gets a voice that is less like theirs. The so
   and the addresses `#/make/<room>` come from it. `USES` says what a file can be used for. The same list serves a result ("Make it move") and the user's own
   file dropped on the page. `workTile()` draws one work in every list; its menu (`#deeds`, `fillActs`) stands outside the page, so that a repaint does not close it. `tilesOf()` draws a list that can be long: 60 tiles at first, more as its end comes near. A name of the user's own
   (`POST /item/{id}/name`) is marked `named` in the note; without one a result is called by the first words of the request, which stays whole in `asked.topic`. `carry()` takes the file to the room and `unpack()` puts it in that room's form; a use with `now` is ordered at once.
+- `paint.js`: the brush over a picture, a dialog of its own (`paintOver`), and the buttons that open it. A place that wants it gives the picture and `use`, which puts the result where the old one was.
 - `quick.js`: the rooms without a film, `#/make/<room>/<result>`: video, picture, music, voice. Each room keeps what was typed (`LEFT`), several orders can wait
   at once (`going`), and "Reuse settings" fills the form from `asked`, the fields the server kept with the result. Film and ad are in `app.js`.
   "Transparent background" ends in `pipeline.cutout`: BiRefNet and Lucida each find the subject, what either sees stays, and `own_colours` takes the old background out of
