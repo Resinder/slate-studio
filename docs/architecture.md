@@ -58,6 +58,10 @@ docs/       roadmap, needs analysis and design docs; help.md, which the program 
   after `ready` has started the engine again; `film._retry` does not repeat a `Fell`. A ComfyUI that still answers but lost the graphics card (sleep, a driver reset; `LOST` in pipeline.py) is stopped by `lost` and goes the same way. The log of the last run that fell at work stays as `<name>.old.log`, also for the report.
   An engine that ends three times in a row stays off, and the page shows its last words. Nothing starts before `start()`,
   so tests and scripts can import everything.
+- **remote.py**: engines on another computer ([docker.md](docker.md)). `config.py` reads their addresses (`SLATE_COMFY`, `SLATE_VOICE`, ...) into `AFAR`; `engines.Away` stands in for each, which
+  is only asked whether it answers. Files go through `COMFY_IN` and `COMFY_OUT` as always: `run_graph` calls `send`, which uploads those that the graph names, and `fetch`, which brings the results. On this
+  computer both do nothing. `models.there` also counts what the other ComfyUI lists; Slate knows only its own models there, because it cannot look into the files (with `SLATE_MODELS` it can).
+  `SLATE_WHISPER` replaces whisper.cpp in `dub.listen`; whether words can be heard at all says `dub.hears()`, `can("hears")` on the page. `SLATE_HOME` moves everything that Slate keeps and installs (`config.STATE`).
 - **families.py**: the kinds of picture models Slate can draw with, as data: how a file and an add-on are told, the parts, the settings, the words on the page. A new kind
   is one entry there and one line in `test_draw.py`. `tools/compare_models.py` draws the same eight pictures with several models, for judging a new one.
 - **draw.py**: ComfyUI graphs for pictures from words. Knows which family a model file belongs to, which text encoders and
@@ -353,7 +357,7 @@ memory.
 - **The natural voice**: FireRedTTS3, once installed, reads the narrator and every calm line of a character. It needs a recording to copy *and its words*: `film.words_in` knows them for lines
   of the film and for a made narrator (`tellers[].said`), not for a recording that the user brought; that one goes on with VoxCPM2 or ZONOS3-Mini. `natural.py` loads the makers' code as it is and sets three things from outside:
   sdpa in place of flash_attn, the language model in bfloat16, and no word tables in the codec (1.6 GB that speech never reads). Where torchaudio is missing it stands in for the two functions that are used.
-  On an RTX card with 16 GB a passage took about 2.2 times its length, and the model 8 GB. It sometimes goes on as another person: `P._say` compares how high each take speaks (`P.height`) with the recording, takes up to four, and keeps the nearest.
+  On an RTX card with 16 GB a passage took about 2.2 times its length, and the model 8 GB. It sometimes goes on as another person: `P._say` compares how high each take speaks (`P.height`) with the recording, takes up to four, and keeps the nearest. VoxCPM2's calm lines are compared too: of 108 lines said alone in six voices, 11 lay more than 3 semitones from the voice they copied, up to 7; the others were as near as lines read in one breath.
 - **Uploads** (`POST /film/{id}/upload`): `use` says what the file is for.
   - `picture`: a picture becomes the scene's start picture. A video becomes a take with a `source`; it is never scored
     or redone, and is refitted from its source when the format or the narration changes. Without `scene`, a new scene

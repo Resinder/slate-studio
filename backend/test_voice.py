@@ -48,7 +48,11 @@ def test_person():
         answers[:]=[wav(225)]; say("natural"); assert asked==[7]
         answers[:]=[wav(120),wav(215)]; say("natural"); assert asked==[7,8] and abs(P.height(P.read_wav(out))-215)<13,(asked,P.height(P.read_wav(out)))
         answers[:]=[wav(120),wav(150),wav(320),wav(100)]; say("natural"); assert asked==[7,8,9,10] and abs(P.height(P.read_wav(out))-150)<9
-        answers[:]=[wav(120)]; say("voice"); assert asked==[7]  # the others may be asked for a mood, which lifts a voice
+        # VoxCPM2 too, for a line it only has to copy: about one in ten said alone came out 3 to 7 semitones off
+        line="x"*30; calm=lambda said: (asked.clear(),P._say(said,30,ref,7,out,"voice","tr",line))
+        answers[:]=[wav(140),wav(200)]; calm(line); assert asked==[7,8] and abs(P.height(P.read_wav(out))-200)<13,(asked,P.height(P.read_wav(out)))
+        answers[:]=[wav(120)]; calm("(slower)"+line); assert asked==[7]  # a mood lifts a voice
+        answers[:]=[wav(120)]; say("voice"); assert asked==[7]  # a dub
         ref.write_bytes(spoken("hiss.wav",-2).read_bytes()); answers[:]=[wav(120)]; say("natural"); assert asked==[7]  # nothing to compare with
     finally: P.post,P.engines.ready=real; [f.unlink(missing_ok=True) for f in (OUT/"p.wav",ref,out,OUT/"hiss.wav")]
 

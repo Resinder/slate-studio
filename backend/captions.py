@@ -1,9 +1,9 @@
-"""Slate Studio — when each word is said, for the captions. whisper.cpp hears it (dub.listen) when the Dubbing models are here: in the film's recordings, whose words are known, so that only
-the times come from it; and in videos of the user's own, whose words come from it too and can be corrected. Without the models, or where something else was heard, titles.timed guesses.
+"""Slate Studio — when each word is said, for the captions. whisper hears it (dub.listen) when the Dubbing models are here or SLATE_WHISPER names a server: in the film's recordings, whose words are known, so that only
+the times come from it; and in videos of the user's own, whose words come from it too and can be corrected. Without either, or where something else was heard, titles.timed guesses.
 ctx["heard"]: [{wav: the sound of a video as it was brought, lang, words: [[word, from, to]]}], in seconds of that sound: every clip cut from it shares them."""
 import bisect, difflib, hashlib, json, re, uuid, wave
 import numpy as np
-import dub, enhance, film, models, titles
+import dub, enhance, film, titles
 import pipeline as P
 from config import LANG_NAMES, OUTDIR
 
@@ -110,7 +110,7 @@ def mark(ctx):
 def times(j, ctx, voices):
     """Listen to the recordings of the film that nobody listened to yet, all in one go: starting whisper takes longer than most lines."""
     new=[s["narr"] for s,(_,sec) in zip(ctx["scenes"],voices) if sec and "words" not in s["narr"]]
-    if not new or not models.has("dub"): return
+    if not new or not dub.hears(): return
     j["step"]="Joining the scenes: when each word is said"; quiet=np.zeros(int(APART*enhance.RATE),np.float32); parts=[]; at=[]; long=0
     for n in new: a=enhance.read(OUTDIR/n["wav"]); at.append((long/enhance.RATE,(long+len(a))/enhance.RATE)); parts+=[a,quiet]; long+=len(a)+len(quiet)
     try: _,words=heard_in(np.concatenate(parts),ctx["fid"],ctx["settings"]["lang"],lambda k:None)
