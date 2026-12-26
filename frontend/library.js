@@ -70,7 +70,7 @@ function paintEntry(){
 }
 const working=async(what,fn)=>{ // one thing at a time; the dialog may be closed, or show another entry, when it is done
   if(E.working) return; const mine=E; E.working=what; E.leaves=false; paintEntry();
-  try{return await fn(mine);}catch(e){oops(e);}finally{mine.working=""; if(E===mine) paintEntry();}
+  try{return await fn(mine);}catch(e){oops(e);}finally{mine.working=""; if(E===mine){paintEntry(); if(document.activeElement===document.body) $("#entry .primary").focus();}}
 };
 // The look in fields: only what is said in one changes, the rest stays. They become the one text that films read (library.said).
 const FACTS={rest:"Anything else"}, inFields=()=>E.wrote!==null||Object.values(E.facts).some(v=>v.trim());
