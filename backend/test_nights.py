@@ -51,7 +51,7 @@ def test_failing():
     def broken(*x,**k): raise RuntimeError("the engine fell")
     say(add=[a,b,c],on=True); P.first_frame=broken; until(lambda: (a,"failed") in has()); P.first_frame=real; until(lambda: ready(c)); until(lambda: not see()["on"])
     assert has()==[(a,"failed"),(b,"failed")]; f={x["fid"]:x for x in api("GET","/night")["films"]}; assert "fell" in f[a]["error"] and "no description" in f[b]["error"] and f[c]["end"]=="done", f
-    say(add=[a],on=True); until(lambda: ready(a)); assert has()==[(b,"failed")]
+    say(add=[a],on=True); until(lambda: has()==[(b,"failed")]); assert ready(a)
 
 def test_crash():
     """What was being made when Slate ended goes on after the start; what ends it every time is left out."""
