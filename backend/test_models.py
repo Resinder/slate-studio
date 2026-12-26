@@ -272,6 +272,9 @@ def main():
     asked.clear(); n=finds.newer(); assert len(asked)==1 and all(f"ids={i}" in asked[0] for i in (7,8,9)) and n["loras/m8.safetensors"]["model"]==8 and key in n and "loras/m9.safetensors" not in n
     def delete(path): (config.MODELS/path).unlink(); M.forget([path])
     for n in (8,9): delete(f"loras/m{n}.safetensors")
+    hw=M.hardware; M.hardware=lambda: {**hw(),"vram":0}
+    try: assert [c["id"] for c in finds.discover([]) if c["kind"]=="picture"]  # a card that nobody knows: everything is offered, not nothing
+    finally: M.hardware=hw
     M.fetch_json=lambda url: 1/0; assert finds.found([])["items"]  # for a day nobody is asked again
     def down(url): raise OSError("down")
     M.fetch_json=down

@@ -22,7 +22,7 @@ async function loadKept(){
 async function libraryPage(){
   page="library"; document.title="Library · Slate Studio"; handful.clear();
   app.innerHTML=`<div class="page"><div class="mhead"><h1>Library</h1><div class="btnrow">${binButton()}<input type="search" id="seek" aria-label="Search the library" placeholder="Search" value="${esc(keptSeek)}"><button type="button" class="primary" data-act="entry">${icon("plus")}Add</button></div></div>
-    <p class="dust lead">Faces, places, products and voices you use again. Put them in any film, and they look and sound the same.</p><div id="kept"></div>${pickBar}</div>`;
+    <p class="dust lead">Faces, places, products and voices you use again. Put them in any film, and they look and sound the same.</p><div id="kept">${onItsWay()}</div>${pickBar}</div>`;
   $("#seek").oninput=e=>{keptSeek=e.target.value; keptShown=60; paintKept();}; $("#kept").onchange=e=>{if(e.target.dataset.k==="tag") keptTag=e.target.value; else if(e.target.dataset.list) relist("kept",e.target.value); keptShown=60; paintKept();};
   try{await loadKept();}catch(e){return page==="library"&&failed($("#kept"),e);}
   if(page==="library") paintKept();
@@ -41,8 +41,9 @@ function paintKept(){
 function openEntry(id){
   const e=kept.find(e=>e.id===id), d=$("#dialog"), lang=navigator.language.slice(0,2);
   E={id:"",kind:SORTS[sortBy]?sortBy:"person",name:"",look:"",about:"",speed:1,image:null,sample:null,face:null,liked:false,...e,facts:{...e?.facts},tagged:(e?.tags||[]).join(", "),wrote:null,lang:O.langs[lang]?lang:"en",photo:null,recording:null,without:[],agreed:false,touched:false,working:"",heard:""};
-  E.read=READ[E.lang]||""; E.say=LINES[E.lang]||LINES.en;
-  d.className="vox entry"; d.oncancel=leaving; d.onclose=()=>{stopTaking(true); if(playing) hear(playing); for(const f of [E.photo,E.recording]) if(f) URL.revokeObjectURL(f.url); E=null; d.oncancel=null; d.innerHTML="";};
+  E.read=READ[E.lang]||""; E.say=LINES[E.lang]||LINES.en; E.at=location.hash;
+  d.className="vox entry"; d.oncancel=leaving; d.onkeydown=e=>{if(e.key==="Escape") leaving(e);};  // Chrome closes a dialog at the third Escape without asking
+  d.onclose=()=>{stopTaking(true); if(playing) hear(playing); for(const f of [E.photo,E.recording]) if(f) URL.revokeObjectURL(f.url); E=null; d.oncancel=d.onkeydown=null; d.innerHTML="";};
   paintEntry(); d.showModal(); d.querySelector("[data-l=name]").focus();
 }
 const leaving=e=>{if(E.touched){e.preventDefault(); E.leaves=true; paintEntry(); $("[data-act=staying]").focus(); $("#entry .end").scrollIntoView({block:"nearest"});}};  // the question takes the place of the buttons, with everything typed still there
@@ -69,7 +70,7 @@ function paintEntry(){
 }
 const working=async(what,fn)=>{ // one thing at a time; the dialog may be closed, or show another entry, when it is done
   if(E.working) return; const mine=E; E.working=what; E.leaves=false; paintEntry();
-  try{return await fn(mine);}catch(e){oops(e);}finally{mine.working=""; if(E===mine) paintEntry();}
+  try{return await fn(mine);}catch(e){oops(e);}finally{mine.working=""; if(E===mine){paintEntry(); if(document.activeElement===document.body) $("#entry .primary").focus();}}
 };
 // The look in fields: only what is said in one changes, the rest stays. They become the one text that films read (library.said).
 const FACTS={rest:"Anything else"}, inFields=()=>E.wrote!==null||Object.values(E.facts).some(v=>v.trim());

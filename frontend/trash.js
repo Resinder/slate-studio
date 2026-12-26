@@ -20,8 +20,8 @@ function letGoOf(id){  // a player holds its file, and an open file cannot be de
 }
 const trashActs={
   remove:async b=>{const {id,title}=b.dataset, open=page==="film"; b.disabled=true;
-    try{if(open) await settle(); letGoOf(id); await api("/item/"+id,undefined,"DELETE"); gone=[id]; toast(`“${title.slice(0,60)}” is deleted.`,"undelete","Undo"); open?go("#/work"):repaint();}catch(e){oops(e); route();}},
-  undelete:async()=>{$("#toast").hidden=true; const n=gone.length; if(n) try{for(const id of [...gone]) await restoreItem(id); toast(n===1?"It is back.":`All ${n} are back.`);}catch(e){oops(e);} await comeBack();},
+    try{if(open) await settle(); letGoOf(id); await api("/item/"+id,undefined,"DELETE"); gone=[id]; toast(`“${title.slice(0,60)}” is deleted.`,"undelete","Undo"); if(open) go("#/work"); else{await repaint(); intoPage();}}catch(e){oops(e); route();}},
+  undelete:async()=>{$("#toast").hidden=true; const n=gone.length; if(n) try{for(const id of [...gone]) await restoreItem(id); toast(n===1?"It is back.":`All ${n} are back.`);}catch(e){oops(e);} await comeBack(); if(document.activeElement===document.body) intoPage();},
   trash:async()=>{
     try{binned=(await api("/deleted")).items;}catch(e){return oops(e);}
     const d=$("#dialog"); if(d.open) await closed(); d.className="trash"; d.onclose=()=>{d.className="";}; d.innerHTML=""; d._html=null; sifts.trash=""; paintTrash(); d.showModal();},
