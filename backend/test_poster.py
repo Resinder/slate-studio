@@ -101,6 +101,14 @@ def test_order():
     done(many(f"/poster/{id}/picture",{"file":cv(cup())},keep="false")); assert CALLS.count("klein")==k+1 and ASKED[-1][1]==1,ASKED[-1]
     many(f"/poster/{id}/picture",{},400); assert not list(OUT.glob(id+"_*"))
 
+    # the picture before comes back with its cut-out and its place, and once more it is the new one again
+    def both(): return [(OUT/f"{id}.{k}.png").read_bytes() for k in ("picture","cut")]
+    api("POST","/poster/"+id,{"at":[.3,.4],"zoom":1.7}); old=both(); seen=fetch(f"/outputs/{id}.png")
+    blue=cup(); blue[:]=blue[...,::-1]; done(many(f"/poster/{id}/picture",{"file":cv(blue)})); new=both(); v=api("GET","/poster/"+id); assert new[0]!=old[0] and v["back"] and v["at"] is None
+    v=api("POST",f"/poster/{id}/back",{}); assert both()==old and (v["at"],v["zoom"])==([.3,.4],1.7) and fetch(f"/outputs/{id}.png")==seen,v
+    v=api("POST",f"/poster/{id}/back",{}); assert both()==new and v["at"] is None,v
+    api("POST",f"/poster/{id}/back",{"page":"ffffff"},404)
+
     # own words need no writer, the words style no picture, and what fails leaves nothing
     a,j=done(order(head="Sale",style="words",sign=cv(cup()))); v=api("GET","/poster/"+a); assert len(asked)==1 and v["has"]==["logo"] and v["text"]=="",(j,v)
     b,j=done(order(head="Sale",file=cv(cup()),style="split")); assert j["status"]=="done" and len(asked)==1,j
@@ -116,6 +124,9 @@ def test_order():
     for no in (5,"ffffff","x"): fetch(f"/poster/{s}/portrait.png?page={no}",404)
     HAVE.discard("cutout"); done(many(f"/poster/{s}/picture",{},picture="a door",page=keys[0])); HAVE.add("cutout"); many(f"/poster/{s}/picture",{},404,picture="x",page="ffffff")
     w=api("GET","/poster/"+s); assert w["pages"][0]["has"]==["picture"] and w["pages"][0]["style"]=="photo" and [w["pages"][1],w["pages"][2],w["has"],w["style"]]==[v["pages"][1],v["pages"][2],v["has"],v["style"]] and leaf(2)!=second and "a door" in ASKED[-1][0],w
+    # a further picture that had the one of the first gets it again
+    assert not w["pages"][1]["back"]; shared=leaf(3); done(many(f"/poster/{s}/picture",{"file":cv(blue)},page=keys[1]))
+    w=api("POST",f"/poster/{s}/back",{"page":keys[1]}); assert w["pages"][1]["pic"]==f"{s}.picture.png" and leaf(3)==shared,w
     third=leaf(3); w=api("POST","/poster/"+s,{"pages":[w["pages"][1],w["pages"][0]]}); assert [p["p"] for p in w["pages"]]==[keys[1],keys[0]] and w["pages"][1]["has"]==["picture"] and leaf(2)==third; leaf(3); fetch(f"/poster/{s}/portrait.png?page=4",404)
     for bad in (5,[1],[{"p":"x"}],[{"p":"aaaaaa","head":"Жук"}] if v["font"]=="Fashion" else [{"p":"aaaaaa","side":"left"}]): api("POST","/poster/"+s,{"pages":bad},400)
     assert fetch(f"/poster/{s}/wide.jpg?w=240&page=ffffff&draft=%7B%22style%22%3A%22words%22%7D")!=fetch(f"/poster/{s}/wide.jpg?w=240"),"a picture that is not saved yet is shown"

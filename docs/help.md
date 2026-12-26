@@ -169,6 +169,8 @@ Posters and pictures for social media: words, picture and layout as one design i
 
 Under the open poster, “Add a picture to swipe to” makes a post of any poster. Each picture has its own words, layout and, if you like, its own photo or drawing; colours, lettering and logo are shared. Earlier and Later change the order.
 
+When you have replaced or painted over a picture, “Bring back the picture before” gets the old one again. Press it once more to return to the new one.
+
 Downloads are a PNG for each size, a PDF for printing, or everything as a zip. In the zip of a post to swipe through, the square, portrait and story sizes are folders with the pictures in their order. LinkedIn takes such a post as one PDF: “PDF for LinkedIn”.
 
 ## 3D
