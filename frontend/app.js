@@ -143,6 +143,9 @@ const check=(attrs,on,label,hint="")=>`<label class="check"><input type="checkbo
 
 // ================= films page =================
 const DRAFT={mode:"film",synopsis:"",exact:false,cta:"",brand:"",cast:[],each:false,scenes:4,preset:"",style:"",settings:{lang:""},series:"",episode:0,looks:{}};
+// What was typed about a new film is still there after the page is loaded again, in this tab.
+try{Object.assign(DRAFT,JSON.parse(sessionStorage.getItem("slate.brief")));}catch{}  // a browser may refuse
+window.addEventListener("pagehide",()=>{const {synopsis,cta,exact}=DRAFT; try{sessionStorage.setItem("slate.brief",JSON.stringify({synopsis,cta,exact}));}catch{}});
 const EXAMPLES={film:["A small robot in an abandoned city finds a flower and protects it through the winter.","A lighthouse keeper discovers that the light is keeping something asleep.","Two rival street musicians have to share one umbrella."],
   ad:["EcoBrew, a reusable cup that keeps coffee hot for six hours. For commuters.","A neighbourhood bakery that opens at 5 a.m. Warm, honest, a little funny.","Trail shoes made from recycled fishing nets."]};
 let writing=false;  // true, or what the button says meanwhile

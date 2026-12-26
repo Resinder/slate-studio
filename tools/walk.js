@@ -58,6 +58,9 @@ async function walk(name){
     await open("film/"+fid); await press(".card"); await press("[data-act=side][data-v=text]"); const top=page.locator("#fields [data-act=textat][data-v=top]"); await top.focus(); await page.keyboard.press("Enter");
     assert.equal(await top.getAttribute("aria-pressed"),"true"); assert.equal(await page.evaluate(()=>document.activeElement.dataset.v),"top","the button lost the keyboard"); await press("[data-k=bundo]");
   });
+  await does("keeps the words about a new film when the page is loaded again",async()=>{
+    await open("make/film"); await page.locator("#synopsis").fill("Bir robot çiçek bulur"); await page.reload(); await page.locator("#synopsis").waitFor(); assert.equal(await page.locator("#synopsis").inputValue(),"Bir robot çiçek bulur"); await page.locator("#synopsis").fill("");
+  });
   await does("one press is one step, and one order",async()=>{
     const was=(await get("film/"+fid)).settings.fmt, saved=()=>until("saved",()=>page.evaluate(()=>!pending&&!saving&&!busy()));
     await open("film/"+fid); await page.evaluate(()=>{pick(null); panel="look"; paint(); paintFields();}); await page.evaluate(()=>[...document.querySelectorAll("#fields [data-act=fmt][aria-pressed=false]")][0].click()); await saved();
