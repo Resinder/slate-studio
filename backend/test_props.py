@@ -45,6 +45,7 @@ KEPT.clear(); c,s=scene_of(); score[:]=[20]; ANSWERS[:]=[n(),n("open"),n()]+[n()
 c,s=scene_of("person"); ASKED.clear(); film.check({},c,0,True); assert not ASKED and s["take"]==0
 c,s=scene_of(); c["settings"]["autofix"]=False; ANSWERS[:]=[n(),n("open"),n()]; film.check({},c,0,True); assert s["take"]==0 and "diary" in s["takes"][0]["qc"]["issues"]
 
+def edited(c, s, **k): film.edit(c,{"scenes":[{**{x:s[x] for x in ("visual","action","motion","reworded","cast","seconds","ending")},"id":s["id"],"take":s["take"],**k}]}); return c["scenes"][0]
 # the camera: a take that goes another way than the storyboard is weak, is made again from the same picture and told so more plainly
 def camera_scene(move="dolly in",**k): c,s=scene_of("person"); s.update(motion=move,**k); KEPT.clear(); return c,s
 c,s=camera_scene(); WAY[:]=[[("out",.5)],[("in",.4)]]; film.check({},c,0,True); q=s["takes"][0]["qc"]
@@ -56,6 +57,8 @@ c,s=camera_scene("static"); c["settings"]["autofix"]=False; WAY[:]=[[("right",.5
 # measured without a model: also when nobody answers
 real=reviewer.verify_scene; reviewer.verify_scene=lambda *a: None
 c,s=camera_scene(); WAY[:]=[[("out",.5)]]; film.check({},c,0,True); assert film.strays(c,s) and len(s["takes"])==1 and s["takes"][0]["qc"]["match"]<c["settings"]["qc_threshold"]   # but not made again: nobody could say which is better
+assert film.unchecked(c,s)  # the picture was not looked at yet: the next run does it
+s=edited(c,s,filmed=True); assert s["motion"]=="dolly out" and s["takes"][0]["qc"] is None and film.unchecked(c,s)   # kept: no verdict is left, and the next run looks at it against the new storyboard
 c,s=camera_scene(); film.check({},c,0,True); assert s["takes"][0]["qc"] is None and len(s["takes"])==1; reviewer.verify_scene=real
 # who leads the movement or sets both ends on the stage has decided it
 c,s=camera_scene(); WAY[:]=[[("out",.5)]]; s["reworded"]={"camera":{"text":"The camera pulls back","of":"x"}}; film.check({},c,0,True); assert len(s["takes"])==1 and not film.strays(c,s)
@@ -63,7 +66,6 @@ c,s=camera_scene(); WAY[:]=[[("out",.5)]]; s["reworded"]={"camera":{"text":"The 
 c,s=camera_scene("static"); HAPPENS[:]=["Out of nowhere: branches"]; film.check({},c,0,True); q=s["takes"][0]["qc"]; assert q["issues"]=="Out of nowhere: branches" and q["match"]<c["settings"]["qc_threshold"] and s["take"]==1 and KEPT==["a.png"]
 
 # kept, and written into the storyboard: the take fits, and undo brings the note back
-def edited(c, s, **k): film.edit(c,{"scenes":[{**{x:s[x] for x in ("visual","action","motion","reworded","cast","seconds","ending")},"id":s["id"],"take":s["take"],**k}]}); return c["scenes"][0]
 c,s=camera_scene(); c["settings"]["autofix"]=False; WAY[:]=[[("out",.5)]]; film.check({},c,0,True); s=edited(c,s,filmed=True)
 assert s["motion"]=="dolly out" and not s["stale"] and not film.strays(c,s) and s["takes"][0]["qc"]["match"]==95, s
 s=edited(c,s,motion="dolly in"); assert film.strays(c,s)=={"does":"out","says":"in"} and not s["stale"]

@@ -266,6 +266,7 @@ def edit(ctx, e):
             if x.get("filmed") and (q:=(take(ctx,s) or {}).get("qc") or {}).get("way"):  # the camera's way in this take is what the user wants: the storyboard says it from now on
                 s["motion"],own_words=moved.named(q["way"]); s["reworded"]={k:v for k,v in s["reworded"].items() if k!="camera"}|({"camera":{"text":own_words,"of":MOTION_EN[s["motion"]]}} if own_words else {})
                 q["match"]=q["picture"]; s["stale"]=False; take(ctx,s)["kept"]=wanted(ctx,s)
+                if q["picture"] is None: take(ctx,s)["qc"]=None  # only the camera was measured, nobody looked at the picture: that is still to be done
             if x.get("fine") and s["take"] is not None: s["takes"][s["take"]]["fine"]=True  # it may look different here, see same()
             if x.get("own") is False and s["own"]: lay_by(ctx,"picture",s["image"],s["image"]); s["own"]=False; s["image"]=None
             elif not s["own"] and (p:=put_back(ctx,"picture",x.get("own"))): s.update(own=True,image=p)
@@ -1306,7 +1307,8 @@ def alter(j, ctx, s, text, who):
     s["takes"].append(new); s["take"]=len(s["takes"])-1; s["stale"]=False; save(ctx)
 
 def unchecked(ctx, s):
-    t=take(ctx,s); return ctx["settings"]["qc_check"] and t and not t["qc"] and not t.get("source") and s["visual"] and not s["photo"]
+    """Also a take of which only the camera was measured, because no model answered (picture None): its picture was never looked at."""
+    t=take(ctx,s); return ctx["settings"]["qc_check"] and t and (not t["qc"] or t["qc"].get("picture",0) is None) and not t.get("source") and s["visual"] and not s["photo"]
 
 def handled(ctx, s): return [c["name"] for c in seen(ctx,s) if c["kind"]=="object" and c["name"]]  # the things in the scene that must stay as they are
 
