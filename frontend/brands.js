@@ -23,7 +23,8 @@ function paintBrands(){
     +(all.length?`${all.length>1?`<div class="fitshead"><span class="dust small">${all.length} brands</span><span class="selects">${siftBox("brands",all.length,"your brands",".grid>.tile")}${orderPick("brands",ORDERS)}</span></div>`:""}<div class="grid">${all.map(b=>`<article class="tile"><a href="#/brands/${b.id}"><span class="pic"><img src="${brandPic(b,"card",640)}" alt="" loading="lazy"></span><h2>${esc(b.name)}</h2>${swatch(b)}${uses(b)}</a>${keptDots("brands",b)}</article>`).join("")}</div>`
       :`<div class="empty">${icon("look")}<h2>No brand yet</h2><p>Start with a name, or let Slate Studio read the name and the logo from your website. It takes the colours from the logo.</p><button type="button" class="primary" data-act="brandnew">${icon("plus")}Make the first one</button></div>`)); sift("brands");
 }
-document.addEventListener("change",e=>{const l=e.target.dataset.list; if(l==="brands"){relist(l,e.target.value); paintBrands();} else if(l==="flows"){relist(l,e.target.value); paintFlows();}});
+document.addEventListener("change",e=>{const l=e.target.dataset.list; if(e.target.dataset.r==="name"&&!e.target.value.trim()){e.target.value=e.target.defaultValue; brandTyped("name",e.target.value,e.target);}  // a brand needs a name
+  if(l==="brands"){relist(l,e.target.value); paintBrands();} else if(l==="flows"){relist(l,e.target.value); paintFlows();}});
 function paintBrand(){
   const b=kit;
   put($("#brands"),`<a class="btn quiet" href="#/brands">${icon("left")}All brands</a><div class="mhead"><h1 id="brandname">${esc(b.name)}</h1></div>

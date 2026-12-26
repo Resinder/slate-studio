@@ -103,6 +103,7 @@ dialog.report{width:min(94vw,820px)} .report textarea{margin-top:14px;height:46v
 .glow::before{content:"";position:absolute;inset:-80px;background:var(--amb) center/cover;filter:blur(70px) saturate(1.25);opacity:.34}
 main:has(.page){overflow:clip auto;scrollbar-gutter:stable;z-index:0;position:relative}
 .hero{max-width:1040px;margin:3vh auto 0;display:flex;flex-direction:column;align-items:center;animation:rise .45s both}
+.coming{animation:rise .3s .5s backwards}
 @keyframes rise{from{opacity:0;transform:translateY(12px)}}
 .kind{display:flex;flex-wrap:wrap;justify-content:center;gap:10px} .kind>button{max-width:260px} .kind [aria-pressed=true]{color:var(--chalk);background:color-mix(in srgb,var(--yellow) 20%,var(--s2))} .kind [aria-pressed=true] .i{color:var(--yellow)} .kind span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap} @media (max-width:600px){.kind{gap:0 4px} .kind>button{padding-inline:12px}}
 .hero h1{font-size:clamp(32px,5vw,56px);line-height:1.05;font-stretch:78%;margin:20px 0 26px;text-align:center}
