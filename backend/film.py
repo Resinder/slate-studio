@@ -519,32 +519,32 @@ def to_english(j, ctx, texts):
     for n in range(0,len(new),20):
         P.check_stop(); some=new[n:n+20]; ctx.setdefault("english",{}).update(planner.seen_in_english(some,list(names(ctx).values()))); save(ctx)
         if not any(english(ctx,x) for x in some): break  # no writer, or none that can do it
-def air_asked(ctx, s):
-    """What planner.airs is asked about this scene, or None when no place of the cast is in it."""
+def sky_asked(ctx, s):
+    """What planner.skies is asked about this scene, or None when no place of the cast is in it."""
     put=lambda text: english(ctx,text) or text; there={c["id"]:put(c["look"].rstrip(" .")) for c in seen(ctx,s) if c["kind"]=="place"}
     return (wording(s,"visual",s["visual"].rstrip(" .,"),said=put(s["visual"].rstrip(" .,"))),wording(s,"light",LIGHTS.get(s["light"])),there) if there and s["visual"].strip() else None
-def air_key(asked): return hashlib.sha1(json.dumps(asked,ensure_ascii=False).encode()).hexdigest()[:16]
-def air(ctx, s):
-    """The time of day and the weather this scene asks for, see planner.airs; {} while nobody has said it. The film keeps the answers beside its scenes (`airs`), like its English words."""
-    return ctx.get("airs",{}).get(air_key(asked),{}) if ctx.get("airs") and (asked:=air_asked(ctx,s)) else {}
-def airs(j, ctx, scenes):
+def sky_key(asked): return hashlib.sha1(json.dumps(asked,ensure_ascii=False).encode()).hexdigest()[:16]
+def sky(ctx, s):
+    """The time of day and the weather this scene asks for, see planner.skies; {} while nobody has said it. The film keeps the answers beside its scenes (`skies`), like its English words."""
+    return ctx.get("skies",{}).get(sky_key(asked),{}) if ctx.get("skies") and (asked:=sky_asked(ctx,s)) else {}
+def skies(j, ctx, scenes):
     """Ask for it before these scenes are drawn, all at once like to_english, and after that: it reads the English words."""
-    new={air_key(x):x for s in scenes if (x:=air_asked(ctx,s)) and not air(ctx,s)}
+    new={sky_key(x):x for s in scenes if (x:=sky_asked(ctx,s)) and not sky(ctx,s)}
     if not new: return
     P.check_stop(); j["step"]="Reading the time of day and the weather"; P.release("voice"); P.release("comfy")
-    got={k:x for k,x in zip(new,planner.airs(list(new.values()))) if x}
-    if got: ctx.setdefault("airs",{}).update(got); save(ctx)
-AIR = "Only the time of day and the weather of image 1 change. {}. The same people, faces, clothes, poses, buildings and things in the same places, the same camera, framing and style"
-def aired(ctx, s):
+    got={k:x for k,x in zip(new,planner.skies(list(new.values()))) if x}
+    if got: ctx.setdefault("skies",{}).update(got); save(ctx)
+SKY = "Only the time of day and the weather of image 1 change. {}. The same people, faces, clothes, poses, buildings and things in the same places, the same camera, framing and style"
+def new_sky(ctx, s):
     """The words that give the finished picture the time and the weather of its scene, or "" when the place looks like that already. Said beside the picture of the place they lose against it."""
-    a=air(ctx,s); return AIR.format(a["air"]) if a.get("air") and not a["fits"] else ""
+    a=sky(ctx,s); return SKY.format(a["sky"]) if a.get("sky") and not a["fits"] else ""
 def names(ctx): return {c["id"]:c["name"] for c in ctx["cast"] if c["name"]}
 def where(ctx, s):
     """Where everyone is: what the stage shows, or else the user's words. Never both, they could disagree."""
     return stage.words(*stage.setting(s,*frame_size(ctx)),names(ctx)) if stage.start(s) else "" if s["stage_end"] else s["blocking"].rstrip(" .,")
 def describe(ctx, s, still=False, log=None, say=lambda text: text):
     """What is to be seen in the scene, with the looks of the cast. say: puts the user's words into those that are sent."""
-    here=seen(ctx,s); here=here+[c for c in seen(ctx,s,end=True) if c not in here] if s["stage_end"] and not still else here; plain=air(ctx,s).get("plain",{})
+    here=seen(ctx,s); here=here+[c for c in seen(ctx,s,end=True) if c not in here] if s["stage_end"] and not still else here; plain=sky(ctx,s).get("plain",{})
     visual=s["visual"].rstrip(" .,"); at=where(ctx,s); looks=[(c,c["look"].rstrip(" .")) for c in here if c["look"]]
     return ". ".join(x for x in [wording(s,"visual",visual,log,say(visual)),wording(s,"where",at,log,at if stage.start(s) else say(at))]+[wording(s,"look_"+c["id"],f"{c['name']}: {look}",log,f"{c['name']}: {plain.get(c['id']) or say(look)}") for c,look in looks] if x)
 def begins(s):
@@ -691,7 +691,7 @@ def estimate(ctx):
         t=take(ctx,s); new=to_render(ctx,s)
         if new: sec+=cost(ctx,s)
         if finer(ctx) and (new or not t or redraws(ctx,t) and not large(ctx,t).is_file()): w,h=P.larger(*frame_size(ctx)); sec+=(t["sec"] if t and not new else s["seconds"])*st["fps"]*w*h/1e6*P.DETAIL_RATE
-        if new and not s["image"] and not (i and s["continues"]): sec+=still*(1+bool(aired(ctx,s)))+(6+2*bool(motion.action(s)))*(st["qc_check"] and st["autofix"])
+        if new and not s["image"] and not (i and s["continues"]): sec+=still*(1+bool(new_sky(ctx,s)))+(6+2*bool(motion.action(s)))*(st["qc_check"] and st["autofix"])
         if st["narrate"] and not recording(s): had=[n["key"] for n in recorded(s)]; sec+=11*sum(narr_key(ctx,x) not in had for x in turns(s))
         if st["qc_check"] and (new and s["visual"] and not s["photo"] or unchecked(ctx,s)): sec+=17+6*bool(handled(ctx,s))  # the picture 7, the camera 1, what happens 9: measured with gemma4:12b on an RTX 5070 Ti
         if st["sfx"] and i in mute: sec+=2+8*(i==mute[0])  # the first one loads the model
@@ -1081,7 +1081,7 @@ def look(j, ctx, s, name, step, more=False, still=False):
     """The checker's verdict on a picture of this scene, or None. more: other pictures follow it. still: the scene's first picture, not one from its middle."""
     P.check_stop(); j["scene"]=s["id"]; j["step"]=step; P.release("comfy")
     goes="" if still else stage.moves(s,names(ctx))
-    when=still and air(ctx,s).get("air")
+    when=still and sky(ctx,s).get("sky")
     return reviewer.verify_scene(str(OUTDIR/name), describe(ctx,s,still)+(f". Time of day and weather, which have to be seen in the picture, else the match is 40 at most: {when}" if when else "")+(f". During the scene: {goes}. The picture may show any moment before, during or after that" if goes else ""), " ".join(x["narration"] for x in turns(s)), more)
 
 def vetted(s, q, again):
@@ -1093,7 +1093,7 @@ def stills(j, ctx, scenes, vet=False):
     vet: check the new ones and redraw the weak, because drawing takes seconds and animating takes minutes.
     All are drawn before any is checked: loading the two models in turn takes longer than using them."""
     st=ctx["settings"]; new=[s for s in scenes if not (s["image"] and (OUTDIR/s["image"]).is_file())]; score={}
-    to_english(j,ctx,[x for s in new for x in drawn_words(ctx,s,models.has("references"))]); airs(j,ctx,new)  # all words first, see there
+    to_english(j,ctx,[x for s in new for x in drawn_words(ctx,s,models.has("references"))]); skies(j,ctx,new)  # all words first, see there
     for s in new: s["image"]=draw(j,ctx,s); s["own"]=False; save(ctx)
     if not (vet and st["qc_check"] and st["autofix"]): return
     new=[s for s in new if s["visual"]]; pics=[s["image"] for s in new]
@@ -1160,7 +1160,7 @@ def tells(ctx, i):
     elif s["own"]: out["picture"]={"none":"own"}
     else:
         staged,placed,here=shown(ctx,s); drawn_from=here is not None
-        put("picture",lambda log: prompt(ctx,s,still=True,log=log),(figures(ctx,s,here,2) if staged else "")+presented(here,placed,2 if staged else 1) if drawn_from else "",aired(ctx,s) if drawn_from else P.FINE)
+        put("picture",lambda log: prompt(ctx,s,still=True,log=log),(figures(ctx,s,here,2) if staged else "")+presented(here,placed,2 if staged else 1) if drawn_from else "",new_sky(ctx,s) if drawn_from else P.FINE)
         out["picture"]["later"]=any(english(ctx,x) is None for x in drawn_words(ctx,s))  # the writer puts them into English before it is drawn
     if s["photo"]: out["movement"]={"none":"photo"}
     elif mouth(ctx,s): put("movement",lambda log: spoken(ctx,s,log))
@@ -1182,7 +1182,7 @@ def draw(j, ctx, s):
             if len(refs)<5 and c["id"] in people and c["id"] not in turned and (up:=faces.close_up(people[c["id"]])): refs.append(up); who+=f"Image {len(refs)} shows the face of {c['name']} up close. "
         def once():
             pic=drawn(lambda w,h: P.klein(who+prompt(ctx,s,still=True),refs,w,h),*frame_size(ctx))
-            if words:=aired(ctx,s): P.check_stop(); j["step"]="Changing the time of day and the weather"; pic=drawn(lambda w,h: P.klein(words+".",[pic],w,h),*frame_size(ctx))
+            if words:=new_sky(ctx,s): P.check_stop(); j["step"]="Changing the time of day and the weather"; pic=drawn(lambda w,h: P.klein(words+".",[pic],w,h),*frame_size(ctx))
             return pic
         try: pic,like=faces.likest(once,people)
         finally: plan and rid(plan)
