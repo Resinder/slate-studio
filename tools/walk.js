@@ -88,6 +88,12 @@ async function walk(name){
     for(const k of ["Delete","Backspace"]){await chip.focus(); assert.equal(await page.evaluate(()=>document.activeElement.closest("#side")?"side":document.activeElement.outerHTML.slice(0,90)),"side"); await page.keyboard.press(k); assert.equal(await count(),3,k+" on a button of the settings took the scene");}
     await shot.focus(); await page.keyboard.press("Delete"); assert.equal(await count(),2,"Delete on the timeline"); await page.keyboard.press("Control+z"); await until("saved",async()=>(await get("film/"+fid)).scenes.length===3);
   });
+  await does("paints only the clip whose words are typed",async()=>{
+    await open("film/"+fid); await press("#vtabs [data-k=film]"); await press(".shot"); await page.locator("#side [data-f=visual]:visible").waitFor();
+    const r=await page.evaluate(()=>{const cols=()=>[...document.querySelectorAll("#clips .col")], was=cols(), e=document.querySelector("#side [data-f=visual]"), old=e.value, type=v=>{e.value=v; e.dispatchEvent(new Event("input",{bubbles:true}));};
+      type("A lighthouse"); const now=cols(), html=$("#clips").innerHTML; redraw(); paintStrip(); const anew=$("#clips").innerHTML; type(old); return {kept:now.map((c,i)=>c===was[i]),said:now[0].textContent.includes("A lighthouse"),same:html===anew};});
+    assert.deepEqual(r,{kept:[false,true,true],said:true,same:true});
+  });
   await does("looks at every picture before it is animated",async()=>{
     await open("film/"+fid); const sheet=()=>get(`film/${fid}/sheet`), cards=page.locator("#sheetgrid>div"), idle=()=>until("the job",async()=>(await get("film/"+fid)).status!=="running",60);
     await press("[data-act=checkfirst]"); await until("the pictures",async()=>!Object.values((await sheet()).make).some(Boolean),60); await idle(); assert.equal(await cards.count(),3); await cards.first().locator(".look img").waitFor();  // the page hears of the picture a moment later
