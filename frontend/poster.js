@@ -71,10 +71,10 @@ function posterTyped(k,v,el){
   if(k==="head"||k==="upper"||el.type==="color"||k==="zoom"){clearTimeout(posterTyped.t); posterTyped.t=setTimeout(()=>bill&&$("#billlook")&&document.activeElement?.type!=="color"&&posterRows(),400);}
 }
 async function posterTook(what,file){ // a picture or a logo of the user's
-  const id=bill.id, fd=new FormData(); fd.set("file",file); if(what==="picture"){fd.set("keep",!$("#billnew")?.checked); fd.set("page",billPage);}
-  try{if(billTimer) await savePoster(bill); const got=await api(`/poster/${id}/${what==="picture"?"picture":"logo"}`,fd); if(what==="picture") return posterJob(got.job_id); if(bill?.id===id){bill=got; paintPoster(); paintLibrary();}}catch(e){oops(e); if(bill?.id===id) paintPoster();}
+  const was=bill, {id}=was, fd=new FormData(); fd.set("file",file); if(what==="picture"){fd.set("keep",!$("#billnew")?.checked); fd.set("page",billPage);}
+  try{if(billTimer) await savePoster(bill); const got=await api(`/poster/${id}/${what==="picture"?"picture":"logo"}`,fd); if(what==="picture") return posterJob(was); if(bill?.id===id){bill=got; paintPoster(); paintLibrary();}}catch(e){oops(e); if(bill?.id===id) paintPoster();}
 }
-function posterJob(id){going=going.filter(g=>g.id!==id); going.push({id,kind:"poster",title:bill.head.split("\n")[0]||"Poster"}); watch(); if(innerWidth<=900) $("#orders").scrollIntoView({block:"center"});}
+function posterJob({id,head}){going=going.filter(g=>g.id!==id); going.push({id,kind:"poster",title:head.split("\n")[0]||"Poster"}); watch(); if(innerWidth<=900&&bill?.id===id) $("#orders").scrollIntoView({block:"center"});}  // not the open one: the user may have left meanwhile
 
 // ---- the picture is moved on the poster itself ----
 function movePicture(dx,dy,from){ // by parts of what is on show
@@ -100,5 +100,5 @@ const posterActs={
     for(const p of bill.pages){const n=now.find(n=>n.p===p.p); if(n) Object.assign(p,{has:n.has,focus:n.focus});}  // a picture drawn since then stays
     paintPoster(); $("#edit [data-act=billundo]").focus(); savePoster(bill);},
   billdraw:async b=>{const el=$("#edit .billwords"), words=el.value.trim(); if(!words){toast("Say what the picture should show."); return el.focus();}
-    const fd=new FormData(); fd.set("picture",words); fd.set("page",billPage); b.disabled=true; try{if(billTimer) await savePoster(bill); posterJob((await api(`/poster/${bill.id}/picture`,fd)).job_id);}catch(e){oops(e);} b.disabled=false;},
+    const was=bill, fd=new FormData(); fd.set("picture",words); fd.set("page",billPage); b.disabled=true; try{if(billTimer) await savePoster(was); await api(`/poster/${was.id}/picture`,fd); posterJob(was);}catch(e){oops(e);} b.disabled=false;},
 };

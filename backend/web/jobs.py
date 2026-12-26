@@ -13,7 +13,7 @@ import psutil
 from fastapi import APIRouter, Body, HTTPException
 
 router=APIRouter()
-JOBS={}
+JOBS={}; WAITS={}  # WAITS: how to clear away a job that has not begun yet
 
 GPU = threading.Lock(); begin = threading.Lock()
 def running(jid): j=JOBS.get(jid); return j if j and j["status"]=="running" else None
@@ -74,11 +74,16 @@ def start_job(jid, fn, failed=lambda msg:None, done=lambda:None, beside=False, *
         if running(jid): raise HTTPException(409,"This is being worked on.")  # a double click
         if M.leaving: raise HTTPException(409,"Slate Studio is about to end or to start again. Try again in a minute.")
         j=JOBS[jid]={"status":"running","step":"Waiting for the current job to finish","result":None,"error":None,"active":False,"cancel":False,"beside":beside,"at":time.time(),"by":phones.asking(),**extra}
+        if not beside: WAITS[jid]=done
     name=(j.get("kind") or "").capitalize()  # only what takes long has one
     def work():
         end="error"
         with contextlib.nullcontext() if beside else GPU, awake("Making something"):
-            mine.j=j; began=time.time(); beside or P.STOP.clear(); j["active"]=True
+            if not beside:
+                with begin:
+                    if j["cancel"]: return  # cancel() has ended it already, and the id may belong to a new job by now
+                    WAITS.pop(jid); P.STOP.clear(); j["active"]=True
+            mine.j=j; began=time.time(); j["active"]=True
             if not beside: threading.Thread(target=watch_memory,args=(j,),daemon=True).start()
             try:
                 if j["cancel"]: raise P.Cancelled()
@@ -111,8 +116,11 @@ def stop(jid:str, sure:bool=Body(False,embed=True)):
 def cancel(jid):
     j=running(jid)
     if j:
-        j["cancel"]=True; j["step"]="Stopping"
-        if j["active"] and not j["beside"]: P.STOP.set(); engines.hush()
+        with begin: done=WAITS.pop(jid,None) if j["status"]=="running" and not (j["cancel"] or j["active"] or j["beside"]) else None; j["cancel"]=True; j["step"]="Stopping"
+        if done:  # it waits for the card, which may take hours: it ends here
+            try: done()
+            finally: j["ended"]=time.time(); j["status"]="cancelled"
+        elif j["active"] and not j["beside"]: P.STOP.set(); engines.hush()
     return {"ok":bool(j)}
 
 @router.get("/status/{jid}")

@@ -5,6 +5,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import config, scratch
 TMP=scratch.folder(); config.DATA=TMP/"data"; config.OUTDIR=TMP/"out"; config.COMFY_IN=TMP/"in"; config.COMFY_OUT=TMP/"back"; config.OUTDIR.mkdir(); config.COMFY_IN.mkdir()  # before the imports below copy them
 import cv2, numpy as np, engines, faces, film, library, models, pipeline as P, planner, posed, projects, reviewer, server, stills, trash, uvicorn
+from web import quick as web_quick
 with socket.socket() as free: free.bind(("127.0.0.1",0)); PORT=free.getsockname()[1]  # several copies may be tested at once
 OUT=config.OUTDIR; CALLS=[]; SCORES=[]; LIKE=[]; MUSIC=[]; ASKED=[]; HAVE=set(); HOLD=threading.Event(); HOLD.set()
 REAL=P.comfy_i2v,P.g_music  # what fake_engines() takes the place of
@@ -694,7 +695,13 @@ def test_quick():
     big=P.upscale_video; before={f.name for f in OUT.iterdir()}
     def half(src,out,short): out.write_bytes(b"half a film"); raise RuntimeError("The disk is full.")
     P.upscale_video=half; assert "disk is full" in quick(photo,kind="video",seconds=1,upscale="1080p"); P.upscale_video=big; assert {f.name for f in OUT.iterdir()}==before, {f.name for f in OUT.iterdir()}-before
-    quick(None,400,kind="image",refs=[b"nothing"]); quick(None,400,kind="video",fps=7); quick(None,400,kind="voice",effect="evil"); assert not list(OUT.glob("*_upload")); HAVE.clear()
+    quick(None,400,kind="image",refs=[b"nothing"]); quick(None,400,kind="video",fps=7); quick(None,400,kind="voice",effect="evil"); assert not list(OUT.glob("*_upload"))
+    n=[]; take=web_quick.receive  # the disk is full at the second file: the first one goes too
+    def fills(file,tag):
+        n.append(tag)
+        if len(n)==2: raise web_quick.HTTPException(507,"The disk is full.")
+        return take(file,tag)
+    web_quick.receive=fills; quick(photo,507,kind="image",refs=[photo]); web_quick.receive=take; assert len(n)==2 and not list(OUT.glob("*_upload")),list(OUT.glob("*_upload")); HAVE.clear()
 
 def test_migrate():
     """A manifest from before film projects, with a scene that was redone but never reached the film."""

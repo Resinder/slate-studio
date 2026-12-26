@@ -13,6 +13,7 @@ function paintOver(what){
       ${field("What should be there?",`<textarea name="words" rows="2" maxlength="1000" placeholder="A hand with five fingers, relaxed"></textarea>`)}</fieldset>
       <p class="dust small easelsays" role="status"></p>
       <div class="end brushing"><button type="button" data-p="out">${icon("trash")}Take it out</button><button class="primary">${icon("spark")}Draw it</button></div>
+      <div class="end leaving"><button type="button" data-p="stay">Keep painting</button><button type="button" class="stop" data-p="leave">Close without it</button></div>
       <div class="end drawing"><button type="button" class="stop" data-p="stop">Stop</button></div>
       <div class="end looking"><button type="button" data-p="before" aria-pressed="false">Show before</button><button type="button" data-p="back">${icon("pen")}Back to the brush</button><button type="button" data-p="again">${icon("redo")}Another version</button><button type="button" class="primary" data-p="use">${icon("check")}Use it</button></div></form>`;
   const img=eas("img"), c=eas("canvas"), mine=PT; easelStage("brushing");
@@ -21,7 +22,7 @@ function paintOver(what){
   easel.showModal(); c.focus();
 }
 function easelStage(now,says=""){
-  easel.dataset.now=now; for(const n of ["brushing","drawing","looking"]) easel.querySelectorAll("."+n).forEach(e=>{if(e.tagName==="FIELDSET") e.disabled=now!==n; else e.hidden=now!==n;});
+  easel.dataset.now=now; for(const n of ["brushing","drawing","looking","leaving"]) easel.querySelectorAll("."+n).forEach(e=>{if(e.tagName==="FIELDSET") e.disabled=now!==n; else e.hidden=now!==n;});
   eas("canvas").hidden=now==="looking"; eas(".easel i").hidden=true; eas(".easelsays").textContent=says;
 }
 function drawStrokes(g,colour){
@@ -39,19 +40,25 @@ async function paintGo(words){
   try{
     const fd=new FormData(); fd.set("mask",await paintMask(),"mask.png"); fd.set("words",words); mine.file?fd.set("file",mine.file):fd.set("name",mine.name);
     const job=await api("/paint",fd); mine.job=job.job_id; if(PT!==mine) return api("/cancel/"+job.job_id,{}).catch(()=>{});
-    const got=await jobDone(job,j=>{if(PT===mine&&eas(".easelsays").textContent!==j.step) eas(".easelsays").textContent=j.step;}); if(PT!==mine) return;
+    const got=await jobDone(job,j=>{if(PT===mine&&easel.dataset.now==="drawing"&&eas(".easelsays").textContent!==j.step) eas(".easelsays").textContent=j.step;}); if(PT!==mine) return;
     mine.got=got; const img=eas("img"); img.src=url(got); await img.decode().catch(()=>{}); if(PT!==mine) return;
     easelStage("looking","This is how it would look. Nothing is changed before you use it."); eas("[data-p=before]").setAttribute("aria-pressed",false); eas("[data-p=use]").focus();
   }catch(e){if(PT===mine){easelStage("brushing"); eas("canvas").focus(); if(e.message!=="Stopped.") oops(e);}}finally{mine.job="";}
 }
+let easelWas=[];                             // the stage and what it said, before the question whether to leave
+function easelLeave(e){ // the picture that was drawn and the strokes would be lost
+  if(easel.dataset.now==="leaving") return e.preventDefault(); if(!PT.strokes.length&&!eas("[name=words]").value.trim()) return easel.close();
+  e.preventDefault(); easelWas=[easel.dataset.now,eas(".easelsays").textContent]; easelStage("leaving","What you painted is not used yet."); eas("[data-p=stay]").focus();
+}
 const easelDoes={
-  close:()=>easel.close(), undo:()=>{PT.strokes.pop(); paintStrokes(); if(!PT.strokes.length) eas("canvas").focus();}, clear:()=>{PT.strokes=[]; paintStrokes(); eas("canvas").focus();},
+  close:(b,e)=>easelLeave(e), leave:()=>easel.close(), stay:()=>{easelStage(...easelWas); (eas("canvas").hidden?eas("[data-p=use]"):eas("canvas")).focus();}, undo:()=>{PT.strokes.pop(); paintStrokes(); if(!PT.strokes.length) eas("canvas").focus();}, clear:()=>{PT.strokes=[]; paintStrokes(); eas("canvas").focus();},
   out:()=>paintGo(""), again:()=>paintGo(PT.words), stop:()=>{if(PT.job.length>1) api("/cancel/"+PT.job,{}).catch(oops);},
   before:b=>{const on=b.getAttribute("aria-pressed")!=="true"; b.setAttribute("aria-pressed",on); eas("img").src=on?PT.src:url(PT.got);},
   back:()=>{eas("img").src=PT.src; easelStage("brushing"); eas("canvas").focus();},
   use:async b=>{const mine=PT; b.disabled=true; try{await mine.use(mine.got,mine.words); if(PT===mine) easel.close();}catch(e){oops(e); b.disabled=false;}},
 };
-easel.addEventListener("click",e=>{const b=e.target.closest("[data-p]"); if(b) easelDoes[b.dataset.p](b);});
+easel.addEventListener("click",e=>{const b=e.target.closest("[data-p]"); if(b) easelDoes[b.dataset.p](b,e);});
+easel.addEventListener("cancel",easelLeave);
 easel.addEventListener("submit",e=>{e.preventDefault(); e.stopPropagation(); const el=eas("[name=words]"), words=el.value.trim(); if(words) return paintGo(words); toast("Say what should be there, or choose “Take it out”."); el.focus();});
 easel.addEventListener("input",e=>{if(e.target.name!=="size") return; PT.size=e.target.value/100; e.target.previousElementSibling.textContent=e.target.value+"%"; brushAt();});
 easel.addEventListener("close",()=>{if(PT?.job.length>1) api("/cancel/"+PT.job,{}).catch(()=>{}); if(PT?.file) URL.revokeObjectURL(PT.src); PT=null; easel.innerHTML="";});
@@ -68,7 +75,7 @@ for(const k of ["pointerup","pointercancel"]) easel.addEventListener(k,()=>{if(P
 easel.addEventListener("pointerout",e=>{if(PT&&!PT.now&&e.target===eas("canvas")) eas(".easel i").hidden=true;});
 easel.addEventListener("paste",e=>e.stopPropagation());  // not for the page behind it, and neither are the keys
 easel.addEventListener("keydown",e=>{
-  e.stopPropagation(); if(easel.dataset.now!=="brushing") return; const by={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key], c=eas("canvas"), on=e.target===c;
+  e.stopPropagation(); if(e.key==="Escape") return easelLeave(e); if(easel.dataset.now!=="brushing") return; const by={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key], c=eas("canvas"), on=e.target===c;
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="z"&&e.target.name!=="words"){e.preventDefault(); if(PT.strokes.length) easelDoes.undo(); return;}
   if(!on||!by&&e.key!==" ") return; e.preventDefault(); const from=[PT.x,PT.y], step=Math.max(.01,PT.size/2)*Math.max(c.width,c.height), to=v=>Math.max(0,Math.min(1,v));
   if(by){PT.x=to(PT.x+by[0]*step/c.width); PT.y=to(PT.y+by[1]*step/c.height);} if(!by||e.shiftKey){PT.strokes.push({r:PT.size,at:[from,[PT.x,PT.y]]}); paintStrokes();} brushAt();
@@ -85,8 +92,8 @@ const paintActs={
     paintOver({src:url(x.file),name:x.file,use:async file=>{const {id}=await api("/paint/keep",{file,title:(x.title||"Picture").replace(/, painted over$/,"").slice(0,100)+", painted over",of:x.id}); go("#/make/picture/"+id); toast("The new picture is here. The one before is still there.");}});},
   paintmine:()=>{const file=$("#quick [name=file]").files[0];
     paintOver({src:URL.createObjectURL(file),file,use:async got=>{const {id}=await api("/paint/keep",{file:got,title:file.name.replace(/\.\w+$/,"").slice(0,100)+", painted over"}); go("#/make/picture/"+id);}});},
-  paintbill:()=>{const {id}=bill, on=billPage, pic=leaf().pic;
-    paintOver({src:url(pic)+"?v="+bill.v,name:pic,use:async got=>{if(billTimer&&bill?.id===id) await savePoster(bill); const fd=new FormData(); fd.set("file",await paintedFile(got,"picture.png")); fd.set("placed",true); fd.set("page",on); const {job_id}=await api(`/poster/${id}/picture`,fd); if(bill?.id===id) posterJob(job_id);}});},
+  paintbill:()=>{const was=bill, {id}=was, on=billPage, pic=leaf().pic;
+    paintOver({src:url(pic)+"?v="+bill.v,name:pic,use:async got=>{if(billTimer&&bill?.id===id) await savePoster(bill); const fd=new FormData(); fd.set("file",await paintedFile(got,"picture.png")); fd.set("placed",true); fd.set("page",on); await api(`/poster/${id}/picture`,fd); posterJob(was);}});},
   paintentry:()=>{const mine=E, was=mine.photo;
     paintOver({...(was?{src:URL.createObjectURL(was.file),file:was.file}:{src:mine.image,name:mine.image}),use:async got=>{const file=await paintedFile(got,"picture.png"); if(E!==mine) return; if(was) URL.revokeObjectURL(was.url);
       Object.assign(mine,{photo:{file,name:file.name,url:URL.createObjectURL(file),invented:was?was.invented:true},touched:true}); paintEntry();}});},  // who agreed to the photo has agreed to this one
