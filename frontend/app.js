@@ -350,7 +350,7 @@ function pick(id){ // in the Edit room the viewer stays on the film
 
 // ---- saving: one request at a time; what the server derives is merged back, what you type is not touched ----
 let pending=false, saving=null, saveTimer=0;
-const ONCE=["tune","back","unown","unsaid","keep","fine","fits","drop","unend","unlead","noise","spoken"];  // said once, with the change itself. back: the names of files that undo wants again
+const ONCE=["tune","back","unown","unsaid","keep","fine","filmed","fits","drop","unend","unlead","noise","spoken"];  // said once, with the change itself. back: the names of files that undo wants again
 function dirty(){pending=true; clearTimeout(saveTimer); saveTimer=setTimeout(()=>settle().catch(oops),600);}
 async function settle(){while(saving||pending) await (saving||flush());}
 function flush(){
@@ -370,8 +370,9 @@ function flush(){
     v.scenes.forEach((n,i)=>{const s=f.scenes.find(x=>x.id===n.id); if(!s) return; delete s.like;
       if(s.take===sent.scenes[i].take) s.take=n.take;
       const cut=trims(s), moved=cut+""!==sent.scenes[i].trims+"";  // trimmed again since then
-      for(const k of ["takes","stale","state","broken","meets","lost","image","own","end","end_own","follow","line","effect","air","talks","still","recording","whole","acted","films","written"]) if(k!=="recording"||s[k]!==false||sent.scenes[i][k]===false) s[k]=n[k];
-      if(moved) setTrims(s,cut);});
+      for(const k of ["takes","stale","state","broken","meets","lost","image","own","end","end_own","follow","line","effect","air","talks","still","recording","whole","acted","films","written","strays"]) if(k!=="recording"||s[k]!==false||sent.scenes[i][k]===false) s[k]=n[k];
+      if(moved) setTrims(s,cut);
+      if(sent.scenes[i].filmed){s.motion=n.motion; s.reworded=n.reworded; if(F===f) paintFields();}});  // the storyboard says now what the take does
     if(!pending&&!grab?.on) f.sounds=v.sounds;
     drawn++; if(F===f){if(!pending) ahead=false; paint(); samples(); showGets();}
   },async e=>{
