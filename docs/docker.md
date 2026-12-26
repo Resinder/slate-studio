@@ -81,7 +81,7 @@ Without any engine, on an ordinary processor (a small one takes its time for 4K,
 | Edit: cut, join, titles, sounds, export in every shape | pictures, video, music and effects: ComfyUI |
 | Posters from your own photo or from words alone | voices: a speech engine |
 | Logos from a name, or from a finished mark that you upload | storyboards from your sentences and picture checks: Ollama |
-| Enhance: pauses and breaths, noise, level, colours | Enhance's filler words and repeated words: whisper |
+| Enhance: pauses and breaths, noise, level, colours | captions that follow the voice, Enhance's filler words and repeated words: whisper |
 | your library, brands, review by clients, the API | posters and logos with a drawn picture: ComfyUI |
 
 With the engines elsewhere, the NAS plans, mixes and joins the film, keeps it, and is there for every device.
