@@ -95,5 +95,5 @@ def strays(way, ways):
 
 def named(way):
     """The same way as the storyboard says it: (the move, words for the camera when one move does not tell it all)."""
-    ways=[d for i,(d,_) in enumerate(way) if not i or way[i-1][0]!=d]
+    way=[x for x in way if x[1]>=CLEAR*LEAST[AXIS[x[0]]]] or way; ways=[d for i,(d,_) in enumerate(way) if not i or way[i-1][0]!=d]
     return NAMED[ways[0]],"The camera "+", then it ".join(DOES[d] for d in ways)+"." if len(ways)>1 else ""

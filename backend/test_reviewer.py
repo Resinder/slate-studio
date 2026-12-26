@@ -59,15 +59,15 @@ def test_missing():
     """What the action touches has to be in the first picture; two answers decide it, because one look overlooks things."""
     said={}; asked=[]
     def ask(content,form,pics=(),more=False,**o): asked.append((content,list(pics),more)); return said["touches" if not pics else "seen"]
-    was=reviewer._ask; reviewer._ask=ask
+    was=reviewer._ask,reviewer.unload; reviewer._ask=ask; gone=[]; reviewer.unload=lambda: gone.append(1)
     try:
         said.update(touches={"things":["iron crank","gears"]},seen={"things":[{"name":"iron crank","there":False},{"name":"gears","there":True}]})
         assert reviewer.missing("a.png","The old man turns a large iron crank")==["iron crank"] and [p for _,p,_ in asked]==[[],["a.png"]] and [m for *_,m in asked]==[True,False], asked
-        said["touches"]={"things":[]}; asked.clear(); assert reviewer.missing("a.png","The old man closes his eyes")==[] and len(asked)==1
+        said["touches"]={"things":[]}; asked.clear(); assert reviewer.missing("a.png","The old man closes his eyes")==[] and len(asked)==len(gone)==1
         asked.clear(); assert reviewer.missing("a.png","")==[] and not asked
         for nothing in (None,{"things":None}): said.update(touches={"things":["crank"]},seen=nothing); assert reviewer.missing("a.png","x")==[]   # nobody answered: no reason to draw again
         said["seen"]={"things":[{"name":"crank","there":True},{"name":"crank","there":False}]}; assert reviewer.missing("a.png","x")==[]
-    finally: reviewer._ask=was
+    finally: reviewer._ask,reviewer.unload=was
     print("missing self-check OK")
 
 def test_happens():

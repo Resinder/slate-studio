@@ -28,6 +28,8 @@ ANSWERS[:]=[n(),n("open"),n()]; assert props.look(clip,1,["diary"],"She holds th
 assert [m for _,m in ASKED]==[True,True,False] and "diary" in ASKED[0][0] and "in English" in ASKED[0][0] and [f.name for f in config.OUTDIR.iterdir()]==["c.mp4"]
 ANSWERS[:]=[n(),None,n()]; assert props.look(clip,1,["diary"],"")==""
 
+import moved
+moved.path=lambda clip: WAY.pop(0) if WAY else []; reviewer.happens=lambda pics,action,moves,more=False: HAPPENS.pop(0) if HAPPENS else ""; reviewer.missing=lambda *a: []; WAY=[]; HAPPENS=[]
 # the film: a take in which a thing changes counts as weak, keeps the picture it began with, and the better take stays
 def scene_of(kind="object"):
     s={**film.new_scene("aaaaaa"),**planner.normalize_scene({"visual":"Elif holds the diary","cast":["diary"]})}; s["cast"]=["d"]; s["image"]="a.png"
@@ -44,18 +46,16 @@ c,s=scene_of("person"); ASKED.clear(); film.check({},c,0,True); assert not ASKED
 c,s=scene_of(); c["settings"]["autofix"]=False; ANSWERS[:]=[n(),n("open"),n()]; film.check({},c,0,True); assert s["take"]==0 and "diary" in s["takes"][0]["qc"]["issues"]
 
 # the camera: a take that goes another way than the storyboard is weak, is made again from the same picture and told so more plainly
-import moved, motion
-WAY=[]; moved.path=lambda clip: WAY.pop(0) if WAY else []; film.reviewer.happens=lambda pics,action,moves,more=False: HAPPENS.pop(0) if HAPPENS else ""; HAPPENS=[]
 def camera_scene(move="dolly in",**k): c,s=scene_of("person"); s.update(motion=move,**k); KEPT.clear(); return c,s
 c,s=camera_scene(); WAY[:]=[[("out",.5)],[("in",.4)]]; film.check({},c,0,True); q=s["takes"][0]["qc"]
-assert q["match"]<c["settings"]["qc_threshold"] and q["picture"]==95 and q["way"]==[("out",.5)] and KEPT==["a.png"] and s["take"]==1 and s["takes"][1]["qc"]["match"]==95, (q,KEPT,s["take"])
+assert q["match"]<c["settings"]["qc_threshold"] and q["picture"]==95 and q["way"]==[["out",.5]] and KEPT==["a.png"] and s["take"]==1 and s["takes"][1]["qc"]["match"]==95, (q,KEPT,s["take"])
 assert film.strays(c,s) is None; s["take"]=0; assert film.strays(c,s)=={"does":"out","says":"in"}
 assert moved.PLAINLY["in"] in film.prompt(c,s,plainly=True) and moved.PLAINLY["in"] not in film.prompt(c,s) and moved.PLAINLY["in"] not in film.prompt(c,s,still=True,plainly=True)
 c,s=camera_scene(); WAY[:]=[[("out",.5)],[("out",.6)]]; film.check({},c,0,True); assert s["take"]==0 and len(s["takes"])==2      # both weak: the first stays, and the page says it
 c,s=camera_scene("static"); c["settings"]["autofix"]=False; WAY[:]=[[("right",.5)]]; film.check({},c,0,True); assert len(s["takes"])==1 and film.strays(c,s)=={"does":"right","says":"still"}
 # measured without a model: also when nobody answers
 real=reviewer.verify_scene; reviewer.verify_scene=lambda *a: None
-c,s=camera_scene(); WAY[:]=[[("out",.5)],[("in",.4)]]; film.check({},c,0,True); assert film.strays(c,{**s,"take":0}) and s["take"]==1 and s["takes"][1]["qc"] is None
+c,s=camera_scene(); WAY[:]=[[("out",.5)]]; film.check({},c,0,True); assert film.strays(c,s) and len(s["takes"])==1 and s["takes"][0]["qc"]["match"]<c["settings"]["qc_threshold"]   # but not made again: nobody could say which is better
 c,s=camera_scene(); film.check({},c,0,True); assert s["takes"][0]["qc"] is None and len(s["takes"])==1; reviewer.verify_scene=real
 # who leads the movement or sets both ends on the stage has decided it
 c,s=camera_scene(); WAY[:]=[[("out",.5)]]; s["reworded"]={"camera":{"text":"The camera pulls back","of":"x"}}; film.check({},c,0,True); assert len(s["takes"])==1 and not film.strays(c,s)
