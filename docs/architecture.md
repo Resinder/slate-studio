@@ -104,7 +104,15 @@ docs/       roadmap, needs analysis and design docs; help.md, which the program 
 - **props.py**: whether the things in a scene stay the same while somebody handles them. The vision model notes each thing (open or closed, colour) in three pictures
   of the clip, each alone; code decides what is a change: open or closed only once and only when the words say so, the colour never (one clean change that all three pictures agree on; dark colours count as one, so do pale ones). `film.check` then
   counts the take as weak, and animates it again from the same picture when that was good.
+- **moved.py**: which way the camera goes in a finished clip, measured without a model: points are followed from picture to picture (12 a second, 256 pixels wide), and what
+  most parts of the picture do together is the camera. `path` gives the way in parts (out, then in), `meant` what the storyboard allows (the move, or the user's own words for the camera;
+  nothing when a video of the user or the stage leads it), `strays` the difference. The opposite way always counts; beside the move that was asked for only a lot of zoom does, because who
+  comes closer also moves the place behind. A camera that does less than asked is no fault. `film.check` counts such a take as weak, animates it again from the same picture with
+  `PLAINLY` added to the camera's words, and keeps the way in the take's `qc` (`way`; `picture` is the score without it). `film.strays` compares it with the storyboard of now, so the note goes
+  when the move is changed; `filmed` in an edit writes the way into the storyboard (`named`).
 - **reviewer.py**: scores a frame against its description (`verify_scene`) and decides about retries (`improve`). `describe` puts a picture into words.
+  `missing` names what an action touches and the first picture does not show: `film.stills` draws it again with these things (`needs`) before anything is animated, because the video model
+  would move the camera to bring them in. `happens` looks at the start, middle and end of a clip, each alone, for things that come out of nowhere or vanish; code decides what counts.
   `notes` says who and what is in a picture, and `compare` finds in the notes of all scenes who has to look the same and where they do not. The
   model sees one picture at a time and only describes; whether a difference counts is decided in code (`_apart`), because the model calls the same
   bee in warm light another bee. `film.same` runs it after a render of two scenes or more, keeps the notes of every take, and never redoes a scene by itself.

@@ -2,7 +2,7 @@
 Every file of a film begins with the film's id, and so does its name in the manifest: with another id in both, nothing has to be made again.
 A .slate file may come from a stranger, so nothing in it is believed: see checked()."""
 import datetime, json, re, shutil, uuid, zipfile
-import captions, film, improve, projects, review
+import captions, film, improve, moved, projects, review
 from config import *
 
 KNOWN = 1  # raise it when an older Slate Studio could not work with the file
@@ -93,6 +93,8 @@ def mended(t, fid):
     if "aim" in t:
         x,y=t["aim"]
         if not all(type(k) in (int,float) and 0<=k<=1 for k in (x,y)): raise ValueError("aim")
+    q=t.get("qc") or {}
+    if any(d not in moved.DOES or type(far) not in (int,float) for d,far in q.get("way") or []) or type(q.get("picture",0)) not in (int,float,type(None)): raise ValueError("way")
     if "better" not in t: return
     b=t["better"]; of=b["of"]; named=lambda n: isinstance(n,str) and re.fullmatch(own(fid),n)
     if not (named(of["source"]) and (of["sound"] is None or named(of["sound"])) and {*b["kinds"]}<={*improve.SOUND,*improve.PICTURE} and type(b["strength"]) in (int,float) and 0<=b["strength"]<=1

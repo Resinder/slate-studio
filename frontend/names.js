@@ -1,6 +1,6 @@
 "use strict";
 // How names are said: one list for every film, voice and dub. Subtitles keep the name as it is written.
-let SPOKEN=[];
+let SPOKEN=[], spokenWas="";                // spokenWas: the list as it is saved
 const namesButton=()=>`<button type="button" data-act="names">${icon("voice")}How names are said</button>`;
 const nameAt=el=>[...el.closest("ul").querySelectorAll("li:not(.lab)")].indexOf(el.closest("li"));
 function paintNames(focus){
@@ -12,12 +12,19 @@ function paintNames(focus){
 async function namesDialog(){
   try{SPOKEN=(await api("/names")).items.map(n=>({...n}));}catch(e){return oops(e);}
   if(!SPOKEN.length) SPOKEN.push({write:"",say:"",lang:""});
-  const d=$("#dialog"); d.className="names"; d.onclose=()=>{d.oninput=null; d.innerHTML="";};
+  spokenWas=JSON.stringify(SPOKEN);
+  const d=$("#dialog"); d.className="names"; d.oncancel=namesLeave; d.onkeydown=e=>{if(e.key==="Escape") namesLeave(e);};  // Chrome closes a dialog at the third Escape without asking
+  d.onclose=()=>{d.oninput=d.oncancel=d.onkeydown=null; d.innerHTML="";};
   d.oninput=e=>{SPOKEN[nameAt(e.target)][e.target.name]=e.target.value;};
-  d.innerHTML=`<div class="shead"><h2>How names are said</h2><form method="dialog"><button class="icon quiet" aria-label="Close">${icon("x")}</button></form></div>
+  d.innerHTML=`<div class="shead"><h2>How names are said</h2><button type="button" class="icon quiet" data-act="namesleave" aria-label="Close">${icon("x")}</button></div>
     <p class="dust small">Is a brand or a person read wrongly? Write the name the way it sounds in the language that is spoken: for a Turkish voice, Slate is “Sleyt”. This counts for all your films, voices and dubs. Subtitles stay as written.</p>
     <form id="namesform"><ul></ul><button type="button" class="quiet" data-act="addname">${icon("plus")}Add a name</button><div class="end"><button class="primary">Save</button></div></form>`;
   paintNames(); d.showModal(); d.querySelector("[name=write]").focus();
+}
+function namesLeave(e){ // what was typed is not lost at one key: the question stands beside Save, with the names still there
+  if(JSON.stringify(SPOKEN)===spokenWas) return; e.preventDefault(); if($("[data-act=namesdrop]")) return;
+  $("#namesform .end").insertAdjacentHTML("beforebegin",`<p class="note warn" role="alert">You changed something that is not saved yet.</p>`);
+  $("#namesform .end").insertAdjacentHTML("afterbegin",`<button type="button" class="stop" data-act="namesdrop">Close without saving</button>`); $("#namesform .primary").focus();
 }
 async function keepNames(form){
   const b=form.querySelector(".primary"); b.disabled=true;
@@ -29,7 +36,7 @@ async function keepNames(form){
   }catch(e){oops(e);}
 }
 const namesActs={
-  names:namesDialog, addname:()=>{SPOKEN.push({write:"",say:"",lang:""}); paintNames(SPOKEN.length-1);},
+  names:namesDialog, namesleave:(b,e)=>{namesLeave(e); if(!e.defaultPrevented) $("#dialog").close();}, namesdrop:()=>$("#dialog").close(), addname:()=>{SPOKEN.push({write:"",say:"",lang:""}); paintNames(SPOKEN.length-1);},
   dropname:b=>{const i=nameAt(b); SPOKEN.splice(i,1); paintNames(Math.min(i,SPOKEN.length-1)); if(!SPOKEN.length) $("[data-act=addname]").focus();},
   hearname:async b=>{const n=SPOKEN[nameAt(b)], text=n.say.trim()||n.write.trim(), voice=$("#quick [name=voice]")?.value||(page==="film"&&F.settings.voice)||""; if(!text) return b.closest("li").querySelector("input").focus();
     b.disabled=true; try{const f=await jobDone(await api("/voice/try",{text,voice:voice.startsWith("lib:")?voice:""})); if($("#dialog").open&&playing!==f) hear(f);}catch(e){oops(e);} b.disabled=false;},

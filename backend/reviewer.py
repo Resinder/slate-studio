@@ -145,6 +145,49 @@ verdict: "same" without a clash; "unclear" when the note is NOT CLEAR; "other" w
         return out
     except (KeyError,TypeError,AttributeError): return None
 
+def missing(pic, action, more=False):
+    """What somebody has to touch or use in this action and the scene's first picture does not show, by name. The video model would move the camera to bring it in. more: see verify_scene."""
+    if not action.strip(): return []
+    got=_ask(f"""What moves in a scene of a film: {action[:600]}
+things: the objects that somebody touches, holds, opens or uses in it, or that move by themselves, at most 4, each in one to three words, in English. Only what is named there. No people, no animals, no parts of a body, no clothes that are worn, no light, water, air, smoke or sound. Empty when there is none.""",_form(things={"type":"array","maxItems":4,"items":_T}),more=True)
+    try: things=list(dict.fromkeys(x.strip() for x in got["things"] if x.strip())) if got else []
+    except (KeyError,TypeError,AttributeError): things=[]
+    if not things:
+        if not more: unload()  # the next thing is an animation, which needs the whole card
+        return []
+    got=_ask(f"""Look for these things in the picture: {", ".join(things)}.
+there: true when it can be seen, also in part, small, in the dark or as something of the same kind; false when it is not in the picture at all.""",_form(things=_list(len(things),name={"type":"string","enum":things},there={"type":"boolean"})),[pic],more)
+    try: seen={x["name"] for x in got["things"] if x["there"]}; return [x for x in things if x not in seen]
+    except (KeyError,TypeError,AttributeError): return []
+
+def happens(pics, action, moves, more=False):
+    """What is wrong with what happens between these pictures, the start, the middle and the end of a clip, in words, or "". moves: the camera moves, so more of the place comes into view or leaves it."""
+    seen=[notes(p,True) for p in pics]
+    if None in seen:
+        if not more: unload()
+        return ""
+    got=_ask(f"""Three pictures of one short clip of a film, and what somebody who saw each picture alone noted down. What should happen in it: {action[:600] or "nothing special"}
+"""+"\n".join(f"{when}: "+"; ".join(f"{x['what']}: {x['looks']}" for x in n) for when,n in zip(("Start","Middle","End"),seen))+"""
+done: false only when the notes show that something else happens or that nothing of it can have happened; true when they fit it or cannot tell.
+odd: large things that are there at the end and not at the start (appears), or the other way round (vanishes), and that what should happen does not explain, at most 3. what: one to three words. Other words for the same thing, light, weather and people who walk in or out as told are not odd.""",
+        _form(done={"type":"boolean"},odd=_list(3,what=_T,change={"type":"string","enum":["appears","vanishes"]})),more=True)
+    out=[]
+    try:
+        for x in (got or {}).get("odd",[])[:3]:  # the notes leave things out, so each picture is asked about it once more
+            what=" ".join(x["what"].split())[:60]
+            if not what: continue
+            look=[_ask(f"""Look for this in the picture: {what}.
+there: whether it can be seen, also in part or small. near: true when it is in front of the people and the place, close to the camera. share: how much of the picture it takes, in percent.""",_form(there={"type":"boolean"},near={"type":"boolean"},share={"type":"integer"}),[p],True) for p in pics]
+            if None in look: continue
+            comes=x["change"]=="appears"; none,mid,full=look if comes else look[::-1]
+            if none["there"] or not (mid["there"] and full["there"]) or max(mid["share"],full["share"])<10 or moves and not (comes and (mid["near"] or full["near"])): continue  # one of the two may show it badly
+            out.append(("Out of nowhere: " if comes else "Suddenly gone: ")+what)
+        if action.strip() and got and got["done"] is False: out.append("This does not happen: "+action.strip(" .")[:120])
+    except (KeyError,TypeError,AttributeError): pass
+    finally:
+        if not more: unload()
+    return ". ".join(out)
+
 def verify_scene(frame_path, intended_visual, narration="", more=False):
     """Does the frame show what was meant? {match 0-100, depicts, issues}, or None when the model cannot be reached.
     more: another picture follows, so the model stays loaded for it."""

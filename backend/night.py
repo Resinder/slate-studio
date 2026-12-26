@@ -69,10 +69,10 @@ def report():
     if sum(x["sec"] for x in notes)<LONG and not any(x.get("listed") for x in notes): return {"films":[],"sec":0,"upto":0}
     films=[]
     for fid,mine in of.items():
-        try: ctx=film.load(fid); v=ctx and film.view(ctx,brief=True)
+        try: ctx=film.load(fid); v=ctx and film.view(ctx,brief=True); see=look(v) if v else []
         except Exception as e: print("not in the report:",fid,repr(e)[:200]); continue
         if not v: continue  # deleted since
-        no={s["id"]:n for n,s in enumerate(v["scenes"],1)}; again=[{**a,"n":no[a["id"]]} for x in mine for a in x["again"] if a["id"] in no]; see=look(v)
+        no={s["id"]:n for n,s in enumerate(v["scenes"],1)}; again=[{**a,"n":no[a["id"]]} for x in mine for a in x["again"] if a["id"] in no]
         films.append({"fid":fid,"title":v["title"],"thumb":next((p for s in v["scenes"] if (p:=(s["takes"][s["take"]]["thumb"] if s["take"] is not None else s["image"]))),None),"file":v["file"],"status":v["status"],"mode":v["mode"],"error":mine[-1].get("why") or v["error"],
             "end":mine[-1]["end"],"at":mine[-1]["at"],"sec":sum(x["sec"] for x in mine),"scenes":sum(x["scenes"] for x in mine),"pictures":sum(x["pictures"] for x in mine),
             "again":again[:MOST],"agains":len(again),"look":see[:MOST],"looks":len(see)})
