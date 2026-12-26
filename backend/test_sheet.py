@@ -73,6 +73,8 @@ def test_night():
     real=P.first_frame
     def broken(*x): raise RuntimeError("the engine fell")
     w=new(); P.first_frame=broken; api("POST",f"/film/{w['fid']}/render",{"what":"film"}); wait(w["fid"],ok=False); P.first_frame=real; g=api("GET","/night"); assert [(f["fid"],f["end"]) for f in g["films"]]==[(w["fid"],"failed"),(v["fid"],"done")] and "fell" in g["films"][0]["error"], g
+    # a film that cannot be told does not take the report of the others with it
+    m=film.load(v["fid"]); x=m["scenes"][2]; x["takes"][x["take"]]["qc"]["match"]=None; film.save(m); assert [f["fid"] for f in api("GET","/night")["films"]]==[w["fid"]]
     night.LONG=10**6; assert not api("GET","/night")["films"]; night.LONG=0
     api("POST","/night/read",{"upto":r["upto"]}); assert [f["fid"] for f in api("GET","/night")["films"]]==[w["fid"]]; api("DELETE",f"/item/{w['fid']}"); assert not api("GET","/night")["films"]; api("DELETE",f"/item/{v['fid']}")
 
