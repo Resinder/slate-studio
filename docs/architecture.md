@@ -5,7 +5,7 @@
 backend/    (one short group per line: add a file to its group, so that two branches seldom meet on a line)
             config.py, engines.py, families.py, draw.py, stills.py, paint.py, animate.py, pipeline.py
             planner.py, props.py, pens.py, writer.py, reviewer.py
-            film.py, times.py, sheet.py, night.py, motion.py, stage.py, posed.py
+            film.py, times.py, sheet.py, night.py, tonight.py, motion.py, stage.py, posed.py
             titles.py, grade.py, finish.py, export.py, review.py (with review.html)
             logo.py, poster.py, brands.py
             solid.py
@@ -244,7 +244,7 @@ docs/       roadmap, needs analysis and design docs; help.md, which the program 
   `tell` lets the writer sum up each episode, never over the user's words; `writers` gives a new episode at most 400 words of it and the cast as it looks now. The film's own synopsis does not hold them.
   `library.newer` compares a film's copies with the library (`base`, and `of` of looks and sounds); `take_newer` and `leave_newer` do what the user decides.
 - **trash.py**: what the user deletes moves to `deleted/<id>/` beside `outputs/`, all of its files or none, and is gone for good after 30 days. What is kept (library, brands, presets, workflows) goes there too: the name of the note in the folder says what it was, and its own module brings it back. **stars.py**: the ids of the favourites. **projects.py**: which project each id belongs to; a project is only a name. The page puts in what is new (`gather` in works.js, called wherever something is ordered); a copy, a poster of a film and a turntable follow their original (`projects.follow`).
-- **awake.py**: `awake(why)` keeps the computer from going to sleep by itself; the job queue and the downloads hold it while they work.
+- **awake.py**: `awake(why)` keeps the computer from going to sleep by itself; the job queue, the downloads and the list for the night hold it while they work. `unused()`: for how long nobody has touched mouse or keyboard.
 - **report.py**: `data/slate.log`, which gets what Slate prints (without the page's own requests); `say()`, for the few lines that the user sees in Slate's window; and the report of a problem, without keys and the user's name.
 - **server.py**: the start of the program. A small process stays and runs the real one (`--served`), again when that ends with `AGAIN`: an update, a changed folder or address. `claim` takes the port before any engine starts: when Slate has it already, this one ends; when another program has it, it says which one and waits. `SLATE_PORT` chooses another port than 7860, for the start scripts too (`setup.PORT`); `alone` locks `data/slate.lock`, so that two ports do not make two Slates of one folder. It puts the app together: the pages, a middleware that refuses cross-site requests, `Gate`, and the routers.
 - **words.py**: the language of the pages. English is the key, `frontend/lang/<language>.json` the translation; what is missing stays English. The choice on the Setup page is a cookie of that browser; without one
@@ -264,7 +264,7 @@ memory.
   (`taken_back`). What the server changes itself (a file, a voice, a brand, a render) answers with `was`, a name for the film before it;
   `POST /film/{id}/back` goes there and keeps what was rendered since. The page has both kinds in one undo list. These names are gone after a restart.
 - **Interrupted**: a job notes in the manifest what it is (`began`, see `film.begin`), and every end that the user is told about, done, stopped or failed, takes the
-  note away (`film.ended`). A note without a running job is a crash or a power cut: `film.interrupted` says where it was and which request goes on, and the page offers that. Nothing starts by itself.
+  note away (`film.ended`). A note without a running job is a crash or a power cut: `film.interrupted` says where it was and which request goes on, and the page offers that. Nothing starts by itself, except the films for the night.
 - **Two windows on one film**: every view of a film has a `rev` (`film.mark`), and an edit says from which one it started. When the film
   was changed since then the answer is 409, and the page shows the newest and offers its own as an undo step (`catchUp` in app.js, also called when
   the window comes to the front). An edit without `rev` is taken as it is. Lists, logos and posters are read again then too (`repaint` in trash.js).
@@ -517,6 +517,9 @@ Somebody who says only a few words gets a voice that is less like theirs. The so
 - `sheet.js`: Check, the third view of a film: every scene large, to say fine, new picture or change before it is animated. What was said stands beside the film (`film.beside`, `POST /film/{fid}/sheet`) with a hash of the picture and the words, and counts only as long as they are the same.
   The checker's words about a picture are the scene's `vet`. A picture that is fine is not drawn again when its clip is weak (`j["fine"]`).
 - `night.js`: “While you were away” on the first page. **night.py** leaves a note in `DATA/night.json` after each long render of a film (`kept`, around the work) and makes a report of them from 20 minutes on; what needs a look is asked of the film as it is now.
+- **tonight.py**, **web/nights.py**: the films for the night. The list is `DATA/tonight.json`; one thread (`work`, started by the server only) takes the next film and orders it through `film_render`, like a click, so everything a render checks
+  and keeps holds here too. It waits for the hour, for other jobs, and for `awake.unused()`: seconds without mouse and keyboard, on Windows and macOS; elsewhere None, and only another order counts as somebody being there. `held` are the films
+  it stopped itself; one that the user stops ends the whole list. A film counts its beginnings (`tries`), so that one that takes the computer down is left out after three. Ready films leave the list and are told by `night.py`.
 - `home.js`: `#/`, the doors to the rooms. `works.js`: `#/work`, everything that was made: filter, order, and one thing done with many (`handful`: the chosen ids, marked in place). `ROOMS` lists the kinds of work: the menu, the doors, the filters
   and the addresses `#/make/<room>` come from it. `USES` says what a file can be used for. The same list serves a result ("Make it move") and the user's own
   file dropped on the page. `workTile()` draws one work in every list; its menu (`#deeds`, `fillActs`) stands outside the page, so that a repaint does not close it. `tilesOf()` draws a list that can be long: 60 tiles at first, more as its end comes near. A name of the user's own

@@ -81,6 +81,7 @@ function paintPicked(){
   put($("#picked"),n?`<b role="status">${n} chosen</b>${n<listed.length?`<button type="button" class="quiet" data-act="pickall" data-k="pickall">Choose all ${listed.length}</button>`:""}<span class="gap"></span>
     ${made?`<button type="button" data-act="starall" data-k="starall" data-v="${starred?"":1}">${icon("star")}${starred?"Remove from favourites":"Add to favourites"}</button>
     <button type="button" data-act="fileall" data-k="fileall" aria-haspopup="dialog">${icon("work")}Project</button>`:""}
+    ${chosen.some(x=>x.open)?`<button type="button" data-act="tonightall" data-k="tonightall">${icon("moon")}${tr("Render tonight")}</button>`:""}
     ${made&&files.length?`<a class="btn" href="${files.length===1?esc(kitOf(files[0])):`/works.zip?ids=${files.map(x=>x.id)}`}" download="${files.length===1&&!kitOf(files[0]).endsWith(".zip")?esc(saveAs(files[0])):""}"${files.length<n?` title="${things(n-files.length)} without a finished file stay${n-files.length===1?"s":""} out"`:""}>${icon("download")}Download</a>`:""}
     <button type="button" data-act="removeall" data-k="removeall">${icon("trash")}Delete</button>
     <button type="button" class="quiet icon" data-act="pickno" data-k="pickno" title="Choose nothing" aria-label="Choose nothing">${icon("x")}</button>`:"");
