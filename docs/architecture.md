@@ -448,6 +448,10 @@ Pictures are drawn from English words: from others the picture model leaves out 
 before the first picture, and the film keeps them (`english`, `{the user's words: English}`). `film.english` finds them when the words are put together. They are not part of what makes a picture out of date, names of the cast stay, words in `reworded` go as they are,
 and without an answer the user's own words go. The page marks a part that is still to be translated (`later`). The video model and the scene checker get the user's words: that was not measured.
 
+**The time of day and the weather are the scene's.** The picture of a place shows a time and a weather of its own, and beside it words for another one lose: a snowy night came out as the dawn of the library's picture. So before the first picture `film.airs` asks the writer,
+for all scenes with a place at once (`planner.airs`), what each scene asks for (`air`), whether the place looks like that already (`fits`), and how the place is told without its own time and weather (`plain`; words may only go, none may come). The film keeps the answers (`airs`, by a hash of the words
+they are about, so other words ask anew). `plain` goes to the models and the checker instead of the look. Where the place does not fit, klein changes the finished picture once more (`film.AIR`), and the checker of the first picture is told what has to be seen. Without an answer everything is drawn as before.
+
 **Movement from a video.** A scene may have `follow`: a silent copy of the user's video, at most 30 s. `film.led` says whether it counts: not in a photo, and only with SCAIL-2 installed. `pipeline.follow`
 then makes the clip instead of the usual video model: SAM 3.1 finds the people in the video and in the first picture, both from left to right, and SCAIL-2 moves the second like the first, in pieces of 81 frames.
 The first picture may show another pose; the clip begins in the pose of the video. The video wins over the end pose, the words for the end and the lips. The camera makes only the moves it can make over a finished clip.

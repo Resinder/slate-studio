@@ -78,4 +78,25 @@ assert real(["Kaya'nın ipi","kırmızı eldiven"],["Kaya","Gölge"])=={"Kaya'n�
 answers=[[1],{"0":5}]; assert real(["ip"],[])=={}
 def nobody(*a,**k): said.append(1); raise OSError("refused")
 said.clear(); planner._llm_chat=nobody; assert real(["ip"],[])=={} and said==[1]; planner._llm_chat=chat; planner.seen_in_english=real
+# the time of day and the weather are the scene's, not those of the place in the library: its picture and its words are of a dawn, the scene plays in a snowy night
+PIER={**film.new_member(kind="place",name="Pier",look="a wooden pier at dawn, a red lighthouse"),"id":"dddddd","image":"pier.png"}; (config.OUTDIR/"pier.png").write_bytes(b"x")
+def night(sid="bbbbbb",**k): return {**scene(sid,**{"visual":"At night in heavy snowfall, the lamp of the Pier.","cast":["dddddd"],"ending":"","light":"",**k})}
+def at_pier(*s): return {**ctx(*s,qc_retries=1),"fid":"2"*12,"cast":[KAYA,dict(PIER)]}
+NIGHT="It is night: the whole sky is black. Dense snow is falling"; asked=[]; answer={"plain":{"dddddd":"a wooden pier, a red lighthouse"},"air":NIGHT,"fits":False}
+real,planner.airs=planner.airs,lambda scenes: asked.append(scenes) or [dict(answer) for _ in scenes]; film.models.has=lambda sid: sid=="references"; P.klein=lambda words,refs,w,h: drew.append((words,[r.name for r in refs])) or config.COMFY_IN/"a.png"
+drew=[]; c=at_pier(night(),night("cccccc",visual="A snowy night on the Pier"),scene("eeeeee")); film.stills({},c,c["scenes"]); assert len(asked)==1 and len(asked[0])==2 and asked[0][0]==("At night in heavy snowfall, the lamp of the Pier","",{"dddddd":"a wooden pier at dawn, a red lighthouse"}),asked  # one question, and none about a scene without a place
+assert len(drew)==6 and "dawn" not in drew[0][0] and "Pier: a wooden pier, a red lighthouse" in drew[0][0] and drew[0][1]==["pier.png"] and NIGHT in drew[1][0] and drew[1][1]==["a.png"],drew
+assert NIGHT in film.tells(c,0)["picture"]["after"] and "dawn" in parts(c,"picture")["look_dddddd"]["slate"] and "dawn" not in parts(c,"picture")["look_dddddd"]["text"]
+# the checker is asked for it as well, and is not told the dawn; other words for the scene, the light or the place ask anew
+import reviewer; saw=[]; was,reviewer.verify_scene=reviewer.verify_scene,lambda f,meant,*a: saw.append(meant) and None; film.look({},c,c["scenes"][0],"a.png","",still=True); reviewer.verify_scene=was; assert NIGHT in saw[0] and "dawn" not in saw[0],saw
+for k,v in (("visual","The Pier at noon"),("light","midday sun")): assert film.air(c,{**c["scenes"][0],k:v})=={}
+asked.clear(); c["scenes"][0]["image"]=None; film.stills({},c,c["scenes"]); assert not asked and film.load(c["fid"])["airs"]
+# a picture of the place that fits already, a scene that leaves it open and a writer who does not answer: one drawing, as before
+for a in ({**answer,"fits":True},{**answer,"air":""}): answer=a; drew.clear(); c=at_pier(night()); film.stills({},c,c["scenes"]); assert len(drew)==1,(a,drew)
+planner.airs=lambda scenes: [None]*len(scenes); drew.clear(); c=at_pier(night()); film.stills({},c,c["scenes"]); assert len(drew)==1 and "at dawn" in drew[0][0],drew; planner.airs=real
+# the writer: only words may be taken out of the place, never new ones put in; what is no answer is None
+chat=planner._llm_chat
+def ask(got): planner._llm_chat=lambda m,**k: json.dumps(got); return planner.airs([("At night","",{"p":"a pier at dawn","q":"a sea"})])
+assert ask({"scenes":{"1":{"air":" Night,  snow. ","fits":False,"places":["a pier","a black sea"]}}})==[{"air":"Night, snow","fits":False,"plain":{"p":"a pier","q":"a sea"}}] and ask({"scenes":{"1":5}})==[None] and ask([])==[None] and ask({"scenes":[]})==[None]
+planner._llm_chat=nobody; assert planner.airs([("x","",{})])==[None]; planner._llm_chat=chat; film.models.has=lambda sid: False
 print("what the models are told self-check OK")

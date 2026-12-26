@@ -70,6 +70,8 @@ Under Voice, “Use my voice” sounds most natural. Or say how the film is told
 
 The cast holds people, places and things that come back. Slate Studio draws each one once and builds the scenes from that picture, so they stay the same. This needs the model FLUX.2 klein.
 
+A place keeps its walls, not its hour: when a scene says “at night, in the snow” and the picture of the place is a sunny one, Slate Studio changes the time of day and the weather in the finished picture. That takes one more drawing for this scene.
+
 “Do they look the same?”, under Cast, shows every person, thing and place that is seen in several scenes, side by side, and says where one looks different: another coat, another colour, a boy instead of a girl. Slate Studio checks this after each render. “Make scene 4 match” puts the right look into the cast and marks the scene; update the film to make it again. What comes from the library has “match the library” there: its picture counts. If the difference is meant, open the scene and press “It is fine like this”.
 
 ## Check a film before it is animated
