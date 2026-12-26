@@ -871,7 +871,7 @@ def need(ctx, again=()):
     long+=titles.card_sec(st); size+=long*(2*W*H*DENSE["step"]+area*DENSE["film"])
     return round(size*st["fps"]+long*1e6)  # and a megabyte of sound for each second
 
-ONLY_NAMED = ("heard","follows","leads","built","notes","same","before")  # here a file is only named, to compare it: it need not be there
+ONLY_NAMED = ("heard","follows","leads","built","notes","same","before","vet")  # here a file is only named, to compare it: it need not be there
 def shows(x):
     """The names of all files that something in the manifest needs."""
     if isinstance(x,str): return {x}
@@ -1051,6 +1051,10 @@ def look(j, ctx, s, name, step, more=False, still=False):
     goes="" if still else stage.moves(s,names(ctx))
     return reviewer.verify_scene(str(OUTDIR/name), describe(ctx,s,still)+(f". During the scene: {goes}. The picture may show any moment before, during or after that" if goes else ""), " ".join(x["narration"] for x in turns(s)), more)
 
+def vetted(s, q, again):
+    """Keep what the checker says about the scene's picture. again: it took the place of a weaker one, and first says what was wrong with that."""
+    was=s.get("vet") if again else None; s["vet"]=q and {"image":s["image"],**q,**({"first":was.get("first") or {k:was[k] for k in ("match","issues")}} if was else {})}
+
 def stills(j, ctx, scenes, vet=False):
     """Give each of these scenes a start image: the user's own, the one already made, or a new one.
     vet: check the new ones and redraw the weak, because drawing takes seconds and animating takes minutes.
@@ -1067,7 +1071,7 @@ def stills(j, ctx, scenes, vet=False):
         for s,name in zip(new,pics):
             q=look(j,ctx,s,name,"Checking the picture before animating it",more=s is not new[-1],still=True); m=q["match"] if q else -1 if n else 100
             drop=name
-            if not n or m>score[s["id"]]: drop=s["image"]; s["image"]=name; score[s["id"]]=m; save(ctx)
+            if not n or m>score[s["id"]]: drop=s["image"]; s["image"]=name; score[s["id"]]=m; vetted(s,q,n); save(ctx)
             if drop!=s["image"]: discard(drop)  # the page may be showing it
         new=[s for s in new if score[s["id"]]<st["qc_threshold"]]
 
@@ -1216,6 +1220,12 @@ def image_changed(s):
     """The scene has a new start image: it no longer continues the previous scene, and its take is out of date."""
     s["continues"]=False; s["stale"]=bool(s["takes"])
 
+def retouch(j, ctx, x, text):
+    """Change the picture of a scene or a cast member with words; the rest of it stays."""
+    scene="takes" in x; j["step"]="Changing the picture"
+    x["image"]=keep_picture(ctx,x["id"],drawn(lambda w,h: P.klein(f"{text.rstrip(' .')}. Keep everything else exactly as it is in image 1.",[OUTDIR/x["image"]],w,h),*(frame_size(ctx) if scene else POSES[x["kind"]][1:])))
+    image_changed(x) if scene else redrawn(ctx,x)
+
 def number(s):
     """The number in the file name of the scene's next take: never that of an earlier one, also when that one was deleted (see clear_out)."""
     return max(len(s["takes"]),s.get("numbered",0),*(int(m[1])+1 for t in s["takes"] if (m:=re.search(r"_t(\d+)\.mp4$",t["clip"]))))
@@ -1300,10 +1310,11 @@ def check(j, ctx, i, fix, more=False):
         t["qc"]=q; save(ctx); return q
     q=verdict(t,more)
     if not (q and fix and st["autofix"]) or q["match"]>=st["qc_threshold"]: return
+    if s["id"] in j.get("fine",()) and (s.get("vet") or {}).get("match",good)<good: return  # the user took this picture although the checker did not: moving it once more changes nothing
     if more: reviewer.unload()
     first=s["take"]
     def attempt(n):
-        if not s["own"] and take(ctx,s) not in steady: s["image"]=None  # the picture was fine when only a thing changed
+        if not s["own"] and s["id"] not in j.get("fine",()) and take(ctx,s) not in steady: s["image"]=None  # the picture was fine when only a thing changed, or when the user said so (sheet.py)
         new_take(j,ctx,i,chain=meets(ctx,i))
         return s["take"], verdict(s["takes"][s["take"]])
     try: reviewer.improve(q, st["qc_threshold"], st["qc_retries"], attempt)
@@ -1347,9 +1358,7 @@ def render(j, ctx, what="film", sid=None, text="", who=()):
             these=[member(ctx,sid)] if sid else [c for c in ctx["cast"] if not c["image"]]; to_english(j,ctx,[ctx["style"],*(c["look"] for c in these)])
             for c in these: c["own"]=False; portrait(j,ctx,c); sid and redrawn(ctx,c)
         elif what=="retouch":
-            x=s or member(ctx,sid); j["step"]="Changing the picture"
-            pic=keep_picture(ctx,sid,drawn(lambda w,h: P.klein(f"{text.rstrip(' .')}. Keep everything else exactly as it is in image 1.",[OUTDIR/x["image"]],w,h),*(frame_size(ctx) if s else POSES[x["kind"]][1:])))
-            x["image"]=pic; image_changed(s) if s else redrawn(ctx,x)
+            retouch(j,ctx,s or member(ctx,sid),text)
         else:
             i=scenes.index(s)
             if s["continues"] and prev_clip(ctx,i): start=COMFY_IN/last_picture(ctx,i,sid)

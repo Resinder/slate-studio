@@ -217,11 +217,11 @@ async function filmPage(id){
   page="film"; clearTimeout(pollTimer); app.innerHTML=`<p class="page dust">Opening…</p>`;
   let v; try{v=await api("/film/"+id);}catch(e){if(location.hash!=="#/film/"+id) return; page="lost"; app.innerHTML=`<div class="page"></div>`; return failed(app.firstChild,e,["#/work","Your work"]);}
   if(location.hash!=="#/film/"+id) return;
-  F=v; stopping=false; goal=""; sel=tone=block=null; muted.clear(); solo.clear(); also.clear(); board=F.mode!=="edit"&&(busy()||!F.file); T=0; boardTop=0; cardAt=null; watching=ahead=false; zoom=0; panel="look"; side="picture"; member=null; forget(); rewritten.clear(); pending=false; document.body.classList.add("infilm");
+  F=v; stopping=false; goal=""; sel=tone=block=null; muted.clear(); solo.clear(); also.clear(); checkOn=false; board=F.mode!=="edit"&&(busy()||!F.file); T=0; boardTop=0; cardAt=null; watching=ahead=false; zoom=0; panel="look"; side="picture"; member=null; forget(); rewritten.clear(); pending=false; document.body.classList.add("infilm");
   $("#slot").innerHTML=`<a class="btn quiet icon" href="#/make/${madeIn(F.mode).id}" title="Back" aria-label="Back">${icon("left")}</a><input type="text" id="title" aria-label="Title" data-g="title" value="${esc(F.title)}" maxlength="120"><span id="state" class="dust small"></span><button type="button" class="quiet icon" popovertarget="deeds" data-act="filmmenu" title="Copy, save, project, delete" aria-label="More for this film" aria-haspopup="menu">${icon("more")}</button><div id="acts"></div>`;
   app.innerHTML=`<div class="film"><h1 class="sr">${madeIn(F.mode).name}</h1><div id="prog" aria-live="polite"></div><section id="view" aria-label="Viewer"><div id="vtabs"></div><div class="screen" id="screen"></div><div id="trim"></div><div id="cap"></div></section><div id="strip" role="group" aria-label="Timeline">${TIMELINE}</div>
     <aside id="side" aria-label="Settings"><div id="whylocked"></div><div id="shown"></div><div id="info"></div><fieldset id="first" aria-describedby="whylocked"></fieldset><div id="more"></div><fieldset id="fields" aria-describedby="whylocked"></fieldset></aside></div>`;
-  paint(); paintFields(); poll(); if(untouched?.fid===id&&F.mode!=="edit"){pick(F.scenes[0].id); if(matchMedia("(pointer:fine)").matches) $("#side textarea").focus();}
+  paint(); paintFields(); poll(); if(nightPick?.fid===id){if(F.scenes.some(s=>s.id===nightPick.id)) pick(nightPick.id); nightPick=null;} if(untouched?.fid===id&&F.mode!=="edit"){pick(F.scenes[0].id); if(matchMedia("(pointer:fine)").matches) $("#side textarea").focus();}
   if(waiting?.fid===id){const {files}=waiting; waiting=null; addClips(files,0).then(()=>{if(page==="film"&&F.fid===id) seek(0);});}
 }
 function paint(){ // everything that comes from the server; the form fields are painted apart so that typing is never disturbed
@@ -232,8 +232,8 @@ function paint(){ // everything that comes from the server; the form fields are 
   const label={draft:edit?"Finish film":"Render film",partial:edit||ok===n?"Finish film":"Continue",changed:"Update film",done:"Render again"}[F.status];
   const need=F.scenes.some(s=>s.state==="new"&&!s.image&&!s.continues);
   put($("#acts"),loading()?"":run?`<button class="stop" data-act="stop" data-k="stop"${stopping?" disabled":""}>${stopping?"Stopping…":"Stop"}</button>`:
-    (need&&!edit&&F.status!=="done"?`<button data-act="stills" data-k="stills" title="Draw the first picture of every scene. Quick, and you can swap them before rendering.">${icon("picture")}Preview pictures</button>`:"")
-    +(F.status==="done"||F.scenes.every(bare)?"":`<button class="primary" data-act="film" data-k="film">${label}${F.estimate?`<span class="small">${about(F.estimate)}</span>`:""}</button>`)
+    (need&&!edit&&!checkOn&&F.status!=="done"?`<button data-act="checkfirst" data-k="checkfirst" title="${tr("Draws the first pictures, records the lines and shows all of it on one page, before anything is animated")}">${icon("picture")}${tr("Check first")}</button>`:"")
+    +(checkOn||F.status==="done"||F.scenes.every(bare)?"":`<button class="primary" data-act="film" data-k="film">${label}${F.estimate?`<span class="small">${about(F.estimate)}</span>`:""}</button>`)
     +(F.file?`<button${F.status==="done"?' class="primary"':""} data-act="exports" data-k="exports" aria-haspopup="dialog">${icon("download")}Export</button>`:""));
   const at=j&&F.scenes.findIndex(s=>s.id===j.scene)+1;
   put($("#prog"),loading()?`<div class="now"><span>${loading()}</span></div>`:run?`<div class="now"><span class="live">${j.step.startsWith("Waiting")?"In the queue":j.what==="export"?"Exporting":"Rendering"}</span><span>${at?`${edit?"Clip":"Scene"} ${at} of ${n}: `:""}${j.part?esc(j.part)+": ":""}${esc(j.step)}</span><span class="dust small">${j.eta?about(j.eta)+" left":""}</span><span class="grow"></span>${j.what==="film"?stages(j.step):""}${tellButton()}</div>`
@@ -272,6 +272,7 @@ const says=s=>F.settings.narrate?s.recording||linesOf(s).map(x=>x.narration).joi
 const speaker=s=>{const c=F.cast.find(c=>c.id===s.speaker); return c?`<b>${esc(nameless(c))}</b> `:"";};
 const quote=s=>s.recording?speaker(s)+"Your recording: "+esc(s.recording):linesOf(s).map(x=>speaker(x)+"“"+esc(x.narration)+"”").join(" ");
 function paintView(){
+  $(".film").classList.toggle("sheeted",checkOn); if(checkOn){$(".film").classList.remove("boarded"); glow($("#view"),F.scenes.map(thumb).find(Boolean)); viewer=SHEET; $("#view").style.setProperty("--ar",F.size[0]/F.size[1]); put($("#vtabs"),boardBar()); put($("#screen"),SHEET); put($("#cap"),""); put($("#shown"),""); return paintSheet();}
   const s=scene(), t=s&&current(s), film=onFilm(), cards=onBoard(), quick=film&&rough(), edit=F.mode==="edit"; let media, note="", one="";
   const blank=html=>`<div class="blank">${html}</div>`;
   if(film) media=!quick?`<video src="${url(F.file)}" controls playsinline aria-label="The whole film"></video>`:edit&&F.scenes.every(bare)?blank(`${noMouse?"<p>Your videos, photos and music</p>":`<p>Drop your videos, photos and music here.</p><p class="small">Or straight on the timeline, where they should go.</p>`}${busy()?"":`<button data-act="addfiles" data-k="firstfiles">${icon("upload")}Choose files</button>`}`):ROUGH;
@@ -421,12 +422,12 @@ function change(fn){snap(); const was=anchors(); fn(); carryTones(was); ahead=tr
 
 // ---- rendering ----
 let stopping=false, goal="";
-const DONE={write:"The storyboard is ready.",image:"The picture is ready.",stills:"The pictures are ready.",cast:"The pictures of the cast are ready.",end:"The last picture is ready.",retouch:"The picture is changed.",change:"The video is changed. The take from before is still there.",voice:"This is how it sounds.",sound:"This is how it sounds.",score:"The new music is ready. Listen to it under Versions.",unbetter:"Your own clip is back.",hear:"The captions are written. Correct a word with “Correct the captions” on a clip; they are drawn when the film is finished.",improve:"The clip is ready. Play it to see and hear the difference; Undo brings back what was.",speed:"The clip has its new speed.",fit:"The clip sits differently in the frame now.",export:"Your files are ready.",alike:"The scenes that look different are marked. Update the film to make them again."};
+const DONE={write:"The storyboard is ready.",image:"The picture is ready.",stills:"The pictures are ready.",sheet:tr("Everything is there to look at."),approved:tr("What was fine is animated."),cast:"The pictures of the cast are ready.",end:"The last picture is ready.",retouch:"The picture is changed.",change:"The video is changed. The take from before is still there.",voice:"This is how it sounds.",sound:"This is how it sounds.",score:"The new music is ready. Listen to it under Versions.",unbetter:"Your own clip is back.",hear:"The captions are written. Correct a word with “Correct the captions” on a clip; they are drawn when the film is finished.",improve:"The clip is ready. Play it to see and hear the difference; Undo brings back what was.",speed:"The clip has its new speed.",fit:"The clip sits differently in the frame now.",export:"Your files are ready.",alike:"The scenes that look different are marked. Update the film to make them again."};
 const odd=()=>F.scenes.map((s,i)=>differs(s).length?i+1:0).filter(Boolean);  // the numbers of the scenes in which something looks different
 const compared=()=>odd().length?`Something looks different in ${inScenes(odd())}.`:F.same?.things.length?"Everyone and everything looks the same.":"Nobody and nothing is seen clearly in two scenes.";
 async function render(what,id="",text="",who=[]){
   const recut=what==="speed"||what==="fit";
-  try{await settle(); const v=await api(`/film/${F.fid}/render`,{what,scene:id,text,who}); turned(v); rewritten.clear(); stopping=false; goal=what; old=false; F=v; if(what==="film"||what==="stills"){still(); sel=null; also.clear(); board=F.mode!=="edit"; watching=!board;} else if(sel&&!recut) watching=false; ahead||=recut; paint(); paintFields(); poll();}
+  try{await settle(); const v=await api(`/film/${F.fid}/render`,{what,scene:id,text,who}); turned(v); rewritten.clear(); stopping=false; goal=what; old=false; F=v; if(what==="film"){still(); sel=null; also.clear(); checkOn=false; board=F.mode!=="edit"; watching=!board;} else if(sel&&!recut) watching=false; ahead||=recut; paint(); paintFields(); poll();}
   catch(e){if(e.status===507) Object.assign(e,{act:"clearfilm",label:"Free up space"}); oops(e);}
 }
 function poll(){
@@ -437,7 +438,8 @@ function poll(){
       const was=F.job, about=was?.scene; F=v; paint();
       if(F.status!=="running"){
         goal||=was?.what||""; stopping||=was?.step==="Stopping";  // started or stopped in another window, or before a reload
-        if(goal==="film"&&!v.error&&!stopping&&!(onBoard()&&sel)){board=false; if(!sel) T=0; paint();}
+        if(goal==="approved"&&F.status==="done") goal="film";
+        if(goal==="film"&&!v.error&&!stopping&&!(onBoard()&&sel)){board=checkOn=false; if(!sel) T=0; paint();}
         paintFields(); if(!DONE[goal]) $(":is(#info,#more) [aria-pressed=true]")?.scrollIntoView({block:"nearest",inline:"nearest"});  // the new take
         const jump=F.scenes.findIndex(s=>s.broken)+1, done=goal==="same"?compared():DONE[goal]?DONE[goal]:goal==="film"||!goal?"Your film is ready.":F.file?"The new take is in the film.":"The new take is ready.";
         if(!v.error) stopping?toast("Stopped. Everything finished so far is kept."):goal==="export"?toast(done,"exports","Open"):jump?toast(`${done} Scene ${jump} no longer starts where scene ${jump-1} ends.`,"repair","Redo it"):odd().length&&!DONE[goal]?toast(goal==="same"?done:`${done} ${compared()}`,"looks","Compare"):toast(done);
@@ -467,11 +469,11 @@ function paintEngines(){
 
 // ================= events =================
 const together=(...parts)=>parts.reduce((all,p)=>{for(const k in p){if(k in all) throw new Error(`Two buttons are called ${k}`); all[k]=p[k];} return all;},{});
-const acts=together(finishActs,craftActs,brushActs,panelActs,mentionActs,getsActs,homeActs,worksActs,keptActs,quickActs,logoActs,posterActs,brandActs,solidActs,dubActs,flowActs,libraryActs,lookActs,trimActs,toneActs,channelActs,timelineActs,boardActs,insertActs,stretchActs,tidyActs,betterActs,captionActs,writerActs,presetActs,namesActs,pictureActs,castActs,scriptActs,exportActs,reviewActs,postActs,fileActs,parcelActs,stageActs,tellActs,trashActs,{
+const acts=together(finishActs,craftActs,brushActs,panelActs,mentionActs,getsActs,homeActs,worksActs,keptActs,quickActs,logoActs,posterActs,brandActs,solidActs,dubActs,flowActs,libraryActs,lookActs,trimActs,toneActs,channelActs,timelineActs,boardActs,sheetActs,nightActs,insertActs,stretchActs,tidyActs,betterActs,captionActs,writerActs,presetActs,namesActs,pictureActs,castActs,scriptActs,exportActs,reviewActs,postActs,fileActs,parcelActs,stageActs,tellActs,trashActs,{
   skip:intoPage, tryagain:()=>route(), example:b=>{DRAFT.synopsis=b.textContent.trim(); paintBrief(); $("#synopsis").focus();}, 
   penstop:b=>{b.disabled=true; if(pen) api("/cancel/"+pen,{}).catch(oops);},
   blank:()=>DRAFT.mode==="edit"?startEdit([]):newFilm(true),
-  pick:b=>pick(b.dataset.id), film:()=>render("film"), stills:()=>render("stills"),
+  pick:b=>pick(b.dataset.id), film:()=>render("film"),
   rest:()=>render("rest",sel), meet:()=>{const s=F.scenes[F.scenes.indexOf(scene())-1]; pick(s.id); render("animate",s.id);}, repair:()=>{const s=F.scenes.find(s=>s.broken); if(s){pick(s.id); render("rest",s.id);}},
   retake:()=>render("take",sel), animate:()=>render("animate",sel), image:()=>render("image",sel), upload:b=>choose(b.dataset.use,b.dataset.id),
   unuse:b=>{const u=b.dataset.use; change(()=>{if(u==="recording") scene().recording=false; else F[{music:"song",logo:"logo"}[u]]=false;});},
@@ -502,7 +504,7 @@ const words=s=>Object.fromEntries(Object.keys(WORDS).map(k=>[k,structuredClone(s
 const blankScene=f=>({...words(WORDS),seconds:5,continues:false,...f,id:newId(),takes:[],take:null,stale:false,state:"new",broken:false,meets:false,image:null,own:false,end:null,end_own:false,follow:null,line:null,effect:null});
 
 document.addEventListener("click",e=>{const b=e.target.closest("[data-act]"); if(b&&!b.disabled) acts[b.dataset.act](b,e);});
-document.addEventListener("submit",e=>{if(e.target.method==="dialog") return; e.preventDefault(); ({getsform:()=>reword($("#getsform").dataset.gets,$("#getsword").value),brief:()=>newFilm(false),quick:quickGo,dubform:dubGo,flowadd:flowAdd,flowform:flowGo,find:()=>find(),keys:saveKeys,unlock:saveKeys,places:savePlaces,filmsto:moveFilms,entry:saveEntry,pageform:usePage,siteform:useSite,helpform:askSlate,namesform:keepNames})[e.target.id](e.target);});
+document.addEventListener("submit",e=>{if(e.target.method==="dialog") return; e.preventDefault(); ({sheetform:sheetChange,getsform:()=>reword($("#getsform").dataset.gets,$("#getsword").value),brief:()=>newFilm(false),quick:quickGo,dubform:dubGo,flowadd:flowAdd,flowform:flowGo,find:()=>find(),keys:saveKeys,unlock:saveKeys,places:savePlaces,filmsto:moveFilms,entry:saveEntry,pageform:usePage,siteform:useSite,helpform:askSlate,namesform:keepNames})[e.target.id](e.target);});
 document.addEventListener("input",e=>{
   if(e.target.dataset.trim) return trimmed(+e.target.dataset.trim,+e.target.value);
   const el=e.target, d=el.dataset, v=el.type==="checkbox"?el.checked:el.type==="number"||el.type==="range"||el.type==="radio"||d.d==="fps"?+el.value:el.value;

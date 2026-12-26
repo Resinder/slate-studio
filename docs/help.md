@@ -13,6 +13,8 @@ The first page. Every kind of thing Slate Studio makes has a room of its own, an
 2. **Or begin with a file.** Pick a picture, a video or a sound, and Slate Studio offers what can be made of it. You can also drop the file on this page. <!-- [data-act=start] -->
 3. **Go on where you stopped.** Your latest work appears here. Everything else is under Your work. <!-- #latest -->
 
+After long work, for example over night, “While you were away” says what was made, what was made again and why, and which scenes need a look. A click opens the scene. “I have read it” puts the report away.
+
 **Search** in the menu, or Ctrl+K on any page, finds your work, projects, the library, brands, presets, workflows, pages, settings and help. In an open film it also finds scenes. You can type a question too.
 
 ## Film
@@ -51,10 +53,10 @@ Your own videos, photos and music on a timeline. No model is needed.
 <!-- words: undo redo scene take character cast consistent same geri al sahne çekim karakter oyuncu kadro aynı görün tutarlı açılış yeniden çiz kendiliğinden kaydet -->
 The storyboard and the timeline of a film or an ad. Changes are saved by themselves; Ctrl+Z takes them back.
 
-1. **Storyboard or timeline.** The storyboard shows every scene as a card, the timeline shows the film. What you chose stays chosen when you switch. <!-- #vtabs -->
+1. **Storyboard, check or timeline.** The storyboard shows every scene as a card, Check shows them large before they are animated, the timeline shows the film. <!-- #vtabs -->
 2. **Choose a scene.** Click its card, or its clip on the timeline. Drag it to move it; on the timeline, pull its edges to trim it. On a phone it opens in a sheet, with the rest under More. <!-- .board,#strip -->
 3. **Change it.** With a scene chosen, its picture, movement, sound and text are here. Without one, these are the settings of the whole film: look, cast, voice, music, text, finish and story. <!-- #side -->
-4. **Look first, then render.** “Preview pictures” draws only the first picture of every scene, which is quick. “Render film” makes the whole film. When it is finished, “Export” is here. <!-- #acts -->
+4. **Look first, then render.** “Check first” draws the pictures and records the lines, which is quick, and you say what is fine. “Render film” makes the whole film at once. When it is finished, “Export” is here. <!-- #acts -->
 
 A changed scene is marked “Edited”, and “Update film” renders only what changed. You can stop at any time: what is finished is kept, and “Continue” goes on from there.
 
@@ -69,6 +71,20 @@ Under Voice, “Use my voice” sounds most natural. Or say how the film is told
 The cast holds people, places and things that come back. Slate Studio draws each one once and builds the scenes from that picture, so they stay the same. This needs the model FLUX.2 klein.
 
 “Do they look the same?”, under Cast, shows every person, thing and place that is seen in several scenes, side by side, and says where one looks different: another coat, another colour, a boy instead of a girl. Slate Studio checks this after each render. “Make scene 4 match” puts the right look into the cast and marks the scene; update the film to make it again. What comes from the library has “match the library” there: its picture counts. If the difference is meant, open the scene and press “It is fine like this”.
+
+## Check a film before it is animated
+<!-- check #/make/film -->
+<!-- words: approve approval check preview picture fine redo before animate onay onayla kontrol önizle resim beğen yeniden canlandır -->
+Drawing a picture takes seconds, animating it takes minutes. “Check first”, above a new film, draws the first picture of every scene, records the lines and shows all of it large on one page. If you want the film in one click, press “Render film” instead.
+
+1. Look at a scene, listen to its line, and read what the checker says about the picture.
+2. Press “Fine”, “New picture”, or “Change” and say what should be different, for example “make it night”. Changing needs the model FLUX.2 klein.
+3. “Make 2 pictures again” does what you asked for. The old picture stays until the new one is there.
+4. “Animate 5 scenes” makes only what is fine, and says about how long that takes. When nothing else is left, the film is finished as well.
+
+A scene that goes on from the one before has no picture of its own: it starts with the last picture of that scene, and can be animated once that scene is fine. A picture that you called fine stays, also when its clip has to be made again. If you change a scene afterwards, look at it once more.
+
+On a keyboard: the arrows go from scene to scene, Space is “Fine”, R “New picture”, C “Change”, and P plays the line. With more than six scenes you can list only those to decide or the weak ones, and “All are fine” takes all that are left. You can go on choosing while Slate Studio works.
 
 ## The storyboard of a film
 <!-- cards #/make/film -->

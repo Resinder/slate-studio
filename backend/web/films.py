@@ -4,6 +4,7 @@ from urllib.parse import quote
 import cv2
 import brands, captions, enhance, export, faces, film, filmfile, improve, library, planner, projects, review, reviewer, screenplay, scriptfile, series as serial, stars, stretch, titles, webpage, writer
 import models as M
+import night, sheet
 import pipeline as P
 from config import LANG_NAMES, MAX_PICTURES, MAX_SCENES, OUTDIR, PLATFORMS
 from fastapi import APIRouter, Form, Body, File, UploadFile, HTTPException
@@ -36,7 +37,9 @@ def film_job(ctx, work, again, **extra):
         with film.lock: c=film.load(ctx["fid"]); c.update(error=msg,failed=extra); film.save(c)
     def done(): film.ended(ctx["fid"]); ctx.pop("began",None)  # also in the one that the answer to the page is made from
     ctx["error"]=None; film.begin(ctx,extra["what"],extra.get("scene"),again)
-    try: start_job(ctx["fid"], work, failed, done, kind="film", **extra)
+    def kept(j):
+        with night.kept(j,ctx["fid"]): return work(j)
+    try: start_job(ctx["fid"], kept, failed, done, kind="film", **extra)
     except HTTPException: done(); raise
 
 @router.get("/films")
@@ -267,13 +270,14 @@ def film_back(fid:str, to:str=Body(...,embed=True)):
 
 @router.post("/film/{fid}/render")
 def film_render(fid:str, what:str=Body("film"), scene:str=Body(""), text:str=Body(""), who:list[str]=Body([])):
-    """what: film (everything missing or edited, then the mix), take / animate / image (one scene), rest (it and the scenes that continue its shot), stills (preview images);
+    """what: film (everything missing or edited, then the mix), sheet (what the page on which every scene is approved still lacks) / approved (animate the scenes that are fine there): see sheet.py; take / animate / image (one scene), rest (it and the scenes that continue its shot), stills (preview images);
     end / voice / sound / score / cast / retouch / change / same / alike / hear (write down what is said in a video of the user's own, or in all of them; text: its language): see film.render. alike without a scene: as the library shows it. scene: also the id of a cast member, for cast and retouch. who: the cast members change puts in the video."""
     with film.lock:
         idle(fid); ctx=get_film(fid)
-        if what not in ("film","stills","take","animate","image","rest","end","voice","sound","score","cast","retouch","change","speed","fit","same","alike","hear"): raise HTTPException(400,"unknown render")
+        if what not in ("film","stills","sheet","approved","take","animate","image","rest","end","voice","sound","score","cast","retouch","change","speed","fit","same","alike","hear"): raise HTTPException(400,"unknown render")
         if what in ("end","cast","retouch","alike") and not M.has("references"): raise HTTPException(400,"This needs FLUX.2 klein. You can download it on the Models page.")
         someone=next((c for c in ctx["cast"] if c["id"]==scene),None) if what in ("cast","retouch") else None; one=next((s for s in ctx["scenes"] if s["id"]==scene),None)
+        todo=sheet.ready(ctx) if what=="approved" else []
         if what=="retouch" and not (text.strip() and ((someone or one or {}).get("image"))): raise HTTPException(400,"Say what should change, in a picture that exists.")
         if what=="change":
             if not M.has("change"): raise HTTPException(400,NO_CHANGE)
@@ -293,24 +297,34 @@ def film_render(fid:str, what:str=Body("film"), scene:str=Body(""), text:str=Bod
         if what=="voice" and not (one and film.turns(one)): raise HTTPException(400,"There is no line to say yet.")
         if what=="voice" and text and not (re.fullmatch(r"\d{1,2}",text) and int(text)<len(film.turns(one))): raise HTTPException(400,"unknown line")
         if what=="sound" and not (one and film.sounds(ctx,one)): raise HTTPException(400,"Say first what is heard in this scene.")
-        if (what=="sound" or ctx["settings"]["sfx"] and what in ("film","take","animate","rest")) and not M.has("effects"):  # said now, not after an hour of work
+        if (what=="sound" or ctx["settings"]["sfx"] and what in ("film","approved","take","animate","rest")) and not M.has("effects"):  # said now, not after an hour of work
             raise HTTPException(400,"Sound effects need Stable Audio 3. You can download it on the Models page, or turn the effects off under Finish.")
-        for model in {film.mover(ctx,s) for s in ctx["scenes"] if (s["id"]==scene if what in ("take","animate") else what in ("film","rest") and not film.take(ctx,s))}: can_animate(model)
-        if what=="film" and film.finer(ctx) and not M.has("detail"): raise HTTPException(400,NO_DETAIL)
+        for model in {film.mover(ctx,s) for s in ctx["scenes"] if (s["id"]==scene if what in ("take","animate") else s in todo if what=="approved" else what in ("film","rest") and not film.take(ctx,s))}: can_animate(model)
+        if what in ("film","approved") and film.finer(ctx) and not M.has("detail"): raise HTTPException(400,NO_DETAIL)
         if what=="end" and not (one and (one["ending"] or one["stage_end"] and one["motion"]!="orbit")): raise HTTPException(400,"Describe first how the scene ends.")
         if what=="cast" and not (someone["look"] if someone else not scene and any(c["look"] for c in ctx["cast"])): raise HTTPException(400,"Describe first how they look.")
         if what in ("voice","sound","score","cast","same","alike","hear") or someone: todo=[]
         elif what in ("film","stills"): todo=ctx["scenes"]
+        elif what=="sheet":
+            todo=[s for s,_ in sheet.redone(ctx)]
+            if any(text for _,text in sheet.redone(ctx)) and not M.has("references"): raise HTTPException(400,"Changing a picture with words needs FLUX.2 klein. You can download it on the Models page.")
+            if not any(sheet.show(ctx)["make"].values()): raise HTTPException(400,"Every picture and line is there already.")
+        elif what=="approved":
+            if not todo and sheet.missing(ctx): raise HTTPException(400,"Say of a scene that it is fine first.")
         else: todo=[s for s in ctx["scenes"] if s["id"]==scene]
-        if not todo and not (what in ("voice","sound","score","cast","same","alike","hear") or someone): raise HTTPException(400,"There is no scene to render.")
+        if not todo and not (what in ("sheet","approved","voice","sound","score","cast","same","alike","hear") or someone): raise HTTPException(400,"There is no scene to render.")
         for i,s in enumerate(ctx["scenes"]):
             if s in todo and not (s["visual"] or s["own"] and what!="image" or what in ("retouch","change") or what in ("film","stills") and (film.own_take(s) or film.take(ctx,s))): raise HTTPException(400,f"Scene {i+1} has no description yet.")
-        if what in ("film","take","animate","rest","change"):  # said now, not when the disk is full half-way
-            try: filmfile.room(film.need(ctx,[s["id"] for s in todo] if what!="film" else ()))
+        if what in ("film","approved","take","animate","rest","change"):  # said now, not when the disk is full half-way
+            try: filmfile.room(film.need({**ctx,"scenes":todo} if todo and what=="approved" else ctx,[s["id"] for s in todo] if what!="film" else ()))
             except filmfile.Problem as e: raise HTTPException(507,str(e))
         was=film.snapshot(ctx)
         if what=="alike" and not scene: from_library(library.base_to_film,ctx,next(x["id"] for x in film.compared(ctx)["things"] if x["name"]==text)); film.save(ctx)  # the picture in the library counts
-        film_job(ctx, lambda j: film.render(j,ctx,what,scene,text.strip()[:1000],who), ["render",{"what":what,"scene":scene,"text":text,"who":who}], what=what, scene=scene or None)
+        def work(j):
+            if what=="sheet": return sheet.make(j,ctx)
+            if what=="approved": return sheet.animate(j,ctx)
+            j["fine"]=sheet.fine(ctx); film.render(j,ctx,what,scene,text.strip()[:1000],who)
+        film_job(ctx, work, ["render",{"what":what,"scene":scene,"text":text,"who":who}], what=what, scene=scene or None)
     return shown(ctx,was)
 
 @router.get("/film/{fid}/unused")

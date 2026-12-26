@@ -24,7 +24,8 @@ The short version is in the [README](../README.md). How to do each of these is i
 - **Music** — genre, tempo, key, time and lyrics (ACE-Step 1.5), standalone or as the score of a film.
 - **Film and ad** — a synopsis or brief becomes a storyboard you can edit, then one narrated film with music. Tell the
   writer what should be different ("make it night", "funnier") and it changes one scene, adds one, or changes the script. Every
-  scene is checked against its description, and weak ones are redone. Regenerate one scene, trim it, keep every take, undo,
+  scene is checked against its description, and weak ones are redone. See every picture and hear every line on one page before
+  anything is animated, and animate only what is fine; after a long night the first page says what was made and what needs a look. Regenerate one scene, trim it, keep every take, undo,
   and continue after a restart. Save a film's settings as a preset and start the next one from it. Or start from up to 8 of
   your own pictures and videos: Slate Studio looks at them and writes one scene for each, with or without a synopsis.
   Writing shows how far it is, can be stopped, and may take as long as a computer without a fast graphics card needs.
