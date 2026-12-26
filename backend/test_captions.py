@@ -85,5 +85,17 @@ def test_spoken():
     def broken(*a): raise RuntimeError("no whisper")
     dub.listen=broken; v=api("POST","/film",{"synopsis":"x","settings":{"fmt":"Custom","cw":64,"ch":64,"sfx":False,"captions":"Pop"}}); assert run(v)["status"]=="done", "a film without exact times is better than none"
 
+def test_far():
+    """A whisper server is enough (SLATE_WHISPER): no Dubbing models are here, and the words are heard all the same."""
+    HAVE.discard("dub"); asked=[]; dub.listen=lambda *a: (asked.append(1),("en",[("Hello",.1,.3),("there",.5,.7)]))[1]
+    new=lambda: run(api("POST","/film",{"synopsis":"x","settings":{"fmt":"Custom","cw":64,"ch":64,"sfx":False,"captions":"Pop"}})); can=lambda: api("GET","/models")["can"]
+    v=new(); assert not asked and len(film.load(v["fid"])["said"][0])==3 and not can()["hears"]
+    was=config.WHISPER; config.WHISPER="http://127.0.0.1:9/v1"
+    try:
+        v=new(); row=film.load(v["fid"])["said"][0]; assert len(asked)==1 and len(row[3])==2 and can()["hears"] and not can()["dub"], (asked,row)
+        file=media("far.mp4","-f","lavfi","-i","testsrc=s=64x64:r=30:d=2","-f","lavfi","-i","sine=d=2","-pix_fmt","yuv420p"); fid=api("POST","/film",{"blank":True,"mode":"edit","settings":{"fmt":"Custom","cw":64,"ch":64,"upscale":"None"}})["fid"]
+        sid=send(f"/film/{fid}/upload",file)["scenes"][0]["id"]; api("POST",f"/film/{fid}/render",{"what":"hear","scene":sid}); assert wait(fid)["scenes"][0]["written"]
+    finally: config.WHISPER=was
+
 if __name__ == "__main__":
-    test_align(); test_mend(); test_drawn(); test_zones(); test_own(); test_spoken(); shutil.rmtree(TMP,ignore_errors=True); print("captions self-check OK")
+    test_align(); test_mend(); test_drawn(); test_zones(); test_own(); test_spoken(); test_far(); shutil.rmtree(TMP,ignore_errors=True); print("captions self-check OK")

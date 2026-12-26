@@ -2,7 +2,7 @@
 import json, re, shutil, uuid
 from urllib.parse import quote
 import cv2
-import brands, captions, enhance, export, faces, film, filmfile, improve, library, planner, projects, review, reviewer, screenplay, scriptfile, series as serial, stars, stretch, titles, webpage, writer
+import brands, captions, dub, enhance, export, faces, film, filmfile, improve, library, planner, projects, review, reviewer, screenplay, scriptfile, series as serial, stars, stretch, titles, webpage, writer
 import models as M
 import pipeline as P
 from config import LANG_NAMES, MAX_PICTURES, MAX_SCENES, OUTDIR, PLATFORMS
@@ -286,7 +286,7 @@ def film_render(fid:str, what:str=Body("film"), scene:str=Body(""), text:str=Bod
         if what=="same" and sum(bool(film.take(ctx,s)) for s in ctx["scenes"])<2: raise HTTPException(400,"Render at least two scenes first.")
         if what=="alike" and not any(x["name"]==text and (any(q["id"]==scene and q["state"]=="same" for q in x["scenes"]) or not scene and x["id"]) and any(q["state"]=="other" for q in x["scenes"]) for x in (film.compared(ctx) or {"things":[]})["things"]): raise HTTPException(400,"Check the scenes again first.")
         if what=="hear":
-            if not M.has("dub"): raise HTTPException(400,"Writing down what is said needs the model Dubbing. You can download it on the Models page.")
+            if not dub.hears(): raise HTTPException(400,"Writing down what is said needs the model Dubbing. You can download it on the Models page.")
             if text and text not in LANG_NAMES: raise HTTPException(400,"unknown language")
             if scene and not one: raise HTTPException(404,"This scene does not exist any more.")
             if not any(captions.can_hear(ctx,s) for s in ([one] if scene else ctx["scenes"])): raise HTTPException(400,"Choose a video of your own that has sound.")
