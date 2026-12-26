@@ -53,7 +53,7 @@ function newEpisode(){
   go("#/make/film"); if(all.length>cast.length) toast(`${cast.length} of ${all.length} are chosen. “From your library” changes who is in it.`);
 }
 Object.assign(worksActs,{
-  toseries:async()=>{const name=inProject; try{lasting("Making it a series…"); SER=await api("/series",{name}); await loadSerials(); toast(`“${name}” is a series now. What its people look and sound like is in your library.`); await openSerial();}catch(e){oops(e);}},
+  toseries:async()=>{const name=inProject; try{lasting("Making it a series…"); SER=await api("/series",{name}); await loadSerials(); toast(`“${name}” is a series now. What its people look and sound like is in your library.`); await openSerial(); if(document.activeElement===document.body) intoPage();}catch(e){oops(e);}},
   newer:b=>newerDialog(b.dataset.id), neweryes:b=>newerDo(b.dataset.id,true), newerno:b=>newerDo(b.dataset.id,false),
   newepisode:newEpisode, serall:()=>{serAll=true; paintAll();}, noserial:()=>{noSerial(); paintBrief(); $("#synopsis").focus();},
   serout:async b=>{const {id}=b.dataset, e=keptOf(id); await serSay({out:[id]}); toast(`${e.name} is not in the series any more. The episodes and the library keep them.`,"serback","Undo"); serBack=id;},

@@ -23,7 +23,7 @@ def version(i): return i["url"].rsplit("=",1)[-1] if i["site"]=="civitai" else i
 def has(got, n): return any(i["site"]==n["site"] and i["id"]==n["model"] and version(i)==str(n["version"]) for i in got.values())
 
 def discover(bases):
-    """[card] of what people like and Slate can use at full speed on this card. bases: the base models that the user has a picture model for."""
+    """[card] of what people like and Slate can use at full speed on this card, or all of it when nobody knows the card. bases: the base models that the user has a picture model for."""
     sets={("huggingface",repo) for files in (*(s["files"] for s in MODEL_SETS),PARTS.values()) for repo,*_ in files}|{("huggingface",s["about"]) for s in MODEL_SETS}
     whole_pair=lambda c: any(f.get("mate") for f in M.hugging_files(c["id"]))  # Wan 2.2 is two files: one alone is of no use
     look=[("civitai","picture",list(BASES),lambda c:c["works"]),("huggingface","picture","",lambda c:c["base"] in BASES),
@@ -31,7 +31,7 @@ def discover(bases):
     if bases: look+=[("civitai","lora",list(bases),lambda c:c["base"] in bases),("huggingface","lora","",lambda c:c["base"] in bases)]
     def one(x):
         site,kind,base,good=x
-        return [c for c in M.search(site,"",kind,base,)["items"] if c["fit"]=="fits" and not c.get("paid") and c["images"] and (site,c["id"]) not in sets and good(c)
+        return [c for c in M.search(site,"",kind,base,)["items"] if c["fit"] in ("fits","unknown") and not c.get("paid") and c["images"] and (site,c["id"]) not in sets and good(c)
                 and not SHY.search(c["name"]) and plain(c["name"]) not in map(plain,bases)]  # the base model itself, packed by somebody else
     found={}
     for (_,kind,_,_),cards in zip(look,each(one,look)):

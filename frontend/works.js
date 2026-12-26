@@ -27,7 +27,7 @@ const things=n=>n===1?"1 thing":n+" things";
 
 function workPage(){
   page="work"; document.title="Your work · Slate Studio"; handful.clear();
-  app.innerHTML=`<div class="page"><div class="mhead"><h1>Your work</h1><div class="btnrow"><button type="button" class="quiet" data-act="trash" data-k="trash">${icon("trash")}Recently deleted</button><input type="search" id="seek" aria-label="Search your work" placeholder="Search" value="${esc(seeking)}"></div></div><div id="all"></div>${pickBar}</div>`;
+  app.innerHTML=`<div class="page"><div class="mhead"><h1>Your work</h1><div class="btnrow"><button type="button" class="quiet" data-act="trash" data-k="trash">${icon("trash")}Recently deleted</button><input type="search" id="seek" aria-label="Search your work" placeholder="Search" value="${esc(seeking)}"></div></div><div id="all">${onItsWay()}</div>${pickBar}</div>`;
   $("#seek").oninput=e=>{seeking=e.target.value; tilesUpTo=STRETCH; paintAll();}; $("#all").onchange=e=>{tilesUpTo=STRETCH; if(e.target.id==="ofbrand") wearing=e.target.value; else if(e.target.id==="ofproject") inProject=e.target.value; else relist("work",e.target.value); paintAll(); if(e.target.id==="ofproject") openSerial();}; if(work.length) paintAll(); paintWork().then(()=>{if(page==="work"&&inProject) openSerial();});
 }
 function paintAll(){

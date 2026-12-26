@@ -13,7 +13,7 @@ function setupPage(){
 }
 async function loadSetup(all){
   clearTimeout(setupTimer); if(FAR) return;
-  try{const [s,i]=await Promise.all([api("/setup"),all||!I?api("/models/installed"):I]); S=s; I=i;}catch{if(page==="setup") setupTimer=setTimeout(loadSetup,3000,all); return;}
+  try{const [s,i]=await Promise.all([api("/setup"),all||!I?api("/models/installed"):I]); S=s; I=i;}catch(e){if(page==="setup"&&!S&&e.status) put($("#pc"),esc(e.message)); if(page==="setup") setupTimer=setTimeout(loadSetup,3000,all); return;}
   if(page!=="setup") return;
   if(lacked&&!S.lacks.length) api("/engines/start",{}).then(health).catch(()=>{});  // they may have given up without it
   lacked=S.lacks.length>0;
@@ -72,7 +72,7 @@ function paintSetup(){
   put($("#lacks"),S.lacks.map(({what,get})=>`<section class="newer"><div><h2>${LACKS[what][0]}</h2><p class="dust">${LACKS[what][1]}</p></div><a class="btn primary" href="${esc(get)}" target="_blank" rel="noopener noreferrer">${icon("download")}${LACKS[what][2]}</a></section>`).join(""));
   put($("#sheet"),`<ol class="sheet">`
     +row(1,!!S.comfyui,"Picture engine","ComfyUI runs the models for pictures, video, music and effects.",S.comfyui?esc(S.comfyui):S.cannot?`${esc(S.cannot)} If you have ComfyUI already, enter its folder below.`:"Slate Studio installs it in its own folder.",onWay("comfyui")?way:!S.cannot?"Needed":link("https://docs.comfy.org/installation/manual_install","How to install"))
-    +row(2,!need.length,"Models",far.length?"The ComfyUI on the other computer does not have all that a film needs. Slate Studio cannot put files there, but it notices when they are there.":got.length<sets.length?"Your choice at the top says which."+(first?` No film is made without the first ${first===1?"one":first}; the others add what they say.`:""):"All the model sets that Slate Studio recommends for its work are here.",far.length?`Put these files into the folder models of that ComfyUI: ${far.map(esc).join(", ")}`:"",need.length?"Needed":"",`<div class="sets">${got.length<sets.length?`<details${$("[data-k=picks]")?.parentElement.open?" open":""}><summary data-k="picks">Choose single sets</summary>${sets.filter(lacks).map(set).join("")}</details>`:""}${got.length?`<details><summary data-k="gotsets">${got.length===1?"1 set is":got.length+" sets are"} installed</summary>${got.map(set).join("")}</details>`:""}</div>`)
+    +row(2,!need.length,"Models",far.length?"The ComfyUI on the other computer does not have all that a film needs. Slate Studio cannot put files there, but it notices when they are there.":got.length<sets.length?"Your choice at the top says which."+(need.length&&first?` No film is made without the first ${first===1?"one":first}; the others add what they say.`:""):"All the model sets that Slate Studio recommends for its work are here.",far.length?`Put these files into the folder models of that ComfyUI: ${far.map(esc).join(", ")}`:"",need.length?"Needed":"",`<div class="sets">${got.length<sets.length?`<details${$("[data-k=picks]")?.parentElement.open?" open":""}><summary data-k="picks">Choose single sets</summary>${sets.filter(lacks).map(set).join("")}</details>`:""}${got.length?`<details><summary data-k="gotsets">${got.length===1?"1 set is":got.length+" sets are"} installed</summary>${got.map(set).join("")}</details>`:""}</div>`)
     +row(3,w.has,"Writer","Ollama turns your sentences into a film: it writes the storyboard. It also compares the pictures with your script. Without it you start with a blank storyboard.",w.has?esc(w.model):w.running?w.ollama?`Ollama is running. Its model ${esc(w.model)} is missing.`:`The service you chose does not offer the model ${esc(w.model)}.`:"Install it and leave this page open: Slate Studio notices. If it is installed, open it.",
       w.running?penComing(w.model)?way:"Needed":link("https://ollama.com/download","Get Ollama"),pensHtml(w))
     +`</ol>`);
@@ -95,7 +95,7 @@ Object.assign(acts,together(acts,{
   pack:b=>{wanted=new Set(packOf(b.value).map(s=>s.id)); paintSetup();},
   getall:async()=>{const list=toGet(); adding=true; paintSetup();
     for(const [to,body] of list) try{got(await api(to,body));}catch(e){oops(e);}
-    adding=false; paintSetup(); $("#loads")?.scrollIntoView({block:"center"});},
+    adding=false; paintSetup(); $("#loads")?.scrollIntoView({block:"center"}); if(document.activeElement===document.body) app.focus({preventScroll:true});},
   renew:async b=>{if(!await ask("Update Slate Studio?","It gets the new version and starts again. You cannot render for a few minutes.","Update")) return; b.disabled=true;
     try{const j=await api("/setup/version",{}); toast("The update has started."); await jobDone(j);}catch(e){oops(e); b.disabled=false;} health();},
   shortcut:async b=>{b.disabled=true; try{await api("/setup/shortcut",{}); toast("Slate Studio is on your desktop and in the Start menu.");}catch(e){oops(e);} b.disabled=false;},

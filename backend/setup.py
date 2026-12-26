@@ -92,7 +92,7 @@ def status():
 
 # ---------------- where things are ----------------
 def save(**values):
-    M.store("settings.json",{k:v for k,v in {**SETTINGS,**values}.items() if v}); SETTINGS.update(values)  # in this order: what could not be saved does not count
+    with M.lock: M.store("settings.json",{k:v for k,v in {**SETTINGS,**values}.items() if v}); SETTINGS.update(values)  # one at a time, and in this order: what could not be saved does not count
 def writable(folder):
     try: folder.mkdir(parents=True,exist_ok=True); test=folder/"slate_test.tmp"; test.write_bytes(b""); test.unlink()
     except OSError: raise M.Problem("Slate Studio cannot write in this folder. Choose another one.")

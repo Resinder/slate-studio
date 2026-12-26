@@ -206,4 +206,11 @@ def test_pens():
         if env: os.environ["SLATE_LLM_MODEL"]=env
     print("pens OK")
 
-main(); test_pens()
+def test_saves():
+    """Settings saved at the same moment: each is kept, and none fails."""
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(8) as many: list(many.map(lambda n: setup.save(**{f"t{n}":n+1}),range(200)))
+    assert {f"t{n}":n+1 for n in range(200)}.items()<=M.stored("settings.json").items()
+    setup.save(**{f"t{n}":0 for n in range(200)}); print("saves OK")
+
+main(); test_pens(); test_saves()

@@ -36,6 +36,8 @@ function put(el,html){
   el.querySelectorAll("video[data-near]").forEach(v=>near.observe(v)); el.querySelectorAll("[data-act=showmore]").forEach(b=>farther.observe(b));
   if(k) el.querySelector(`[data-k="${k}"]`)?.focus();
 }
+// Until a list has come; app.css shows it only when that takes long.
+const onItsWay=()=>`<p class="dust coming" role="status">${tr("Loading…")}</p>`;
 // What could not be read says so in its place, and how to go on. back: [address, name] of the page it belongs to. reconnect() tries again by itself.
 const failed=(el,e,back)=>put(el,`<div class="empty failed" role="alert">${icon("redo")}<h2>This cannot be shown now</h2><p>${esc(e.message)}</p><button type="button" class="primary" data-act="tryagain">Try again</button>${back?`<a href="${back[0]}">${back[1]}</a>`:""}</div>`);
 // A screen reader says what a dialog is about when it opens: its heading. When it closes, the browser gives the focus back,
@@ -66,7 +68,7 @@ async function stopJob(id){ // false: another device ordered it, and it goes on
 }
 function askText(title,text,yes,free=false,was){ // -> what was typed, or null when cancelled; free: it may be nothing; was: a name to change ("" for a new one), in one line
   return new Promise(ok=>{const d=$("#dialog"); d.className="";
-    d.innerHTML=`<h2>${esc(title)}</h2><form method="dialog"><p id="hint"${text?"":" hidden"}>${esc(text)}</p>${was===undefined?`<textarea${free?"":" required"}`:`<input type="text" maxlength="120" required value="${esc(was)}"`} aria-label="${esc(title)}" aria-describedby="hint">${was===undefined?"</textarea>":""}<div class="end"><button type="button" onclick="this.closest('dialog').close()">Cancel</button><button class="primary" value="yes">${esc(yes)}</button></div></form>`;
+    d.innerHTML=`<h2>${esc(title)}</h2><form method="dialog"><p id="hint"${text?"":" hidden"}>${esc(text)}</p>${was===undefined?`<textarea${free?"":" required"}`:`<input type="text" maxlength="120" required pattern=".*\\S.*" value="${esc(was)}"`} aria-label="${esc(title)}" aria-describedby="hint">${was===undefined?"</textarea>":""}<div class="end"><button type="button" onclick="this.closest('dialog').close()">Cancel</button><button class="primary" value="yes">${esc(yes)}</button></div></form>`;
     d.returnValue=""; d.onclose=()=>ok(d.returnValue==="yes"?d.querySelector("textarea,input").value.trim():null); d.showModal(); d.querySelector("textarea,input").focus(); if(was) d.querySelector("input").select();});
 }
 
@@ -636,5 +638,7 @@ async function route(){
 }
 // With the keyboard, a new page starts at its own top and not behind the whole menu; a page that has put the focus somewhere keeps it. Its name is read out.
 function intoPage(){app.setAttribute("aria-label",document.title.replace(" · Slate Studio","")); app.blur(); app.focus({preventScroll:true});}
-window.addEventListener("hashchange",async()=>{$("#dialog").close(); await route(); const a=document.activeElement; if(a===document.body||a===app||a.closest(".menu,.top")) intoPage();});  // Back leaves the page, so its dialog goes too
+window.addEventListener("hashchange",async e=>{
+  if(E?.touched){if(location.hash!==E.at){location.hash=E.at; leaving(e);} return;}  // an entry of the library that is not saved
+  $("#dialog").close(); await route(); const a=document.activeElement; if(a===document.body||a===app||a.closest(".menu,.top")) intoPage();});  // Back leaves the page, so its dialog goes too
 window.addEventListener("load",()=>{route(); reconnect(); health(); watch();});  // models.js is there by then

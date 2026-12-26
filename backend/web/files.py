@@ -93,6 +93,7 @@ def into_project(ids:list[str]=Body(...), name:str=Body(""), was:dict|None=Body(
 def name_project(was:str=Body(...), name:str=Body(...)):
     """Another name for a project. With the name of another one, the two become one."""
     if not (name:=" ".join(name.split())[:60]): raise HTTPException(400,"Give it a name.")
+    if was not in projects.all_().values() and was not in series.all_(): raise HTTPException(404,"This project is not there any more.")
     projects.rename(was,name); series.rename(was,name); return {"name":name}
 @router.delete("/projects")
 def drop_project(name:str):
