@@ -320,9 +320,10 @@ def film_render(fid:str, what:str=Body("film"), scene:str=Body(""), text:str=Bod
             except filmfile.Problem as e: raise HTTPException(507,str(e))
         was=film.snapshot(ctx)
         if what=="alike" and not scene: from_library(library.base_to_film,ctx,next(x["id"] for x in film.compared(ctx)["things"] if x["name"]==text)); film.save(ctx)  # the picture in the library counts
+        ids={s["id"] for s in todo}  # now: what is said while the job waits is for the next one
         def work(j):
             if what=="sheet": return sheet.make(j,ctx)
-            if what=="approved": return sheet.animate(j,ctx)
+            if what=="approved": return sheet.animate(j,ctx,ids)
             j["fine"]=sheet.fine(ctx); film.render(j,ctx,what,scene,text.strip()[:1000],who)
         film_job(ctx, work, ["render",{"what":what,"scene":scene,"text":text,"who":who}], what=what, scene=scene or None)
     return shown(ctx,was)

@@ -67,9 +67,9 @@ def make(j, ctx):
     for s in look:
         if q:=film.look(j,ctx,s,s["image"],"Checking the pictures",more=s is not look[-1],still=True): s["vet"]={"image":s["image"],**q}; film.save(ctx)
 
-def animate(j, ctx):
-    """The scenes that are fine. When these are all that the film lacks, it is finished as well."""
-    go=ready(ctx); j["fine"]=fine(ctx); j["eta"]=time.time()+seconds(ctx,go)
+def animate(j, ctx, ids):
+    """The scenes that were fine when the button was pressed (ids), without those that were taken back while the job waited. When these are all that the film lacks, it is finished as well."""
+    go=[s for s in ready(ctx) if s["id"] in ids]; j["fine"]=fine(ctx); j["eta"]=time.time()+seconds(ctx,go)
     if len(go)==len(missing(ctx)): return film.render(j,ctx)
     for s in go: film.workflows_ready(j,ctx,"animate",s["id"])
     film.narrations(j,ctx,go); every=ctx["scenes"]

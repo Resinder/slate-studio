@@ -48,6 +48,10 @@ def test_meanwhile():
     """What is said while the film renders is kept: the job saves the film as it had it when it began."""
     v=run(new(),"sheet"); a,_,c=(s["id"] for s in v["scenes"]); say(v,"fine",a); t.HOLD.clear()
     api("POST",f"/film/{v['fid']}/render",{"what":"approved"}); say(v,"fine",c); t.HOLD.set(); v=wait(v["fid"]); assert see(v)["ready"]==[c] and [bool(s["takes"]) for s in v["scenes"]]==[True,False,False], see(v)
+    # what was fine when the button was pressed, whenever the job begins: not what became fine since, and not what was taken back
+    say(v,"",c); j={"cancel":False}; ctx=film.load(v["fid"]); real=film.new_take,film.render; made=[]; film.new_take=lambda j,ctx,i: made.append(i); film.render=lambda *x: made.append("all")
+    try: sheet.animate(j,ctx,{c}); assert not made, made; say(v,"fine",c); sheet.animate(j,ctx,set()); assert not made, made
+    finally: film.new_take,film.render=real
     # stopped while a picture is drawn again: the old one stays, and so does the wish
     old=v["scenes"][2]["image"]; say(v,"redo",c); real=P.first_frame
     def stop(*x): raise P.Cancelled()
