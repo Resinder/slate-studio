@@ -97,6 +97,7 @@ async function walk(name){
   });
   await does("goes from step to step, with one yellow button",async()=>{
     await open("film/"+fid); const now=()=>page.locator("#steps [aria-current]").getAttribute("data-v"), yellow=()=>page.locator(".primary:visible").count(); assert.equal(await page.locator("#steps button").count(),4);
+    await page.locator("#acts .primary").waitFor();  // it waits for what was said about the scenes
     for(const v of ["story","board","shoot","edit"]){await press(`[data-k=step${v}]`); assert.equal(await now(),v); assert.equal(await yellow(),1,"yellow buttons in "+v);}
     await press("[data-k=stepstory]"); await page.locator("#fields [data-g=synopsis]").waitFor(); await press("#side [data-v=cast]"); assert.equal(await now(),"story"); await press("[data-k=stepshoot]"); assert.equal(await page.locator(".askfine button:visible").count(),0);
     await press("[data-k=stepboard]"); const fine=page.locator(".askfine [data-v=fine]").first(); await fine.waitFor(); const was=await fine.getAttribute("aria-pressed"); await fine.focus(); await page.keyboard.press("Enter");
@@ -107,6 +108,12 @@ async function walk(name){
   });
   await does("reports on the first page what was made",async()=>{
     await open(""); await page.locator("#night").getByText("scenes animated").first().waitFor(); await press("[data-act=nightread]"); await page.locator("#night section").waitFor({state:"detached"});
+  });
+  await does("renders a film from the list for the night",async()=>{
+    const more=await (await fetch(U+"film",{method:"POST",headers:{"Content-Type":"application/json"},body:'{"synopsis":"a second robot"}'})).json();
+    await open(""); await page.locator(`.tile [data-act=tilemenu][data-id="${more.fid}"]`).click(); await press("#deeds [data-act=tonightone]"); await press("[data-act=tonightgo]");
+    await until("the film for the night",async()=>(await get("film/"+more.fid)).status==="done",90); await page.locator("#tonight section").waitFor({state:"detached"}); await page.locator(`#night a[href="#/film/${more.fid}"]`).first().waitFor();
+    await fetch(U+"item/"+more.fid,{method:"DELETE"}); await press("[data-act=nightread]");
   });
   await does("plays it before it is put together",async()=>{ // the clips, voices and music one after another
     await open("film/"+fid); for(let i=0;i<4;i++){

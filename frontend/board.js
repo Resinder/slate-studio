@@ -60,17 +60,19 @@ function nextHtml(){ // the one yellow button: what comes next for this film, an
   const edit=F.mode==="edit", all=F.scenes.length, left=F.scenes.filter(s=>!isMade(s)).length, st=F.status; if(st==="done"||F.scenes.every(bare)) return "";
   const button=(act,name,sec,main,hint="")=>`<button${main?' class="primary"':""} data-act="${act}" data-k="${act}" title="${hint}">${name}${sec?`<span class="small">${about(sec)}</span>`:""}</button>`;
   const film=main=>button("film",edit||!left?"Finish film":st==="changed"?"Update film":st==="partial"?"Continue":"Render film",F.estimate,main); if(edit) return film(true);
-  const lacks=F.scenes.some(s=>s.state==="new"&&!s.image&&s.visual&&ownPicture(s)), again=SH?.make.again;
-  if(lacks) return film(false)+button("sheetmake",tr("Draw the pictures"),SH?.making,true,tr("Draws the first pictures and records the lines, before anything is animated"));
+  if(!SH) return `<span class="dust small">${tr("Looking at the scenes…")}</span>`;  // until the answers are here: a scene that was told "New picture" is not rendered as it is
+  const lacks=F.scenes.some(s=>s.state==="new"&&!s.image&&s.visual&&ownPicture(s)), again=SH.make.again;
+  if(lacks) return film(false)+button("sheetmake",tr("Draw the pictures"),SH.making,true,tr("Draws the first pictures and records the lines, before anything is animated"));
   if(again) return film(false)+button("sheetmake",counted(again,tr("Make 1 picture again"),tr("Make {n} pictures again",{n:again})),SH.making,true);
   if(F.file||!left) return film(true);
-  const open=F.scenes.filter(isOpen).length, go=SH?.ready.length||0;
+  const open=F.scenes.filter(isOpen).length, go=SH.ready.length;
   return (go&&go<left?button("sheetgo",tr("Only what is fine"),SH.animate,false,tr("Shoots the scenes that you called fine; the others wait")):"")
     +button("shootall",!open||phase==="shoot"?counted(left,tr("Shoot 1 scene"),tr("Shoot {n} scenes",{n:left})):open===all?tr("All fine, shoot"):tr("The rest is fine, shoot"),F.estimate,true);
 }
 async function shootAll(){ // what nobody spoke about is fine with that
+  if(!SH) return;
   tellSheet(F.scenes.filter(s=>isOpen(s)&&(s.image||!ownPicture(s))).map(s=>s.id),"fine"); const {fid}=F; await telling; if(page!=="film"||F.fid!==fid) return;
-  render(SH&&SH.ready.length===F.scenes.filter(s=>!isMade(s)).length?"approved":"film");
+  render(SH.ready.length===F.scenes.filter(s=>!isMade(s)).length?"approved":"film");
 }
 function boardBar(){ // over the storyboard: how large, and what belongs to it. Over the shoot: how far it is
   const on=onBoard(), run=busy(), n=held().length, now=stepNow(), as=(v,name)=>`<button data-act="boardas" data-v="${v}" data-k="as${v}" aria-pressed="${(checkOn?"large":boardAs)===v}">${name}</button>`;
@@ -120,7 +122,7 @@ document.addEventListener("pointerup",e=>{if(hand?.on) carryCard(e.clientX,e.cli
 document.addEventListener("touchmove",e=>{if(hand?.on) e.preventDefault();},{passive:false});
 document.addEventListener("contextmenu",e=>{if(hand&&e.target.closest?.(".board")) e.preventDefault();});  // a long touch takes the card up
 document.addEventListener("click",e=>{if(dropped2&&e.target.closest?.("#view")){e.stopPropagation(); e.preventDefault();} dropped2=false;},true);
-document.addEventListener("click",e=>{if(e.target.matches?.(".board")&&sel) pick(null);});  // beside the cards
+document.addEventListener("click",e=>{if(e.target.matches?.(".board,.cell,.askfine")&&sel) pick(null);});  // beside the cards
 document.addEventListener("focusin",e=>{if(e.target.matches?.(".board .card")&&e.target.dataset.id!==cardAt){cardAt=e.target.dataset.id; cards().forEach(c=>{c.tabIndex=c.dataset.id===cardAt?0:-1; for(const b of c.nextElementSibling.children) b.tabIndex=c.tabIndex;});}});
 
 // ---------------- keys ----------------

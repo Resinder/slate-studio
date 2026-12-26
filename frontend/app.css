@@ -31,7 +31,7 @@ button:disabled{opacity:.4;cursor:default}
 .stop{border-color:color-mix(in srgb,var(--tally) 55%,transparent);color:var(--tally);background:none}
 .icon{padding:0;width:40px}
 label,.lab{display:block;font-size:13px;color:var(--dust);margin-bottom:6px}
-input[type=text],input[type=number],input[type=password],input[type=search],textarea,select{width:100%;font:inherit;color:var(--chalk);background:var(--s2);border:1px solid var(--line);border-radius:var(--r);padding:8px 12px;min-height:40px;transition:border-color .15s}
+input[type=text],input[type=number],input[type=password],input[type=search],input[type=time],textarea,select{width:100%;font:inherit;color:var(--chalk);background:var(--s2);border:1px solid var(--line);border-radius:var(--r);padding:8px 12px;min-height:40px;transition:border-color .15s}
 input:hover,textarea:hover,select:hover{border-color:var(--line2)}
 select{appearance:none;padding-right:32px;text-overflow:ellipsis;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23a5a29c' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.5 1.5L6 6l4.5-4.5'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center}
 select option{background:var(--s2)}
@@ -219,6 +219,11 @@ main:has(.film){overflow:hidden auto}  /* a low window scrolls, instead of leavi
 .nights .pic{flex:none;width:200px;aspect-ratio:16/9;border-radius:10px;overflow:hidden;background:#000;display:grid;place-items:center;align-self:flex-start} .nights .pic img{width:100%;height:100%;object-fit:contain} .nights ul{list-style:none;margin:4px 0 10px;padding:0;font-size:14px} .nights ul li{padding:2px 0} .tosee li{display:flex;gap:10px;align-items:baseline} .nights ul button{flex:none;min-height:28px;padding:2px 0;text-decoration:underline}
 .nights .bad{color:var(--tally)} .tosee b{display:flex;align-items:center;gap:8px;color:var(--yellow)} .nights summary .i,.tosee .i{width:18px;height:18px} .nights summary{display:flex;align-items:center;gap:8px;min-height:32px;font-size:14px;color:var(--dust);cursor:pointer} .nightmore{margin-top:10px} .nightmore>summary{min-height:44px;align-content:center;cursor:pointer}
 @media (max-width:600px){.nights>li{flex-direction:column;gap:10px} .nights .pic{width:100%} .nights ul button{min-height:44px}}
+
+/* the films for the night (night.js) */
+#tonight .shelf{margin:28px 0 14px} .tonight{background:var(--s1);border-radius:var(--R);padding:14px 18px;overflow-wrap:anywhere} .tonight .when{display:flex;flex-wrap:wrap;align-items:center;gap:12px 24px} .tonight .when .check{flex:1 1 280px;margin:0} .tonight .when>label:first-child{display:flex;align-items:center;gap:10px} .tonight input[type=time]{width:auto;color-scheme:dark} #tonightnow{margin:12px 0 0} #tonightnow:empty{display:none}
+.tonight ol{list-style:none;margin:12px 0 0;padding:0} .tonight li{display:flex;align-items:center;gap:12px;padding:6px 0;border-top:1px solid var(--line)} .tonight li .pic{flex:none;width:72px;aspect-ratio:16/9;border-radius:6px;overflow:hidden;background:#000;display:grid;place-items:center} .tonight li .pic img{width:100%;height:100%;object-fit:contain} .tonight .what{flex:1;min-width:0;display:grid} .tonight .does{display:flex;align-items:center} .tonight [aria-disabled=true]{opacity:.35} .tonight .bad{color:var(--tally)}
+@media (max-width:600px){.tonight{padding:14px} .tonight li{flex-wrap:wrap} .tonight li .pic{display:none} .tonight .what{flex-basis:150px} .tonight .does{margin-left:auto} .tonight input[type=time]{min-height:44px} .tonight .does button{min-width:44px;min-height:44px} .tonight .when>button{width:100%;min-height:46px}}
 
 /* the steps of a film: always the same four, each with how far it is */
 #steps:empty{display:none} #steps{flex:none;padding:0 10px 10px} #steps ol{display:flex;gap:4px;margin:0;padding:0;list-style:none} #steps button{flex-direction:column;align-items:flex-start;gap:0;min-width:118px;min-height:48px;padding:5px 14px;border-color:transparent;background:none;line-height:1.3;text-align:left}

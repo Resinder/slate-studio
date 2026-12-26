@@ -21,6 +21,8 @@ const ICONS={
   voice:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0013 0M12 18v3"/>',
   text:'<path d="M5 7.5V5h14v2.5M12 5v14M9 19h6"/>',
   mix:'<path d="M5 4v7M5 15v5M12 4v2M12 10v10M19 4v10M19 18v2M3 13h4M10 8h4M17 16h4"/>',
+  moon:'<path d="M20 14.500A8.500 8.500 0 019.500 4a8.500 8.500 0 1010.500 10.500z"/>',
+  up:'<path d="M5.500 14.500L12 8l6.500 6.500"/>', down:'<path d="M5.500 9.500L12 16l6.500-6.500"/>',
   check:'<path d="M4.5 12.5l5 5 10-11"/>',
   follow:'<path d="M4 5h9v6H4zM4 18h9M17 8h3v10h-3M8.5 11v7"/>',
   plus:'<path d="M12 5v14M5 12h14"/>',
