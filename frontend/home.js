@@ -57,8 +57,8 @@ function fillActs(b,html){
   document.querySelector("[data-open]")?.removeAttribute("data-open"); b.dataset.open="";
 }
 const kitOf=x=>x.kind==="logo"||x.kind==="poster"?`/${x.kind}/${x.id}.zip`:x.file&&url(x.file);  // what Download gets
-let deedsAt=-1e3;  // when something in the menu was pressed: the second click of a double click would open what lies under it
-document.addEventListener("click",e=>{if(e.target.closest("#deeds")){$("#deeds").hidePopover(); deedsAt=e.timeStamp;} else if(e.detail>1&&e.timeStamp-deedsAt<500){e.preventDefault(); e.stopPropagation();}},true);   // first, so that the focus is back on the button before a dialog opens
+let pressedIn=null;  // the menu or dialog of the last click: once it is closed, the second click of a double click would open what lies under it
+document.addEventListener("click",e=>{if(e.detail>1&&pressedIn&&!pressedIn.contains(e.target)){e.preventDefault(); e.stopPropagation(); return;} pressedIn=e.target.closest("#deeds,dialog"); if(pressedIn?.id==="deeds") pressedIn.hidePopover();},true);   // first, so that the focus is back on the button before a dialog opens
 document.addEventListener("toggle",e=>{if(e.target.id==="deeds"&&e.newState==="closed") document.querySelector("[data-open]")?.removeAttribute("data-open");},true);
 document.addEventListener("keydown",e=>{
   if(!e.target.closest("#deeds")) return; const list=[...$("#deeds").children].filter(x=>!x.disabled), n=list.indexOf(document.activeElement), to={ArrowDown:(n+1)%list.length,ArrowUp:(n||list.length)-1,Home:0,End:list.length-1}[e.key]; if(to!==undefined){e.preventDefault(); list[to].focus();}
