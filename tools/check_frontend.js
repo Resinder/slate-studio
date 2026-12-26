@@ -4,7 +4,7 @@ const fs=require("fs"), path=require("path"), vm=require("vm"), dir=path.join(__
 const index=fs.readFileSync(path.join(dir,"index.html"),"utf8"), standing=new Set([...index.matchAll(/data-act="(\w+)"/g)].map(m=>m[1]));  // the buttons that are there before any script
 const names=[...index.matchAll(/<script src="\/static\/([\w.]+)"/g)].map(m=>m[1]);
 const any=new Proxy(function(){},{get:(_,k)=>k===Symbol.toPrimitive?()=>"":k===Symbol.iterator?function*(){}:k==="then"?undefined:any,set:()=>true,apply:()=>any,construct:()=>any});
-const heard=[], hear=(kind,f)=>{heard.push([kind,f]);}, doc=new Proxy(any,{get:(_,k)=>k==="addEventListener"?hear:any[k]});
+const heard=[], hear=(kind,f)=>{heard.push([kind,f]);}, doc=new Proxy(any,{get:(_,k)=>k==="addEventListener"?hear:k==="readyState"?ready:any[k]}); let ready="loading";
 const page=vm.createContext({console,URL,Intl,document:doc,location:{hash:"",search:"",origin:"",pathname:"/"},history:any,localStorage:any,sessionStorage:any,navigator:any,addEventListener:hear,matchMedia:()=>any,
   setTimeout:()=>0,clearTimeout(){},setInterval:()=>0,clearInterval(){},requestAnimationFrame:()=>0,fetch:()=>new Promise(()=>{}),Audio:any,Image:any,ResizeObserver:any,IntersectionObserver:any,MutationObserver:any});
 page.window=page.self=page; vm.runInContext(`const SPEAKS={lang:"en",own:false,all:["en"],words:{}};`,page);  // words.py puts it into the page
@@ -24,6 +24,9 @@ for(const n of names){
 }
 // the quick preview crosses the effects as film.tracks does (backend/test_cuts.py): one level, from the cut on, and a recording that runs on is one
 const same=(a,b,what)=>{if(JSON.stringify(a)!==JSON.stringify(b)) throw new Error(`${what}: ${JSON.stringify(a)} is not ${JSON.stringify(b)}`);};
+// a button works as soon as the last script has run, also while a picture or a font is still on its way, and not before
+vm.runInContext("var triedActs=0; acts.tried=()=>{triedActs++;};",page); const press=()=>{for(const [kind,f] of heard) if(kind==="click") f({target:{matches:()=>false,closest:s=>s==="[data-act]"?{dataset:{act:"tried"}}:null}});};
+press(); same(page.triedActs,0,"clicks while the page loads"); ready="interactive"; press(); same(page.triedActs,1,"clicks when the scripts are there");
 const film=(...more)=>vm.runInContext("F=JSON.parse("+JSON.stringify(JSON.stringify({settings:{sfx:true,vol_sfx:100,vol_voice:100},scenes:more.map((m,n)=>({id:"s"+n,state:"ok",take:0,vol:100,takes:[{clip:n+".mp4",sec:4,fps:24}],effect:{wav:n+".wav",at:0,sec:12,fresh:true},...m}))}))+")",page);
 const at=(i,o)=>vm.runInContext(`around(${i},${o})`,page).map(x=>x&&[x.wav,+x.at.toFixed(2),+(x.vol/.7).toFixed(2)]);
 film({},{on:true}); same(at(1,.4),[["1.wav",.4,.71],["0.wav",4.4,.71]],"a scene that goes on"); same(at(1,1),[["1.wav",1,1],null],"after it");
