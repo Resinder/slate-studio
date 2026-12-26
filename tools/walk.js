@@ -106,6 +106,21 @@ async function walk(name){
     if(look.hasTouch) await page.touchscreen.tap(x,y); else{await page.mouse.move(x,y); await page.mouse.down(); await page.mouse.move(x+40,y+10,{steps:4}); await page.mouse.up();}
     await page.locator("#painting [name=words]").fill("a red ball"); await press("#painting .primary:not([data-p])"); await press("[data-p=use]"); await until("a new picture",()=>page.url()!==was); await page.locator("#result img").waitFor();
   });
+  await does("asks before typed names, or what was painted, are lost",async()=>{
+    const open_=id=>page.evaluate(id=>document.querySelector(id).open,id), escape=async()=>{for(let n=0;n<4;n++) await page.keyboard.press("Escape");};
+    await open("make/voice"); await press("#quick [data-act=names]"); await page.locator("#namesform [name=say]").first().fill("Sleyt"); await escape(); assert(await open_("#dialog"),"the names are gone"); assert.equal(await page.locator("#namesform [name=say]").first().inputValue(),"Sleyt"); await press("[data-act=namesdrop]"); assert(!await open_("#dialog"));
+    await open("make/picture"); await press("[data-act=paintmade]"); await page.locator("#painting canvas[data-ready]").waitFor(); await page.locator("#painting [name=words]").fill("a red ball"); await escape(); assert(await open_("#painting"),"the painting is gone");
+    await press("[data-p=stay]"); assert.equal(await page.locator("#painting [name=words]").inputValue(),"a red ball"); await press("[data-p=close]"); await press("[data-p=leave]"); assert(!await open_("#painting"));
+  });
+  await does("keeps an order for a poster whose room was left meanwhile",async()=>{
+    const fd={head:"Opening day",style:"words"}, id=await page.evaluate(async f=>{const fd=new FormData(); for(const k in f) fd.set(k,f[k]); return (await api("/poster",fd)).job_id;},fd); await until("the poster",async()=>(await get("status/"+id)).status==="done");
+    await open("make/poster/"+id); await page.locator("#edit .bill").waitFor(); await page.route(/poster\/\w+\/picture$/,async r=>{await pause(600); await r.continue();});
+    await page.locator("#edit details",{has:page.locator(".billwords")}).locator("summary").click(); await page.locator(".billwords").fill("a cup"); const sent=page.waitForResponse(/picture$/); await press("[data-act=billdraw]"); await page.evaluate(()=>{location.hash="#/make/video";}); await sent;
+    await until("the order",()=>page.evaluate(id=>going.some(g=>g.id===id&&g.title==="Opening day")||latest?.id===id,id)); await page.unroute(/poster\/\w+\/picture$/);
+  });
+  await does("says it when the results of a room cannot be read",async()=>{
+    await page.route("**/gallery",r=>r.fulfill({status:500,body:"{}"})); await open("make/picture"); await page.locator("#result .failed").waitFor(); await page.unroute("**/gallery"); await until("the results",()=>page.locator("#result .made").isVisible());
+  });
   await does("searches",async()=>{await open(""); if(look.hasTouch) await press("[aria-label^=Search],.lookup"); else await page.keyboard.press("Control+k"); await page.locator("dialog[open] input").waitFor(); await page.keyboard.type("robot"); await page.locator("dialog[open]").getByText("Robot").first().waitFor();});
   await does("finds the latest work first",async()=>{
     await open(""); await page.locator("#latest .tile").first().waitFor(); const [last,doors]=await page.evaluate(()=>["#latest .tile","#doors"].map(s=>document.querySelector(s).getBoundingClientRect()));
