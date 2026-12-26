@@ -47,12 +47,12 @@ function headHtml(){
 function barHtml(){
   const all=F.scenes.length, made=F.scenes.filter(isMade).length, left=all-made, run=busy(); if(!SH) return `<p class="dust small">${tr("Looking at the scenes…")}</p>`;
   const fine=F.scenes.filter(s=>!isMade(s)&&saidOf(s)?.what==="fine").length, free=F.scenes.filter(s=>isOpen(s)&&(s.image||!ownPicture(s))).length, {make,ready,animate,making}=SH, much=make.new+make.lines, go=ready.length;
-  const button=(act,name,sec,main)=>`<button type="button" data-act="${act}" data-k="${act}"${main?' class="primary"':""}>${name}${sec?`<span class="small">${about(sec)}</span>`:""}</button>`;
+  const button=(act,name,sec,main,guessed)=>`<button type="button" data-act="${act}" data-k="${act}"${main?' class="primary"':""}>${name}${sec?`<span class="small">${about(sec)}${unmeasured(guessed)}</span>`:""}</button>`;
   const state=!left?tr("Every scene is animated."):tr("{n} of {all} fine",{n:fine,all:left})+(made?", "+tr("{n} animated already",{n:made}):"");
   const making2=much?tr("Draw pictures and record lines"):make.again?counted(make.again,tr("Make 1 picture again"),tr("Make {n} pictures again",{n:make.again})):make.look?tr("Check the pictures"):"";
   const wait=toTell?0:fine-go, note=run?tr("You can go on choosing while Slate Studio works."):go&&F.settings.qc_check&&F.settings.autofix?tr("A clip that the checker finds weak is made once more. That time comes on top."):wait>0&&!go?tr("What is fine goes on from a scene that is not fine yet."):"";
   return `<p><b>${state}</b>${note?`<span class="dust small">${note}</span>`:""}</p><div class="btnrow">${free>1?button("sheetall",fine?tr("The rest is fine"):tr("All are fine")):""}${run?"":(making2?button("sheetmake",making2,making,!!much||!go):"")
-    +(go?button("sheetgo",go===left?tr("Animate all and finish the film"):counted(go,tr("Animate 1 scene"),tr("Animate {n} scenes",{n:go})),animate,!much):!left&&F.status!=="done"?button("film",tr("Finish the film"),F.estimate,true):"")}</div>`;
+    +(go?button("sheetgo",go===left?tr("Animate all and finish the film"):counted(go,tr("Animate 1 scene"),tr("Animate {n} scenes",{n:go})),animate,!much,SH.guessed):!left&&F.status!=="done"?button("film",tr("Finish the film"),F.estimate,true,F.guessed):"")}</div>`;
 }
 function paintSheet(){ // like the storyboard: a card is written again only when something in it changed
   const box=$("#sheetgrid"); if(!box) return; loadSheet(); put($("#sheethead"),headHtml()); put($("#sheetbar"),barHtml());

@@ -47,11 +47,11 @@ def seconds(ctx, scenes):
     if len(scenes)==len(missing(ctx)): return film.estimate(ctx)
     some=[{**s,"image":s["image"] or "goes on"} for s in scenes]; return film.estimate({**ctx,"scenes":some,"settings":{**ctx["settings"],"sfx":False,"music":False,"detail":False}}) if some else 0
 def show(ctx):
-    """said: see there. ready: the scenes that would be animated now, in `animate` seconds. make: how many pictures and lines are still to be made, in `making` seconds."""
+    """said: see there. ready: the scenes that would be animated now, in `animate` seconds; guessed: see film.py. make: how many pictures and lines are still to be made, in `making` seconds."""
     go=ready(ctx); again=redone(ctx); new=undrawn(ctx); lines=unspoken(ctx); st=ctx["settings"]; pics=len({s["id"] for s in new+[s for s,_ in again]})
     look=sum(unlooked(ctx,s) for i,s in enumerate(ctx["scenes"]) if first(ctx,i) and film.to_render(ctx,s) and drawn(s))
     still=film.sizes.seconds(8 if film.with_klein(ctx) else 13)
-    return {"fid":ctx["fid"],"said":said(ctx),"ready":[s["id"] for s in go],"animate":round(seconds(ctx,go)),"make":{"new":len(new),"again":len(again),"lines":len(lines),"look":look},"making":round(pics*still+LINE*len(lines)+LOOK*(look+pics*bool(st["qc_check"])))}
+    return {"fid":ctx["fid"],"said":said(ctx),"ready":[s["id"] for s in go],"animate":round(seconds(ctx,go)),"guessed":film.guessed(ctx,go),"make":{"new":len(new),"again":len(again),"lines":len(lines),"look":look},"making":round(pics*still+LINE*len(lines)+LOOK*(look+pics*bool(st["qc_check"])))}
 
 def make(j, ctx):
     """Whatever the page still lacks: the lines, the pictures, those that are made again, and what the checker says about each."""
