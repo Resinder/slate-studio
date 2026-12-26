@@ -60,8 +60,8 @@ async function walk(name){
   });
   await does("looks at every picture before it is animated",async()=>{
     await open("film/"+fid); const sheet=()=>get(`film/${fid}/sheet`), cards=page.locator("#sheetgrid>div"), idle=()=>until("the job",async()=>(await get("film/"+fid)).status!=="running",60);
-    await press("[data-act=checkfirst]"); await until("the pictures",async()=>!Object.values((await sheet()).make).some(Boolean),60); await idle(); assert.equal(await cards.count(),3);
-    if(look.hasTouch) await press("[data-act=sheetsay][data-v=fine]"); else{await cards.first().focus(); await page.keyboard.press("Space");}
+    await press("[data-act=checkfirst]"); await until("the pictures",async()=>!Object.values((await sheet()).make).some(Boolean),60); await idle(); assert.equal(await cards.count(),3); await cards.first().locator(".look img").waitFor();  // the page hears of the picture a moment later
+    if(look.hasTouch) await cards.first().locator("[data-v=fine]").tap(); else{await cards.first().focus(); await page.keyboard.press("Space");}
     await until("one is fine",async()=>(await sheet()).ready.length===1); await press("[data-act=sheetgo]"); await until("only that one is animated",async()=>{const f=await get("film/"+fid); return f.status!=="running"&&f.scenes.filter(s=>s.takes.length).length===1&&!f.file;},60);
     await press("#vtabs [data-k=board]"); assert(await page.locator(".board").isVisible(),"the storyboard did not come back");
   });

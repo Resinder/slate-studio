@@ -5,7 +5,7 @@ let checkOn=false;                   // this view is on show
 let SH=null, shFor="";               // what the server says about it, and for which film it said so
 let sheetAt=null, sheetShow="all";   // the scene that the keys are about, and which scenes are inSheet: all, open, weak
 let changing=null;                   // the scene whose words are being typed
-let telling=Promise.resolve(), toTell=0;  // answers go out one after the other
+let telling=Promise.resolve(), toTell=0, toldSo=0;  // answers go out one after the other; toldSo: how many there were
 const SHEET=`<div class="sheet"><div id="sheethead"></div><div id="sheetgrid" role="list" aria-label="Scenes"></div><div id="sheetbar"></div></div>`;
 const counted=(n,one,many)=>n===1?one:many;
 const isMade=s=>s.state==="ok", ownPicture=s=>!(s.continues&&F.scenes[0]!==s);
@@ -16,8 +16,8 @@ const inSheet=()=>F.scenes.filter(s=>sheetShow==="open"?isOpen(s):sheetShow==="w
 const sheetCard=id=>$(`#sheetgrid>[data-id="${id}"]`);
 
 async function loadSheet(){
-  const f=F, now=f.fid+f.rev+f.status; if(shFor===now) return; shFor=now;
-  try{if(pending||saving) await settle(); const v=await api(`/film/${f.fid}/sheet`); if(F?.fid!==f.fid||toTell) return; SH=v; if(checkOn&&page==="film") paintSheet();}catch(e){shFor=""; if(e.status!==404) oops(e);}
+  const f=F, now=f.fid+f.rev+f.status; if(shFor===now) return; shFor=now; const n=toldSo;
+  try{if(pending||saving) await settle(); const v=await api(`/film/${f.fid}/sheet`); if(F?.fid!==f.fid||toTell||n!==toldSo) return; SH=v; if(checkOn&&page==="film") paintSheet();}catch(e){shFor=""; if(e.status!==404) oops(e);}
 }
 function openSheet(on=true){
   still(); checkOn=on; if(on){sel=tone=block=null; also.clear(); board=true; watching=false; sheetShow="all"; changing=null; if(SH?.fid!==F.fid) SH=null; shFor="";}
@@ -68,7 +68,7 @@ function paintSheet(){ // like the storyboard: a card is written again only when
 
 // ---------------- saying it ----------------
 function tellSheet(ids,what,text=""){ // the page shows it at once, the server hears it in its turn
-  const f=F; if(!SH||!ids.length) return; ids.forEach(id=>{if(what) SH.said[id]={what,text}; else delete SH.said[id];}); toTell++;
+  const f=F; if(!SH||!ids.length) return; ids.forEach(id=>{if(what) SH.said[id]={what,text}; else delete SH.said[id];}); toTell++; toldSo++;
   telling=telling.then(async()=>{let v=null; try{if(pending||saving) await settle(); v=await api(`/film/${f.fid}/sheet`,{scenes:ids,what,text});}catch(e){oops(e);}
     toTell--; if(F!==f&&F?.fid!==f.fid||toTell) return; if(v) SH=v; else shFor=""; if(checkOn&&page==="film") paintSheet();});
   paintSheet();
