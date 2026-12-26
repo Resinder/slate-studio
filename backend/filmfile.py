@@ -51,7 +51,7 @@ def beside(x, old, has):
 def copy(ctx, name="", new=""):
     """A second film with files of its own. name: what makes it a version of this film ("German", "15 seconds"); without one it is a copy that goes its own way. new: its id. Returns its id."""
     old=ctx["fid"]; was=ctx.get("root") or {}; root={"root":{"film":was.get("film") or old,"as":", ".join(filter(None,(was.get("as"),name)))}} if name else {}; new=new or uuid.uuid4().hex[:12]; ctx={k:v for k,v in ctx.items() if k not in LEFT}
-    more={} if name else {k:v for k,v in film.beside(old).items() if k!="review"}; all_=files({**ctx,"beside":more}); room(sum(f.stat().st_size for f in all_))  # a version needs other words, and what somebody said about the first film is not about the copy
+    more={} if name else {k:v for k,v in film.beside(old).items() if k not in ("review","sheet")}; all_=files({**ctx,"beside":more}); room(sum(f.stat().st_size for f in all_))  # a version needs other words, and what somebody said about the first film is not about the copy
     try:
         for f in all_: shutil.copy(f,OUTDIR/f.name.replace(old,new,1))
         film.save({**renamed(ctx,old,new),**root,"title":f"{ctx['title'][:100]} {f'({name})' if name else 'copy'}"})
