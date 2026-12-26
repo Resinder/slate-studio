@@ -204,6 +204,11 @@ const current=s=>s.take===null?null:s.takes[s.take];
 const sending=new Map();             // film: what is said while files are on their way to it. Nothing in it may change until they are there
 const loading=()=>sending.get(F.fid);
 const busy=()=>F.status==="running"||!!loading();
+// Asks the server for work on the open film. It is locked until the answer is there: that is the whole film anew, and what was typed meanwhile would be lost.
+async function filmOrder(say,ask){ // -> the film; undefined: another page is open by then
+  const {fid}=F, here=()=>page==="film"&&F.fid===fid; await settle(); sending.set(fid,say); if(here()){paint(); paintFields();}
+  try{const v=await ask(fid); sending.delete(fid); return here()?v:undefined;}catch(e){sending.delete(fid); if(here()){paint(); paintFields();} throw e;}
+}
 let panel="look";                    // which settings of the film are open
 let old=false;                       // look at the take although a picture for the next one is waiting
 const next=s=>s.state==="stale"&&s.image&&s.image!==current(s).image?s.image:null;
@@ -218,7 +223,7 @@ async function filmPage(id){
   let v; try{v=await api("/film/"+id);}catch(e){if(location.hash!=="#/film/"+id) return; page="lost"; app.innerHTML=`<div class="page"></div>`; return failed(app.firstChild,e,["#/work","Your work"]);}
   if(location.hash!=="#/film/"+id) return;
   F=v; stopping=false; goal=""; sel=tone=block=null; muted.clear(); solo.clear(); also.clear(); board=F.mode!=="edit"&&(busy()||!F.file); T=0; boardTop=0; cardAt=null; watching=ahead=false; zoom=0; panel="look"; side="picture"; member=null; forget(); rewritten.clear(); pending=false; document.body.classList.add("infilm");
-  $("#slot").innerHTML=`<a class="btn quiet icon" href="#/make/${madeIn(F.mode).id}" title="Back" aria-label="Back">${icon("left")}</a><input type="text" id="title" aria-label="Title" data-g="title" value="${esc(F.title)}" maxlength="120"><span id="state" class="dust small"></span><button type="button" class="quiet icon" popovertarget="deeds" data-act="filmmenu" title="Copy, save, project, delete" aria-label="More for this film" aria-haspopup="menu">${icon("more")}</button><div id="acts"></div>`;
+  $("#slot").innerHTML=`<a class="btn quiet icon" href="#/make/${madeIn(F.mode).id}" title="Back" aria-label="Back">${icon("left")}</a><input type="text" id="title" aria-label="Title" data-g="title" value="${esc(F.title)}" maxlength="120" placeholder="Untitled"><span id="state" class="dust small"></span><button type="button" class="quiet icon" popovertarget="deeds" data-act="filmmenu" title="Copy, save, project, delete" aria-label="More for this film" aria-haspopup="menu">${icon("more")}</button><div id="acts"></div>`;
   app.innerHTML=`<div class="film"><h1 class="sr">${madeIn(F.mode).name}</h1><div id="prog" aria-live="polite"></div><section id="view" aria-label="Viewer"><div id="vtabs"></div><div class="screen" id="screen"></div><div id="trim"></div><div id="cap"></div></section><div id="strip" role="group" aria-label="Timeline">${TIMELINE}</div>
     <aside id="side" aria-label="Settings"><div id="whylocked"></div><div id="shown"></div><div id="info"></div><fieldset id="first" aria-describedby="whylocked"></fieldset><div id="more"></div><fieldset id="fields" aria-describedby="whylocked"></fieldset></aside></div>`;
   paint(); paintFields(); poll(); if(untouched?.fid===id&&F.mode!=="edit"){pick(F.scenes[0].id); if(matchMedia("(pointer:fine)").matches) $("#side textarea").focus();}
@@ -240,7 +245,7 @@ function paint(){ // everything that comes from the server; the form fields are 
     :thinking?.fid===F.fid?`<div class="now"><span class="live">${thinking.live||"Writing"}</span><span>${esc(thinking.text)}</span><span class="dust small">You can go on meanwhile.</span></div>`
     :F.error?`<div class="fail" role="alert"><span>${wentWrong()} ${esc(F.error)}</span><button type="button" class="quiet icon" data-act="hush" data-k="hush" title="Close" aria-label="Close">${icon("x")}</button></div>`
     :F.interrupted?`<div class="fail" role="alert"><span>${brokenOff()}</span><button type="button" data-act="goon" data-k="goon">Go on</button><button type="button" class="quiet icon" data-act="hush" data-k="hush" title="Close" aria-label="Close">${icon("x")}</button></div>`:"");
-  put($("#whylocked"),!run?"":`<p class="note small"><span>${loading()?`${loading()} You can change this again when it has arrived.`:`${j.step.startsWith("Waiting")?"The film waits in the queue":j.what==="export"?"The film is being exported":"Slate Studio is working on this film"}. You can change this again when it is finished.`}</span>${loading()?"":`<button type="button" class="stop" data-act="stop" data-k="stophere"${stopping?" disabled":""}>${stopping?"Stopping…":"Stop"}</button>`}</p>`);
+  put($("#whylocked"),!run?"":`<p class="note small"><span>${loading()?`${loading()} You can change this again when that is done.`:`${j.step.startsWith("Waiting")?"The film waits in the queue":j.what==="export"?"The film is being exported":"Slate Studio is working on this film"}. You can change this again when it is finished.`}</span>${loading()?"":`<button type="button" class="stop" data-act="stop" data-k="stophere"${stopping?" disabled":""}>${stopping?"Stopping…":"Stop"}</button>`}</p>`);
   put($("#aged"),agedWords(scene())); put($("#filmedby"),filmedBy(scene())); put($("#saysit"),scene()?saysIt(scene()):"");
   paintView(); paintStrip(); paintInfo();
 }
@@ -369,8 +374,8 @@ function flush(){
     if(!pending&&!grab?.on) f.sounds=v.sounds;
     drawn++; if(F===f){if(!pending) ahead=false; paint(); samples(); showGets();}
   },async e=>{
-    if(!e.status||e.status===409) for(const [o,was] of once) Object.assign(o,{...was,...o});
-    if(!e.status) pending=true;  // no answer: keep it and send it again on reconnect
+    const later=!e.status||e.status>=500; if(later||e.status===409) for(const [o,was] of once) Object.assign(o,{...was,...o});
+    if(later) pending=true;  // no answer, or the server fell over it: keep it and send it again, on reconnect, with the next change or before the page is left
     else if(e.status===409&&F===f&&await catchUp(true).catch(()=>false)&&!busy()) Object.assign(e,{act:"undo",label:"Use mine instead"});
     throw e;}).finally(()=>saving=null);
 }
@@ -396,7 +401,7 @@ const undo=()=>step(past,future), redo=()=>step(future,past);
 let leaping=false;
 async function leap(from,to){
   const f=F, at=from.pop(); let same=false; leaping=true;
-  try{await settle(); const now=asnow(), v=await api(`/film/${f.fid}/back`,{to:JSON.parse(at).at}); if(page!=="film"||F!==f) return;
+  try{let now; const v=await filmOrder("Going back…",fid=>{now=asnow(); return api(`/film/${fid}/back`,{to:JSON.parse(at).at});}); if(!v||F!==f) return;
     to.push(JSON.stringify({at:v.was})); F=v; same=asnow()===now; if(!scene()) sel=null; also.clear(); rewritten.clear(); $("#toast").hidden=true; old=ahead=false; drawn++; paint(); paintFields();
   }catch(e){if(F===f) e.status===410?from.length=0:from.push(at); oops(e);}finally{leaping=false; if(page==="film") paintTools();}
   if(same) step(from,to);  // a render that only added something is no step: what it made stays
@@ -427,7 +432,7 @@ const odd=()=>F.scenes.map((s,i)=>differs(s).length?i+1:0).filter(Boolean);  // 
 const compared=()=>odd().length?`Something looks different in ${inScenes(odd())}.`:F.same?.things.length?"Everyone and everything looks the same.":"Nobody and nothing is seen clearly in two scenes.";
 async function render(what,id="",text="",who=[]){
   const recut=what==="speed"||what==="fit";
-  try{await settle(); const v=await api(`/film/${F.fid}/render`,{what,scene:id,text,who}); turned(v); rewritten.clear(); stopping=false; goal=what; old=false; F=v; if(what==="film"||what==="stills"){still(); sel=null; also.clear(); board=F.mode!=="edit"; watching=!board;} else if(sel&&!recut) watching=false; ahead||=recut; paint(); paintFields(); poll();}
+  try{const v=await filmOrder("Starting…",fid=>api(`/film/${fid}/render`,{what,scene:id,text,who})); if(!v) return; turned(v); rewritten.clear(); stopping=false; goal=what; old=false; F=v; if(what==="film"||what==="stills"){still(); sel=null; also.clear(); board=F.mode!=="edit"; watching=!board;} else if(sel&&!recut) watching=false; ahead||=recut; paint(); paintFields(); poll();}
   catch(e){if(e.status===507) Object.assign(e,{act:"clearfilm",label:"Free up space"}); oops(e);}
 }
 function poll(){

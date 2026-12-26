@@ -714,6 +714,11 @@ def test_cut_title():
     s="A young child on a midnight harbor pier witnesses a cosmic opera of light."; t=lambda title,text=s: film.complete({"title":title,"synopsis":text,"settings":{},"scenes":[]})["title"]
     assert t(s[:60])=="A young child on a midnight harbor pier witnesses a cosmic…" and t("My film")=="My film" and t(s[:60],s[:60])==s[:60] and t(s[:60],"Another story")==s[:60]
 
+def test_words_stay():
+    """An edit cuts nothing off a finished script, and a film whose title was emptied still has a name in the list."""
+    script="ADA: Good evening. "*1500; ctx=film.create(script.strip(),"film","",{},{"title":"Quay","scenes":[{}]}); film.edit(ctx,{"title":" ","synopsis":ctx["synopsis"]})
+    assert ctx["synopsis"]==script.strip() and ctx["title"]=="Untitled",(len(ctx["synopsis"]),ctx["title"])
+
 def test_talk():
     """People who answer each other in one scene: every line in the voice of who says it, recorded once, under the picture while it is heard."""
     HAVE.update(("references","lips")); real=planner.plan_film
@@ -899,4 +904,4 @@ def test_interrupted():
 
 if __name__ == "__main__":
     stills.MP=0  # the films here are 64 pixels wide, and large pictures for them only take time; test_stills() has them
-    test_film(); test_stills(); test_small(); test_later(); test_media(); test_photos(); test_between(); test_uploads(); test_back(); test_direction(); test_talk(); test_again(); test_versions(); test_called(); test_cut_title(); test_trim(); test_motion(); test_match(); test_same(); test_leftovers(); test_quick(); test_migrate(); test_disk_full(); test_interrupted(); test_fitting_voice(); shutil.rmtree(TMP,ignore_errors=True); print("film self-check OK")
+    test_film(); test_stills(); test_small(); test_later(); test_media(); test_photos(); test_between(); test_uploads(); test_back(); test_direction(); test_talk(); test_again(); test_versions(); test_called(); test_cut_title(); test_words_stay(); test_trim(); test_motion(); test_match(); test_same(); test_leftovers(); test_quick(); test_migrate(); test_disk_full(); test_interrupted(); test_fitting_voice(); shutil.rmtree(TMP,ignore_errors=True); print("film self-check OK")

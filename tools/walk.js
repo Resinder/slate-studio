@@ -46,6 +46,18 @@ async function walk(name){
     const mine=page.locator("#toast [data-act=undo]"); await mine.waitFor(); assert(await title(was),"written over what the other one did");
     await (look.hasTouch?mine.tap():mine.click()); await until("mine instead",()=>title("Mine")); assert.equal(await page.locator("#title").inputValue(),"Mine"); await page.locator("#title").fill(was); await until("the title is back",()=>title(was));
   });
+  await does("loses no word when the server is slow or falls over",async()=>{
+    await open("film/"+fid); await press(".card"); const words=page.locator("#side textarea:visible").first(), was=await words.inputValue(), film="**/film/"+fid;
+    await page.route(film+"/render",async r=>{await pause(1200); await r.fulfill({status:400,json:{detail:"No"}});}); const asked=page.evaluate(()=>render("image",sel)).catch(()=>{});
+    await until("the film is locked while an order is on its way",()=>words.isDisabled(),1); await asked; assert(!await words.isDisabled(),"it stays locked"); await page.unroute(film+"/render");
+    await page.route(film,r=>r.request().method()==="POST"?r.fulfill({status:500,json:{}}):r.fallback()); await words.fill("Kept all the same"); await page.locator("#toast").getByText("500").waitFor(); await page.unroute(film);
+    await page.evaluate(()=>{location.hash="#/work";}); await until("saved on the way out",async()=>(await get("film/"+fid)).scenes[0].visual==="Kept all the same");
+    await open("film/"+fid); await press(".card"); await words.fill(was); await until("the words from before",async()=>(await get("film/"+fid)).scenes[0].visual===was); if(look.hasTouch) await press("[data-k=sheetshut]");
+  });
+  if(!look.hasTouch) await does("goes on with the keyboard after a button of the settings",async()=>{
+    await open("film/"+fid); await press(".card"); await press("[data-act=side][data-v=text]"); const top=page.locator("#fields [data-act=textat][data-v=top]"); await top.focus(); await page.keyboard.press("Enter");
+    assert.equal(await top.getAttribute("aria-pressed"),"true"); assert.equal(await page.evaluate(()=>document.activeElement.dataset.v),"top","the button lost the keyboard"); await press("[data-k=bundo]");
+  });
   await does("moves scenes on the storyboard, which stays open",async()=>{
     await open("film/"+fid); if(!await page.locator(".board").isVisible()) await press("#vtabs [data-k=board]"); const order=()=>page.evaluate(()=>F.scenes.map(s=>s.id)), [a,b,c]=await order(), card=id=>page.locator(`.card[data-id="${id}"]`);
     await card(a).click(); await page.locator("#info .shead h2").filter({hasText:"Scene 1"}).waitFor(); assert(await page.locator(".board").isVisible(),"the board closed");

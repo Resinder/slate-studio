@@ -35,9 +35,9 @@ function tidyHear(id){ // a little before it and after it: without it when it is
   tidySkip={...x,cut:tidying.on.has(id),over:false}; tidyEar.currentTime=Math.max(0,x.from-1.2); tidyEar.play().catch(oops);
 }
 async function tidyCut(id,list,zoom){
-  if(busy()||!list.length) return; const {fid}=F; let v; if(rolling) roll(false);
-  try{await settle(); v=await api(`/film/${fid}/enhance/cut`,{scene:id,cuts:list.map(x=>[x.from,x.to]),zoom,follow:follows});}catch(e){return oops(e);}
-  if(page!=="film"||F.fid!==fid) return; const {cut}=v; delete v.cut; F=v; turned(v); ahead=true; drawn++; sel=id; tone=null; also.clear(); redraw(); paint(); paintFields(); if(onFilm()) show();
+  if(busy()||!list.length) return; let v; if(rolling) roll(false);
+  try{v=await filmOrder("Cutting…",fid=>api(`/film/${fid}/enhance/cut`,{scene:id,cuts:list.map(x=>[x.from,x.to]),zoom,follow:follows}));}catch(e){return oops(e);}
+  if(!v) return; const {cut}=v; delete v.cut; F=v; turned(v); ahead=true; drawn++; sel=id; tone=null; also.clear(); redraw(); paint(); paintFields(); if(onFilm()) show();
   toast(`${cut.seconds.toFixed(1)} s are gone, in ${cut.cuts} ${cut.cuts===1?"place":"places"}.${cut.left?` ${cut.left} stayed: the words between are too short to stand alone.`:""}`,"undo","Undo");
 }
 document.addEventListener("change",e=>{

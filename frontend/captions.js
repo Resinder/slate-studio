@@ -41,8 +41,8 @@ async function captions(typed){ // typed: the lines as they were left for “Lis
     const lines=got.lines.flatMap((l,n)=>all[n].value.trim()===l.text?[]:[{from:l.from,to:l.to,was:l.text,text:all[n].value.trim()}]); if(d.returnValue==="yes"&&lines.length) captionsSave(id,lines);}; d.showModal();
 }
 async function captionsSave(id,lines){
-  if(busy()) return; const {fid}=F; let v; try{await settle(); v=await api(`/film/${fid}/heard/${id}`,{lines});}catch(e){return oops(e);}
-  if(page!=="film"||F.fid!==fid) return; ahead=true; drawn++; took(v,"The captions are corrected.");
+  if(busy()) return; let v; try{v=await filmOrder("Saving the captions…",fid=>api(`/film/${fid}/heard/${id}`,{lines}));}catch(e){return oops(e);}
+  if(!v) return; ahead=true; drawn++; took(v,"The captions are corrected.");
 }
 function heardPlay(n){const l=hearing?.got.lines[n], src=l&&url(hearing.got.sound); if(!l) return; if(tidyEar.getAttribute("src")!==src) tidyEar.src=src; tidySkip={from:l.start,to:l.end-1,cut:false}; tidyEar.currentTime=Math.max(0,l.start-.15); tidyEar.play().catch(oops);}
 const captionActs={captions:()=>captions(),captionsall:()=>captionsAsk(""),heardplay:b=>heardPlay(+b.dataset.n),zone:b=>{zone=b.dataset.v; try{localStorage.setItem("slate.zone",zone);}catch{} paintFields(); seeZone();}};
