@@ -44,7 +44,7 @@ function modelsPage(){
 }
 async function loadMine(){
   clearTimeout(scanTimer);
-  const first=!I; try{I=await api("/models/installed");}catch(e){return oops(e);}
+  const first=!I; try{I=await api("/models/installed");}catch(e){return page==="models"&&!I&&Z.tab==="mine"?failed($("#mbody"),e):oops(e);}
   if(page!=="models") return; if(first&&Z.tab==="find"&&!$("#find").contains(document.activeElement)) paintFind();  // the families are known now
   if(Z.tab==="mine") paintMine(); else{paintRig(); if(Z.items||!Z.on) paintFound();}
   if(I.scanning) scanTimer=setTimeout(loadMine,4000);
@@ -201,7 +201,7 @@ async function openModel(from,n){
 
 // ---- downloads ----
 const got=r=>{loads=r.items; paintLoads(); watchLoads();};
-const queue=(b,...all)=>{b.disabled=true; return all.reduce((p,body)=>p.then(()=>api("/models/download",body)),Promise.resolve()).then(r=>{got(r); if(card) paintModel(); if(page==="models"&&Z.tab==="mine") paintMine(); toast("The download has started. You can go on working.");},e=>{b.disabled=false; watchLoads(); oops(e);});};
+const queue=(b,...all)=>{b.disabled=true; return all.reduce((p,body)=>p.then(()=>api("/models/download",body)),Promise.resolve()).then(r=>{got(r); if(card) paintModel(); if(page==="models"&&Z.tab==="mine") paintMine(); if(document.activeElement===document.body||document.activeElement.disabled) (card?$("#dialog h2"):app).focus({preventScroll:true}); toast("The download has started. You can go on working.");},e=>{b.disabled=false; watchLoads(); oops(e);});};
 // files that a site keeps for people with an account: said once, with the way to get them
 function paintLocked(){
   const box=$("#locked"), all=loads.filter(d=>d.needs); if(!box) return;
@@ -271,5 +271,5 @@ Object.assign(acts,together(acts,{
   showloads:()=>{$("#dialog").close(); if(!$("#loads")) location.hash="#/models"; else ($("#locked form")||$("#loads")).scrollIntoView({block:"center"});},
   unloadall:async b=>{b.disabled=true; try{let r; for(const d of loads.filter(b.dataset.k?d=>d.status==="done":d=>d.needs)) r=await api("/models/stop/"+d.id,{}); if(r) got(r);}catch(e){oops(e);}},
   unload:b=>api("/models/stop/"+b.dataset.id,{}).then(got,oops), again:b=>api("/models/again/"+b.dataset.id,{}).then(got,oops),
-  rescan:async b=>{b.disabled=true; await loadMine(); try{M=await api("/models");}catch(e){oops(e);} b.disabled=false;},
+  rescan:async b=>{b.disabled=true; await loadMine(); try{M=await api("/models");}catch(e){oops(e);} b.disabled=false; $("[data-act=rescan]")?.focus({preventScroll:true});},
 }));

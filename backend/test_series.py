@@ -74,7 +74,7 @@ def test_series():
     ctx=film.load(x["fid"]); filmfile.copy(ctx,"German"); ad=film.load(fid); ad.update(fid="ab"*6,mode="ad"); film.save(ad); projects.put(["ab"*6],N); assert len(one()["episodes"])==4
 
     # another name, and Undo of "Remove the project"; a series stays without an episode
-    api("POST","/projects/name",{"was":N,"name":"Ferry"}); assert names()==["Ferry"]; was=one("Ferry"); gone=api("DELETE","/projects?name=Ferry"); assert names()==[]
+    api("POST","/projects/name",{"was":N,"name":"Ferry"}); assert names()==["Ferry"]; api("POST","/projects/name",{"was":N,"name":"Boat"},fail=404); assert names()==["Ferry"]; was=one("Ferry"); gone=api("DELETE","/projects?name=Ferry"); assert names()==[]
     api("POST","/projects",{"ids":gone["ids"],"name":"Ferry","was":gone["was"]}); assert one("Ferry")=={**was,"older":None}; api("POST","/projects",{"ids":gone["ids"][:1],"name":"Other","was":{"cast":5}},400)
     projects.drop("Other"); assert serials.series_theme_file(was["theme"]["wav"]).status_code==200; api("GET","/series/theme/..%2Fseries.json",fail=404)
     # the backup has it whole, also the theme; an older backup has none

@@ -57,7 +57,8 @@ function fillActs(b,html){
   document.querySelector("[data-open]")?.removeAttribute("data-open"); b.dataset.open="";
 }
 const kitOf=x=>x.kind==="logo"||x.kind==="poster"?`/${x.kind}/${x.id}.zip`:x.file&&url(x.file);  // what Download gets
-document.addEventListener("click",e=>{if(e.target.closest("#deeds")) $("#deeds").hidePopover();},true);   // first, so that the focus is back on the button before a dialog opens
+let pressedIn=null;  // the menu or dialog of the last click. The second click of a double click counts only there: not on what lies under a closed one, nor on what just opened
+document.addEventListener("click",e=>{const at=e.target.closest("#deeds,dialog"); if(e.detail>1&&at!==pressedIn){e.preventDefault(); e.stopPropagation(); return;} pressedIn=at; if(at?.id==="deeds") at.hidePopover();},true);   // first, so that the focus is back on the button before a dialog opens
 document.addEventListener("toggle",e=>{if(e.target.id==="deeds"&&e.newState==="closed") document.querySelector("[data-open]")?.removeAttribute("data-open");},true);
 document.addEventListener("keydown",e=>{
   if(!e.target.closest("#deeds")) return; const list=[...$("#deeds").children].filter(x=>!x.disabled), n=list.indexOf(document.activeElement), to={ArrowDown:(n+1)%list.length,ArrowUp:(n||list.length)-1,Home:0,End:list.length-1}[e.key]; if(to!==undefined){e.preventDefault(); list[to].focus();}
@@ -78,7 +79,7 @@ async function paintWork(){
 const humming=n=>`<svg class="wave" viewBox="0 0 90 100" preserveAspectRatio="none" aria-hidden="true"><path d="${Array.from({length:90},(_,i)=>{const h=48*Math.max(.04,Math.abs(Math.sin(i*.9+n)*Math.cos(i*.23+n*2))*(.35+.65*Math.sin(Math.PI*i/90))); return `M${i+.5} ${(50-h).toFixed(1)}V${(50+h).toFixed(1)}`;}).join("")}"/></svg>`;
 function homePage(){
   page="home"; document.title="Slate Studio";
-  app.innerHTML=`<div class="page home"><div class="glow"></div><div class="mhead"><h1>What do you want to make?</h1><button type="button" data-act="start">${icon("upload")}Start from a file</button></div><div id="night"></div><div id="latest"></div><div id="doors"></div></div>`;
+  app.innerHTML=`<div class="page home"><div class="glow"></div><div class="mhead"><h1>What do you want to make?</h1><button type="button" data-act="start">${icon("upload")}Start from a file</button></div><div id="night"></div><div id="latest">${onItsWay()}</div><div id="doors"></div></div>`;
   loadNight(); if(work.length) paintHome(); paintWork();  // else the doors wait for the answer: the latest work stands above them and would push them away
 }
 function paintHome(){

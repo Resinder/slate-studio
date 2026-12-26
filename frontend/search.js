@@ -61,7 +61,7 @@ function paintHunt(fresh){ // fresh: other words, so the best one is chosen; els
   const groups=[...new Set(hunt.rows.map(x=>x.group))];
   put(box,groups.map((g,k)=>`<div role="group" aria-labelledby="hits${k}"><b id="hits${k}">${g}</b>${hunt.rows.map((x,i)=>x.group!==g?"":`<div role="option" id="hit${i}" data-act="hit" data-n="${i}"><span class="pic">${x.img?`<img src="${esc(x.img)}" alt="" loading="lazy">`:icon(x.pic)}</span><span><strong>${esc(x.name)}</strong>${x.line?`<small>${esc(x.line)}</small>`:""}</span></div>`).join("")}</div>`).join("")
     ||`<p class="dust">Type a name, a page, or a question.</p>`);
-  $("#hitcount").textContent=input.value.trim()?`${hunt.rows.length} found`:""; huntAt(hunt.at,fresh);
+  $("#hitcount").textContent=input.value.trim()?`${hunt.rows.filter(x=>x.group!=="Ask").length} found`:""; huntAt(hunt.at,fresh);
 }
 function huntAt(n,scroll=true){
   hunt.at=n; $("#hits").querySelectorAll("[role=option]").forEach(el=>el.setAttribute("aria-selected",+el.dataset.n===n));

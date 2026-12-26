@@ -156,6 +156,40 @@ async function walk(name){
     await page.setViewportSize({width,height}); await page.locator("#view").waitFor(); await pause(300); const out=await page.evaluate(wide); assert(!out.length,"wider than the screen: "+out);
     assert(await page.evaluate(()=>document.querySelector("#view").offsetHeight>=240),"nothing is left of the picture");
   });
+  // what misled a new user, page by page
+  const says=(of,re)=>until(`${of} says ${re}`,async()=>re.test(await page.locator(of).innerText().catch(()=>""))), fails=(to,answer={status:500,body:"{}"})=>page.route(U+to,r=>r.request().resourceType()==="fetch"?r.fulfill(answer):r.continue());
+  const held=()=>page.evaluate(()=>document.activeElement!==document.body), isOpen=()=>page.locator("#dialog").evaluate(d=>d.open);
+  await does("asks before an entry of the library that is not saved goes: Escape, Back",async()=>{
+    await open("work"); await page.evaluate(()=>{location.hash="#/library";}); await press(".mhead [data-act=entry]"); await page.locator("[data-l=look]").fill("words");
+    for(let n=0;n<4;n++){await page.keyboard.press("Escape"); await pause(150); assert(await isOpen(),`gone at Escape ${n+1}`);}
+    await page.evaluate(()=>history.back()); await pause(600); assert(await isOpen()&&page.url().endsWith("#/library"),"gone at Back");
+    await press("#dialog [data-act=leavenow]"); await until("it closes",async()=>!await isOpen());
+  });
+  await does("says it when a page cannot be read or takes long",async()=>{
+    await fails("setup"); await open("setup"); await says("#pc",/500/); await page.unroute(U+"setup"); await says("#pc",/^(?!.*500)/);
+    await fails("models/installed"); await open("models"); await says("#mbody",/cannot be shown/); await page.unroute(U+"models/installed");
+    await page.route(U+"films",async r=>{await pause(1500); await r.continue().catch(()=>{});}); await open("work"); await says("#all",/Loading/); await page.unroute(U+"films"); await says("#all",/All/);
+  });
+  await does("keeps a brand's name, and says no to a name of spaces",async()=>{
+    await open("brands"); await press("[data-act=brandnew]"); await page.locator("#dialog input").fill("  "); await page.keyboard.press("Enter"); await pause(300); assert(await isOpen(),"closed without a word");
+    await page.locator("#dialog input").fill("Kahve"); await page.keyboard.press("Enter"); const name=page.locator("[data-r=name]"); await name.waitFor(); await name.fill("K"); await pause(900); await name.fill(""); await name.blur(); assert(await name.inputValue(),"the name is empty");
+  });
+  await does("keeps the keyboard's place when something is deleted and comes back",async()=>{
+    await open("work"); await press("#all [data-act=tilemenu]"); await press("#deeds [data-act=remove]"); await says("#toast",/deleted/); await until("the focus is on the page",held);
+    await press("#toast [data-act=undelete]"); await says("#toast",/back/); await until("the focus is on the page again",held);
+  });
+  await does("shows the part of the help that the search found",async()=>{
+    await open(""); await press("[data-act=lookup]"); await page.locator("#hunt").fill("qqqq"); await says("#hitcount",/^0 /); await page.locator("#hunt").fill("exporting"); await press("#hits [role=option]:has-text('Exporting')"); await says("#guidereply",/Export/); await press("#helpme");
+  });
+  await does("a double click in a menu or dialog presses nothing else",async()=>{
+    await open("work"); await press("#all [data-act=tilemenu]"); await page.evaluate(()=>{const to=document.querySelector("#all .tile a"); document.querySelector("#deeds [data-act=remove]").click(); to.dispatchEvent(new MouseEvent("click",{detail:2,bubbles:true,cancelable:true}));}); await says("#toast",/deleted/); await pause(500); assert(page.url().endsWith("#/work"),"it opened "+page.url()); await press("#toast [data-act=undelete]"); await says("#toast",/back/);
+    await press("[data-act=trash]"); await page.locator("#dialog [data-k=close]").waitFor(); await page.evaluate(()=>{document.querySelector("#dialog [data-k=close]").click(); document.querySelector("#all .tile a").dispatchEvent(new MouseEvent("click",{detail:2,bubbles:true,cancelable:true}));}); await pause(500); assert(page.url().endsWith("#/work"),"the dialog let it through to "+page.url());
+    await open("library"); await page.evaluate(()=>{document.querySelector(".mhead [data-act=entry]").click(); document.querySelector("#dialog [data-act=leave]").dispatchEvent(new MouseEvent("click",{detail:2,bubbles:true,cancelable:true}));}); await pause(300); assert(await isOpen(),"it pressed something in the dialog that just opened"); await press("#dialog [data-act=leave]");
+  });
+  await does("goes back to the field when a key is wrong",async()=>{
+    await page.route(U+"models/keys",r=>r.request().method()==="POST"?r.fulfill({status:400,contentType:"application/json",body:'{"detail":"Not known."}'}):r.continue()); await open("setup"); const key=page.locator("#keys input").first(); await key.fill("abc"); await press("#keys button.primary");
+    await says("#keys",/Not known/); await until("the focus is in the field",()=>key.evaluate(e=>e===document.activeElement)); await page.unroute(U+"models/keys");
+  });
   await browser.close();
 }
 (async()=>{

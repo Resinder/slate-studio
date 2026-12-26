@@ -24,7 +24,7 @@ async function sendKeys(keys,said,form){
     const k=await api("/models/keys",keys); if(I) I.keys=k; form?.reset(); toast(said); got(await api("/models/downloads"));
     await loadLinks(); if(Object.values(keys).some(Boolean)){loadFound(true); if(page==="models"&&Z.on) find();}  // with an account a site may show more
   }catch(e){at?at.textContent=e.message:oops(e);}
-  all.forEach(b=>b.disabled=false);
+  all.forEach(b=>b.disabled=false); if(at?.textContent) [...form.querySelectorAll("input")].find(i=>i.value)?.focus();
 }
 function saveKeys(form){
   const keys=Object.fromEntries([...new FormData(form)].filter(([,v])=>v.trim())); if(Object.keys(keys).length) sendKeys(keys,form.id==="unlock"?"The key is saved. The downloads have started.":"The key works and is saved.",form); else toast("Paste a key first.");
