@@ -1,7 +1,8 @@
 // Opens every page in the engines of Chrome, Firefox and Safari, on a computer and on a phone, and does the daily work in them. Fails on an error in a page, on something wider than the screen, and on work that does not get done.
 // It runs against the pretend studio (pretend.py). Once: npm install --no-save playwright && npx playwright install. Then: node tools/walk.js [chromium] [firefox] [webkit] [phone]
+// Two at a time on one computer: give each its own port, PORT=7901 node tools/walk.js
 const {spawn}=require("child_process"), path=require("path"), assert=require("assert"), {chromium,firefox,webkit,devices}=require("playwright");
-const PORT=7897, U=`http://127.0.0.1:${PORT}/`, DESK={viewport:{width:1440,height:830}}, FOUND=[];
+const PORT=process.env.PORT||7897, WALK=require("crypto").randomUUID(), U=`http://127.0.0.1:${PORT}/`, DESK={viewport:{width:1440,height:830}}, FOUND=[];
 const KINDS={chromium:[chromium,DESK],firefox:[firefox,DESK],webkit:[webkit,DESK],phone:[webkit,devices["iPhone 13"]]};
 const ROOMS=["film","ad","edit","video","picture","logo","poster","object","music","voice","dub","flow"].map(r=>"make/"+r);
 const get=async at=>(await fetch(U+at)).json(), pause=ms=>new Promise(r=>setTimeout(r,ms));
@@ -220,11 +221,12 @@ async function walk(name){
   await browser.close();
 }
 (async()=>{
-  const names=process.argv.slice(2), studio=spawn(process.env.PYTHON||"python",["-X","utf8",path.join(__dirname,"pretend.py"),PORT],{stdio:["ignore","inherit","inherit"]});
+  const names=process.argv.slice(2), studio=spawn(process.env.PYTHON||"python",["-X","utf8",path.join(__dirname,"pretend.py"),PORT],{stdio:["ignore","inherit","inherit"],env:{...process.env,WALK}}); let ours=false, leaving=false;
+  const ended=why=>{if(!leaving){console.log(`The pretend studio of this walk ended (${why}). If port ${PORT} is taken, choose another: PORT=7901 node tools/walk.js`); process.exit(1);}};
+  studio.on("error",e=>ended(e.message)); studio.on("exit",(code,signal)=>ended(signal||"code "+code));
   try{
-    let ended=false; studio.on("error",e=>{console.log(e.message); ended=true;}); studio.on("exit",()=>{ended=true;});
-    await until("the pretend studio starts",async()=>{assert(!ended,"the pretend studio ended"); try{return (await fetch(U+"health")).ok;}catch{return false;}},60);
+    await until("the pretend studio starts",async()=>{try{const r=await fetch(U+"health"); return ours=r.ok&&r.headers.get("x-walk")===WALK;}catch{return false;}},60);  // another studio may answer at this port
     for(const n of names.length?names:Object.keys(KINDS)){console.log(n); await walk(n);}
-  }finally{await fetch(U+"quit",{method:"POST"}).catch(()=>{}); setTimeout(()=>studio.kill(),8000).unref();}
+  }finally{leaving=true; if(ours) await fetch(U+"quit",{method:"POST"}).catch(()=>{}); setTimeout(()=>studio.kill(),ours?8000:0).unref();}
   console.log(FOUND.length?`${FOUND.length} found:\n${FOUND.join("\n")}`:"ok"); process.exitCode=FOUND.length?1:0;
 })().catch(e=>{console.log(e); process.exitCode=1;});
