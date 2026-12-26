@@ -671,9 +671,9 @@ def estimate(ctx):
         t=take(ctx,s); new=to_render(ctx,s)
         if new: sec+=cost(ctx,s)
         if finer(ctx) and (new or not t or redraws(ctx,t) and not large(ctx,t).is_file()): w,h=P.larger(*frame_size(ctx)); sec+=(t["sec"] if t and not new else s["seconds"])*st["fps"]*w*h/1e6*P.DETAIL_RATE
-        if new and not s["image"] and not (i and s["continues"]): sec+=still+6*(st["qc_check"] and st["autofix"])
+        if new and not s["image"] and not (i and s["continues"]): sec+=still+(6+2*bool(motion.action(s)))*(st["qc_check"] and st["autofix"])
         if st["narrate"] and not recording(s): had=[n["key"] for n in recorded(s)]; sec+=11*sum(narr_key(ctx,x) not in had for x in turns(s))
-        if st["qc_check"] and (new and s["visual"] and not s["photo"] or unchecked(ctx,s)): sec+=7+6*bool(handled(ctx,s))
+        if st["qc_check"] and (new and s["visual"] and not s["photo"] or unchecked(ctx,s)): sec+=17+6*bool(handled(ctx,s))  # the picture 7, the camera 1, what happens 9: measured with gemma4:12b on an RTX 5070 Ti
         if st["sfx"] and i in mute: sec+=2+8*(i==mute[0])  # the first one loads the model
     if (n:=sum(to_render(ctx,s) for s in ctx["scenes"])) and st["qc_check"] and ctx["mode"]!="edit" and len(ctx["scenes"])>1: sec+=10+2*n
     if st["music"] and (ctx.get("score") or {}).get("tags")!=music_key(ctx): sec+=15

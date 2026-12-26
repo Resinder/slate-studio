@@ -86,6 +86,8 @@ def test_happens():
         said["second"]=[gone,look(),look()]; assert reviewer.happens(pics,"He walks",True)=="" and reviewer.happens(pics,"He walks",False)=="Out of nowhere: branches"   # a camera that moves shows more of the place
         said["second"]=[look(share=2),look(near=True),look(near=True)]; assert reviewer.happens(pics,"He walks",True)==""                 # it was there from the start
         said["second"]=[gone,look(share=3,near=True),look(share=4,near=True)]; assert reviewer.happens(pics,"He walks",True)==""           # too small to matter
+        said.update(compared=see([("tree","appears")]),second=[gone,look(near=True,share=15),look(share=1)]); assert reviewer.happens(pics,"He walks",True)=="Out of nowhere: tree"   # answered about a real clip: branches grew in front of the picture
+        said["compared"]=see([("branches","appears")])
         said["second"]=[gone,look(near=True),gone]; assert reviewer.happens(pics,"He walks",True)==""                                       # seen once: nobody can tell
         said.update(compared=see([("lamp","vanishes")]),second=[look(),look(),gone]); assert reviewer.happens(pics,"He walks",False)=="Suddenly gone: lamp" and reviewer.happens(pics,"He walks",True)==""
         said.update(compared=see(done=False)); assert reviewer.happens(pics,"He turns the crank.",False)=="This does not happen: He turns the crank"

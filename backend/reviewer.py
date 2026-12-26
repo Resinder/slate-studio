@@ -180,7 +180,7 @@ odd: large things that are there at the end and not at the start (appears), or t
 there: whether it can be seen, also in part or small. near: true when it is in front of the people and the place, close to the camera. share: how much of the picture it takes, in percent.""",_form(there={"type":"boolean"},near={"type":"boolean"},share={"type":"integer"}),[p],True) for p in pics]
             if None in look: continue
             comes=x["change"]=="appears"; none,mid,full=look if comes else look[::-1]
-            if none["there"] or not (mid["there"] and full["there"]) or full["share"]<10 or moves and not (comes and full["near"]): continue
+            if none["there"] or not (mid["there"] and full["there"]) or max(mid["share"],full["share"])<10 or moves and not (comes and (mid["near"] or full["near"])): continue  # one of the two may show it badly
             out.append(("Out of nowhere: " if comes else "Suddenly gone: ")+what)
         if action.strip() and got and got["done"] is False: out.append("This does not happen: "+action.strip(" .")[:120])
     except (KeyError,TypeError,AttributeError): pass
