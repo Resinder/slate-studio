@@ -6,7 +6,7 @@ Each part holds at most 3000 characters: the writer gets only the parts that fit
 
 ## Home
 <!-- home #/ -->
-<!-- words: start begin first anasayfa ana sayfa başla nereden arama bul -->
+<!-- words: night overnight tonight queue batch gece sıra kuyruk toplu start begin first anasayfa ana sayfa başla nereden arama bul -->
 The first page. Every kind of thing Slate Studio makes has a room of its own, and this page leads to all of them.
 
 1. **Choose what to make.** Each door opens a room: a film, an ad, your own clips on a timeline, a video, a picture, a logo, a poster, a 3D model, music, a voice, a video in another language, or what your own ComfyUI workflow makes. <!-- #doors -->
@@ -14,6 +14,8 @@ The first page. Every kind of thing Slate Studio makes has a room of its own, an
 3. **Go on where you stopped.** Your latest work appears here. Everything else is under Your work. <!-- #latest -->
 
 After long work, for example over night, “While you were away” says what was made, what was made again and why, and which scenes need a look. A click opens the scene. “I have read it” puts the report away.
+
+**Several films over night.** Choose “Render tonight” in the three dots of a film, or choose several under Your work. The episodes of a series go in their order. The list then stands on this page: change the order, say before which hour nothing may begin, and press “Start”. Leave the computer on: it does not go to sleep by itself meanwhile. When you use it again, the film under work stops, what is finished of it is kept, and it goes on after 10 minutes without mouse and keyboard. A film that fails does not hold up the others. After a crash or a restart the list goes on as soon as Slate Studio runs again.
 
 **Search** in the menu, or Ctrl+K on any page, finds your work, projects, the library, brands, presets, workflows, pages, settings and help. In an open film it also finds scenes. You can type a question too.
 
@@ -384,7 +386,7 @@ Picture is ComfyUI, which makes pictures, videos, music and effects. Voice speak
 
 “This computer was almost out of memory”: making room did not help. The message names the programs that use the most memory. Close them, or choose a smaller format or shorter scenes, and render again. What is finished is kept.
 
-“The render was interrupted at scene 4 of 9”: Slate Studio or the computer stopped in the middle of the work, by a crash, a power cut or an update of Windows. What was finished is kept, and nothing starts by itself: open the film and press “Go on”, and only what is missing is made.
+“The render was interrupted at scene 4 of 9”: Slate Studio or the computer stopped in the middle of the work, by a crash, a power cut or an update of Windows. What was finished is kept, and nothing starts by itself, except the list for the night: open the film and press “Go on”, and only what is missing is made.
 
 A note such as “needs FLUX.2 klein” means that a model is missing. Get it on the Models page.
 

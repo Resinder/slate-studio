@@ -104,6 +104,7 @@ def test_awake():
     """The computer stays awake during a job and a download, and not longer."""
     import ctypes, subprocess, awake, models as M
     now=[]; P=subprocess.Popen
+    quiet=awake.unused(); assert quiet is None if sys.platform=="linux" else quiet is None or quiet>=0, quiet  # the real question to the system
     if sys.platform=="darwin":  # the system itself says who keeps it awake
         with awake.awake("x"): time.sleep(1); said=subprocess.run(["pmset","-g","assertions"],capture_output=True,text=True).stdout; assert "caffeinate" in said, said
     if os.name=="nt": see=lambda: now.append(ctypes.windll.kernel32.SetThreadExecutionState(ctypes.c_uint32(0x80000001))&1)  # it answers with what was wished before
