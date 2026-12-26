@@ -63,4 +63,13 @@ drawn[:]=[src]; klein.colour=(218,208,68); assert faces.likest(draw,{**people,"x
 # a large stranger: the whole picture once more, and the better one stays
 asked.clear(); bad,good=picture("bad",(300,100,150,TOM)),picture("good",(300,100,150,ADA)); drawn[:]=[bad,good]; assert faces.likest(draw,{"a":ada})[0]==good and asked==["whole"]*2
 drawn[:]=[picture("bad1",(300,100,150,mix(ADA,TOM,.3))),bad]; first=drawn[0]; assert faces.likest(draw,{"a":ada})[0]==first
+# the same person twice in one picture: drawn again, at most twice, and the picture with the fewest of them stays; between equals the likest
+once,double,triple=picture("once",(300,100,150,ADA)),picture("double",(100,100,150,ADA),(500,100,120,ADA)),picture("triple",(50,100,150,ADA),(300,100,120,ADA),(550,100,120,ADA))
+def tries(*pics, who=None): asked.clear(); drawn[:]=pics; return faces.likest(draw,who or {"a":ada})[0],len(asked)
+assert tries(double,once)==(once,2) and tries(double,triple,once)==(once,3) and tries(triple,double,triple)==(double,3) and tries(double,double,double)==(double,3)
+# no false alarm: two people of the cast, somebody else beside them, a face too small to tell, and somebody whose face is not known
+other=picture("other",(100,100,150,ADA),(500,100,120,TOM)); assert tries(other,who=people)==(other,1) and tries(other)==(other,1)
+tiny=picture("tiny",(100,100,150,ADA),(500,100,20,ADA)); assert tries(tiny)==(tiny,1) and tries(double,who={"x":picture("empty")})==(double,1)
+# a stranger is drawn again as before, but not at the price of somebody who is there twice
+assert tries(bad,double)==(bad,2)
 print("ok: who is who, close-ups, small faces, strangers")
