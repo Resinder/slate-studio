@@ -15,7 +15,7 @@ function wide(){ // runs in the page: what stands out on the right, unless somet
 async function walk(name){
   const [engine,look]=KINDS[name], browser=await engine.launch(), page=await (await browser.newContext(look)).newPage(); let at="";
   const found=text=>{FOUND.push(`${name}, #/${at}: ${text}`); console.log("  "+FOUND.at(-1));};
-  page.setDefaultTimeout(15000); page.on("pageerror",e=>found(e.message)); page.on("dialog",d=>d.accept());
+  page.setDefaultTimeout(15000); page.on("pageerror",e=>found(e.message+"\n"+e.stack)); page.on("dialog",d=>d.accept());
   await page.addInitScript(()=>{try{localStorage.setItem("slate.guide.off","1");}catch{}});  // about:blank has none
   const press=s=>{const b=page.locator(s).filter({visible:true}).first(); return look.hasTouch?b.tap():b.click();};
   const open=async to=>{at=to; await page.goto("about:blank"); await page.goto(U+"#/"+to); await page.locator("h1:visible,h2:visible,#title:visible").first().waitFor();};
@@ -50,7 +50,9 @@ async function walk(name){
     await open("film/"+fid); await press(".card"); const words=page.locator("#side textarea:visible").first(), was=await words.inputValue(), film="**/film/"+fid;
     await page.route(film+"/render",async r=>{await pause(1200); await r.fulfill({status:400,json:{detail:"No"}});}); const asked=page.evaluate(()=>render("image",sel)).catch(()=>{});
     await until("the film is locked while an order is on its way",()=>words.isDisabled(),1); await asked; assert(!await words.isDisabled(),"it stays locked"); await page.unroute(film+"/render");
-    await page.route(film,r=>r.request().method()==="POST"?r.fulfill({status:500,json:{}}):r.fallback()); await words.fill("Kept all the same"); await page.locator("#toast").getByText("500").waitFor(); await page.unroute(film);
+    for(const [answer,said] of [[{status:200,body:'{"rev":'},/not running/],[{status:500,json:{}},/500/]]){  // the first one is cut off
+      await page.route(film,r=>r.request().method()==="POST"?r.fulfill(answer):r.fallback()); await words.fill("Kept all the same"+said); await page.locator("#toast").getByText(said).waitFor(); assert(await page.evaluate(()=>pending&&F.rev&&F.sounds),"the open film lost something"); await words.fill("Kept all the same"); await page.unroute(film);}
+    await page.route(film,r=>r.fulfill({status:200,body:'{"rev":'})); assert(await page.evaluate(()=>catchUp(true).catch(()=>{}).then(()=>pending&&F.rev&&F.sounds)),"a cut off answer became the open film"); await page.unroute(film);
     await page.evaluate(()=>{location.hash="#/work";}); await until("saved on the way out",async()=>(await get("film/"+fid)).scenes[0].visual==="Kept all the same");
     await open("film/"+fid); await press(".card"); await words.fill(was); await until("the words from before",async()=>(await get("film/"+fid)).scenes[0].visual===was); if(look.hasTouch) await press("[data-k=sheetshut]");
   });
