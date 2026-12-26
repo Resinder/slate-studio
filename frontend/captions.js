@@ -22,7 +22,7 @@ const captionButton=(s,run)=>tidyAble(s)?`<button class="wide" data-act="caption
 const captionAll=()=>{const n=silentClips(); return n?`<button type="button" class="full" data-act="captionsall" data-k="captionsall">${icon("text")}${n===1?"Captions for your video":`Captions for your ${n} videos`}</button>`:"";};
 const listenIn=label=>field(label,`<select data-heardin>${opt("","Find out","")}${langs("")}</select>`);
 function captionsAsk(id,back){ // id: a clip, "" for every video that nobody listened to yet; back: it was heard before, and this opens its lines again as they were typed
-  if(busy()) return; const d=$("#dialog"), ok=can("dub"); d.className="tidy"; d._html=null;
+  if(busy()) return; const d=$("#dialog"), ok=can("hears"); d.className="tidy"; d._html=null;
   d.innerHTML=`<h2>${back?"Listen again?":id?"Captions for this clip":"Captions for your videos"}</h2><p class="dust">${back?"All that is said in this video is written down anew. Your corrections are lost, also those you have not saved.":"Slate Studio listens and writes down what is said. Each word lights up when it is spoken, and you can correct every line afterwards."}</p>
     <form method="dialog">${ok?listenIn("They speak"):needs("Writing down what is said","Dubbing")}<div class="end"><button value="">Cancel</button>${ok?`<button class="primary" value="yes">${back?"Listen again":"Write captions"}</button>`:""}</div></form>`;
   d.returnValue=""; d.onclose=()=>{d.className=""; if(d.returnValue==="yes") render("hear",id,$("[data-heardin]").value); else back?.();}; d.showModal();

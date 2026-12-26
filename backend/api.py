@@ -3,7 +3,7 @@ decides who gets in. The work is done by the functions of web/, the same that th
 import asyncio, ipaddress, json, math, os, re, shutil, socket, threading, time, urllib.request, uuid
 from typing import Annotated, Literal
 from urllib.parse import urlsplit
-import animate, brands, draw, dub, enhance, export, film, finish, library, logo, phones, poster, reviewer, rig, setup, titles
+import animate, brands, draw, dub, enhance, export, film, finish, library, logo, night, phones, poster, reviewer, rig, setup, titles
 import models as M
 import pipeline as P
 from config import *
@@ -284,7 +284,8 @@ def renders(ctx):
 def film_job(fid, c, write):
     """One job from the storyboard, which write(j) gives, to the finished film and its versions."""
     def work(j):
-        ctx=write(j); P.check_stop(); film.begin(ctx,"film",None,["render",{"what":"film","scene":"","text":"","who":[]}]); film.render(j,ctx)
+        ctx=write(j); P.check_stop(); film.begin(ctx,"film",None,["render",{"what":"film","scene":"","text":"","who":[]}])
+        with night.kept(j,fid): film.render(j,ctx)
         if to:=list(dict.fromkeys(c.platforms)): film.begin(ctx,"export",None,["export",{"to":to,"look":c.frame}]); export.make(j,ctx,to,c.frame)
     def failed(msg):
         with film.lock:

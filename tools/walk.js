@@ -82,8 +82,18 @@ async function walk(name){
     await card(c).click(); if(look.hasTouch) await press("[data-act=scenemore]"); await press("#side [data-act=moveto]"); await page.selectOption("#moveto",a); await press("dialog .primary"); await until("moved to the front",async()=>(await order())[0]===c);
     if(look.hasTouch) await press("[data-k=sheetshut]"); await press("#vtabs [data-k=film]"); await page.locator("#strip").waitFor(); assert.equal(await page.evaluate(()=>sel),look.hasTouch?null:c,"what is chosen"); await press("#vtabs [data-k=board]"); await press("#vtabs [data-act=undo]"); assert.deepEqual(await order(),[a,b,c]); await until("saved",async()=>(await get("film/"+fid)).scenes.map(s=>s.id).join()===[a,b,c].join());
   });
+  await does("looks at every picture before it is animated",async()=>{
+    await open("film/"+fid); const sheet=()=>get(`film/${fid}/sheet`), cards=page.locator("#sheetgrid>div"), idle=()=>until("the job",async()=>(await get("film/"+fid)).status!=="running",60);
+    await press("[data-act=checkfirst]"); await until("the pictures",async()=>!Object.values((await sheet()).make).some(Boolean),60); await idle(); assert.equal(await cards.count(),3); await cards.first().locator(".look img").waitFor();  // the page hears of the picture a moment later
+    if(look.hasTouch) await cards.first().locator("[data-v=fine]").tap(); else{await cards.first().focus(); await page.keyboard.press("Space");}
+    await until("one is fine",async()=>(await sheet()).ready.length===1); await press("[data-act=sheetgo]"); await until("only that one is animated",async()=>{const f=await get("film/"+fid); return f.status!=="running"&&f.scenes.filter(s=>s.takes.length).length===1&&!f.file;},60);
+    await press("#vtabs [data-k=board]"); assert(await page.locator(".board").isVisible(),"the storyboard did not come back");
+  });
   await does("makes the film",async()=>{
     await fetch(U+`film/${fid}/render`,{method:"POST",headers:{"Content-Type":"application/json"},body:'{"what":"film"}'}); await until("the film",async()=>(await get("film/"+fid)).file,90);
+  });
+  await does("reports on the first page what was made",async()=>{
+    await open(""); await page.locator("#night").getByText("scenes animated").first().waitFor(); await press("[data-act=nightread]"); await page.locator("#night section").waitFor({state:"detached"});
   });
   await does("plays it before it is put together",async()=>{ // the clips, voices and music one after another
     await open("film/"+fid); for(let i=0;i<4;i++){
