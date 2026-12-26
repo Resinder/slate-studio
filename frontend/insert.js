@@ -29,7 +29,7 @@ async function plusBlack(title){
   await closed(); if(page!=="film"||busy()) return; const n=gapNow()??F.scenes.length, {fid}=F, had=new Set(F.scenes.map(s=>s.id));
   await upload([new File([await blackPicture()],`${F.title}.png`,{type:"image/png"})],"picture","",n);
   const s=page==="film"&&F.fid===fid&&F.scenes.find(s=>!had.has(s.id)); if(!s) return;
-  const was=anchors(); paced(s,title?3:1); carryTones(was); Object.assign(s,{motion:"static",text:title?"Your title":"",...(title&&{text_at:"middle",text_size:"large"})}); sel=s.id; also.clear(); ahead=true; dirty();  // the same step for undo as the picture
+  const was=anchors(); s.photo=true; paced(s,title?3:1); carryTones(was); Object.assign(s,{motion:"static",text:title?"Your title":"",...(title&&{text_at:"middle",text_size:"large"})}); sel=s.id; also.clear(); ahead=true; dirty();  // the same step for undo as the picture
   if(title){side="text"; sheetMore=true;} paint(); paintFields(); if(F.mode==="edit") seek(starts()[F.scenes.indexOf(s)]); if(title){const box=$("#fields [data-f=text]"); box?.focus(); box?.select();}
 }
 const insertActs={

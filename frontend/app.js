@@ -146,6 +146,9 @@ const check=(attrs,on,label,hint="")=>`<label class="check"><input type="checkbo
 
 // ================= films page =================
 const DRAFT={mode:"film",synopsis:"",exact:false,cta:"",brand:"",cast:[],each:false,scenes:4,preset:"",style:"",settings:{lang:""},series:"",episode:0,looks:{}};
+// What was typed about a new film is still there after the page is loaded again, in this tab.
+try{Object.assign(DRAFT,JSON.parse(sessionStorage.getItem("slate.brief")));}catch{}  // a browser may refuse
+window.addEventListener("pagehide",()=>{const {synopsis,cta,exact}=DRAFT; try{sessionStorage.setItem("slate.brief",JSON.stringify({synopsis,cta,exact}));}catch{}});
 const EXAMPLES={film:["A small robot in an abandoned city finds a flower and protects it through the winter.","A lighthouse keeper discovers that the light is keeping something asleep.","Two rival street musicians have to share one umbrella."],
   ad:["EcoBrew, a reusable cup that keeps coffee hot for six hours. For commuters.","A neighbourhood bakery that opens at 5 a.m. Warm, honest, a little funny.","Trail shoes made from recycled fishing nets."]};
 let writing=false;  // true, or what the button says meanwhile
@@ -207,6 +210,12 @@ const current=s=>s.take===null?null:s.takes[s.take];
 const sending=new Map();             // film: what is said while files are on their way to it. Nothing in it may change until they are there
 const loading=()=>sending.get(F.fid);
 const busy=()=>F.status==="running"||!!loading();
+// Asks the server for work on the open film. It is locked until the answer is there: that is the whole film anew, and what was typed meanwhile would be lost.
+const ordering=new Set();               // films with an order that waits for its answer: a button pressed twice is one order
+async function filmOrder(say,ask){ // -> the film; undefined: another page is open by then, or it is ordered already
+  const {fid}=F, here=()=>page==="film"&&F.fid===fid; if(ordering.has(fid)) return; ordering.add(fid); try{await settle();}catch(e){ordering.delete(fid); throw e;} sending.set(fid,say); if(here()){paint(); paintFields();}
+  try{const v=await ask(fid); sending.delete(fid); return here()?v:undefined;}catch(e){sending.delete(fid); if(here()){paint(); paintFields();} throw e;}finally{ordering.delete(fid);}
+}
 let panel="look";                    // which settings of the film are open
 let old=false;                       // look at the take although a picture for the next one is waiting
 const next=s=>s.state==="stale"&&s.image&&s.image!==current(s).image?s.image:null;
@@ -221,7 +230,7 @@ async function filmPage(id){
   let v; try{v=await api("/film/"+id);}catch(e){if(location.hash!=="#/film/"+id) return; page="lost"; app.innerHTML=`<div class="page"></div>`; return failed(app.firstChild,e,["#/work","Your work"]);}
   if(location.hash!=="#/film/"+id) return;
   F=v; stopping=false; goal=""; sel=tone=block=null; muted.clear(); solo.clear(); also.clear(); checkOn=false; board=F.mode!=="edit"&&(busy()||!F.file); T=0; boardTop=0; cardAt=null; watching=ahead=false; zoom=0; panel="look"; side="picture"; member=null; forget(); rewritten.clear(); pending=false; document.body.classList.add("infilm");
-  $("#slot").innerHTML=`<a class="btn quiet icon" href="#/make/${madeIn(F.mode).id}" title="Back" aria-label="Back">${icon("left")}</a><input type="text" id="title" aria-label="Title" data-g="title" value="${esc(F.title)}" maxlength="120"><span id="state" class="dust small"></span><button type="button" class="quiet icon" popovertarget="deeds" data-act="filmmenu" title="Copy, save, project, delete" aria-label="More for this film" aria-haspopup="menu">${icon("more")}</button><div id="acts"></div>`;
+  $("#slot").innerHTML=`<a class="btn quiet icon" href="#/make/${madeIn(F.mode).id}" title="Back" aria-label="Back">${icon("left")}</a><input type="text" id="title" aria-label="Title" data-g="title" value="${esc(F.title)}" maxlength="120" placeholder="Untitled"><span id="state" class="dust small"></span><button type="button" class="quiet icon" popovertarget="deeds" data-act="filmmenu" title="Copy, save, project, delete" aria-label="More for this film" aria-haspopup="menu">${icon("more")}</button><div id="acts"></div>`;
   app.innerHTML=`<div class="film"><h1 class="sr">${madeIn(F.mode).name}</h1><div id="prog" aria-live="polite"></div><section id="view" aria-label="Viewer"><div id="vtabs"></div><div class="screen" id="screen"></div><div id="trim"></div><div id="cap"></div></section><div id="strip" role="group" aria-label="Timeline">${TIMELINE}</div>
     <aside id="side" aria-label="Settings"><div id="whylocked"></div><div id="shown"></div><div id="info"></div><fieldset id="first" aria-describedby="whylocked"></fieldset><div id="more"></div><fieldset id="fields" aria-describedby="whylocked"></fieldset></aside></div>`;
   paint(); paintFields(); poll(); if(nightPick?.fid===id){if(F.scenes.some(s=>s.id===nightPick.id)) pick(nightPick.id); nightPick=null;} if(untouched?.fid===id&&F.mode!=="edit"){pick(F.scenes[0].id); if(matchMedia("(pointer:fine)").matches) $("#side textarea").focus();}
@@ -243,7 +252,7 @@ function paint(){ // everything that comes from the server; the form fields are 
     :thinking?.fid===F.fid?`<div class="now"><span class="live">${thinking.live||"Writing"}</span><span>${esc(thinking.text)}</span><span class="dust small">You can go on meanwhile.</span></div>`
     :F.error?`<div class="fail" role="alert"><span>${wentWrong()} ${esc(F.error)}</span><button type="button" class="quiet icon" data-act="hush" data-k="hush" title="Close" aria-label="Close">${icon("x")}</button></div>`
     :F.interrupted?`<div class="fail" role="alert"><span>${brokenOff()}</span><button type="button" data-act="goon" data-k="goon">Go on</button><button type="button" class="quiet icon" data-act="hush" data-k="hush" title="Close" aria-label="Close">${icon("x")}</button></div>`:"");
-  put($("#whylocked"),!run?"":`<p class="note small"><span>${loading()?`${loading()} You can change this again when it has arrived.`:`${j.step.startsWith("Waiting")?"The film waits in the queue":j.what==="export"?"The film is being exported":"Slate Studio is working on this film"}. You can change this again when it is finished.`}</span>${loading()?"":`<button type="button" class="stop" data-act="stop" data-k="stophere"${stopping?" disabled":""}>${stopping?"Stopping…":"Stop"}</button>`}</p>`);
+  put($("#whylocked"),!run?"":`<p class="note small"><span>${loading()?`${loading()} You can change this again when that is done.`:`${j.step.startsWith("Waiting")?"The film waits in the queue":j.what==="export"?"The film is being exported":"Slate Studio is working on this film"}. You can change this again when it is finished.`}</span>${loading()?"":`<button type="button" class="stop" data-act="stop" data-k="stophere"${stopping?" disabled":""}>${stopping?"Stopping…":"Stop"}</button>`}</p>`);
   put($("#aged"),agedWords(scene())); put($("#filmedby"),filmedBy(scene())); put($("#saysit"),scene()?saysIt(scene()):"");
   paintView(); paintStrip(); paintInfo();
 }
@@ -265,6 +274,11 @@ function stages(step){
 const thumb=s=>next(s)||current(s)?.thumb||s.image;
 // who or what looks different in this scene than in the others, as the last comparison found
 const differs=s=>(F.same?.things||[]).flatMap(x=>{const q=x.scenes.find(q=>q.id===s.id&&q.state==="other"); return q?[{name:x.name,clash:q.clash}]:[];});
+// the camera of this take goes another way than the storyboard says
+const DOES={in:()=>tr("The camera moves closer"),out:()=>tr("The camera pulls back"),left:()=>tr("The camera swings to the left"),right:()=>tr("The camera swings to the right"),up:()=>tr("The camera goes up"),down:()=>tr("The camera goes down")};
+const SAID={in:()=>tr("the storyboard says closer"),out:()=>tr("the storyboard says back"),left:()=>tr("the storyboard says to the left"),right:()=>tr("the storyboard says to the right"),up:()=>tr("the storyboard says up"),down:()=>tr("the storyboard says down"),
+  still:()=>tr("the storyboard says it stands still"),round:()=>tr("the storyboard says around the subject")};
+const strayed=(s,run)=>`<div class="note warn"><b>${DOES[s.strays.does]()}</b>, ${SAID[s.strays.says]()}.<br><button data-act="${F.scenes[0]!==s&&s.continues?"retake":"animate"}" data-k="strayagain"${run} title="${tr("The same first picture, and the direction is said more plainly")}">${tr("Try again")}</button><button data-act="filmed" data-k="filmed"${run}>${tr("Keep it, and write it into the storyboard")}</button></div>`;
 // what a small picture of a scene says about it
 function flag(s,notes=true){
   const m=current(s)?.qc?.match;
@@ -314,7 +328,9 @@ function paintInfo(){ // the selected scene's takes and actions
   if(s.state==="stale"&&!s.photo) h+=`<div class="note warn">You changed this scene after take ${s.take+1}. Updating the film renders it again.<br><button data-act="keep" data-k="keep"${run}>Keep this take</button></div>`;
   if(done&&t?.small&&!pic) h+=`<div class="note warn">The lips do not move in this take: the speaker is too small in the picture. For moving lips choose a closer shot, such as Medium or Close-up.</div>`;
   if(s.broken) h+=`<div class="note bad">${ends(t)[0]?`The start of this take is left out, so it does not go on from scene ${i}`:`Scene ${i} has changed`}, so there is a jump where this scene starts.<br><button data-act="rest" data-k="rest"${run}>${F.scenes[i+1]?.continues?"Redo from here to the end of the shot":"Redo this scene"}</button>${F.scenes[i-1].meets?`<button data-act="meet" data-k="meet"${run} title="A new take of scene ${i} that ends on the first picture of this one, which stays">Redo scene ${i} to end here</button>`:""}</div>`;
-  if(done&&q&&(q.match<70||(q.issues&&!/^none\b/i.test(q.issues)))) h+=`<div class="note ${q.match<F.settings.qc_threshold?"bad":""}"><b>${q.match}% match.</b> ${esc(/^none\b/i.test(q.issues)?q.depicts:q.issues||q.depicts)}</div>`;
+  const none=/^none\b/i.test(q?.issues), stray=done&&!pic&&s.strays;
+  if(stray) h+=strayed(s,run);
+  if(done&&q&&(q.match<70||(q.issues&&!none))&&!(stray&&none&&(q.picture??100)>=70)) h+=`<div class="note ${q.match<F.settings.qc_threshold?"bad":""}"><b>${q.match}% match.</b> ${esc(/^none\b/i.test(q.issues)?q.depicts:q.issues||q.depicts)}</div>`;
   if(s.strangers?.length) h+=`<div class="note">${esc(s.strangers.join(" and "))} may look like somebody else in this picture. A new picture often helps, or a photo with the face large and in even light.</div>`;
   if(done&&!pic) for(const x of differs(s)) h+=`<div class="note warn"><b>${esc(cap(x.name))} looks different here</b> than in the other scenes: ${esc(x.clash)}.<br><button data-act="fine" data-k="fine"${run}>It is fine like this</button><button data-act="looks" data-k="looks">Compare the scenes</button></div>`;
   if(todo(s).length) h+=`<ul class="notes">${todo(s).map(n=>noteRow(n,true)).join("")}</ul>`;
@@ -348,7 +364,7 @@ function pick(id){ // in the Edit room the viewer stays on the film
 
 // ---- saving: one request at a time; what the server derives is merged back, what you type is not touched ----
 let pending=false, saving=null, saveTimer=0;
-const ONCE=["tune","back","unown","unsaid","keep","fine","fits","drop","unend","unlead","noise","spoken"];  // said once, with the change itself. back: the names of files that undo wants again
+const ONCE=["tune","back","unown","unsaid","keep","fine","filmed","fits","drop","unend","unlead","noise","spoken"];  // said once, with the change itself. back: the names of files that undo wants again
 function dirty(){pending=true; clearTimeout(saveTimer); saveTimer=setTimeout(()=>settle().catch(oops),600);}
 async function settle(){while(saving||pending) await (saving||flush());}
 function flush(){
@@ -356,7 +372,7 @@ function flush(){
   // files are named only when removed: a tab left open must not remove a newer one
   const sent={rev:f.rev,title:f.title,style:f.style,synopsis:f.synopsis,settings:f.settings,tune:f.tune,
     cast:f.cast.map(c=>({id:c.id,kind:c.kind,name:c.name,look:c.look,manner:c.manner,voice:c.voice,speed:c.speed,own:c.unown?false:c.back?.own,sample:c.unsaid?false:c.back?.sample})),
-    scenes:f.scenes.map(s=>({...words(s),id:s.id,like:s.like,seconds:+s.seconds||5,continues:s.continues,take:s.take,keep:s.keep,fine:s.fine,fits:s.fits,own:s.drop?false:s.back?.own,end_own:s.unend?false:s.back?.end_own,follow:s.unlead?false:s.back?.follow,recording:s.recording===false?false:s.back?.recording,mute:s.mute,speech:s.speech,closer:s.closer||0,trims:trims(s),noise:s.noise,spoken:s.spoken})),
+    scenes:f.scenes.map(s=>({...words(s),id:s.id,like:s.like,seconds:+s.seconds||5,continues:s.continues,take:s.take,keep:s.keep,fine:s.fine,filmed:s.filmed,fits:s.fits,own:s.drop?false:s.back?.own,end_own:s.unend?false:s.back?.end_own,follow:s.unlead?false:s.back?.follow,recording:s.recording===false?false:s.back?.recording,mute:s.mute,speech:s.speech,closer:s.closer||0,trims:trims(s),noise:s.noise,spoken:s.spoken})),
     sounds:f.sounds.map(({id,like,at,from,len,vol,talk,fade,fade_in,fade_out})=>({id,like,at,from,len,vol,talk,fade,fade_in:fade_in??null,fade_out:fade_out??null}))};
   for(const k of ["song","narrator","logo"]) if(f[k]===false) sent[k]=false; else if(f.back?.[k]) sent[k]=f.back[k];
   if(f.again) sent.narrator=f.again;  // undone
@@ -368,13 +384,14 @@ function flush(){
     v.scenes.forEach((n,i)=>{const s=f.scenes.find(x=>x.id===n.id); if(!s) return; delete s.like;
       if(s.take===sent.scenes[i].take) s.take=n.take;
       const cut=trims(s), moved=cut+""!==sent.scenes[i].trims+"";  // trimmed again since then
-      for(const k of ["takes","stale","state","broken","meets","lost","image","own","end","end_own","follow","line","effect","air","talks","still","recording","whole","acted","films","written"]) if(k!=="recording"||s[k]!==false||sent.scenes[i][k]===false) s[k]=n[k];
-      if(moved) setTrims(s,cut);});
+      for(const k of ["takes","stale","state","broken","meets","lost","image","own","end","end_own","follow","line","effect","air","talks","still","recording","whole","acted","films","written","strays"]) if(k!=="recording"||s[k]!==false||sent.scenes[i][k]===false) s[k]=n[k];
+      if(moved) setTrims(s,cut);
+      if(sent.scenes[i].filmed){s.motion=n.motion; s.reworded=n.reworded; if(F===f) paintFields();}});  // the storyboard says now what the take does
     if(!pending&&!grab?.on) f.sounds=v.sounds;
     drawn++; if(F===f){if(!pending) ahead=false; paint(); samples(); showGets();}
   },async e=>{
-    if(!e.status||e.status===409) for(const [o,was] of once) Object.assign(o,{...was,...o});
-    if(!e.status) pending=true;  // no answer: keep it and send it again on reconnect
+    const later=!e.status||e.status>=500; if(later||e.status===409) for(const [o,was] of once) Object.assign(o,{...was,...o});
+    if(later) pending=true;  // no answer, or the server fell over it: keep it and send it again, on reconnect, with the next change or before the page is left
     else if(e.status===409&&F===f&&await catchUp(true).catch(()=>false)&&!busy()) Object.assign(e,{act:"undo",label:"Use mine instead"});
     throw e;}).finally(()=>saving=null);
 }
@@ -400,7 +417,7 @@ const undo=()=>step(past,future), redo=()=>step(future,past);
 let leaping=false;
 async function leap(from,to){
   const f=F, at=from.pop(); let same=false; leaping=true;
-  try{await settle(); const now=asnow(), v=await api(`/film/${f.fid}/back`,{to:JSON.parse(at).at}); if(page!=="film"||F!==f) return;
+  try{let now; const v=await filmOrder("Going back…",fid=>{now=asnow(); return api(`/film/${fid}/back`,{to:JSON.parse(at).at});}); if(!v||F!==f){if(F===f) from.push(at); return;}
     to.push(JSON.stringify({at:v.was})); F=v; same=asnow()===now; if(!scene()) sel=null; also.clear(); rewritten.clear(); $("#toast").hidden=true; old=ahead=false; drawn++; paint(); paintFields();
   }catch(e){if(F===f) e.status===410?from.length=0:from.push(at); oops(e);}finally{leaping=false; if(page==="film") paintTools();}
   if(same) step(from,to);  // a render that only added something is no step: what it made stays
@@ -431,7 +448,7 @@ const odd=()=>F.scenes.map((s,i)=>differs(s).length?i+1:0).filter(Boolean);  // 
 const compared=()=>odd().length?`Something looks different in ${inScenes(odd())}.`:F.same?.things.length?"Everyone and everything looks the same.":"Nobody and nothing is seen clearly in two scenes.";
 async function render(what,id="",text="",who=[]){
   const recut=what==="speed"||what==="fit";
-  try{await settle(); const v=await api(`/film/${F.fid}/render`,{what,scene:id,text,who}); turned(v); rewritten.clear(); stopping=false; goal=what; old=false; F=v; if(what==="film"){still(); sel=null; also.clear(); checkOn=false; board=F.mode!=="edit"; watching=!board;} else if(sel&&!recut) watching=false; ahead||=recut; paint(); paintFields(); poll();}
+  try{const v=await filmOrder("Starting…",fid=>api(`/film/${fid}/render`,{what,scene:id,text,who})); if(!v) return; turned(v); rewritten.clear(); stopping=false; goal=what; old=false; F=v; if(what==="film"){still(); sel=null; also.clear(); checkOn=false; board=F.mode!=="edit"; watching=!board;} else if(sel&&!recut) watching=false; ahead||=recut; paint(); paintFields(); poll();}
   catch(e){if(e.status===507) Object.assign(e,{act:"clearfilm",label:"Free up space"}); oops(e);}
 }
 function poll(){
@@ -484,13 +501,13 @@ const acts=together(finishActs,craftActs,brushActs,panelActs,mentionActs,getsAct
   briefmore:()=>{briefMore=!briefMore; $("#extras").hidden=!briefMore; $("[data-act=briefmore]").setAttribute("aria-expanded",briefMore);},
   stop:async()=>{stopping=true; paint(); try{if(!await stopJob(F.fid)){stopping=false; paint();}}catch(e){stopping=false; paint(); oops(e);}},
   link:b=>{const find=()=>F.scenes.find(s=>s.id===b.dataset.id), s=find(); if(joint(s)) chooser("enter",s.enter,v=>change(()=>{find().enter=v;})); else change(()=>{s.continues=!s.continues;});},
-  take:b=>{const n=+b.dataset.n; old=true; watching=false; n===scene().take?paint():change(()=>{scene().take=n;});}, next:()=>{old=watching=false; paint();}, keep:()=>change(()=>{scene().keep=true;}), fine:()=>change(()=>{scene().fine=true;}), looks:()=>{board=false; panel="cast"; pick(null); $("#looks")?.scrollIntoView({block:"start"});}, disown:()=>change(()=>{scene().drop=true;}),
+  take:b=>{const n=+b.dataset.n; old=true; watching=false; n===scene().take?paint():change(()=>{scene().take=n;});}, next:()=>{old=watching=false; paint();}, keep:()=>change(()=>{scene().keep=true;}), fine:()=>change(()=>{scene().fine=true;}), filmed:()=>change(()=>{scene().filmed=true;}), looks:()=>{board=false; panel="cast"; pick(null); $("#looks")?.scrollIntoView({block:"start"});}, disown:()=>change(()=>{scene().drop=true;}),
   hush:async()=>{try{await api("/film/"+F.fid,{error:null}); F.error=F.interrupted=null; paint();}catch(e){oops(e);}},
   goon:()=>{const [at,b]=F.interrupted.again; return at==="render"?render(b.what,b.scene,b.text,b.who):at==="improve/apply"?betterDo(b.scene,b.kinds,b.strength):startExport(at,b);},
   undo:()=>undo(), aitools:()=>{aiOpen=!aiOpen; paintInfo();}, scenemore:()=>{sheetMore=!sheetMore; paintInfo(); $("#fields").hidden=!sheetMore;},
   add:()=>{change(()=>{const c=blankScene({}); F.scenes.push(c); sel=c.id; also.clear(); watching=false;}); if(onBoard()) showCard(sel); $("#side textarea").focus();},
   printboard:printBoard, panel:b=>{panel=b.dataset.v; sel||block?pick(null):(paintInfo(),paintFields());},
-  fmt:b=>{const v=b.dataset.v; if(page==="quick") return pickShape(b.form,v); if(page==="films"){DRAFT.settings.fmt=v; paintBrief();} else{F.settings.fmt=v; dirty(); paintFields();} $(`.shapes [data-k="${v}"]`).focus();},
+  fmt:b=>{const v=b.dataset.v; if(page==="quick") return pickShape(b.form,v); if(page==="films"){DRAFT.settings.fmt=v; paintBrief();} else change(()=>{F.settings.fmt=v;}); $(`.shapes [data-k="${v}"]`).focus();},
   words:b=>{side="sound"; sheetMore=true; pick(b.dataset.id); if(onSheet()) $("#fields").scrollIntoView();}, hears:b=>{side="sound"; sheetMore=true; pick(b.dataset.id); $("#fields [data-f=sound]")?.focus();},
   settings,
   shut:()=>$("#dialog").close(),

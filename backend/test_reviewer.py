@@ -55,5 +55,45 @@ def test_same():
     finally: reviewer._ask,reviewer.unload=was
     print("same self-check OK")
 
+def test_missing():
+    """What the action touches has to be in the first picture; two answers decide it, because one look overlooks things."""
+    said={}; asked=[]
+    def ask(content,form,pics=(),more=False,**o): asked.append((content,list(pics),more)); return said["touches" if not pics else "seen"]
+    was=reviewer._ask,reviewer.unload; reviewer._ask=ask; gone=[]; reviewer.unload=lambda: gone.append(1)
+    try:
+        said.update(touches={"things":["iron crank","gears"]},seen={"things":[{"name":"iron crank","there":False},{"name":"gears","there":True}]})
+        assert reviewer.missing("a.png","The old man turns a large iron crank")==["iron crank"] and [p for _,p,_ in asked]==[[],["a.png"]] and [m for *_,m in asked]==[True,False], asked
+        said["touches"]={"things":[]}; asked.clear(); assert reviewer.missing("a.png","The old man closes his eyes")==[] and len(asked)==len(gone)==1
+        asked.clear(); assert reviewer.missing("a.png","")==[] and not asked
+        for nothing in (None,{"things":None}): said.update(touches={"things":["crank"]},seen=nothing); assert reviewer.missing("a.png","x")==[]   # nobody answered: no reason to draw again
+        said["seen"]={"things":[{"name":"crank","there":True},{"name":"crank","there":False}]}; assert reviewer.missing("a.png","x")==[]
+    finally: reviewer._ask,reviewer.unload=was
+    print("missing self-check OK")
+
+def test_happens():
+    """Start, middle and end of a clip: each picture alone, then code decides what counts."""
+    look=lambda **k: {"there":True,"near":False,"share":30,**k}; gone=look(there=False,share=0); said={}; asked=[]
+    def ask(content,form,pics=(),more=False,**o):
+        asked.append(list(pics))
+        if not pics: return said["compared"]
+        if "things" in form["properties"]: return {"things":[{"kind":"object","what":"x","looks":"y","height":50,"clear":True}]}
+        return said["second"][("a","b","c").index(pics[0])]
+    was=reviewer._ask,reviewer.unload; reviewer._ask=ask; reviewer.unload=lambda: None; pics=["a","b","c"]
+    try:
+        see=lambda odd=(),done=True: {"done":done,"odd":[{"what":w,"change":c} for w,c in odd]}
+        said["compared"]=see(); assert reviewer.happens(pics,"He walks",False)=="" and asked==[["a"],["b"],["c"],[]], asked
+        said.update(compared=see([("branches","appears")]),second=[gone,look(near=True),look(near=True)]); assert reviewer.happens(pics,"He walks",True)=="Out of nowhere: branches"
+        said["second"]=[gone,look(),look()]; assert reviewer.happens(pics,"He walks",True)=="" and reviewer.happens(pics,"He walks",False)=="Out of nowhere: branches"   # a camera that moves shows more of the place
+        said["second"]=[look(share=2),look(near=True),look(near=True)]; assert reviewer.happens(pics,"He walks",True)==""                 # it was there from the start
+        said["second"]=[gone,look(share=3,near=True),look(share=4,near=True)]; assert reviewer.happens(pics,"He walks",True)==""           # too small to matter
+        said.update(compared=see([("tree","appears")]),second=[gone,look(near=True,share=15),look(share=1)]); assert reviewer.happens(pics,"He walks",True)=="Out of nowhere: tree"   # answered about a real clip: branches grew in front of the picture
+        said["compared"]=see([("branches","appears")])
+        said["second"]=[gone,look(near=True),gone]; assert reviewer.happens(pics,"He walks",True)==""                                       # seen once: nobody can tell
+        said.update(compared=see([("lamp","vanishes")]),second=[look(),look(),gone]); assert reviewer.happens(pics,"He walks",False)=="Suddenly gone: lamp" and reviewer.happens(pics,"He walks",True)==""
+        said.update(compared=see(done=False)); assert reviewer.happens(pics,"He turns the crank.",False)=="This does not happen: He turns the crank"
+        said["compared"]=None; assert reviewer.happens(pics,"He walks",False)==""
+    finally: reviewer._ask,reviewer.unload=was
+    print("happens self-check OK")
+
 if __name__ == "__main__":
-    test_parse(); test_improve(); test_same()
+    test_parse(); test_improve(); test_same(); test_missing(); test_happens()

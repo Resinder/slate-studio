@@ -248,7 +248,7 @@ document.addEventListener("keydown",e=>{
   }
   if(k==="ArrowUp"||k==="ArrowDown"){if(on&&!strip) return; const at=[...starts(),planned()], to=k==="ArrowUp"?at.findLast(b=>b<T-.02):at.find(b=>b>T+.02); return go(()=>to!==undefined&&seek(to));}
   if(k==="Home") return go(()=>seek(0)); if(k==="End") return go(()=>seek(planned()));
-  if(k==="Delete"||k==="Backspace") return (held().length||heldTone())&&go(()=>discard());
+  if(k==="Delete"||k==="Backspace") return (el===document.body||el===app||el.closest?.("#strip,.board"))&&(held().length||heldTone())&&go(()=>discard());
   if(k==="+"||k==="=") return go(()=>zoomTo(pps*1.4)); if(k==="-") return go(()=>zoomTo(pps*.7));
   if(low==="j") return go(()=>reel(-1)); if(low==="k") return go(()=>reel(0)); if(low==="l") return go(()=>reel(1));
   if(low==="s") return go(split); if(low==="q") return go(()=>cutTo(0)); if(low==="w") return go(()=>cutTo(1));

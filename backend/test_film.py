@@ -5,6 +5,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import config, scratch
 TMP=scratch.folder(); config.DATA=TMP/"data"; config.OUTDIR=TMP/"out"; config.COMFY_IN=TMP/"in"; config.COMFY_OUT=TMP/"back"; config.OUTDIR.mkdir(); config.COMFY_IN.mkdir()  # before the imports below copy them
 import cv2, numpy as np, engines, faces, film, library, models, pipeline as P, planner, posed, projects, reviewer, server, stills, trash, uvicorn
+from web import quick as web_quick
 with socket.socket() as free: free.bind(("127.0.0.1",0)); PORT=free.getsockname()[1]  # several copies may be tested at once
 OUT=config.OUTDIR; CALLS=[]; SCORES=[]; LIKE=[]; MUSIC=[]; ASKED=[]; HAVE=set(); HOLD=threading.Event(); HOLD.set()
 REAL=P.comfy_i2v,P.g_music  # what fake_engines() takes the place of
@@ -40,7 +41,7 @@ def fake_engines():
         return f
     P.g_voice=say; P.g_lines=lambda *a,**k: None  # each line alone; test_voice.py has several in one breath
     P.g_music=lambda tags,sec,song=None,change=None,**more: ASKED.append((tags,more)) or MUSIC.append((song and round(P.ff_dur(song)),change)) or tone("music",sec); P.g_sfx=lambda words,sec: ASKED.append((words,sec)) or tone("sfx",sec+1)
-    planner.voice_for=lambda *a: ""; planner.seen_in_english=lambda texts,names: {}; film.props.look=lambda *a,**k: ""; reviewer.verify_scene=lambda *a: {"match":SCORES.pop(0) if SCORES else 90,"depicts":"x","issues":"none"}; reviewer.notes=lambda pic,more=False: []; reviewer.compare=lambda scenes,cast=(),more=False: []
+    planner.voice_for=lambda *a: ""; planner.seen_in_english=lambda texts,names: {}; film.props.look=lambda *a,**k: ""; reviewer.verify_scene=lambda *a: {"match":SCORES.pop(0) if SCORES else 90,"depicts":"x","issues":"none"}; reviewer.notes=lambda pic,more=False: []; reviewer.compare=lambda scenes,cast=(),more=False: []; reviewer.missing=lambda *a: []; reviewer.happens=lambda *a: ""
     plan={"title":"Robot","style":"ink","scenes":[{"visual":"a robot","seconds":2,"narration":"Hello there."},
         {"visual":"it walks","seconds":2,"narration":"","continues":True},{"visual":"a flower","seconds":2,"narration":""}]}
     planner.plan_film=lambda *a,**k: planner.normalize_plan(plan)
@@ -694,7 +695,13 @@ def test_quick():
     big=P.upscale_video; before={f.name for f in OUT.iterdir()}
     def half(src,out,short): out.write_bytes(b"half a film"); raise RuntimeError("The disk is full.")
     P.upscale_video=half; assert "disk is full" in quick(photo,kind="video",seconds=1,upscale="1080p"); P.upscale_video=big; assert {f.name for f in OUT.iterdir()}==before, {f.name for f in OUT.iterdir()}-before
-    quick(None,400,kind="image",refs=[b"nothing"]); quick(None,400,kind="video",fps=7); quick(None,400,kind="voice",effect="evil"); assert not list(OUT.glob("*_upload")); HAVE.clear()
+    quick(None,400,kind="image",refs=[b"nothing"]); quick(None,400,kind="video",fps=7); quick(None,400,kind="voice",effect="evil"); assert not list(OUT.glob("*_upload"))
+    n=[]; take=web_quick.receive  # the disk is full at the second file: the first one goes too
+    def fills(file,tag):
+        n.append(tag)
+        if len(n)==2: raise web_quick.HTTPException(507,"The disk is full.")
+        return take(file,tag)
+    web_quick.receive=fills; quick(photo,507,kind="image",refs=[photo]); web_quick.receive=take; assert len(n)==2 and not list(OUT.glob("*_upload")),list(OUT.glob("*_upload")); HAVE.clear()
 
 def test_migrate():
     """A manifest from before film projects, with a scene that was redone but never reached the film."""
@@ -713,6 +720,11 @@ def test_cut_title():
     """A film from before keeps its title, unless that was cut inside a word."""
     s="A young child on a midnight harbor pier witnesses a cosmic opera of light."; t=lambda title,text=s: film.complete({"title":title,"synopsis":text,"settings":{},"scenes":[]})["title"]
     assert t(s[:60])=="A young child on a midnight harbor pier witnesses a cosmic…" and t("My film")=="My film" and t(s[:60],s[:60])==s[:60] and t(s[:60],"Another story")==s[:60]
+
+def test_words_stay():
+    """An edit cuts nothing off a finished script, and a film whose title was emptied still has a name in the list."""
+    script="ADA: Good evening. "*1500; ctx=film.create(script.strip(),"film","",{},{"title":"Quay","scenes":[{}]}); film.edit(ctx,{"title":" ","synopsis":ctx["synopsis"]})
+    assert ctx["synopsis"]==script.strip() and ctx["title"]=="Untitled",(len(ctx["synopsis"]),ctx["title"])
 
 def test_talk():
     """People who answer each other in one scene: every line in the voice of who says it, recorded once, under the picture while it is heard."""
@@ -899,4 +911,4 @@ def test_interrupted():
 
 if __name__ == "__main__":
     stills.MP=0  # the films here are 64 pixels wide, and large pictures for them only take time; test_stills() has them
-    test_film(); test_stills(); test_small(); test_later(); test_media(); test_photos(); test_between(); test_uploads(); test_back(); test_direction(); test_talk(); test_again(); test_versions(); test_called(); test_cut_title(); test_trim(); test_motion(); test_match(); test_same(); test_leftovers(); test_quick(); test_migrate(); test_disk_full(); test_interrupted(); test_fitting_voice(); shutil.rmtree(TMP,ignore_errors=True); print("film self-check OK")
+    test_film(); test_stills(); test_small(); test_later(); test_media(); test_photos(); test_between(); test_uploads(); test_back(); test_direction(); test_talk(); test_again(); test_versions(); test_called(); test_cut_title(); test_words_stay(); test_trim(); test_motion(); test_match(); test_same(); test_leftovers(); test_quick(); test_migrate(); test_disk_full(); test_interrupted(); test_fitting_voice(); shutil.rmtree(TMP,ignore_errors=True); print("film self-check OK")

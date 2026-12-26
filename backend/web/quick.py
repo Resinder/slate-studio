@@ -7,7 +7,7 @@ import motion as moving
 import pipeline as P
 from config import *
 from fastapi import APIRouter, Form, Body, File, UploadFile, HTTPException
-from web.common import receive
+from web.common import receive, swept
 from web.jobs import start_job
 
 router=APIRouter()
@@ -116,10 +116,12 @@ def generate(kind:str=Form("video"),topic:str=Form(""),motion:str=Form("static")
             src.unlink(); raise HTTPException(400,f"This file is not {'music' if kind=='music' else 'a picture' if kind=='image' else 'a picture or video'} Slate Studio can read.")
         if restyle and got!="video": src.unlink(); raise HTTPException(400,"Choose a video to change, not a picture.")
     elif restyle: raise HTTPException(400,"Choose the video that should be changed.")
+    try: refs=[receive(f,jid) for f in refs] if kind=="image" or restyle else []
+    except HTTPException: swept(jid); raise  # the disk is full: what has come already goes too
     told=lambda *seen: ", ".join(x for x in (LOOKS.get(look),*seen,topic.rstrip(" ,"),LIGHTS.get(light),LENSES.get(lens),"on a plain light background, nothing else in the picture" if cutout else "") if x)
     p=dict(asked=asked,take=max(0,take),kind=kind,topic=topic,cutout=cutout,name=Path(file.filename).stem if src else "",restyle=restyle and topic.rstrip(" .")+(f". Give the whole video this look: {LOOKS[look]}" if look in LOOKS else ""),motion=motion,seconds=max(1,min(60,seconds)),imgmodel=imgmodel,vidmodel=vidmodel,lora=lora,sfx=sfx,music=music,musicstyle=musicstyle,
         voicetext=voicetext,musicseconds=max(5,min(240,musicseconds)),w=w,h=h,upscale=upscale,detail=detail and upscale in film.LARGE and min(w,h)<P.LARGE,src=src,change=max(0.05,min(1,change)),
-        fps=fps,lips=lips,scene=told(SHOTS.get(shot),ANGLES.get(angle)),first=told(*moving.begins(motion,shot,angle)),roomy=shot in WIDE or not shot and not src,refs=[receive(f,jid) for f in refs] if kind=="image" or restyle else [],
+        fps=fps,lips=lips,scene=told(SHOTS.get(shot),ANGLES.get(angle)),first=told(*moving.begins(motion,shot,angle)),roomy=shot in WIDE or not shot and not src,refs=refs,
         song={k:v for k,v in (("tempo",tempo and max(40,min(220,tempo))),("key",key),("beat",beat if beat!="4" else ""),("lyrics",lyrics.strip()[:4000]),("language",lyrics_lang if lyrics.strip() else "")) if v},
         speech=said)
     for f in p["refs"]:

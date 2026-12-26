@@ -5,7 +5,7 @@ import copy, hashlib, json, os, re, shutil, threading, time, uuid
 from pathlib import Path
 import cv2
 import numpy as np
-import captions, faces, finish, grade, models, motion, planner, props, reviewer, rig, stage, times, titles
+import captions, faces, finish, grade, models, motion, moved, planner, props, reviewer, rig, stage, times, titles
 import stills as sizes  # stills() here gives scenes their first picture
 import pipeline as P
 from config import *
@@ -194,7 +194,7 @@ def edit(ctx, e):
     """Apply an edit from the UI. Scenes and cast come as full lists, matched by id: that covers edit, add, remove and reorder. A new scene may be "like" one there is: a copy of it."""
     st=ctx["settings"]; style=ctx["style"]; size=frame_size(ctx); before={s["id"]:(dict(s),told(ctx,s)) for s in ctx.get("removed",[])+ctx["scenes"]}
     for k in ("title","style","synopsis"):
-        if k in e: ctx[k]=str(e[k]).strip()[:4000]
+        if k in e: ctx[k]=str(e[k]).strip()[:60000 if k=="synopsis" else 4000] or ("Untitled" if k=="title" else "")  # a finished script (screenplay.LETTERS_MAX) and what the library says about its people
     if "error" in e and not e["error"]: ctx["error"]=None; ctx.pop("began",None)  # read, and closed
     for k,v in (e.get("settings") or {}).items():
         if k in DEFAULTS: st[k]=type(DEFAULTS[k])(v)
@@ -264,6 +264,10 @@ def edit(ctx, e):
             if x.get("keep"):
                 s["stale"]=False
                 if s["take"] is not None: s["takes"][s["take"]]["kept"]=wanted(ctx,s)
+            if x.get("filmed") and (q:=(take(ctx,s) or {}).get("qc") or {}).get("way"):  # the camera's way in this take is what the user wants: the storyboard says it from now on
+                s["motion"],own_words=moved.named(q["way"]); s["reworded"]={k:v for k,v in s["reworded"].items() if k!="camera"}|({"camera":{"text":own_words,"of":MOTION_EN[s["motion"]]}} if own_words else {})
+                q["match"]=q["picture"]; s["stale"]=False; take(ctx,s)["kept"]=wanted(ctx,s)
+                if q["picture"] is None: take(ctx,s)["qc"]=None  # only the camera was measured, nobody looked at the picture: that is still to be done
             if x.get("fine") and s["take"] is not None: s["takes"][s["take"]]["fine"]=True  # it may look different here, see same()
             if x.get("own") is False and s["own"]: lay_by(ctx,"picture",s["image"],s["image"]); s["own"]=False; s["image"]=None
             elif not s["own"] and (p:=put_back(ctx,"picture",x.get("own"))): s.update(own=True,image=p)
@@ -528,16 +532,25 @@ def describe(ctx, s, still=False, log=None, say=lambda text: text):
 def begins(s):
     """The first picture's shot and angle in words, as the camera's move needs them. A stage has its own camera."""
     return (SHOTS.get(s["shot"],""),ANGLES.get(s["angle"],"")) if stage.start(s) or s["stage_end"] else motion.begins(s["motion"],s["shot"],s["angle"])
-def prompt(ctx, s, still=False, before=False, log=None):
+def needs(s):
+    """What the action touches and the last first picture did not show: the next one is asked for it."""
+    n=s.get("needs") or {}; return n["words"] if n and n.get("of")==motion.action(s) else ""
+def heading(s):
+    """Which ways the storyboard lets the camera go, see moved.meant(); None when it leaves that open, or a video of the user or the stage decides it."""
+    mine=s.get("reworded",{}).get("camera"); return None if led(s) or s["photo"] or s["stage_end"] else moved.meant(s["motion"],mine["text"] if mine else None)
+def strays(ctx, s):
+    """Where the camera of the take in the film goes another way than the storyboard says: {does, says}, or None."""
+    return moved.strays(((take(ctx,s) or {}).get("qc") or {}).get("way") or [],heading(s))
+def prompt(ctx, s, still=False, before=False, log=None, plainly=False):
     """The scene in words: for its picture (still), its video, or the part of its video before what happens in the end. log: gets its parts, in this order, see wording().
     A picture is drawn from English words, as far as there are any, see english(). shortcut: a video gets the user's own; put them into English too when that is measured to move better."""
     put=(lambda text: english(ctx,text) or text) if still else lambda text: text
     ends_=lambda: ". ".join(x for x in (wording(s,"moves",stage.moves(s,names(ctx)),log),wording(s,"ending",s["ending"].rstrip(" .,"),log)) if x); say=lambda part,text: wording(s,part,text,log); angle="" if stage.start(s)+s["stage_end"] and s["angle"] in stage.ROUND else s["angle"]
     shot="" if len(stage.start(s))>1 and s["shot"]=="over the shoulder" else s["shot"]  # its words would add one more person
-    camera="" if still else say("camera",MOTION_EN[s["motion"]]); camera+="."*bool(camera and camera[-1] not in ".!?"); act="" if still else motion.action(s) and say("action",motion.action(s))
+    camera="" if still else say("camera",MOTION_EN[s["motion"]]); camera+="."*bool(camera and camera[-1] not in ".!?"); camera+=" "+moved.PLAINLY[heading(s)[0]] if plainly and camera and heading(s) else ""; act="" if still else motion.action(s) and say("action",motion.action(s))
     if act and not quick(ctx,s): return motion.words(camera,act,"" if before else ends_())
     seen_as=begins(s) if still and not (stage.start(s) or s["stage_end"]) else (SHOTS.get(shot),ANGLES.get(angle))
-    style=ctx["style"].rstrip(" .,"); whole=", ".join(x for x in [wording(s,"style",style,log,put(style)), say("shot",seen_as[0]), say("angle",seen_as[1]), describe(ctx,s,still or before,log,put), say("light",LIGHTS.get(s["light"])), say("lens",LENSES.get(s["lens"]))] if x); end="" if still or before else ends_()
+    style=ctx["style"].rstrip(" .,"); whole=", ".join(x for x in [wording(s,"style",style,log,put(style)), say("shot",seen_as[0]), say("angle",seen_as[1]), describe(ctx,s,still or before,log,put), still and needs(s) and "In the picture as well, clearly to be seen: "+needs(s), say("light",LIGHTS.get(s["light"])), say("lens",LENSES.get(s["lens"]))] if x); end="" if still or before else ends_()
     if end and not act: whole=", ".join(x for x in (whole,f"in the end: {end}") if x)
     return motion.words(camera,act,end,whole) if act else camera+" "*bool(camera)+whole
 def people(ctx, s): return [c for c in members(ctx,s) if c["kind"]=="person"]
@@ -674,9 +687,9 @@ def estimate(ctx):
         t=take(ctx,s); new=to_render(ctx,s)
         if new: sec+=cost(ctx,s)
         if finer(ctx) and (new or not t or redraws(ctx,t) and not large(ctx,t).is_file()): w,h=P.larger(*frame_size(ctx)); sec+=(t["sec"] if t and not new else s["seconds"])*st["fps"]*w*h/1e6*P.DETAIL_RATE
-        if new and not s["image"] and not (i and s["continues"]): sec+=still+6*(st["qc_check"] and st["autofix"])
+        if new and not s["image"] and not (i and s["continues"]): sec+=still+(6+2*bool(motion.action(s)))*(st["qc_check"] and st["autofix"])
         if st["narrate"] and not recording(s): had=[n["key"] for n in recorded(s)]; sec+=11*sum(narr_key(ctx,x) not in had for x in turns(s))
-        if st["qc_check"] and (new and s["visual"] and not s["photo"] or unchecked(ctx,s)): sec+=7+6*bool(handled(ctx,s))
+        if st["qc_check"] and (new and s["visual"] and not s["photo"] or unchecked(ctx,s)): sec+=17+6*bool(handled(ctx,s))  # the picture 7, the camera 1, what happens 9: measured with gemma4:12b on an RTX 5070 Ti
         if st["sfx"] and i in mute: sec+=2+8*(i==mute[0])  # the first one loads the model
     if (n:=sum(to_render(ctx,s) for s in ctx["scenes"])) and st["qc_check"] and ctx["mode"]!="edit" and len(ctx["scenes"])>1: sec+=10+2*n
     if st["music"] and (ctx.get("score") or {}).get("tags")!=music_key(ctx): sec+=15
@@ -740,7 +753,7 @@ def view(ctx, job=None, brief=False):
     for i,s in enumerate(ctx["scenes"]):
         t=take(ctx,s); n=s.get("narr"); x=have[i]
         scenes.append({**{k:v for k,v in s.items() if k not in ("narr","sfx","noises","voices","endkey","likeness","before")}, "recording":(recording(s) or {}).get("own"),
-            "line":n and {"wav":n["wav"],"sec":n["sec"],"fresh":bool(recording(s)) or n["key"]==narr_key(ctx,s),"parts":[{"at":p["at"],"sec":p["sec"],"wav":p["wav"]} for p in n.get("parts",[])],"versions":[] if brief else line_versions(ctx,s)}, "on":goes_on(ctx,i), "effect":{"wav":x[0]["wav"],"at":x[1],"sec":x[0]["sec"],"fresh":True,"from":ctx["scenes"][x[2]]["id"],"versions":kept_.get(x[2],[])} if x else {"wav":s["sfx"]["wav"],"fresh":False} if (s.get("sfx") or {}).get("of") else None, "air":(x:=air(ctx,s)) and {k:x[k] for k in ("wav","sec","name")}, "talks":bool(mouth(ctx,s)) and not own_take(s), "still":not glides(s) and s["motion"] not in ("static","handheld"), "strangers":strangers(ctx,s),
+            "line":n and {"wav":n["wav"],"sec":n["sec"],"fresh":bool(recording(s)) or n["key"]==narr_key(ctx,s),"parts":[{"at":p["at"],"sec":p["sec"],"wav":p["wav"]} for p in n.get("parts",[])],"versions":[] if brief else line_versions(ctx,s)}, "on":goes_on(ctx,i), "effect":{"wav":x[0]["wav"],"at":x[1],"sec":x[0]["sec"],"fresh":True,"from":ctx["scenes"][x[2]]["id"],"versions":kept_.get(x[2],[])} if x else {"wav":s["sfx"]["wav"],"fresh":False} if (s.get("sfx") or {}).get("of") else None, "air":(x:=air(ctx,s)) and {k:x[k] for k in ("wav","sec","name")}, "talks":bool(mouth(ctx,s)) and not own_take(s), "still":not glides(s) and s["motion"] not in ("static","handheld"), "strangers":strangers(ctx,s), "strays":strays(ctx,s),
             "state":"new" if not t else "stale" if s["stale"] or outdated(ctx,s) else "ok",
             "broken":jumps(ctx,i), "meets":meets(ctx,i), "lost":lost(ctx,i), "whole":whole(ctx,s), "written":bool(captions.entry(ctx,s)), "films":None if brief else filmed(ctx,s)})
     states=[s["state"] for s in scenes]; f=ctx.get("file"); f=f if f and (OUTDIR/f).is_file() else None
@@ -1084,7 +1097,9 @@ def stills(j, ctx, scenes, vet=False):
             try: pics=[draw(j,ctx,s) for s in new]
             except Exception as e: print("redraw:", repr(e)[:300]); return  # the first pictures are still there
         for s,name in zip(new,pics):
-            q=look(j,ctx,s,name,"Checking the picture before animating it",more=s is not new[-1],still=True); m=q["match"] if q else -1 if n else 100
+            act=motion.action(s); q=look(j,ctx,s,name,"Checking the picture before animating it",more=bool(act) or s is not new[-1],still=True); m=q["match"] if q else -1 if n else 100
+            if q and act and (gone:=reviewer.missing(str(OUTDIR/name),act,s is not new[-1])):  # the video model would move the camera to bring them in
+                s["needs"]={"of":act,"words":", ".join(gone)}; m=q["match"]=max(0,min(m,st["qc_threshold"]-1)); q["issues"]=f"Not in the picture: {', '.join(gone)}"
             drop=name
             if not n or m>score[s["id"]]: drop=s["image"]; s["image"]=name; score[s["id"]]=m; vetted(s,q,n); save(ctx)
             if drop!=s["image"]: discard(drop)  # the page may be showing it
@@ -1252,6 +1267,7 @@ def new_take(j, ctx, i, chain=True, meet=True):
     shortcut: clips with moving lips or a led movement end where they end; LTX-2 could take a last picture there too, the way pipeline.quick_i2v does it."""
     s=ctx["scenes"][i]; n=len(s["takes"]); w,h=frame_size(ctx); name=f"{ctx['fid']}_{s['id']}_t{number(s)}"; follows=image=leads=None; left_out=0
     j["scene"]=s["id"]; j["eta"]=time.time()+cost(ctx,s)+sum(cost(ctx,x) for x in j.get("rest",[]) if x is not s)
+    plainly=bool(strays(ctx,s))  # the take before went another way
     [(wav,wsec)]=narrations(j,ctx,[s]); said=mouth(ctx,s); fps=ctx["settings"]["fps"]; rate=base_rate(fps)
     frames=max(int(s["seconds"]*rate)+1, int((wsec+0.5)*rate)+2)  # the picture must cover the narration
     if chain and s["continues"] and prev_clip(ctx,i):
@@ -1277,7 +1293,7 @@ def new_take(j, ctx, i, chain=True, meet=True):
         led_to=rig.arrives(mover(ctx,s)); goal=arrives(ctx,i) if led_to and meet and not ends_anew(s) else None; end=None if goal or not led_to else end_picture(j,ctx,s,COMFY_IN/start); end=end and P.to_input(end,name)
         if goal: leads=goal; end=P.last_frame_to_input(OUTDIR/goal[0],name,round(goal[1]*take(ctx,ctx["scenes"][i+1]).get("fps",32)))
         t0=time.time()
-        clip=_retry(lambda: P.render_one_scene(prompt(ctx,s), frames, start, w, h, name, step, fps, end, prompt(ctx,s,before=True), films(ctx,s), tail(ctx,s))); took=time.time()-t0
+        clip=_retry(lambda: P.render_one_scene(prompt(ctx,s,plainly=plainly), frames, start, w, h, name, step, fps, end, prompt(ctx,s,before=True,plainly=plainly), films(ctx,s), tail(ctx,s))); took=time.time()-t0
         if mover(ctx,s).startswith(rig.MARK): brought={"sound":f"{name}_sound.wav"} if (OUTDIR/f"{name}_sound.wav").is_file() else {}  # a workflow can make sound too
         else: m=animator(ctx,s); times.learn(m,w*h,took/(s["seconds"] if m in FIRST else frames*w*h/1e6))
     if s["motion"]=="handheld" and not still: P.handheld(clip,bool(follows),bool(leads))
@@ -1304,25 +1320,46 @@ def alter(j, ctx, s, text, who):
     s["takes"].append(new); s["take"]=len(s["takes"])-1; s["stale"]=False; save(ctx)
 
 def unchecked(ctx, s):
-    t=take(ctx,s); return ctx["settings"]["qc_check"] and t and not t["qc"] and not t.get("source") and s["visual"] and not s["photo"]
+    """Also a take of which only the camera was measured, because no model answered (picture None): its picture was never looked at."""
+    t=take(ctx,s); return ctx["settings"]["qc_check"] and t and (not t["qc"] or t["qc"].get("picture",0) is None) and not t.get("source") and s["visual"] and not s["photo"]
 
 def handled(ctx, s): return [c["name"] for c in seen(ctx,s) if c["kind"]=="object" and c["name"]]  # the things in the scene that must stay as they are
+
+def camera_way(t):
+    """What the camera does in a take, see moved.path(). A clip that cannot be read costs the film nothing."""
+    try: return [list(x) for x in moved.path(OUTDIR/t["clip"])]
+    except Exception as e: print("movement:",repr(e)[:200]); return []
+
+def happenings(t, act, moves):
+    """What happens in a take and should not, or the other way round, in words, or ""."""
+    pics=[OUTDIR/f"{uuid.uuid4().hex}.jpg" for _ in props.MOMENTS]
+    try:
+        for at,pic in zip(props.MOMENTS,pics): P.frame_at(OUTDIR/t["clip"],t["sec"]*at,pic)
+        return reviewer.happens([str(p) for p in pics],act,moves,True)
+    finally:
+        for p in pics: rid(p)
 
 def check(j, ctx, i, fix, more=False):
     """QC a scene's take unless that is done; with fix, redo a low score from a new image and keep the best take. Between two scenes that stay it is only animated again, so that it still fits there."""
     s=ctx["scenes"][i]; t=take(ctx,s); st=ctx["settings"]
     if not unchecked(ctx,s): return
-    things=handled(ctx,s); good=st["qc_threshold"]; steady=[]  # steady: takes with a good picture, in which only a thing changes
+    things=handled(ctx,s); good=st["qc_threshold"]; steady=[]  # steady: takes with a good picture, in which only something that happens is wrong
     def verdict(t, more=False):
-        q=look(j,ctx,s,t["thumb"],"Checking the picture against the script",more or bool(things))
+        q=look(j,ctx,s,t["thumb"],"Checking the picture against the script",True); good_picture=q and q["match"]>=good; wrong=[]; act=". ".join(x for x in (motion.action(s),stage.moves(s,names(ctx)),s["ending"].rstrip(" .")) if x)
+        P.check_stop(); j["step"]="Checking the movement against the script"; way=camera_way(t); stray=moved.strays(way,heading(s))
         if things:
-            j["step"]="Checking that things stay the same"; odd=props.look(OUTDIR/t["clip"],t["sec"],things,". ".join(x for x in (motion.action(s) or s["visual"],s["ending"]) if x),more)
-            if q and odd:
-                if q["match"]>=good: steady.append(t); q["match"]=max(0,good-1)
-                q["issues"]=odd if re.match(r"none\b|$",q["issues"],re.I) else f"{odd}. {q['issues']}"
-        t["qc"]=q; save(ctx); return q
+            j["step"]="Checking that things stay the same"; odd=props.look(OUTDIR/t["clip"],t["sec"],things,". ".join(x for x in (motion.action(s) or s["visual"],s["ending"]) if x),True)
+            if odd: wrong.append(odd)
+        if good_picture and (odd:=happenings(t,act,bool(way) or s["motion"] not in ("static","handheld"))): wrong.append(odd)
+        if q and wrong: q["match"]=max(0,min(q["match"],good-1)); q["issues"]=". ".join(wrong+[q["issues"]]*(not re.match(r"none\b|$",q["issues"],re.I)))
+        if q or stray: q={**(q or {"match":None,"depicts":"","issues":"none"}),"way":way}; q["picture"]=q["match"]  # what it is worth when the user says that the camera is right
+        if stray: q["match"]=max(0,min(good if q["match"] is None else q["match"],good-1))
+        if good_picture and (wrong or stray): steady.append(t)
+        t["qc"]=q; save(ctx)
+        if not more: reviewer.unload()
+        return q
     q=verdict(t,more)
-    if not (q and fix and st["autofix"]) or q["match"]>=st["qc_threshold"]: return
+    if not (q and fix and st["autofix"]) or q["picture"] is None or q["match"]>=st["qc_threshold"]: return  # None: nobody could say whether another take is better
     if s["id"] in j.get("fine",()) and (s.get("vet") or {}).get("match",good)<good: return  # the user took this picture although the checker did not: moving it once more changes nothing
     if more: reviewer.unload()
     first=s["take"]

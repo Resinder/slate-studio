@@ -39,7 +39,7 @@ function paintExport(){
     <button type="button" data-act="export" data-v="editor"${off}>Make the zip</button>`)}${postPart()}${parcelPart()}`;
 }
 async function startExport(what,body){
-  try{await settle(); F=await api(`/film/${F.fid}/${what}`,body); stopping=false; goal="export"; $("#dialog").close(); paint(); paintFields(); poll();}catch(e){oops(e);}
+  try{const v=await filmOrder("Starting…",fid=>api(`/film/${fid}/${what}`,body)); if(!v) return; F=v; stopping=false; goal="export"; $("#dialog").close(); paint(); paintFields(); poll();}catch(e){oops(e);}
 }
 const exportActs={
   exports:exportDialog, export:b=>startExport("export",{to:b.dataset.v==="platform"?EX.to:[b.dataset.v],look:EX.look}), moresubs:()=>startExport("subtitles",{langs:newSubs()}),

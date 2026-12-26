@@ -119,8 +119,8 @@ async function quickGo(form){
   fd.set("instruct",instruct(Object.fromEntries(["gender","age","pitch","accent","own"].map(k=>[k,fd.get("v_"+k)||""])))); if(!fd.get("tempo")) fd.delete("tempo");
   if(fd.get("lips")&&!(fd.get("file")&&fd.get("voicetext").trim())) return toast("A talking picture needs a picture and something to say.");
   if(fd.get("restyle")&&!fd.get("file")) return toast("Choose the video that should be changed.");
-  const b=form.querySelector(".send .primary"); b.disabled=true;  // a large file takes a while to arrive
-  try{for(let i=0;i<count;i++){if(count>1) fd.set("take",i+1); await order(fd);}}catch(e){oops(e);} b.disabled=false;
+  const b=form.querySelector(".send .primary"), name=b.textContent; b.disabled=true; if(fd.get("file")||refs.length) b.textContent="Sending the file…";  // a large one takes a while to arrive
+  try{for(let i=0;i<count;i++){if(count>1) fd.set("take",i+1); await order(fd);}}catch(e){oops(e);} b.disabled=false; b.textContent=name;
   if(page!=="quick"||Q.kind!==kind) return;
   if(onShow) location.hash="#/make/"+roomOf(kind).id;  // the new one is shown when it is ready
   if(innerWidth<=900) $("#orders").scrollIntoView({block:"center"});
@@ -158,7 +158,7 @@ const IDEAS={video:["A red fox crossing a frozen lake at dawn, low sun, breath i
   object:["A fern in a clay pot","A small robot toy made of wood, with round eyes","A brown leather handbag with a brass buckle"],
   music:["Slow lo-fi beat, rain on a window","Epic orchestra, slow build, one deep drum","Upbeat funk with a clean guitar, thirty seconds for an ad"],
   voice:["Welcome back. Tonight we walk along the old harbour.","Fresh bread, every morning from five. Come in while it is warm.","Nobody had opened that door for forty years. Until today."]};
-async function paintLibrary(){clearTimeout(pollTimer); try{library=(await api("/gallery")).items;}catch{if(page==="quick"||page==="flow") pollTimer=setTimeout(paintLibrary,4000); return;} if(page==="quick") paintResult(); else if(page==="flow") flowResult();}
+async function paintLibrary(){clearTimeout(pollTimer); try{library=(await api("/gallery")).items;}catch(e){if(page==="quick"&&!$("#result").firstChild&&!$("#edit").firstChild) failed($("#result"),e); if(page==="quick"||page==="flow") pollTimer=setTimeout(paintLibrary,4000); return;} if(page==="quick") paintResult(); else if(page==="flow") flowResult();}
 const penButton=(x,name="")=>`<button type="button" class="quiet${name?"":" icon"}" data-act="rename" data-id="${x.id}" data-title="${esc(x.title)}" title="Rename" aria-label="Rename ${esc(x.title.slice(0,60))}">${icon("pen")}${name}</button>`;
 const moreActs=x=>`${usesOf([x.kind]).length?`<button type="button" popovertarget="deeds" data-act="usemenu" data-id="${x.id}" data-k="usemenu" aria-haspopup="menu">${icon("spark")}Go on with it</button>`:""}${x.asked?`<button type="button" class="quiet" data-act="reuse" data-id="${x.id}" title="Put its words and settings back into the form">${icon("undo")}Reuse settings</button>`:""}
       ${x.kind==="logo"||x.kind==="poster"?penButton(x,"Rename"):""}<button type="button" class="quiet" data-act="remove" data-id="${x.id}" data-title="${esc(x.title.slice(0,60))}">${icon("trash")}Delete</button>`;
@@ -178,7 +178,7 @@ const quickActs={
   ownvoice:()=>{openEntry(); E.kind="voice"; paintEntry(); $("#dialog [data-l=name]").focus();},
   idea:b=>{Q.topic=$("#quick [name=topic]").value=b.textContent.trim(); $("#quick [name=topic]").focus();},
   nofile:b=>{const el=b.previousElementSibling; el.value=""; showFile(el); el.focus();},
-  qstop:b=>stopJob(b.dataset.id).catch(oops), qdrop:b=>{going=going.filter(g=>g.id!==b.dataset.id); watch();},
+  qstop:b=>stopJob(b.dataset.id).then(watch).catch(oops), qdrop:b=>{going=going.filter(g=>g.id!==b.dataset.id); watch();},
   showlatest:()=>go(`#/make/${roomOf(latest.kind).id}/${latest.id}`),
   reuse:b=>{const x=library.find(x=>x.id===b.dataset.id), a=x.asked||{topic:x.title};
     if(a.flow){if(page!=="flow") return go("#/make/flow/"+x.id); flowFill(a.values); $("#flowform").scrollIntoView({block:"start"}); return toast(a.files?"The form is filled in. Choose your own files again.":"The form is filled in. Change what you like.");}

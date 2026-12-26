@@ -24,6 +24,11 @@ function merged(now,was,got,make){
   return {scenes:out,moved,touched,fresh,gone:now.filter(gone).length};
 }
 
+let wished={};                       // {fid, wish}: what the writer was asked and has not answered. It stands in the box the next time
+async function askWish(...say){
+  const {fid}=F, asked=askText(...say); if(wished.fid===fid) $("#dialog textarea").value=wished.wish;
+  const wish=await asked; if(wish) wished={fid,wish}; return wish;
+}
 const atWork=()=>thinking&&(toast("The writer is still at work."),true);
 async function askWriter(text,wish,id="",add=false){
   if(atWork()) return;
@@ -32,7 +37,7 @@ async function askWriter(text,wish,id="",add=false){
   thinking=null; if(page==="film") paint(); if(!got) return;
   if(page!=="film"||F.fid!==fid) return toast("The writer is ready, but you left the film. Nothing was changed.");
   if(busy()) return toast("The film is rendering now, so the writer changed nothing. Ask again when it is done.");
-  let m; change(()=>{
+  wished={}; let m; change(()=>{
     m=merged(F.scenes,was,got,blankScene); F.scenes=m.scenes; rewritten=new Set([...m.touched.keys(),...m.fresh]);
     if(!scene()) sel=null; if(add) sel=m.fresh[0]; else if(!id){sel=null; board=true;}
   });
@@ -88,7 +93,7 @@ async function makeFilms(fid,done,on){
 const writerActs={
   openings:findOpenings, showopenings:openingsDialog, shorter:findShorter, showshorter:shorterDialog,
   describesounds:()=>askWriter("The writer is listening to the scenes…",'Fill in "sound" in every scene where it is empty: what we hear there. Change nothing else.'),
-  rewrite:async()=>{if(atWork()) return; const id=sel, n=F.scenes.indexOf(scene())+1, wish=await askText(`What should change in scene ${n}?`,"Write it in any language. The writer changes only what has to change. For example: make it night, a shorter line, more tension.","Change it"); if(wish) askWriter(`The writer is changing scene ${n}…`,wish,id);},
-  between:async()=>{if(atWork()) return; const id=sel, n=F.scenes.indexOf(scene())+1, wish=await askText(`Add a scene after scene ${n}`,"What should happen in it? Leave this empty and the writer decides.","Write it",true); if(wish!==null) askWriter("The writer is writing a scene…",wish,id,true);},
-  script:async()=>{if(atWork()) return; const wish=await askText("What should change in the whole script?","Scenes that already fit stay as they are, with their takes. For example: make it funnier, or: Ada should not speak.","Change it"); if(wish) askWriter("The writer is going through the script…",wish);},
+  rewrite:async()=>{if(atWork()) return; const id=sel, n=F.scenes.indexOf(scene())+1, wish=await askWish(`What should change in scene ${n}?`,"Write it in any language. The writer changes only what has to change. For example: make it night, a shorter line, more tension.","Change it"); if(wish) askWriter(`The writer is changing scene ${n}…`,wish,id);},
+  between:async()=>{if(atWork()) return; const id=sel, n=F.scenes.indexOf(scene())+1, wish=await askWish(`Add a scene after scene ${n}`,"What should happen in it? Leave this empty and the writer decides.","Write it",true); if(wish!==null) askWriter("The writer is writing a scene…",wish,id,true);},
+  script:async()=>{if(atWork()) return; const wish=await askWish("What should change in the whole script?","Scenes that already fit stay as they are, with their takes. For example: make it funnier, or: Ada should not speak.","Change it"); if(wish) askWriter("The writer is going through the script…",wish);},
 };

@@ -176,6 +176,10 @@ def test_beside():
     jobs.cancel("w"); assert until("w","cancelled") and jobs.JOBS["r"]["status"]=="running" and not jobs.P.STOP.is_set()
     jobs.start_job("w",write,beside=True); time.sleep(0.05); jobs.cancel("r"); assert until("r","cancelled"); go.set(); assert until("w","done")
     go.clear(); jobs.start_job("w",write); time.sleep(0.05); jobs.cancel("w"); assert until("w","cancelled")
+    # one that waits for the card ends at once when it is stopped, whatever runs meanwhile, and can be ordered again
+    hold.clear(); ran,swept=[],[]; jobs.start_job("r",render); any(time.sleep(0.01) for _ in range(500) if not jobs.JOBS["r"]["active"])
+    jobs.start_job("q",ran.append,done=lambda: swept.append(1)); jobs.cancel("q"); assert until("q","cancelled") and jobs.JOBS["r"]["status"]=="running" and swept==[1] and not jobs.P.STOP.is_set(),"a waiting job stops only when it is its turn"
+    jobs.start_job("q",ran.append,done=lambda: swept.append(2)); hold.set(); assert until("r","done") and until("q","done") and len(ran)==1 and swept==[1,2],(ran,swept)
     print("beside OK")
 
 if __name__ == "__main__":
