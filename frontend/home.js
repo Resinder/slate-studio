@@ -25,7 +25,7 @@ function paintMenu(){
 const go=to=>{if(location.hash===to) route(); else location.hash=to;};
 
 // ================= what was made: films and everything else as one kind of tile =================
-const filmWork=f=>({id:f.fid,room:madeIn(f.mode).id,file:f.file,href:"#/film/"+f.fid,title:f.title,at:f.mtime,brand:f.brand,about:f.about,starred:f.starred,project:f.project,running:f.status==="running",badge:clock(f.seconds),thumb:f.thumb,seen:!!(f.thumb||f.file),
+const filmWork=f=>({id:f.fid,room:madeIn(f.mode).id,file:f.file,href:"#/film/"+f.fid,title:f.title,at:f.mtime,brand:f.brand,about:f.about,starred:f.starred,project:f.project,running:f.status==="running",open:f.status!=="done",badge:clock(f.seconds),thumb:f.thumb,seen:!!(f.thumb||f.file),
   line:`${f.status==="running"?`<span class="live">Rendering</span>`:f.mode==="edit"&&f.status!=="done"?"Not finished yet":STATUS[f.status]}, ${f.scenes} ${f.mode==="edit"?"clip":"scene"}${f.scenes===1?"":"s"}`,
   media:f.file?`<video src="${url(f.file)}" poster="${f.thumb?url(f.thumb):""}" preload="none" muted loop playsinline></video>`:f.thumb?`<img src="${url(f.thumb)}" alt="" loading="lazy">`:icon("scenes")});
 const madeOn=at=>new Date(at*1000).toLocaleString("en-GB",{day:"numeric",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"});  // the name of what has none
@@ -79,8 +79,8 @@ async function paintWork(){
 const humming=n=>`<svg class="wave" viewBox="0 0 90 100" preserveAspectRatio="none" aria-hidden="true"><path d="${Array.from({length:90},(_,i)=>{const h=48*Math.max(.04,Math.abs(Math.sin(i*.9+n)*Math.cos(i*.23+n*2))*(.35+.65*Math.sin(Math.PI*i/90))); return `M${i+.5} ${(50-h).toFixed(1)}V${(50+h).toFixed(1)}`;}).join("")}"/></svg>`;
 function homePage(){
   page="home"; document.title="Slate Studio";
-  app.innerHTML=`<div class="page home"><div class="glow"></div><div class="mhead"><h1>What do you want to make?</h1><button type="button" data-act="start">${icon("upload")}Start from a file</button></div><div id="night"></div><div id="latest">${onItsWay()}</div><div id="doors"></div></div>`;
-  loadNight(); if(work.length) paintHome(); paintWork();  // else the doors wait for the answer: the latest work stands above them and would push them away
+  app.innerHTML=`<div class="page home"><div class="glow"></div><div class="mhead"><h1>What do you want to make?</h1><button type="button" data-act="start">${icon("upload")}Start from a file</button></div><div id="night"></div><div id="tonight"></div><div id="latest">${onItsWay()}</div><div id="doors"></div></div>`;
+  loadNight(); loadTonight(); if(work.length) paintHome(); paintWork();  // else the doors wait for the answer: the latest work stands above them and would push them away
 }
 function paintHome(){
   const door=(r,i)=>{const last=work.find(x=>x.room===r.id&&x.seen);
@@ -150,9 +150,9 @@ const homeActs={
   offered:async b=>{const [files,uses]=offered, u=uses[b.dataset.n]; await closed(); await carry(files,u).catch(oops);},
   tilemenu:b=>{const x=tiled.get(b.dataset.id), file=kitOf(x);
     fillActs(b,actsItem("rename","pen","Rename",x.id,titled(x))+(file?`<a role="menuitem" href="${esc(file)}" download="${file.endsWith(".zip")?"":esc(saveAs(x))}">${icon("download")}Download</a>`:"")
-      +actsItem("starone","star",x.starred?"Remove from favourites":"Add to favourites",x.id,` data-v="${x.starred?"":1}"`)+actsItem("fileone","work",x.project?"Move to another project":"Put in a project",x.id,' aria-haspopup="dialog"')+(x.href.startsWith("#/film/")||x.kind==="logo"||x.kind==="poster"?actsItem("duplicate","copy","Make a copy",x.id,titled(x)):"")+(page==="work"?actsItem("pickthis","check","Choose several",x.id):"")+actsItem("remove","trash","Delete",x.id,titled(x)));},
+      +actsItem("starone","star",x.starred?"Remove from favourites":"Add to favourites",x.id,` data-v="${x.starred?"":1}"`)+actsItem("fileone","work",x.project?"Move to another project":"Put in a project",x.id,' aria-haspopup="dialog"')+(x.href.startsWith("#/film/")||x.kind==="logo"||x.kind==="poster"?actsItem("duplicate","copy","Make a copy",x.id,titled(x)):"")+(x.open?actsItem("tonightone","moon",tr("Render tonight"),x.id):"")+(page==="work"?actsItem("pickthis","check","Choose several",x.id):"")+actsItem("remove","trash","Delete",x.id,titled(x)));},
   filmmenu:b=>{const x={title:F.title}, off=busy()?" disabled":"";
-    fillActs(b,actsItem("copydialog","copy","Copy or save…",F.fid,' aria-haspopup="dialog"')+actsItem("fileone","work","Put in a project",F.fid,' aria-haspopup="dialog"')+actsItem("clearfilm","models","Free up space…",F.fid,off+' aria-haspopup="dialog"')+actsItem("remove","trash","Delete",F.fid,titled(x)+off));},
+    fillActs(b,actsItem("copydialog","copy","Copy or save…",F.fid,' aria-haspopup="dialog"')+actsItem("fileone","work","Put in a project",F.fid,' aria-haspopup="dialog"')+(F.status==="done"?"":actsItem("tonightone","moon",tr("Render tonight"),F.fid))+actsItem("clearfilm","models","Free up space…",F.fid,off+' aria-haspopup="dialog"')+actsItem("remove","trash","Delete",F.fid,titled(x)+off));},
   usemenu:b=>{const x=library.find(x=>x.id===b.dataset.id); fillActs(b,usesOf([x.kind]).map((u,i)=>actsItem("use",u.pic,u.name,x.id,` data-n="${i}"`)).join("")+(x.type==="video"?actsItem("cover","picture","Take a picture from it",x.id,' aria-haspopup="dialog"'):""));},
   rename:async b=>{const {id,title}=b.dataset, name=await askText("Rename","","Rename",false,title); if(!name||name===title) return;
     try{const got=await api(`/item/${id}/name`,{title:name}); toast("Renamed."); if(page==="dub"&&dub?.id===id){dub.title=got.title; paintDubName(); paintDub();}

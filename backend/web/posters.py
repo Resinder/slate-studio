@@ -6,7 +6,7 @@ from urllib.parse import quote
 import brands, film, logo, planner, poster, projects, titles, writer
 import models as M
 import pipeline as P
-from config import LANG_NAMES, OUTDIR
+from config import LANG_NAMES, OUTDIR, swap
 import cv2, numpy as np
 from fastapi import APIRouter, Form, Body, File, UploadFile, HTTPException
 from fastapi.responses import Response
@@ -33,9 +33,23 @@ def read_poster(id):
     if not note.get("poster"): raise HTTPException(404,"There is no such poster.")
     note["poster"]={**poster.DEFAULTS,**note["poster"]}; return note
 def show_poster(id):
-    d=read_poster(id)["poster"]; pic,cut,sign=stuff(id)
-    def seen(p=""): got=stuff(id,p); a,b,c,e=poster.subject(got[1])[0] if got[1] is not None else (.25,.25,.75,.75); at=f"{id}.{p}.picture.png"; return {"has":[k for k,x in zip(STUFF,got) if x is not None],"pic":at if p and (OUTDIR/at).is_file() else f"{id}.picture.png","focus":[(a+c)/2,(b+e)/2]}
+    note=read_poster(id); d=note["poster"]; pic,cut,sign=stuff(id)
+    def seen(p=""): got=stuff(id,p); a,b,c,e=poster.subject(got[1])[0] if got[1] is not None else (.25,.25,.75,.75); at=f"{id}.{p}.picture.png"; return {"back":p in note.get("before",{}),"has":[k for k,x in zip(STUFF,got) if x is not None],"pic":at if p and (OUTDIR/at).is_file() else f"{id}.picture.png","focus":[(a+c)/2,(b+e)/2]}
     return {"id":id,"v":(OUTDIR/f"{id}.png").stat().st_mtime,**d,**seen(),"pages":[{**p,**seen(p["p"])} for p in d["pages"]],"palettes":poster.palettes(cut if cut is not None else pic,sign)}
+def leaf_of(d, p): return next((x for x in d["pages"] if x["p"]==p),None) if p else d
+def placed_as(x): return {k:x[k] for k in ("at","zoom","style")}
+def keep_before(id, p):
+    """The picture that is about to go is kept with its cut-out and where it sat: one for each picture of a post."""
+    if not (OUTDIR/f"{id}.picture.png").is_file(): return  # its first picture: there is none before
+    at=f"{id}.{p}" if p else id
+    with poster_lock:
+        note=read_poster(id); x=leaf_of(note["poster"],p)
+        if not x: return
+        for k in ("picture","cut"):
+            f,was=OUTDIR/f"{at}.{k}.png",OUTDIR/f"{at}.{k}_was.png"
+            if f.is_file(): film.put(was,f.read_bytes())
+            else: was.unlink(missing_ok=True)
+        note.setdefault("before",{})[p]=placed_as(x); film.put(OUTDIR/f"{id}.json",json.dumps(note).encode())
 def poster_picture(j, id, words, src, keep, p=""):
     """The picture of a poster, or of the page p of a post, and its cut-out. src: the user's picture, taken as it is (keep) or put into a new one."""
     pic=src; at=f"{id}.{p}" if p else id
@@ -44,7 +58,7 @@ def poster_picture(j, id, words, src, keep, p=""):
         pic=P.klein(f"{words}. The product or person is the one from image 1, unchanged",[src],1216,1216) if src else P.picture(words,planner.pick_model(words,P.image_models("")),1216,1216)
     cut=None
     if M.has("cutout"): j["step"]="Finding the subject"; cut=P.cutout(pic,OUTDIR/f"{id}_cut.png")
-    P.check_stop(); film.put(OUTDIR/f"{at}.picture.png",Path(P.own_photo(pic,OUTDIR/f"{id}_whole.png")).read_bytes())
+    P.check_stop(); keep_before(id,p); film.put(OUTDIR/f"{at}.picture.png",Path(P.own_photo(pic,OUTDIR/f"{id}_whole.png")).read_bytes())
     if cut: film.put(OUTDIR/f"{at}.cut.png",Path(cut).read_bytes())
     else: (OUTDIR/f"{at}.cut.png").unlink(missing_ok=True)
 def lettered(d, words):
@@ -138,6 +152,21 @@ def poster_redraw(id:str, picture:str=Form(""), keep:bool=Form(True), page:str=F
             keep_poster(id,d,n)
         return f"{id}.png"
     return start_job(id,work,done=lambda: swept(id),kind="poster")
+
+@router.post("/poster/{id}/back")
+def poster_back(id:str, page:str=Body("",embed=True)):
+    """The picture before comes back, where it sat, and the one of now takes its place as the one before: a second call undoes the first."""
+    with poster_lock:
+        note=read_poster(id); d=note["poster"]; x=leaf_of(d,page); was=note.get("before",{}).get(page)
+        if running(id): raise HTTPException(409,"This poster is being worked on.")
+        if not (x and was): raise HTTPException(404,"There is no picture from before.")
+        at=f"{id}.{page}" if page else id
+        for k in ("picture","cut"):  # either of the two may be missing
+            f,old,aside=(OUTDIR/f"{at}.{k}{n}.png" for n in ("","_was","_swap"))
+            for a,b in ((f,aside),(old,f),(aside,old)):
+                if a.is_file(): swap(a,b)
+        note["before"][page]=placed_as(x); x.update(was); keep_poster(id,d,note)
+    return show_poster(id)
 
 @router.post("/poster/{id}/logo")
 def poster_logo(id:str, file:UploadFile=File(...)):

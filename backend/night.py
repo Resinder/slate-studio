@@ -1,7 +1,7 @@
 """Slate Studio — night: what the long work on films brought while nobody watched, for the report on the first page: what was made, what was made again and why, and what needs a look.
 Every render of a film leaves one note in DATA/night.json until the report is closed. What needs a look is not in it: it is asked of the film as it is now, so what was mended meanwhile is not told."""
 import contextlib, json, threading, time
-import config, film
+import config, film, tonight
 import pipeline as P
 
 LONG = 20*60  # seconds of work that nobody was told about: from here on it is a report
@@ -41,9 +41,13 @@ def kept(j, fid):
         raise
     finally:
         try:
-            note={"fid":fid,"what":j["what"],"end":end,"at":time.time(),"sec":round(time.time()-began),**brought(fid,was)}
+            note={"fid":fid,"what":j["what"],"end":end,"at":time.time(),"sec":round(time.time()-began),"listed":tonight.making()==fid,**brought(fid,was)}
             with lock: save([*all_(),note])
         except Exception as e: print("no note for the report:",repr(e)[:200])
+
+def failed(fid, why):
+    """A film for the night that could not even begin."""
+    with lock: save([*all_(),{"fid":fid,"what":"film","end":"failed","at":time.time(),"sec":0,"listed":True,"why":why,"scenes":0,"pictures":0,"again":[]}])
 
 def look(v):
     """The scenes of a film (film.view) that somebody should see: [{id, n, why}], why a kind and its words."""
@@ -59,17 +63,17 @@ def look(v):
     return out
 
 def report():
-    """{films: [...], sec, upto}, the film worked on last first; no films when there is nothing worth a report."""
+    """{films: [...], sec, upto}, the film worked on last first; no films when there is nothing worth a report. What was made from the list for the night (tonight.py) always is."""
     notes=all_(); of={}
     for x in notes: of.setdefault(x["fid"],[]).append(x)
-    if sum(x["sec"] for x in notes)<LONG: return {"films":[],"sec":0,"upto":0}
+    if sum(x["sec"] for x in notes)<LONG and not any(x.get("listed") for x in notes): return {"films":[],"sec":0,"upto":0}
     films=[]
     for fid,mine in of.items():
         try: ctx=film.load(fid); v=ctx and film.view(ctx,brief=True); see=look(v) if v else []
         except Exception as e: print("not in the report:",fid,repr(e)[:200]); continue
         if not v: continue  # deleted since
         no={s["id"]:n for n,s in enumerate(v["scenes"],1)}; again=[{**a,"n":no[a["id"]]} for x in mine for a in x["again"] if a["id"] in no]
-        films.append({"fid":fid,"title":v["title"],"thumb":next((p for s in v["scenes"] if (p:=(s["takes"][s["take"]]["thumb"] if s["take"] is not None else s["image"]))),None),"file":v["file"],"status":v["status"],"mode":v["mode"],"error":v["error"],
+        films.append({"fid":fid,"title":v["title"],"thumb":next((p for s in v["scenes"] if (p:=(s["takes"][s["take"]]["thumb"] if s["take"] is not None else s["image"]))),None),"file":v["file"],"status":v["status"],"mode":v["mode"],"error":mine[-1].get("why") or v["error"],
             "end":mine[-1]["end"],"at":mine[-1]["at"],"sec":sum(x["sec"] for x in mine),"scenes":sum(x["scenes"] for x in mine),"pictures":sum(x["pictures"] for x in mine),
             "again":again[:MOST],"agains":len(again),"look":see[:MOST],"looks":len(see)})
     return {"films":sorted(films,key=lambda f:-f["at"]),"sec":sum(f["sec"] for f in films),"upto":max((x["at"] for x in notes),default=0)}

@@ -1,4 +1,4 @@
-"""Slate Studio — keeps the computer from falling asleep by itself while something is made or fetched. The screen may go dark,
+"""Slate Studio — keeps the computer from falling asleep by itself while something is made or fetched, and knows whether somebody uses it. The screen may go dark,
 and who closes the lid or chooses Sleep still gets it."""
 import contextlib, ctypes, os, shutil, subprocess, sys
 
@@ -23,3 +23,16 @@ def awake(why):
     try: yield
     finally:
         if p: p.terminate(); p.wait()
+
+def unused():
+    """Seconds since somebody last used mouse or keyboard, in any program. None: this system does not tell (Linux, a container, a Windows service).
+    shortcut: a gamepad or a film that somebody watches does not count, until somebody asks for it."""
+    try:
+        if sys.platform=="darwin":
+            f=ctypes.CDLL("/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices").CGEventSourceSecondsSinceLastEventType
+            f.restype=ctypes.c_double; f.argtypes=[ctypes.c_int32,ctypes.c_uint32]; return f(1,0xffffffff)  # the devices themselves, any kind of event
+        if os.name!="nt": return None
+        k=ctypes.windll.kernel32; session=ctypes.c_uint32(); last=(ctypes.c_uint32*2)(8,0)  # LASTINPUTINFO: its size, the tick
+        if not k.ProcessIdToSessionId(os.getpid(),ctypes.byref(session)) or not session.value: return None  # session 0 has no user, so it would always look unused
+        return ((k.GetTickCount()-last[1])&0xffffffff)/1000 if ctypes.windll.user32.GetLastInputInfo(ctypes.byref(last)) else None
+    except (OSError,AttributeError): return None
