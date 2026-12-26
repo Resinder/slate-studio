@@ -17,11 +17,12 @@ backend/    (one short group per line: add a file to its group, so that two bran
             models.py, suits.py, room.py, finds.py
             setup.py, place.py, awake.py, fresh.py
             help.py, flow.py
-            server.py, api.py, phones.py, mcp.py
+            server.py, api.py, phones.py, mcp.py, words.py
             web/ (the endpoints), fonts/
             test_*.py (with scratch.py for their folders)
 frontend/   (plain JavaScript, no build step)
             index.html, pair.html, app.css, app.js, icons.js
+            lang.js, lang/ (the translations)
             home.js, works.js, search.js, trash.js, kept.js
             mentions.js, channels.js, timeline.js, insert.js, rough.js, finish.js, trim.js, tones.js, stretch.js, enhance.js, improve.js, captions.js
             panels.js, craft.js, stage.js, cast.js
@@ -231,6 +232,9 @@ docs/       roadmap, needs analysis and design docs; help.md, which the program 
 - **awake.py**: `awake(why)` keeps the computer from going to sleep by itself; the job queue and the downloads hold it while they work.
 - **report.py**: `data/slate.log`, which gets what Slate prints (without the page's own requests); `say()`, for the few lines that the user sees in Slate's window; and the report of a problem, without keys and the user's name.
 - **server.py**: the start of the program. A small process stays and runs the real one (`--served`), again when that ends with `AGAIN`: an update, a changed folder or address. `claim` takes the port before any engine starts: when Slate has it already, this one ends; when another program has it, it says which one and waits. `SLATE_PORT` chooses another port than 7860, for the start scripts too (`setup.PORT`); `alone` locks `data/slate.lock`, so that two ports do not make two Slates of one folder. It puts the app together: the pages, a middleware that refuses cross-site requests, `Gate`, and the routers.
+- **words.py**: the language of the pages. English is the key, `frontend/lang/<language>.json` the translation; what is missing stays English. The choice on the Setup page is a cookie of that browser; without one
+  the browser's own languages count. `page` fills `{{English}}` in `index.html` and puts the words into the page as `SPEAKS`, so no English flashes up first. In the scripts `tr("English {n}",{n})` (`lang.js`) asks for a text: one whole
+  text in double quotes, so that `test_words.py` can tell which are missing or left over. A sentence stays one text, never glued from parts: other languages order their words differently.
 - **web/**: HTTP only, one module with its own `router` per kind of work: `quick`, `films`, `dubs`, `logos`, `posters`, `packages` (everything of a film in one zip), `objects` (3D), `flows`,
   `stages`, `kept` (library, brands, presets, names), `files` (what was made, and deleting it), `store` (models and options) and `studio` (setup, updates,
   engines, health, help). `jobs.py` has the queue with its one GPU lock (a job with `beside=True` only writes and does not wait for it), and `told` turns what a system or a library says into a sentence for the user; `common.py` what several of them need (files that come in, errors in
@@ -427,6 +431,9 @@ else it happens twice.
 **What the models are told.** `film.prompt` (and `film.spoken`, when lips move) sends every part through `film.wording`, which puts in what the user wants to say instead: `reworded` on a scene,
 `{part: {"text", "of"}}`. An empty `text` leaves the part out; `of` is what it stood in for, so the page can say when that has changed. `film.tells` runs the same functions and collects their parts for
 `GET /film/<id>/told/<scene>`, so the page (`gets.js`) cannot show anything else than what is sent. A new part needs its name in `planner.PART`, and in `film.STILL` when the picture is drawn from it.
+Pictures are drawn from English words: from others the picture model leaves out much of what is said (22 scenes measured, Turkish against English). `film.to_english` has the writer translate look, scene, pose, looks and ending in one go,
+before the first picture, and the film keeps them (`english`, `{the user's words: English}`). `film.english` finds them when the words are put together. They are not part of what makes a picture out of date, names of the cast stay, words in `reworded` go as they are,
+and without an answer the user's own words go. The page marks a part that is still to be translated (`later`). The video model and the scene checker get the user's words: that was not measured.
 
 **Movement from a video.** A scene may have `follow`: a silent copy of the user's video, at most 30 s. `film.led` says whether it counts: not in a photo, and only with SCAIL-2 installed. `pipeline.follow`
 then makes the clip instead of the usual video model: SAM 3.1 finds the people in the video and in the first picture, both from left to right, and SCAIL-2 moves the second like the first, in pieces of 81 frames.

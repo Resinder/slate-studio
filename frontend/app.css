@@ -606,3 +606,4 @@ dialog.overtake{width:min(94vw,640px);max-height:92vh;overflow-y:auto} .versus{d
 .easel i{position:absolute;border-radius:50%;transform:translate(-50%,-50%);border:1.5px solid #fff;box-shadow:0 0 0 1.5px #000a,inset 0 0 0 1.5px #000a;pointer-events:none}
 .picks{margin-top:10px} .easelbar{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:end;margin-bottom:12px} .easelbar .slide{margin:0} .easelsays:empty{display:none}
 @media (max-width:600px){#painting{padding:16px} #painting .easel img{max-height:44vh} #painting .end>button{flex:1 1 40%}}
+.langpick{display:flex;align-items:center;gap:10px;color:var(--dust)} .langpick select{width:auto}
