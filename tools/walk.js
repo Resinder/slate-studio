@@ -147,9 +147,10 @@ async function walk(name){
   await does("shows the part of the help that the search found",async()=>{
     await open(""); await press("[data-act=lookup]"); await page.locator("#hunt").fill("qqqq"); await says("#hitcount",/^0 /); await page.locator("#hunt").fill("exporting"); await press("#hits [role=option]:has-text('Exporting')"); await says("#guidereply",/Export/); await press("#helpme");
   });
-  await does("a double click in a menu or dialog opens nothing below it",async()=>{
+  await does("a double click in a menu or dialog presses nothing else",async()=>{
     await open("work"); await press("#all [data-act=tilemenu]"); await page.evaluate(()=>{const to=document.querySelector("#all .tile a"); document.querySelector("#deeds [data-act=remove]").click(); to.dispatchEvent(new MouseEvent("click",{detail:2,bubbles:true,cancelable:true}));}); await says("#toast",/deleted/); await pause(500); assert(page.url().endsWith("#/work"),"it opened "+page.url()); await press("#toast [data-act=undelete]"); await says("#toast",/back/);
     await press("[data-act=trash]"); await page.locator("#dialog [data-k=close]").waitFor(); await page.evaluate(()=>{document.querySelector("#dialog [data-k=close]").click(); document.querySelector("#all .tile a").dispatchEvent(new MouseEvent("click",{detail:2,bubbles:true,cancelable:true}));}); await pause(500); assert(page.url().endsWith("#/work"),"the dialog let it through to "+page.url());
+    await open("library"); await page.evaluate(()=>{document.querySelector(".mhead [data-act=entry]").click(); document.querySelector("#dialog [data-act=leave]").dispatchEvent(new MouseEvent("click",{detail:2,bubbles:true,cancelable:true}));}); await pause(300); assert(await isOpen(),"it pressed something in the dialog that just opened"); await press("#dialog [data-act=leave]");
   });
   await does("goes back to the field when a key is wrong",async()=>{
     await page.route(U+"models/keys",r=>r.request().method()==="POST"?r.fulfill({status:400,contentType:"application/json",body:'{"detail":"Not known."}'}):r.continue()); await open("setup"); const key=page.locator("#keys input").first(); await key.fill("abc"); await press("#keys button.primary");
