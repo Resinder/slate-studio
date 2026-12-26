@@ -5,7 +5,7 @@
 backend/    (one short group per line: add a file to its group, so that two branches seldom meet on a line)
             config.py, engines.py, families.py, draw.py, stills.py, paint.py, animate.py, pipeline.py
             planner.py, props.py, pens.py, writer.py, reviewer.py
-            film.py, motion.py, stage.py, posed.py
+            film.py, sheet.py, night.py, motion.py, stage.py, posed.py
             titles.py, grade.py, finish.py, export.py, review.py (with review.html)
             logo.py, poster.py, brands.py
             solid.py
@@ -23,7 +23,7 @@ backend/    (one short group per line: add a file to its group, so that two bran
 frontend/   (plain JavaScript, no build step)
             index.html, pair.html, app.css, app.js, icons.js
             lang.js, lang/ (the translations)
-            home.js, works.js, search.js, trash.js, kept.js
+            home.js, night.js, works.js, search.js, trash.js, kept.js
             mentions.js, channels.js, timeline.js, insert.js, rough.js, finish.js, trim.js, tones.js, stretch.js, enhance.js, improve.js, captions.js
             panels.js, craft.js, stage.js, cast.js
             quick.js, pictures.js, brushes.js, paint.js, vector.js
@@ -33,7 +33,7 @@ frontend/   (plain JavaScript, no build step)
             library.js, looks.js
             writer.js, script.js, tell.js
             presets.js, serial.js, flow.js
-            export.js, review.js, post.js, filmfile.js, parcel.js
+            sheet.js, export.js, review.js, post.js, filmfile.js, parcel.js
             models.js, freeing.js, finds.js
             setup.js, accounts.js, place.js, backup.js
             phone.js, connect.js, help.js
@@ -313,6 +313,7 @@ memory.
   `estimate` says how long the rest takes. `what` is one of:
   - `film`: everything that is stale, then the mix
   - `stills`: preview pictures only
+  - `sheet`: what the page Check still lacks: lines, pictures, those that are made again, and what the checker says (**sheet.py**). `approved`: animate the scenes that are fine there; when nothing else is left, the film is put together too
   - `take`, `animate`, `image`: one scene with a new picture, with the same picture, or only a new picture
   - `rest`: one scene and those that continue its shot
   - `voice`, `sound`, `cast`, `end`, `score`: one spoken line, one scene's sound effects, one cast picture, one last picture, or another version of the music
@@ -510,6 +511,9 @@ Somebody who says only a few words gets a voice that is less like theirs. The so
 - `mentions.js`: whom the words of a scene name, also with Turkish endings: they are put into the scene while somebody types. `off` in a scene holds those the user took off.
 - `gets.js`: what the models are told about a scene, part by part.
 - `stage.js`: placing people: what the camera sees, a plan from above to drag them on, and the poses. The server draws and calculates (`POST /stage`, `/stage/pull`, `/stage/photo`).
+- `sheet.js`: Check, the third view of a film: every scene large, to say fine, new picture or change before it is animated. What was said stands beside the film (`film.beside`, `POST /film/{fid}/sheet`) with a hash of the picture and the words, and counts only as long as they are the same.
+  The checker's words about a picture are the scene's `vet`. A picture that is fine is not drawn again when its clip is weak (`j["fine"]`).
+- `night.js`: “While you were away” on the first page. **night.py** leaves a note in `DATA/night.json` after each long render of a film (`kept`, around the work) and makes a report of them from 20 minutes on; what needs a look is asked of the film as it is now.
 - `home.js`: `#/`, the doors to the rooms. `works.js`: `#/work`, everything that was made: filter, order, and one thing done with many (`handful`: the chosen ids, marked in place). `ROOMS` lists the kinds of work: the menu, the doors, the filters
   and the addresses `#/make/<room>` come from it. `USES` says what a file can be used for. The same list serves a result ("Make it move") and the user's own
   file dropped on the page. `workTile()` draws one work in every list; its menu (`#deeds`, `fillActs`) stands outside the page, so that a repaint does not close it. `tilesOf()` draws a list that can be long: 60 tiles at first, more as its end comes near. A name of the user's own

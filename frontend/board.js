@@ -6,7 +6,7 @@ let boardTop=0;                      // how far it was scrolled when it was left
 let cardAt=null;                     // the card that the Tab key goes to
 let hand=null, dropped2=false;       // the cards that the pointer holds; dropped2: this click ended a drag
 try{if(localStorage.getItem("slate.board")==="small") boardAs="small";}catch{}
-const onBoard=()=>board&&!watching;
+const onBoard=()=>board&&!watching&&!checkOn;
 const BOARD=`<div class="board" role="group" aria-label="Scenes"></div>`;
 const cards=()=>[...document.querySelectorAll(".board>.card")], cardOf=id=>$(`.board>[data-id="${id}"]`);
 const showCard=id=>cardOf(id)?.scrollIntoView({block:"nearest"});
@@ -38,12 +38,12 @@ function paintBoard(){ // only the cards that changed are written again, and a c
   if(kept&&kept.isConnected&&document.activeElement!==kept) kept.focus({preventScroll:true});  // a card that is moved loses it
 }
 function boardBar(){ // over the board, and over the film: which of the two, and what belongs to the board
-  const on=onBoard(), run=busy(), n=held().length, tab=(v,k,name)=>`<button data-act="board" data-v="${v}" data-k="${k}" aria-pressed="${on===!!v}">${name}</button>`, as=(v,name)=>`<button data-act="boardas" data-v="${v}" data-k="as${v}" aria-pressed="${boardAs===v}">${name}</button>`;
+  const on=onBoard(), run=busy(), n=held().length, tab=(v,k,name)=>`<button data-act="board" data-v="${v}" data-k="${k}" aria-pressed="${!checkOn&&on===!!v}">${name}</button>`, as=(v,name)=>`<button data-act="boardas" data-v="${v}" data-k="as${v}" aria-pressed="${boardAs===v}">${name}</button>`;
   const step=(act,name,key,off)=>`<button class="icon" data-act="${act}" data-k="b${act}" title="${name} (${keysHere(key)})" aria-label="${name}"${off?" disabled":""}>${icon(act)}</button>`;
-  return `<div class="seg" role="group" aria-label="View">${tab("1","board","Storyboard")}${tab("","film","Timeline")}</div>`+(on?`<div class="seg" role="group" aria-label="Show as">${as("small","Pictures")}${as("cards","Cards")}</div>${step("undo","Undo","Ctrl+Z",run||!past.length)}${step("redo","Redo","Ctrl+Y",run||!future.length)}${n>1?`<span class="small many">${n} selected</span>`:""}<span class="grow"></span><button data-act="printboard" data-k="print" title="On paper or as a PDF, for whoever has to approve it">${icon("download")}<span>Print or PDF</span></button>`:"");
+  return `<div class="seg" role="group" aria-label="View">${tab("1","board","Storyboard")}<button data-act="sheet" data-k="sheet" aria-pressed="${checkOn}">${tr("Check")}</button>${tab("","film","Timeline")}</div>`+(on?`<div class="seg" role="group" aria-label="Show as">${as("small","Pictures")}${as("cards","Cards")}</div>${step("undo","Undo","Ctrl+Z",run||!past.length)}${step("redo","Redo","Ctrl+Y",run||!future.length)}${n>1?`<span class="small many">${n} selected</span>`:""}<span class="grow"></span><button data-act="printboard" data-k="print" title="On paper or as a PDF, for whoever has to approve it">${icon("download")}<span>Print or PDF</span></button>`:"");
 }
 function goBoard(on){ // what is chosen stays chosen, and the board is where it was
-  still(); board=on; watching=false; if(on) tone=block=null; paint(); paintFields(); if(on) $(".board")&&sel&&showCard(sel); else{follow(true); $(`#strip [data-k="${sel}"]`)?.scrollIntoView({block:"nearest",inline:"nearest"});}
+  still(); checkOn=false; board=on; watching=false; if(on) tone=block=null; paint(); paintFields(); if(on) $(".board")&&sel&&showCard(sel); else{follow(true); $(`#strip [data-k="${sel}"]`)?.scrollIntoView({block:"nearest",inline:"nearest"});}
 }
 
 // ---------------- moving ----------------

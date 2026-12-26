@@ -225,7 +225,7 @@ function keyHelp(){const d=$("#dialog"); d.className="keylist"; d.onclose=()=>{d
 document.addEventListener("keydown",e=>{
   const el=e.target, k=e.key, low=k.toLowerCase(), ctrl=e.ctrlKey||e.metaKey, typing=el.matches?.("input,textarea,select,video,audio");
   if(page!=="film"||!F||$("#dialog").open) return;
-  if(boardKey(e)) return;
+  if(sheetKey(e)||checkOn&&!e.ctrlKey&&!e.metaKey||boardKey(e)) return;
   if(grab?.on){if(k==="Escape"){e.preventDefault(); letGo(true);} return;}
   if(el.closest?.("#menu")){const list=[...$("#menu").querySelectorAll("button:enabled")], n=list.indexOf(el); if(k==="ArrowDown"||k==="ArrowUp"){e.preventDefault(); list.at((n+(k==="ArrowDown"?1:-1))%list.length).focus();} return;}
   if(k==="Escape"&&onSheet()&&!e.defaultPrevented&&!guide.open&&!$(":is(#menu,#deeds):popover-open")){e.preventDefault(); return pick(null);}
