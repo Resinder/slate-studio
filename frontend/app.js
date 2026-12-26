@@ -501,7 +501,7 @@ const WORDS={wears:{},reworded:{},off:[],visual:"",action:"",motion:"static",nar
 const words=s=>Object.fromEntries(Object.keys(WORDS).map(k=>[k,structuredClone(s[k])]));
 const blankScene=f=>({...words(WORDS),seconds:5,continues:false,...f,id:newId(),takes:[],take:null,stale:false,state:"new",broken:false,meets:false,image:null,own:false,end:null,end_own:false,follow:null,line:null,effect:null});
 
-document.addEventListener("click",e=>{const b=e.target.closest("[data-act]"); if(b&&!b.disabled) acts[b.dataset.act](b,e);});
+document.addEventListener("click",e=>{const b=e.target.closest("[data-act]"); if(b&&!b.disabled&&document.readyState==="complete") acts[b.dataset.act](b,e);});  // before that some acts are not there yet
 document.addEventListener("submit",e=>{if(e.target.method==="dialog") return; e.preventDefault(); ({getsform:()=>reword($("#getsform").dataset.gets,$("#getsword").value),brief:()=>newFilm(false),quick:quickGo,dubform:dubGo,flowadd:flowAdd,flowform:flowGo,find:()=>find(),keys:saveKeys,unlock:saveKeys,places:savePlaces,filmsto:moveFilms,entry:saveEntry,pageform:usePage,siteform:useSite,helpform:askSlate,namesform:keepNames})[e.target.id](e.target);});
 document.addEventListener("input",e=>{
   if(e.target.dataset.trim) return trimmed(+e.target.dataset.trim,+e.target.value);

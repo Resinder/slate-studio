@@ -1,5 +1,7 @@
 "use strict";
 let page="";  // which one is open: here, in the first script, because keys and a new size of the window ask for it while the others still load
+// a key as this computer names it: here too, because the menu, which every page draws, says it
+const macKeys=/Mac|iPhone|iPad/.test(navigator.platform), keysHere=s=>macKeys?s.replace(/Ctrl[+ ]Y/,"⇧⌘Z").replace(/Ctrl\+?/g,"⌘").replace(/^Del$/,"⌫"):s;
 // The icon set: 24×24, drawn with lines only; colour and size come from the text around it (.i in app.css).
 const ICONS={
   more:'<path stroke-width="3" d="M5 12h.01M12 12h.01M19 12h.01"/>',

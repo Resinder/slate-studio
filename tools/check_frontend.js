@@ -1,7 +1,8 @@
 // Runs the page's scripts as index.html loads them, on a page that is not there. Finds what `node --check` cannot see:
 // a name used in two files, two buttons with one name, something used before it exists. node tools/check_frontend.js
 const fs=require("fs"), path=require("path"), vm=require("vm"), dir=path.join(__dirname,"../frontend");
-const names=[...fs.readFileSync(path.join(dir,"index.html"),"utf8").matchAll(/<script src="\/static\/([\w.]+)"/g)].map(m=>m[1]);
+const index=fs.readFileSync(path.join(dir,"index.html"),"utf8"), standing=new Set([...index.matchAll(/data-act="(\w+)"/g)].map(m=>m[1]));  // the buttons that are there before any script
+const names=[...index.matchAll(/<script src="\/static\/([\w.]+)"/g)].map(m=>m[1]);
 const any=new Proxy(function(){},{get:(_,k)=>k===Symbol.toPrimitive?()=>"":k===Symbol.iterator?function*(){}:k==="then"?undefined:any,set:()=>true,apply:()=>any,construct:()=>any});
 const heard=[], hear=(kind,f)=>{heard.push([kind,f]);}, doc=new Proxy(any,{get:(_,k)=>k==="addEventListener"?hear:any[k]});
 const page=vm.createContext({console,URL,Intl,document:doc,location:{hash:"",search:"",origin:"",pathname:"/"},history:any,localStorage:any,sessionStorage:any,navigator:any,addEventListener:hear,matchMedia:()=>any,
@@ -9,11 +10,16 @@ const page=vm.createContext({console,URL,Intl,document:doc,location:{hash:"",sea
 page.window=page.self=page; vm.runInContext(`const SPEAKS={lang:"en",own:false,all:["en"],words:{}};`,page);  // words.py puts it into the page
 const all=fs.readdirSync(dir).filter(n=>n.endsWith(".js")), lost=all.filter(n=>!names.includes(n));
 if(lost.length) throw new Error("not in index.html: "+lost);
-// what may happen while the rest still loads: the window changes its size (a phone does at nearly every start), a key, another tab
-const early=n=>{for(const [kind,f] of heard) if(["resize","keydown","focus","visibilitychange"].includes(kind)) try{f({key:"a",target:{matches:()=>false,closest:()=>null},preventDefault(){}});}catch(e){throw new Error(`${kind} after ${n}, before the rest is there: ${e.message}`);}};
+// what may happen while the rest still loads: the window changes its size (a phone does at nearly every start), a key, another tab, another address, a click
+let tooSoon=null;                    // the first fault of a listener that is async: it comes when this script is through
+const early=n=>{for(const [kind,f] of heard) if(["resize","keydown","focus","visibilitychange","hashchange"].includes(kind)){
+  const bad=e=>new Error(`${kind} after ${n}, before the rest is there: ${e.message}`);
+  try{f({key:"a",target:{matches:()=>false,closest:()=>null},preventDefault(){}})?.catch?.(e=>{tooSoon||=bad(e);});}catch(e){throw bad(e);}
+} else if(kind==="click") for(const act of standing) try{f({target:{matches:()=>false,closest:s=>s==="[data-act]"?{dataset:{act}}:null}});}catch(e){throw new Error(`a click on ${act} after ${n}, before the rest is there: ${e.message}`);}
+};
 const home={};                       // function -> its file: of two functions with one name the later one wins without a word
 for(const n of names){
-  const code=fs.readFileSync(path.join(dir,n),"utf8"); vm.runInContext(code,page,{filename:n}); if(names.indexOf(n)<names.indexOf("app.js")) early(n);
+  const code=fs.readFileSync(path.join(dir,n),"utf8"); vm.runInContext(code,page,{filename:n}); early(n);
   for(const [,f] of code.matchAll(/^(?:async )?function\*? ?(\w+)/gm)){if(home[f]) throw new Error(`function ${f} is in ${home[f]} and in ${n}`); home[f]=n;}
 }
 // the quick preview crosses the effects as film.tracks does (backend/test_cuts.py): one level, from the cut on, and a recording that runs on is one
@@ -44,4 +50,4 @@ const things=[["b","place","Bar"],["c","object","Car"],["u","object","Cup"],["p"
 for(const [text,ids] of [["He fights with bare hands",""],["She takes care of him",""],["A cube of ice",""],["A man in a cape",""],["A pine tree",""],["a cabin in the woods, a taxi",""],["Bara girer","b"],["Arabaya biner","o"],["Sokağa çıkar","s"],["Evde oturur","e"],["Eve döner","e"],["EVİN ÖNÜ","e"],["even now",""],
   ["two cars","c"],["red gloves","g"],["Can he win?",""],["Will the boy win? Can Kaya win?","K"],["He waits. Mark the spot.",""],["Can'ın yumruğu","C"],["Can koşar.","C"],["Can Kaya'ya vurur.","CK"],["Grace hits the bag. Mark runs.","GM"],["He asks if Will can win.","W"]]) same(vm.runInContext(`named(${JSON.stringify(text)},${JSON.stringify(things)}).sort().join("")`,page),[...ids].sort().join(""),"named in: "+text);
 same(vm.runInContext(`(()=>{F={cast:${JSON.stringify(folk)}}; return ["Kaya: Come on!","kaya : a: b","At 8: he ran","Kaya and Ada: we"].map(narration=>{const x=saidBy({narration}); return x&&[x.c.id,x.line];});})()`,page),[["k","Come on!"],["k","a: b"],null,null],"who says it");
-console.log("ok:",names.length,"scripts");
+setImmediate(()=>{if(tooSoon) throw tooSoon; console.log("ok:",names.length,"scripts");});
