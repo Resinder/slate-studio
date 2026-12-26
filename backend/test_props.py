@@ -43,5 +43,42 @@ KEPT.clear(); c,s=scene_of(); score[:]=[20]; ANSWERS[:]=[n(),n("open"),n()]+[n()
 c,s=scene_of("person"); ASKED.clear(); film.check({},c,0,True); assert not ASKED and s["take"]==0
 c,s=scene_of(); c["settings"]["autofix"]=False; ANSWERS[:]=[n(),n("open"),n()]; film.check({},c,0,True); assert s["take"]==0 and "diary" in s["takes"][0]["qc"]["issues"]
 
+# the camera: a take that goes another way than the storyboard is weak, is made again from the same picture and told so more plainly
+import moved, motion
+WAY=[]; moved.path=lambda clip: WAY.pop(0) if WAY else []; film.reviewer.happens=lambda pics,action,moves,more=False: HAPPENS.pop(0) if HAPPENS else ""; HAPPENS=[]
+def camera_scene(move="dolly in",**k): c,s=scene_of("person"); s.update(motion=move,**k); KEPT.clear(); return c,s
+c,s=camera_scene(); WAY[:]=[[("out",.5)],[("in",.4)]]; film.check({},c,0,True); q=s["takes"][0]["qc"]
+assert q["match"]<c["settings"]["qc_threshold"] and q["picture"]==95 and q["way"]==[("out",.5)] and KEPT==["a.png"] and s["take"]==1 and s["takes"][1]["qc"]["match"]==95, (q,KEPT,s["take"])
+assert film.strays(c,s) is None; s["take"]=0; assert film.strays(c,s)=={"does":"out","says":"in"}
+assert moved.PLAINLY["in"] in film.prompt(c,s,plainly=True) and moved.PLAINLY["in"] not in film.prompt(c,s) and moved.PLAINLY["in"] not in film.prompt(c,s,still=True,plainly=True)
+c,s=camera_scene(); WAY[:]=[[("out",.5)],[("out",.6)]]; film.check({},c,0,True); assert s["take"]==0 and len(s["takes"])==2      # both weak: the first stays, and the page says it
+c,s=camera_scene("static"); c["settings"]["autofix"]=False; WAY[:]=[[("right",.5)]]; film.check({},c,0,True); assert len(s["takes"])==1 and film.strays(c,s)=={"does":"right","says":"still"}
+# measured without a model: also when nobody answers
+real=reviewer.verify_scene; reviewer.verify_scene=lambda *a: None
+c,s=camera_scene(); WAY[:]=[[("out",.5)],[("in",.4)]]; film.check({},c,0,True); assert film.strays(c,{**s,"take":0}) and s["take"]==1 and s["takes"][1]["qc"] is None
+c,s=camera_scene(); film.check({},c,0,True); assert s["takes"][0]["qc"] is None and len(s["takes"])==1; reviewer.verify_scene=real
+# who leads the movement or sets both ends on the stage has decided it
+c,s=camera_scene(); WAY[:]=[[("out",.5)]]; s["reworded"]={"camera":{"text":"The camera pulls back","of":"x"}}; film.check({},c,0,True); assert len(s["takes"])==1 and not film.strays(c,s)
+# something comes out of nothing: weak, and the words say what
+c,s=camera_scene("static"); HAPPENS[:]=["Out of nowhere: branches"]; film.check({},c,0,True); q=s["takes"][0]["qc"]; assert q["issues"]=="Out of nowhere: branches" and q["match"]<c["settings"]["qc_threshold"] and s["take"]==1 and KEPT==["a.png"]
+
+# kept, and written into the storyboard: the take fits, and undo brings the note back
+def edited(c, s, **k): film.edit(c,{"scenes":[{**{x:s[x] for x in ("visual","action","motion","reworded","cast","seconds","ending")},"id":s["id"],"take":s["take"],**k}]}); return c["scenes"][0]
+c,s=camera_scene(); c["settings"]["autofix"]=False; WAY[:]=[[("out",.5)]]; film.check({},c,0,True); s=edited(c,s,filmed=True)
+assert s["motion"]=="dolly out" and not s["stale"] and not film.strays(c,s) and s["takes"][0]["qc"]["match"]==95, s
+s=edited(c,s,motion="dolly in"); assert film.strays(c,s)=={"does":"out","says":"in"} and not s["stale"]
+c,s=camera_scene("static"); c["settings"]["autofix"]=False; WAY[:]=[[("out",.5),("in",.4)]]; film.check({},c,0,True); s=edited(c,s,filmed=True)
+assert s["reworded"]["camera"]=={"text":"The camera pulls back, then it moves closer.","of":config.MOTION_EN["dolly out"]} and not s["stale"] and not film.strays(c,s) and "then it moves closer" in film.prompt(c,s)
+
+# the first picture: what the action touches and it does not show is drawn into it, before anything is animated
+LOOKED=[]; MISS=[]; reviewer.missing=lambda pic,action,more=False: LOOKED.append(action) or (MISS.pop(0) if MISS else [])
+DRAWN=[]; film.draw=lambda j,c,s: DRAWN.append(film.prompt(c,s,still=True)) or (config.OUTDIR/f"p{len(DRAWN)}.png").write_bytes(b"x") and f"p{len(DRAWN)}.png"; film.to_english=lambda *a: None
+def picture_scene(): c,s=scene_of("person"); s.update(image=None,action="She turns the iron crank"); DRAWN.clear(); return c,s
+c,s=picture_scene(); MISS[:]=[["iron crank"]]; film.stills({},c,[s],vet=True); assert len(DRAWN)==2 and "iron crank" not in DRAWN[0] and "iron crank" in DRAWN[1] and s["image"]=="p2.png", (DRAWN,s["image"])
+assert "In the picture as well" not in film.prompt(c,s) and "iron crank" not in film.prompt(c,{**s,"action":"She sits down"},still=True)      # the video sees it, and another action needs other things
+c,s=picture_scene(); film.stills({},c,[s],vet=True); assert len(DRAWN)==1
+c,s=picture_scene(); MISS[:]=[["iron crank"]]*2; film.stills({},c,[s],vet=True); assert len(DRAWN)==2 and s["image"]=="p1.png"
+
+assert "from the first picture on" in planner.SCENE
 assert all(w in planner.SCENE for w in ("one action","stays closed","age and sex"))
 print("ok: notes, changes, the second try, the writer's rules")
