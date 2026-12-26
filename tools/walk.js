@@ -144,6 +144,16 @@ async function walk(name){
     await open("work"); await press("#all [data-act=tilemenu]"); await press("#deeds [data-act=remove]"); await says("#toast",/deleted/); await until("the focus is on the page",held);
     await press("#toast [data-act=undelete]"); await says("#toast",/back/); await until("the focus is on the page again",held);
   });
+  await does("shows the part of the help that the search found",async()=>{
+    await open(""); await press("[data-act=lookup]"); await page.locator("#hunt").fill("qqqq"); await says("#hitcount",/^0 /); await page.locator("#hunt").fill("exporting"); await press("#hits [role=option]:has-text('Exporting')"); await says("#guidereply",/Export/); await press("#helpme");
+  });
+  await does("a double click in the menu of a tile opens nothing below it",async()=>{
+    await open("work"); await press("#all [data-act=tilemenu]"); await page.evaluate(()=>{const to=document.querySelector("#all .tile a"); document.querySelector("#deeds [data-act=remove]").click(); to.dispatchEvent(new MouseEvent("click",{detail:2,bubbles:true,cancelable:true}));}); await says("#toast",/deleted/); await pause(500); assert(page.url().endsWith("#/work"),"it opened "+page.url()); await press("#toast [data-act=undelete]"); await says("#toast",/back/);
+  });
+  await does("goes back to the field when a key is wrong",async()=>{
+    await page.route(U+"models/keys",r=>r.request().method()==="POST"?r.fulfill({status:400,contentType:"application/json",body:'{"detail":"Not known."}'}):r.continue()); await open("setup"); const key=page.locator("#keys input").first(); await key.fill("abc"); await press("#keys button.primary");
+    await says("#keys",/Not known/); await until("the focus is in the field",()=>key.evaluate(e=>e===document.activeElement)); await page.unroute(U+"models/keys");
+  });
   await browser.close();
 }
 (async()=>{
