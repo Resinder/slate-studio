@@ -351,12 +351,13 @@ def g_lines(texts, like, lang="", **more):
 SAY = 300  # seconds for one line; a voice that needs longer hangs
 def _say(said, letters, like, seed, out, me="voice", lang="", text="", words=""):
     """One request to one of engines.VOICES. Now and then the engine repeats itself, stops early, or rests where the text (when it is given) has no mark: then another try with the next seed; the best one stays.
-    The natural voice sometimes goes on as somebody else, which is heard by its height: more than 3 semitones from like is another person."""
+    A copied voice sometimes comes out as somebody else, which is heard by its height: more than 3 semitones from like is another person
+    (the lines of one breath lie that far apart). Asked of the natural voice, and of VoxCPM2 where nothing but the text is said: a mood lifts a voice."""
     url={"voice":VOICE,"steady":STEADY,"acting":ACTED,"natural":NATURAL}[me]; most=letters/6+5 if me=="acting" else letters/3+2  # seconds. Acted lines took up to 15 for 84 letters; beyond that it only made noises
     for other in engines.VOICES:  # voice and steady need up to 15 GB together, beside what the screen takes; acting 12.5 alone, natural 8.5
         if other!=me and engines.ALL[other].state!="stopped" and models.hardware()["vram"]<(30 if {"acting","natural"}&{me,other} else 20)*models.GB: engines.ALL[other].stop()
     how={"voice":{"flow_steps":25,"cfg_scale":1.8},"steady":{},"acting":{"temperature":1.0,"top_p":0.9,"top_k":30},"natural":{"speaker_ref_text":words}}[me]
-    body={"input":said,**how,**({"lang":lang} if me in ("acting","natural") and lang or me=="steady" and lang in READS else {}),**({"speaker_ref_b64":base64.b64encode(Path(like).read_bytes()).decode()} if like else {})}; tries=[]; own=height(read_wav(like)) if me=="natural" else 0
+    body={"input":said,**how,**({"lang":lang} if me in ("acting","natural") and lang or me=="steady" and lang in READS else {}),**({"speaker_ref_b64":base64.b64encode(Path(like).read_bytes()).decode()} if like else {})}; tries=[]; own=height(read_wav(like)) if me=="natural" or me=="voice" and like and said==text else 0
     for n in range(4 if own else 3):
         for again in (True,False):
             check_stop(); engines.ready(me,check_stop)
