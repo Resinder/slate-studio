@@ -122,7 +122,6 @@
 "Take off the list": "Listeden çıkar",
 "This computer does not tell whether somebody uses it: it stops when you render something else, and goes on after that.": "Bu bilgisayar kullanılıp kullanılmadığını bildirmiyor: sen başka bir şey yaptırınca durur, ardından devam eder.",
 "To render tonight": "Bu gece yapılacaklar",
-"Try again": "Yeniden dene",
 "Waits until nobody has used this computer for 10 minutes.": "Bilgisayarın 10 dakika kullanılmamasını bekliyor.",
 "Waits until the other work is done.": "Diğer işin bitmesini bekliyor.",
 "about {time}": "yaklaşık {time}",
