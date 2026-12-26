@@ -58,6 +58,15 @@ async function walk(name){
     await open("film/"+fid); await press(".card"); await press("[data-act=side][data-v=text]"); const top=page.locator("#fields [data-act=textat][data-v=top]"); await top.focus(); await page.keyboard.press("Enter");
     assert.equal(await top.getAttribute("aria-pressed"),"true"); assert.equal(await page.evaluate(()=>document.activeElement.dataset.v),"top","the button lost the keyboard"); await press("[data-k=bundo]");
   });
+  await does("one press is one step, and one order",async()=>{
+    const was=(await get("film/"+fid)).settings.fmt, saved=()=>until("saved",()=>page.evaluate(()=>!pending&&!saving&&!busy()));
+    await open("film/"+fid); await page.evaluate(()=>{pick(null); panel="look"; paint(); paintFields();}); await page.evaluate(()=>[...document.querySelectorAll("#fields [data-act=fmt][aria-pressed=false]")][0].click()); await saved();
+    assert.notEqual((await get("film/"+fid)).settings.fmt,was); await page.evaluate(()=>undo()); await saved(); assert.equal((await get("film/"+fid)).settings.fmt,was,"the shape cannot be undone");
+    await page.evaluate(()=>{gap={fid:F.fid,n:1}; $("#dialog").showModal(); plusBlack(false);}); await until("a black moment",()=>page.evaluate(()=>F.scenes.length===4)); await saved();
+    const black=(await get("film/"+fid)).scenes[1]; assert(black.photo&&black.seconds===1,"the video model would film the black moment"); await page.evaluate(()=>undo()); await saved(); assert.equal((await get("film/"+fid)).scenes.length,3);
+    let n=0; await page.route("**/film/"+fid+"/render",r=>{n++; return r.fulfill({status:400,json:{detail:"No"}});}); await page.evaluate(()=>{render("image",F.scenes[0].id); return render("image",F.scenes[0].id);}); await pause(400); assert.equal(n,1,"pressed twice, ordered twice"); await page.unroute("**/film/"+fid+"/render");
+    await page.route("**/film/"+fid+"/rewrite",r=>r.fulfill({status:400,json:{detail:"The writer is gone"}})); const wish=page.locator("#dialog textarea"); for(const old of ["","At night"]){await page.evaluate(()=>{pick(F.scenes[0].id); writerActs.rewrite();}); assert.equal(await wish.inputValue(),old,"what the writer was asked"); await wish.fill("At night"); await Promise.all([page.waitForResponse(r=>r.url().endsWith("/rewrite")),page.locator("#dialog .primary").click()]); await until("no answer",()=>page.evaluate(()=>!thinking));} await page.unroute("**/film/"+fid+"/rewrite");
+  });
   await does("moves scenes on the storyboard, which stays open",async()=>{
     await open("film/"+fid); if(!await page.locator(".board").isVisible()) await press("#vtabs [data-k=board]"); const order=()=>page.evaluate(()=>F.scenes.map(s=>s.id)), [a,b,c]=await order(), card=id=>page.locator(`.card[data-id="${id}"]`);
     await card(a).click(); await page.locator("#info .shead h2").filter({hasText:"Scene 1"}).waitFor(); assert(await page.locator(".board").isVisible(),"the board closed");

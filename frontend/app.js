@@ -205,9 +205,10 @@ const sending=new Map();             // film: what is said while files are on th
 const loading=()=>sending.get(F.fid);
 const busy=()=>F.status==="running"||!!loading();
 // Asks the server for work on the open film. It is locked until the answer is there: that is the whole film anew, and what was typed meanwhile would be lost.
-async function filmOrder(say,ask){ // -> the film; undefined: another page is open by then
-  const {fid}=F, here=()=>page==="film"&&F.fid===fid; await settle(); sending.set(fid,say); if(here()){paint(); paintFields();}
-  try{const v=await ask(fid); sending.delete(fid); return here()?v:undefined;}catch(e){sending.delete(fid); if(here()){paint(); paintFields();} throw e;}
+const ordering=new Set();               // films with an order that waits for its answer: a button pressed twice is one order
+async function filmOrder(say,ask){ // -> the film; undefined: another page is open by then, or it is ordered already
+  const {fid}=F, here=()=>page==="film"&&F.fid===fid; if(ordering.has(fid)) return; ordering.add(fid); try{await settle();}catch(e){ordering.delete(fid); throw e;} sending.set(fid,say); if(here()){paint(); paintFields();}
+  try{const v=await ask(fid); sending.delete(fid); return here()?v:undefined;}catch(e){sending.delete(fid); if(here()){paint(); paintFields();} throw e;}finally{ordering.delete(fid);}
 }
 let panel="look";                    // which settings of the film are open
 let old=false;                       // look at the take although a picture for the next one is waiting
@@ -401,7 +402,7 @@ const undo=()=>step(past,future), redo=()=>step(future,past);
 let leaping=false;
 async function leap(from,to){
   const f=F, at=from.pop(); let same=false; leaping=true;
-  try{let now; const v=await filmOrder("Going back…",fid=>{now=asnow(); return api(`/film/${fid}/back`,{to:JSON.parse(at).at});}); if(!v||F!==f) return;
+  try{let now; const v=await filmOrder("Going back…",fid=>{now=asnow(); return api(`/film/${fid}/back`,{to:JSON.parse(at).at});}); if(!v||F!==f){if(F===f) from.push(at); return;}
     to.push(JSON.stringify({at:v.was})); F=v; same=asnow()===now; if(!scene()) sel=null; also.clear(); rewritten.clear(); $("#toast").hidden=true; old=ahead=false; drawn++; paint(); paintFields();
   }catch(e){if(F===f) e.status===410?from.length=0:from.push(at); oops(e);}finally{leaping=false; if(page==="film") paintTools();}
   if(same) step(from,to);  // a render that only added something is no step: what it made stays
@@ -490,7 +491,7 @@ const acts=together(finishActs,craftActs,brushActs,panelActs,mentionActs,getsAct
   undo:()=>undo(), aitools:()=>{aiOpen=!aiOpen; paintInfo();}, scenemore:()=>{sheetMore=!sheetMore; paintInfo(); $("#fields").hidden=!sheetMore;},
   add:()=>{change(()=>{const c=blankScene({}); F.scenes.push(c); sel=c.id; also.clear(); watching=false;}); if(onBoard()) showCard(sel); $("#side textarea").focus();},
   printboard:printBoard, panel:b=>{panel=b.dataset.v; sel||block?pick(null):(paintInfo(),paintFields());},
-  fmt:b=>{const v=b.dataset.v; if(page==="quick") return pickShape(b.form,v); if(page==="films"){DRAFT.settings.fmt=v; paintBrief();} else{F.settings.fmt=v; dirty(); paintFields();} $(`.shapes [data-k="${v}"]`).focus();},
+  fmt:b=>{const v=b.dataset.v; if(page==="quick") return pickShape(b.form,v); if(page==="films"){DRAFT.settings.fmt=v; paintBrief();} else change(()=>{F.settings.fmt=v;}); $(`.shapes [data-k="${v}"]`).focus();},
   words:b=>{side="sound"; sheetMore=true; pick(b.dataset.id); if(onSheet()) $("#fields").scrollIntoView();}, hears:b=>{side="sound"; sheetMore=true; pick(b.dataset.id); $("#fields [data-f=sound]")?.focus();},
   settings,
   shut:()=>$("#dialog").close(),
