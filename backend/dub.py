@@ -50,11 +50,42 @@ def said_as(d, l):
     aloud=P.as_said(l["said"],d["to"]); return [l["said"],l["who"],*([aloud] if aloud!=l["said"] else [])]
 def fresh(d, l): return bool(l["wav"]) and l["made"]==said_as(d,l)
 def state_of(d): return [[l["start"],l["end"],l["wav"],*said_as(d,l)] for l in d["lines"] if l["said"]]
-def view(d, job=None):
-    """The dub as the page shows it. ready: the finished video is what the lines say."""
+
+# ---------------- the same video in other languages ----------------
+def family(d):
+    """The dubs of the same video in the other languages. They were ordered together, or one from the other; "of" names the first one, also when that is gone."""
+    return [x for x in all_dubs() if x.get("of")==d["of"] and x["id"]!=d["id"]] if d.get("of") else []
+def share(name, new):
+    """The same file for another dub, under a name of its own: each can be deleted without the other. Such a file is only ever replaced, never written into, so one copy on the disk is enough where the disk can do that."""
+    try: os.link(OUTDIR/name,OUTDIR/new)
+    except OSError: shutil.copy(OUTDIR/name,OUTDIR/new)
+def twin(d, to):
+    """The same video for another language, saved. What is heard in it is shared, see analyse()."""
+    change(d["id"],lambda x: x.setdefault("of",d["id"])); did=uuid.uuid4().hex[:12]; src=OUTDIR/f"{did}_{d['src'][13:]}"; share(d["src"],src.name)
+    new={**create(did,src,"",to,d["lang"],d["people"],d.get("end",".mp4")),"title":d["title"],"of":d.get("of",d["id"])}; save(new); return new
+def adopt(d, has):
+    """Take over what was heard for another language. The lines keep their ids, so that a correction finds them; the voices are copied anew from the sound."""
+    voices=f"{d['id']}_voices.flac"; share(has["voices"],voices)
+    d.update(lang=has["lang"],people=has["people"],voices=voices,credits=[made.named("dub")],speakers=[{**s,"sample":None} for s in has["speakers"]],
+        lines=[{**blank(l["who"],l["start"],l["end"],l["text"]),**{k:l[k] for k in ("id","mended","cut") if k in l}} for l in has["lines"] if l["text"]])
+def corrected(d, others):
+    """{id of a line: the line in another language whose original words were corrected after this one's}. A line that was split or joined is not the same any more (cut)."""
+    out={}
+    for l in d["lines"]:
+        same=[m for o in others for m in o["lines"] if m["id"]==l["id"] and m.get("cut")==l.get("cut") and m.get("mended",0)>l.get("mended",0)]
+        if same and (m:=max(same,key=lambda m: m["mended"]))["text"] and m["text"]!=l["text"]: out[l["id"]]=m
+    return out
+def renews(d, fixed):
+    """Of the corrected lines those that are translated again: not what the user wrote or emptied by hand."""
+    return [l for l in d["lines"] if l["id"] in fixed and l["said"] and not l["own"]]
+
+def view(d, job=None, alone=False):
+    """The dub as the page shows it. ready: the finished video is what the lines say. also: the other languages, and behind: how many lines wait for a new translation. alone: without them."""
+    kin=[] if alone else family(d); behind=lambda x: len(renews(x,corrected(x,[y for y in (d,*kin) if y is not x])))
     out=result(d); file=out.name if d["done"] is not None and out.is_file() else None
     return {**{k:d[k] for k in ("id","title","seconds","to","lang","people","speakers","error","src")},"lines":[{**l,"fresh":fresh(d,l)} for l in d["lines"]],"file":file,"sound":out.suffix!=".mp4","at":d["done"] and d["done"]["at"],
-            "ready":bool(file) and d["done"]["of"]==state_of(d) and all(fresh(d,l) for l in d["lines"] if l["said"]),"step":job and job["step"]}
+            "ready":bool(file) and d["done"]["of"]==state_of(d) and all(fresh(d,l) for l in d["lines"] if l["said"]),"step":job and job["step"],
+            "also":[{"id":x["id"],"to":x["to"],"behind":behind(x)} for x in sorted(kin,key=lambda x: x["at"])],"behind":behind(d)}
 
 def edit(d, lines=(), names=None):
     """What the user changed. ValueError when it cannot be. A line without a translation keeps its original voice. A line may be given to somebody "new"."""
@@ -72,7 +103,9 @@ def edit(d, lines=(), names=None):
         if new.get("who",l["who"])!=l["who"]:
             for s in d["speakers"]:
                 if s["id"] in (l["who"],new["who"]): s["sample"]=None  # it may be of the wrong person: copy the voice again
-        l.update(start=start,end=end,who=new.get("who",l["who"]),text=" ".join(str(new.get("text",l["text"])).split())[:1000],said=said)
+        text=" ".join(str(new.get("text",l["text"])).split())[:1000]
+        if text!=l["text"]: l["mended"]=time.time()
+        l.update(start=start,end=end,who=new.get("who",l["who"]),text=text,said=said)
     in_order(d); d["speakers"]=[s for s in d["speakers"] if any(l["who"]==s["id"] for l in d["lines"])] or d["speakers"][:1]
 def in_order(d): d["lines"].sort(key=lambda l:(l["start"],l["end"]))
 
@@ -102,14 +135,14 @@ def rearrange(d, what, line="", at=0):
         elif what=="join":
             if n+1==len(ls): raise ValueError("There is no line after this one.")
             m=ls.pop(n+1); glue=lambda a,b: (a+("" if re.search(r"[぀-鿿]$",a) else " ")+b).strip(); both=all(x["said"] or not x["text"] for x in (l,m))  # half a translation is none
-            l.update(end=max(l["end"],m["end"]),text=glue(l["text"],m["text"]),said=glue(l["said"],m["said"]) if both else "",own=both and (l["own"] or m["own"]),wav=None,made=None,note="")
+            l.update(end=max(l["end"],m["end"]),text=glue(l["text"],m["text"]),said=glue(l["said"],m["said"]) if both else "",own=both and (l["own"] or m["own"]),wav=None,made=None,note="",cut=uuid.uuid4().hex[:6])
         else:
             text,said=l["text"],l["said"]; k=int(at) if 0<at<len(text) else near(text,.5); long=l["end"]-l["start"]
             if not k or long<.6 or not text[:k].strip() or not text[k:].strip(): raise ValueError("This line is too short to split.")
             share=k/len(text); t=l["start"]+long*share; half=min(.75,long/4)
             t=round(quiet(d,max(l["start"]+.2,t-half),min(l["end"]-.2,t+half)),2); s=near(said,share)
             second=blank(l["who"],t,l["end"],text[k:].strip(),said[s:].strip() if s else ""); second["own"]=l["own"] and bool(s)
-            l.update(end=t,text=text[:k].strip(),said=said[:s].strip() if s else said,wav=None,made=None,note=""); ls.append(second)
+            l.update(end=t,text=text[:k].strip(),said=said[:s].strip() if s else said,wav=None,made=None,note="",cut=uuid.uuid4().hex[:6]); ls.append(second)
     in_order(d); d["before"]=before
 
 # ---------------- programs ----------------
@@ -231,26 +264,32 @@ def translate(d, which, tell=lambda t:None):
 # ---------------- the two jobs ----------------
 def wav_of(did, what): return OUTDIR/f"{did}_{what}"
 def analyse(j, did, to=""):
-    """to: another language than before. It is kept with the lines of it, so a failure leaves the old ones under their own language."""
-    d=load(did); d["to"]=to or d["to"]; src=OUTDIR/d["src"]; a,b,mono=(wav_of(did,x) for x in ("all.f32","voices.f32","16.wav")); step=lambda t: j.__setitem__("step",t)
+    """to: another language than before. It is kept with the lines of it, so a failure leaves the old ones under their own language.
+    A dub without lines takes what was heard for another language. Where that one failed or was stopped, it listens itself, so none waits for another."""
+    d=load(did); d["to"]=to or d["to"]; step=lambda t: j.__setitem__("step",t)
+    if not d["lines"] and (has:=next((x for x in family(d) if x["lines"]),None)): adopt(d,has)
+    else: hear(d,step)
+    def keep(x): x.update({k:d[k] for k in ("lang","people","to","voices","speakers","lines","credits") if k in d})
+    change(did,keep)  # what was heard is kept, also when the writer does not answer
+    translate(d,d["lines"],step); change(did,keep); return did
+def hear(d, step):
+    """The voices alone, who speaks, and the lines."""
+    did=d["id"]; src=OUTDIR/d["src"]; a,b,mono=(wav_of(did,x) for x in ("all.f32","voices.f32","16.wav"))
     part=lambda t: lambda k: step(f"{t}, {min(99,int(k*100))}%")
     try:
         step("Taking the voices out of the sound"); P.ff("-i",src,"-map","0:a:0","-af","aresample=async=1:first_pts=0","-ac","2","-ar","44100","-f","f32le",a)  # the filter: a sound that begins later than the picture stays in its place
         separate(a,b,part("Taking the voices out of the sound")); raw=("-f","f32le","-ar","44100","-ac","2","-i",b)
-        voices=f"{did}_voices.flac"; P.ff(*raw,"-ar",RATE,"-sample_fmt","s32",OUTDIR/voices); P.ff(*raw,"-ac","1","-ar","16000",mono)
+        voices=f"{did}_voices.flac"; new=wav_of(did,"new.flac"); P.ff(*raw,"-ar",RATE,"-sample_fmt","s32",new); os.replace(new,OUTDIR/voices); P.ff(*raw,"-ac","1","-ar","16000",mono)
         step("Finding out who speaks"); turns=speakers(mono,d["people"],part("Finding out who speaks"))
         if not turns: raise RuntimeError("Slate Studio hears nobody speak here.")
         step("Writing down what is said"); lang,heard=listen(mono,d["lang"],part("Writing down what is said"))
     finally:
-        for f in (a,b,mono): f.unlink(missing_ok=True)
+        for f in (a,b,mono,wav_of(did,"new.flac")): f.unlink(missing_ok=True)
     found=lines(heard,turns)
     if not found: raise RuntimeError("Slate Studio hears somebody speak, but does not understand a word.")
     order=list(dict.fromkeys(l[0] for l in found)); d.update(lang=lang,voices=voices,credits=[made.named("dub")])
     d["speakers"]=[{"id":f"s{i+1}","name":f"Speaker {i+1}","sample":None} for i in range(len(order))]
     d["lines"]=[blank(f"s{order.index(who)+1}",a,b,t) for who,a,b,t in found]
-    def keep(x): x.update({k:d[k] for k in ("lang","to","voices","speakers","lines","credits") if k in d})
-    change(did,keep)  # what was heard is kept, also when the writer does not answer
-    translate(d,d["lines"],step); change(did,keep); return did
 
 def sample(d, s, voices):
     """The clearest pieces of what somebody says in the video, for the voice engine to copy: the loudest over what is behind them.
@@ -282,9 +321,15 @@ def say(d, l):
     if not s["sample"]: s["sample"]=f"{d['id']}_{uuid.uuid4().hex[:6]}_{s['id']}.wav"; shutil.copy(f,OUTDIR/s["sample"])  # a voice that was made up now stays the same
 
 def make(j, did, what="all", line="", to=""):
-    """what: all (what is missing, then the video), say (one line again, in another way), translate (one line or all of them again; to: into this language)."""
+    """what: all (what is missing, then the video), say (one line again, in another way), translate (one line or all of them again; to: into this language),
+    follow (take over the original words that were corrected in another language, and translate them again)."""
     d=load(did); step=lambda t: j.__setitem__("step",t); one=next((l for l in d["lines"] if l["id"]==line),None); keep=lambda: (credited(d),change(did,lambda x: x.update(speakers=d["speakers"],lines=d["lines"],to=d["to"],credits=d["credits"]))); d["to"]=to or d["to"]
     if what=="translate": translate(d,[one] if one else d["lines"],step); keep(); return did
+    if what=="follow":
+        fixed=corrected(d,family(d)); todo=renews(d,fixed)
+        for l in d["lines"]:
+            if l["id"] in fixed: l.update({k:fixed[l["id"]][k] for k in ("text","mended")})
+        translate(d,todo,step); keep(); return did
     todo=[one] if what=="say" else [l for l in d["lines"] if l["said"] and not fresh(d,l)]
     src=OUTDIR/d["src"]; raw=(wav_of(did,"all.f32"),wav_of(did,"voices.f32")); mix=wav_of(did,"mix.f32"); sound=()
     try:

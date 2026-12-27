@@ -1,7 +1,7 @@
 """Slate Studio — HTTP: what is kept for every film: the library, brands, presets and how names are said, and all of it as one file."""
 import json, re, time, uuid
 from urllib.parse import quote
-import backup, brands, faces, film, keeper, library, logo, looks, planner, poster, presets, reviewer, setup, spoken, webpage
+import backup, brands, faces, film, keeper, library, logo, looks, planner, poster, presets, reviewer, setup, spoken, typefaces, webpage
 import models as M
 import pipeline as P
 from config import OUTDIR
@@ -157,8 +157,8 @@ def brand_page(url:str=Body(...,embed=True)):
     except ValueError as e: raise HTTPException(400,str(e))
 @router.post("/brands/{id}")
 def brand_change(id:str, change:dict=Body(...)):
-    """Change its name, line, colours, lettering, music or about, what the writer should know; {"logo": false} takes the logo away. voice: an entry of the library, or "" for none."""
-    try: return brands.show(from_library(brands.put,id,False if change.get("logo") is False else None,**{k:v for k,v in change.items() if k in ("font","voice",*brands.FIELDS,*poster.COLOURS)}))
+    """Change its name, line, colours, lettering, sizes of posters, music or about, what the writer should know; {"logo": false} takes the logo away. voice: an entry of the library, or "" for none."""
+    try: return brands.show(from_library(brands.put,id,False if change.get("logo") is False else None,**{k:v for k,v in change.items() if k in ("font","voice","sizes",*brands.FIELDS,*poster.COLOURS)}))
     except (TypeError,AttributeError): raise HTTPException(400,"unknown choice")
 @router.post("/brands/{id}/logo")
 def brand_logo(id:str, file:UploadFile=File(...)): return with_sign(file,lambda sign: brands.put(id,sign))
@@ -196,6 +196,21 @@ def names_all(): return {"items":from_library(spoken.names)}
 def names_keep(items:list[dict]=Body(...,embed=True)):
     """How names are said, the whole list: [{write, say, lang}]. Lines with a name that sounds different now count as not spoken yet."""
     from_library(spoken.keep,items); return names_all()
+
+@router.get("/fonts")
+def fonts_all():
+    """The user's own fonts, a family each: {items: [{id, name, faces: [{id, style, weight, ...}]}]}. The id of a face is what a design, a brand or a film names."""
+    return {"items":typefaces.listed()}
+@router.post("/fonts")
+def fonts_add(files:list[UploadFile]=File(...)):
+    """TTF, OTF, or a ZIP of them, several at once -> {items, came: [the faces], had: how many of them were here, left: [{name, why}]}."""
+    try: got=typefaces.add([(f.filename or "",f.file) for f in files])
+    except OSError as e: no_room(e); raise
+    return {**got,**fonts_all()}
+@router.post("/fonts/{id}")
+def font_rename(id:str, name:str=Body(...,embed=True)): return from_library(typefaces.rename,id,name)
+@router.delete("/fonts/{id}")
+def font_delete(id:str): return let_go(lambda: from_library(typefaces.delete,id))
 
 @router.get("/backup")
 def backup_counts():

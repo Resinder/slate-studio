@@ -3,7 +3,7 @@ decides who gets in. The work is done by the functions of web/, the same that th
 import asyncio, ipaddress, json, math, os, re, shutil, socket, threading, time, urllib.request, uuid
 from typing import Annotated, Literal
 from urllib.parse import urlsplit
-import animate, brands, draw, dub, enhance, export, film, finish, keeper, library, logo, night, phones, poster, reviewer, rig, setup, titles
+import animate, brands, draw, dub, enhance, export, film, finish, keeper, library, logo, night, phones, poster, reviewer, rig, setup, typefaces
 import models as M
 import pipeline as P
 from config import *
@@ -215,7 +215,7 @@ class Workflow(BaseModel):
 
 def choose(**values):
     """Refuse a word that is not in the vocabulary: the pages only offer what there is, so the pages' endpoints go on without it."""
-    known={"fmt":FORMATS,"finish":finish.LOOKS,"upscale":("None",*film.LARGE),"look":LOOKS,"shot":SHOTS,"angle":ANGLES,"lens":LENSES,"light":LIGHTS,"motion":MOTION_EN,"lang":LANG_NAMES,"lyrics_lang":LANG_NAMES,"font":titles.LETTERING,"mark":logo.MARKS,"style":poster.STYLES}
+    known={"fmt":FORMATS,"finish":finish.LOOKS,"upscale":("None",*film.LARGE),"look":LOOKS,"shot":SHOTS,"angle":ANGLES,"lens":LENSES,"light":LIGHTS,"motion":MOTION_EN,"lang":LANG_NAMES,"lyrics_lang":LANG_NAMES,"font":[*typefaces.LETTERING,*(x["id"] for f in typefaces.listed() for x in f["faces"])],"mark":logo.MARKS,"style":poster.STYLES}
     if values.get("imgmodel","auto")!="auto": known["imgmodel"]=draw.usable()+[x["id"] for x in rig.named() if x["as"]=="picture"]
     if values.get("vidmodel","auto")!="auto": known["vidmodel"]=animate.usable()+[x["id"] for x in rig.named() if x["as"]=="video"]
     if values.get("lora"): known["lora"]=[l["id"] for l in rig.loras()]
@@ -341,7 +341,7 @@ def make_tidy(c):
 
 def make_dub(c):
     """Listen, translate and speak in one go. The page (#/make/dub) opens the same video, to correct a line and mix it again."""
-    dub_words(to=c.to,lang=c.lang); f=upload(c.start); d=new_dub(f,c.title and c.title+".x",c.to,c.lang,c.people,shutil.copy); did=d["id"]
+    dub_words(c.to,c.lang); f=upload(c.start); d=new_dub(f,c.title and c.title+".x",c.to,c.lang,c.people,shutil.copy); did=d["id"]
     def work(j): dub.analyse(j,did); return dub.make(j,did)
     return dub_job(did,work,kind="dub")["job_id"]
 
@@ -375,7 +375,7 @@ def show(jid, base):
     if kind=="logo" and files and (line:=f.with_suffix(".svg")).is_file(): files.append(line)
     if kind=="workflow" and files: files=[g for n in about(f).get("made") or [f.name] if (g:=OUTDIR/n).is_file()]
     if kind=="object" and files and (view:=f.with_suffix(".view.png")).is_file(): files.append(view)
-    if kind=="poster" and files: n=len(read_poster(jid)["poster"]["pages"]); files=[f.with_name(x) for x in (*(f"{jid}.{k}.png" for k in poster.SIZES),*(f"{jid}.{k}.{i}.png" for i in range(2,n+2) for k in poster.SWIPED),*[f"{jid}.portrait.pdf"]*(n>0),f"{jid}.print.pdf")]  # laid out when they are fetched
+    if kind=="poster" and files: d=read_poster(jid)["poster"]; n=len(d["pages"]); to=d["sizes"]; files=[f.with_name(x) for x in (*(f"{jid}.{k}.png" for k in to),*(f"{jid}.{k}.{i}.png" for i in range(2,n+2) for k in to if poster.swiped(k)),*(f"{jid}.{k}.pdf" for k in to if poster.sized(k)[1] or n and poster.has_pdf(k)))]  # laid out when they are fetched
     return {"id":jid,"kind":kind,"status":state,"step":": ".join(filter(None,(j.get("part"),j["step"]))) if state in ("queued","running") else None,"error":error,
             "files":[{"url":f"{base}{ROOT}/files/{f.name}","type":TYPES.get(f.suffix) or KINDS.get(f.suffix[1:],"image"),"name":f.name,**({"platform":shaped[f.name]} if f.name in shaped else {})} for f in files]}
 def base_of(request): return str(request.base_url).rstrip("/")

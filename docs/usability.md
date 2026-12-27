@@ -22,6 +22,7 @@ What a person expects to be able to do with anything they made or keep, whatever
 | Clips, pictures, music, voices, objects, dubs | yes | "Again" makes another | yes | yes | yes | yes |
 | Library | yes | yes | in the backup | yes | yes | yes |
 | Brands | yes | yes | in the backup | yes | Ctrl+K | – |
+| Your fonts | yes | – (the same file again changes nothing) | in the backup | yes | where one is chosen | when adding |
 | Presets | yes | "Save as preset" makes another | in the backup | yes | Ctrl+K | – |
 | Workflows | yes | – (nothing in one can be changed) | in the backup | yes | Ctrl+K | – |
 
@@ -48,6 +49,7 @@ The words on buttons, in every room. `backend/test_words.py` refuses the old one
 | A whole film, brand or entry twice | Make a copy | copy | |
 | The same design with new words and a new picture | Another like this | poster | Make a copy, Reuse settings |
 | The page where a voice is made and changed opens | Voice studio | sliders | Make a voice, Change this voice |
+| How the letters of a poster, a logo, a brand or a film look | Font | | Lettering, Typeface |
 | What the user has, on a button, a switch or a heading | your, yours | | my, mine; only what the user names is “My voice” |
 | The list of a room, of what was made or brought there | Your … (Your films, Your pictures, Your workflows) | | Made here |
 | What one workflow or brand has made | Made with this … | | |

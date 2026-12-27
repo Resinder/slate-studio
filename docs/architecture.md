@@ -8,7 +8,7 @@ backend/    (one short group per line: add a file to its group, so that two bran
             origin.py
             film.py, times.py, sheet.py, night.py, tonight.py, motion.py, stage.py, posed.py
             titles.py, grade.py, finish.py, export.py, review.py (with review.html)
-            logo.py, poster.py, brands.py
+            logo.py, poster.py, brands.py, typefaces.py
             solid.py
             dub.py, split.py, natural.py, spoken.py, enhance.py, improve.py, captions.py, stretch.py
             library.py, keeper.py, looks.py, faces.py
@@ -276,6 +276,10 @@ Look here first, then at the module below. The largest files have parts, each un
 - **scriptfile.py**: the text of a script in a file, in the form screenplay.py reads: PDF, Word, Final Draft. pypdf gives a PDF page as lines with spaces, so that things stand
   where they stood; from these come the columns of a table, two people who speak at once, and which lines were only wrapped, and page and scene numbers and (MORE) go away.
   shortcut: a scanned PDF has no words and is refused, a table without a head is read as running text, and .doc and .rtf have to be saved as something else.
+- **typefaces.py**: every font there is, the 14 in `fonts/` and the user's own in `data/fonts/<family>/`, behind one lookup: `named` (may be written down), `here` (what is drawn: `Modern` when
+  the font is gone), `face` (family for libass, scale, file). An own font is named `<family id>_<face id>` in films, brands, logos and posters. A file is read (`read`) before it is kept: size, tables,
+  every letter it has, the languages it lacks letters of, and the scale from the height of its capitals. libass gets a copy with a name of ours (`ready`, `renamed`), so neither a system font of the same
+  name nor signs in the name of a font can get into the subtitle file. The page chooses with `fontPick` in `fonts.js`, as often on one page as needed.
 - **brands.py**: a logo, colours, a lettering, a line, a voice, a kind of music and what the writer should know (`about`) under a name, one folder each in `data/brands/`. `on_film` and `on_poster` put it on and copy
   everything, so changing a brand never changes a film; `of` in the logo and the narrator of a film marks what a brand brought, and goes with it. The samples on its page are drawn by the same code as the films and posters. `planner.for_brand` puts the name and `about` above the brief, and `planner.tongue` finds the language of the brief first, because a local model would take that of the background; a film keeps both, so `writer.py` has them too.
 - **presets.py**: the look and settings of a film under a name, all in `data/presets.json`. What belongs to one film is left out
@@ -537,6 +541,11 @@ line. The finished video is `<id>.mp4`, a recording `.wav` or `.mp3`, a work of 
    near it), joins, adds and takes out; `before` in the file is what the last of these can be undone to, until anything else changes.
 3. `make`: copies each voice from its clearest 10 to 25 seconds, says the lines that are new or changed, and puts them in their place.
 
+**Several languages.** Each is a dub of its own with its own job; `of` names the first one, and `dub.family` finds the others. `analyse` takes the lines of one that has heard the video already (`adopt`), so whichever job
+comes first listens, also when another failed or was stopped. They share the source and the voices as hard links where the disk can: replace such a file, never write into it. The lines keep their ids: `mended` is when the original words were corrected,
+`cut` marks a line that was split or joined and matches no other any more. `corrected()` finds what a dub lacks, and `make` with `follow` translates that again, never a line the user wrote (`own`) or emptied.
+A film's copy in another language notes in `echo` what each line was and what came of it; `writer.behind` compares both films with it, and a line that says something else by now was corrected by hand.
+
 A line that is too long uses the pause after it, then the writer shortens it, then it is spoken up to 35% faster; if that is not enough,
 the line says so. The user's own words are never shortened.
 
@@ -603,7 +612,7 @@ Somebody who says only a few words gets a voice that is less like theirs. The so
   the soft edges. Everywhere else `own_photo` puts white under clear ground, because the models would show the colours hidden there.
 - `poster.js`: the poster room's result. `<id>.json` holds the design (words, style, colours, where the picture sits), never a finished picture; `backend/poster.py`
   lays it out anew for each size when it is asked for, so a change shows in all of them. `<id>.png` is the portrait size, for the lists. The further pictures of a post to swipe through are `pages` in the design: `poster.LEAF`
-  names what each has of its own, `poster.page` puts one together with what all share. A page has a key, so its own picture (`<id>.<key>.picture.png`) follows it when the order changes.
+  names what each has of its own, `sizes` are the keys of the chosen sizes: ready ones in `poster.SIZES`, or the user's own as `210x100mm`, which `poster.sized` reads and bounds (`MOST` pixels, so that no number from outside takes the memory). `bleed` adds a mirrored edge and cut marks to the PDF only. `poster.page` puts one together with what all share. A page has a key, so its own picture (`<id>.<key>.picture.png`) follows it when the order changes.
   `POST /poster/{id}/another` takes the design into a new poster and has only its words and pictures made anew: `planner.poster` gets `has`, the fields each picture has room for. "Your look" in the form is the newest favourite of a brand's posters, else its last one (`paintLook`).
 - `logo.js`: the logo room's result, which stays open for changes. The model draws only the mark; `backend/logo.py` traces it into shapes (vtracer) and sets the
   name in a real font (uharfbuzz), so no letter is ever drawn by a model. `<id>.json` holds the shapes and the layout; each change (`POST /logo/<id>`) writes

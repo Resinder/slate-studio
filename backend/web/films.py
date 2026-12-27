@@ -212,8 +212,35 @@ def abroad(j, ctx, lang, new=""):
     P.release("comfy"); P.release("voice")
     try: writer.translate(ctx,lang,lambda t: j.__setitem__("step",t))
     finally: reviewer.unload()
-    try: return filmfile.copy(ctx,LANG_NAMES[lang],new)
+    try: new=filmfile.copy(ctx,LANG_NAMES[lang],new)
     except FileNotFoundError: raise RuntimeError(CHANGED)
+    with film.lock: c=film.load(new); c["echo"]=ctx["echo"]; film.save(c)
+    return new
+
+def origin_of(ctx): return film.load(e["film"]) if (e:=ctx.get("echo")) and re.fullmatch("[0-9a-f]{12}",e["film"]) else None
+@router.get("/film/{fid}/also")
+def film_also(fid:str):
+    """The film in other languages: {also: [{fid, title, lang}], behind: [the same, with n: how many of its lines were changed since in the film it was translated from]}, this film too when it is one of those."""
+    ctx=get_film(fid); of=lambda c: (c.get("root") or {}).get("film") or c["fid"]; told=lambda c: {"fid":c["fid"],"title":c["title"],"lang":c["settings"]["lang"]}
+    cut=lambda c: [x for x in ((c.get("root") or {}).get("as") or "").split(", ") if x and x not in LANG_NAMES.values()]  # "15 seconds": a shorter film is not this one in another language
+    kin=[c for c in film.all_films() if c["fid"]!=fid and of(c)==of(ctx) and cut(c)==cut(ctx) and c["settings"]["lang"]!=ctx["settings"]["lang"]]
+    return {"also":[told(c) for c in kin],"behind":[{**told(c),"n":n} for c in (ctx,*kin) if (n:=len(writer.behind(c,origin_of(c))))]}
+@router.post("/film/{fid}/follow")
+def film_follow(fid:str):
+    """Translate again what was changed in the film that this one was translated from, but no line that was corrected by hand."""
+    with film.lock:
+        idle(fid); ctx=get_film(fid)
+        if not writer.behind(ctx,origin_of(ctx)): raise HTTPException(400,"Nothing was changed in the film that this one was translated from.")
+        wrote(ctx)
+        def work(j):
+            first=origin_of(ctx)
+            if not first: raise RuntimeError("The film that this one was translated from does not exist any more.")
+            P.release("comfy"); P.release("voice")
+            try: writer.follow(ctx,first,lambda t: j.__setitem__("step",t))
+            finally: reviewer.unload()
+            film.save(ctx)
+        film_job(ctx,work,["follow",{}],what="follow")
+    return show(ctx)
 
 @router.post("/film/{fid}/copy")
 def film_copy(fid:str, lang:str=Body(""), opening:dict=Body({}), shorter:dict=Body({}), name:str=Body("")):
@@ -230,7 +257,7 @@ def film_copy(fid:str, lang:str=Body(""), opening:dict=Body({}), shorter:dict=Bo
         except (ValueError,TypeError,AttributeError,KeyError) as e: raise HTTPException(400,f"bad version: {e}")
     if lang==ctx["settings"]["lang"]: lang=""
     if opening or shorter or lang: wrote(ctx)
-    if lang: return start_job(uuid.uuid4().hex[:12],lambda j: {"fid":abroad(j,ctx,lang),"recordings":sum(bool(film.recording(s)) for s in ctx["scenes"])})
+    if lang: return start_job(uuid.uuid4().hex[:12],lambda j: {"fid":abroad(j,ctx,lang),"recordings":sum(bool(film.recording(s)) for s in ctx["scenes"])},title=f"{ctx['title'][:100]} ({LANG_NAMES[lang]})")
     try: return show(get_film(filmfile.copy(ctx,name.strip()[:40])))
     except filmfile.Problem as e: raise HTTPException(400,str(e))
     except FileNotFoundError: raise HTTPException(409,CHANGED)

@@ -1,7 +1,7 @@
 """Slate Studio — HTTP: logos."""
 import json, re, uuid, threading
 from urllib.parse import quote
-import film, logo, made, origin, planner, titles
+import film, logo, made, origin, planner, typefaces
 import models as M
 import pipeline as P
 from config import OUTDIR
@@ -33,7 +33,7 @@ def show_logo(id, l): return {"id":id,"at":(OUTDIR/f"{id}.png").stat().st_mtime,
 def logo_new(topic:str=Form(""),name:str=Form(""),tagline:str=Form(""),mark:str=Form("Symbol"),colours:int=Form(2),hues:str=Form(""),font:str=Form("Modern"),layout:str=Form("beside"),keep:bool=Form(False),file:UploadFile=File(None)):
     """topic: what the mark shows; without it and without a file the logo is the name alone. file: the user's sketch, drawn again as a clean mark, or with keep a finished mark that is only traced."""
     asked={k:v for k,v in locals().items() if isinstance(v,(str,int)) and v}|{"files":bool(file and file.filename)}; drawn=bool(file and file.filename)
-    if mark not in logo.MARKS or colours not in logo.COLOURS or font not in titles.LETTERING or layout not in logo.LAYOUTS: raise HTTPException(400,"unknown choice")
+    if mark not in logo.MARKS or colours not in logo.COLOURS or not typefaces.named(font) or layout not in logo.LAYOUTS: raise HTTPException(400,"unknown choice")
     if not (topic.strip() or name.strip() or drawn): raise HTTPException(400,"Say what the logo should show, or give a name.")
     if drawn and not keep and not M.has("references"): raise HTTPException(400,"Drawing your sketch again needs FLUX.2 klein. You can download it on the Models page, or keep your picture as it is.")
     try: logo.new(None,0,name,tagline,font) if name.strip() else None  # letters that the lettering lacks: now, not after the drawing
@@ -79,12 +79,12 @@ def logo_file(id:str, on:str, ext:str):
 @router.get("/lettering/{font}.svg")
 def lettering(font:str, text:str=""):
     """A name in one lettering, for choosing."""
-    if font not in titles.LETTERING: raise HTTPException(404,"There is no such lettering.")
+    if typefaces.here(font)!=font: raise HTTPException(404,"There is no such font.")
     try: return Response(logo.sample(text,font),media_type="image/svg+xml",headers={"Cache-Control":"max-age=86400"})
     except ValueError as e: raise HTTPException(404,str(e))
 
 @router.get("/lettering/{font}.ttf")
 def lettering_font(font:str):
     """The font itself: the quick preview writes with it."""
-    if font not in titles.LETTERING: raise HTTPException(404,"There is no such lettering.")
-    return FileResponse(titles.FONTS/titles.LETTERING[font][2],media_type="font/ttf",headers={"Cache-Control":"max-age=86400"})
+    if typefaces.here(font)!=font: raise HTTPException(404,"There is no such font.")
+    return FileResponse(typefaces.face(font)[2],media_type="font/ttf",headers={"Cache-Control":"max-age=86400"})

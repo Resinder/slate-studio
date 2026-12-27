@@ -2,27 +2,48 @@
 A design is what `bound` returns, kept in the note of the result; `draw` lays it out in one size, `kit` in all of them.
 A post to swipe through is one design with `pages`: each further picture has words, a layout and a place of its own (LEAF), and shares colours, lettering and logo.
 Lengths are pixels of the size that is drawn; letters are measured by the height of a capital."""
-import io, re, zipfile
+import io, re, threading, zipfile
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import nullcontext
 from functools import lru_cache
 from pathlib import Path
 import cv2, numpy as np
-import logo, origin
-from titles import LETTERING
+import logo, origin, typefaces
 
 SIZES = {  # name, width, height, what lies over it in the apps: parts of the height at the top and at the bottom
     "square":("Square post",1080,1080,0,0), "portrait":("Portrait post",1080,1350,0,0), "story":("Story",1080,1920,.11,.15),
-    "wide":("Wide screen",1920,1080,0,0), "link":("Link preview",1200,630,0,0), "print":("Print, A4",2480,3508,0,0)}
-SWIPED = ("square","portrait","story")  # the sizes a post to swipe through is put online in
-PAPER = {"print":(595.28,841.89), "portrait":(810,1012.5)}  # the sizes that are also a PDF, in points; as one, LinkedIn swipes through the pictures
+    "wide":("Wide screen",1920,1080,0,0), "link":("Link preview",1200,630,0,0), "print":("Print, A4",2480,3508,0,0),
+    "thumb":("YouTube cover",1280,720,0,0), "header":("Page header",1500,500,0,0)}
+MM = {"print":(210,297), "a4wide":(297,210), "a3":(297,420), "a5":(148,210), "card":(85,55), "banner":(2000,1000)}  # what is printed: its real size
+FIRST = ("square","portrait","story","wide","link","print")  # what a poster has until other sizes are chosen
+MOST = 18_000_000  # pixels of one picture, about A3 at 300 dpi: what is larger is printed with fewer dots to the inch, because it is seen from further away
+OWN = {"px":(250,8000), "mm":(40,3000), "aspect":3, "sizes":12, "pixels":MOST}  # a size of the user's own: its sides, how many times the longer one may be the shorter, and how many sizes a poster may have
+BLEED,SLUG = 3,10  # mm around a page for a print shop: what is cut off, and all of the paper that the cut marks need
+def dots(w, h):
+    """mm -> the pixels they are printed with."""
+    k=min(300/25.4,(MOST/(w*h))**.5); return round(w*k),round(h*k)
+for k,name in (("a4wide","Print, A4 lying"),("a3","Print, A3"),("a5","Flyer, A5"),("card","Business card"),("banner","Banner")): SIZES[k]=(name,*dots(*MM[k]),0,0)
+@lru_cache(200)
+def sized(k):
+    """A size by its key: one of SIZES, or one of the user's own as 1000x500px or 210x100mm -> (what SIZES says, its mm or None). ValueError when there is no such size, or none that can be laid out."""
+    if k in SIZES: return SIZES[k],MM.get(k)
+    m=re.fullmatch("([1-9][0-9]{1,3})x([1-9][0-9]{1,3})(px|mm)",k)
+    if not m: raise ValueError("unknown choice")
+    w,h,unit=int(m[1]),int(m[2]),m[3]; least,most=OWN[unit]
+    if not least<=min(w,h)<=max(w,h)<=most: raise ValueError(f"A side is {least} to {most} {unit}.")
+    if max(w,h)>OWN["aspect"]*min(w,h): raise ValueError(f"The longer side can be at most {OWN['aspect']} times the shorter one: the words would not fit otherwise.")
+    if unit=="mm": return (f"{w} x {h} mm",*dots(w,h),0,0),(w,h)
+    if w*h>MOST: raise ValueError(f"This size has too many pixels: {MOST//10**6} million at most.")
+    return ("Own size",w,h,0,0),None
+def swiped(k): return k in ("square","portrait","story") or k.endswith("px")  # a post to swipe through is put online in these
+def has_pdf(k): return k=="portrait" or sized(k)[1] is not None  # portrait: LinkedIn swipes through its pages
 PAGES = 10  # pictures of a post, the first one counted
 STYLES = {"photo":"Full picture", "cut":"Cut out", "split":"Half and half", "frame":"Framed", "words":"Words only"}
 SIDES = {"":"By itself", "start":"Top or left", "end":"Bottom or right"}  # where the words stand
 TEXTS = {"head":160, "text":400, "call":40, "small":160}  # the words, and how many letters each may have
 COLOURS = ("ground","ink","accent")
-DEFAULTS = {**dict.fromkeys(TEXTS,""),"style":"photo","font":"Heavy","upper":False,"side":"","at":None,"zoom":1.0,"logo":True,"ground":"#101012","ink":"#f6f2ea","accent":"#ffcb3d","pages":[]}
+DEFAULTS = {**dict.fromkeys(TEXTS,""),"style":"photo","font":"Heavy","upper":False,"side":"","at":None,"zoom":1.0,"logo":True,"sizes":[*FIRST],"bleed":False,"ground":"#101012","ink":"#f6f2ea","accent":"#ffcb3d","pages":[]}
 LEAF = (*TEXTS,"style","side","at","zoom")
-QUIET = {"Elegant","Geometric","Soft","Classic","Typewriter"}  # letterings that can also be read when they are small; the others go with Modern
 
 # ---------------- colours ----------------
 def bgr(c): return np.float32([int(c[i:i+2],16) for i in (5,3,1)])
@@ -134,7 +155,7 @@ def drawn(out, w, h):
 
 def pieces(d, what, wide, high, u, ground, middle=False):
     """The words of a design as pictures, one below the other, small enough for the box -> [(BGRA, room above it)], height. The headline gets what the others leave."""
-    quiet=d["font"] if d["font"] in QUIET else "Modern"; s=1.0; upper=lambda t: logo.big({"name":d["head"]+d["text"],"tagline":d["call"]},t); what=[k for k in what if (d.get("mark") if k=="logo" else d[k].strip())]
+    d={**d,"font":typefaces.here(d["font"])}; quiet=typefaces.small(d["font"]); s=1.0; upper=lambda t: logo.big({"name":d["head"]+d["text"],"tagline":d["call"]},t); what=[k for k in what if (d.get("mark") if k=="logo" else d[k].strip())]
     put=lambda paths,k,dx,dy: [logo.moved(p,k,dx,dy) for p in paths]
     def text(t, font, size, ink, most, tall):
         k,rows,w,h=fitted(t,font,round(wide),max(1,round(tall)),round(size,1),most)
@@ -176,9 +197,13 @@ def subject(cut):
     n=max(2,W//200); ends={"left":m[:,:n].any(1).mean(),"right":m[:,-n:].any(1).mean(),"top":m[:n].any(0).mean(),"bottom":m[-n:].any(0).mean()}
     return (cols[0]/W,rows[0]/H,(cols[-1]+1)/W,(rows[-1]+1)/H),{k for k,v in ends.items() if v>.06}
 
+large=threading.Semaphore(1)
 def draw(d, size, pic=None, cut=None, scale=1.0):
     """One size of a design -> BGR. pic: BGR, cut: BGRA of the same picture; d["mark"]: ground -> the logo as BGRA, for that ground."""
-    _,W,H,top,foot=SIZES[size]; W,H=round(W*scale),round(H*scale); wide=W>1.25*H; u=.6*min(W,H)+.4*max(W,H); m=round(.07*min(W,H)); top=max(m,round(top*H)); foot=max(m,round(foot*H)); g=d["ground"]
+    _,W,H,*_=sized(size)[0]
+    with large if W*H*scale*scale>4e6 else nullcontext(): return laid(d,size,pic,cut,scale)  # a print takes a gigabyte while it is laid out: one at a time
+def laid(d, size, pic, cut, scale):
+    (_,W,H,top,foot),_=sized(size); W,H=round(W*scale),round(H*scale); wide=W>1.25*H; u=.6*min(W,H)+.4*max(W,H); m=round(.07*min(W,H)); top=max(m,round(top*H)); foot=max(m,round(foot*H)); g=d["ground"]
     style=d["style"] if pic is not None else "words"; style="photo" if style=="cut" and cut is None else style
     box,ends=subject(cut) if cut is not None else ((.25,.2,.75,.8),set()); at,zoom=d["at"],d["zoom"]
     c=np.empty((H,W,3),np.uint8); c[:]=np.round(bgr(g)); every=("head","text","call","small","logo"); inner=W-2*m; tall=H-top-foot
@@ -228,13 +253,16 @@ def tint(d):
 def bound(d):
     """Bring what a page sent within bounds; ValueError for a choice that does not exist."""
     d={**DEFAULTS,**{k:v for k,v in d.items() if k in DEFAULTS}}
-    if d["style"] not in STYLES or d["font"] not in LETTERING or d["side"] not in SIDES: raise ValueError("unknown choice")
+    if d["style"] not in STYLES or not typefaces.named(d["font"]) or d["side"] not in SIDES: raise ValueError("unknown choice")
     if not all(re.fullmatch("#[0-9a-fA-F]{6}",str(d[k])) for k in COLOURS): raise ValueError("a colour is #rrggbb")
-    for k,n in TEXTS.items(): d[k]="\n".join(" ".join(l.split()) for l in str(d[k])[:n].strip().splitlines()); d[k].strip() and [logo.letters(l,f) for l in d[k].splitlines() for f in {d["font"] if k=="head" or d["font"] in QUIET else "Modern"}]  # what a lettering lacks shows now
+    for k,n in TEXTS.items(): d[k]="\n".join(" ".join(l.split()) for l in str(d[k])[:n].strip().splitlines()); d[k].strip() and [logo.letters(l,f) for l in d[k].splitlines() for f in {d["font"] if k=="head" else typefaces.small(d["font"])}]  # what a lettering lacks shows now
     d["zoom"]=max(.4,min(3,float(d["zoom"]))); d["upper"],d["logo"]=bool(d["upper"]),bool(d["logo"]); d["at"]=d["at"] and [max(0,min(1,float(v))) for v in d["at"]][:2]
     if d["at"] and len(d["at"])<2: raise ValueError("a place is two numbers")
     keys=[isinstance(p,dict) and str(p.get("p")) for p in d["pages"]]
     if len(keys)>=PAGES: raise ValueError(f"A post has at most {PAGES} pictures.")
+    if not isinstance(d["sizes"],(list,tuple)) or not all(isinstance(k,str) for k in d["sizes"]): raise ValueError("unknown choice")
+    d["sizes"],d["bleed"]=list(dict.fromkeys(d["sizes"])),bool(d["bleed"]); [sized(k) for k in d["sizes"]]
+    if not 1<=len(d["sizes"])<=OWN["sizes"]: raise ValueError(f"A poster has 1 to {OWN['sizes']} sizes.")
     if len({*keys})<len(keys) or not all(k and re.fullmatch("[0-9a-f]{6}",k) for k in keys): raise ValueError("unknown choice")
     d["pages"]=[{"p":k,**{n:v for n,v in bound({**DEFAULTS,"style":"words",**{n:p[n] for n in LEAF if n in p},"font":d["font"]}).items() if n in LEAF}} for k,p in zip(keys,d["pages"])]
     return d
@@ -244,11 +272,23 @@ def page(d, n):
 
 def signed(d, data): return origin.picture(data,*d.get("origin",("",())))  # origin: who made its picture, as origin.py takes it; beside the design, not kept with it
 def jpg(d, img, q=95): return signed(d,cv2.imencode(".jpg",img,[cv2.IMWRITE_JPEG_QUALITY,q])[1].tobytes())
-def pdf(size, pics):
-    """Pictures of one size, as `jpg` gives them, each as a page: what a print shop takes, and what LinkedIn swipes through."""
-    W,H=SIZES[size][1:3]; w,h=PAPER[size]; show=f"q {w} 0 0 {h} 0 0 cm /I Do Q".encode(); stream=lambda head,b: b"<<"+head.encode()+b"/Length %d>>stream\n"%len(b)+b+b"\nendstream"
+def bled(size, img):
+    """A picture with 3 mm more on each side, for a print shop: its edge goes on as in a mirror, so what is left after the cut is the poster as it was seen."""
+    b=round(BLEED*img.shape[1]/sized(size)[1][0]); return cv2.copyMakeBorder(img,b,b,b,b,cv2.BORDER_REFLECT)
+def leaf(d, size, img):
+    """A picture as a page of the PDF of this size takes it."""
+    return jpg(d,bled(size,img) if d["bleed"] and sized(size)[1] else img)
+def pdf(size, pics, bleed=False):
+    """Pictures of one size, as `leaf` gives them, each as a page in its real size: what a print shop takes, and what LinkedIn swipes through. bleed: they have 3 mm more on each side, and cut marks stand around them."""
+    (_,W,H,*_),mm=sized(size); pt=72/25.4; w,h=(round(v*pt,2) for v in mm) if mm else (W*.75,H*.75); bleed=bleed and mm; box=f"/MediaBox[0 0 {w} {h}]"; x=y=0; pw,ph=w,h; marks=""
+    if bleed:
+        o,b=round(SLUG*pt,2),round(BLEED*pt,2); x=y=round(o-b,2); pw,ph=round(w+2*b,2),round(h+2*b,2); r=lambda *v: " ".join(f"{n:.2f}" for n in v); far,near=1.5*pt,o-b-.5*pt
+        box=f"/MediaBox[0 0 {r(w+2*o,h+2*o)}]/BleedBox[{r(x,y,x+pw,y+ph)}]/TrimBox[{r(o,o,o+w,o+h)}]"
+        marks=" 0 G .25 w "+" ".join(f"{r(*p)} m {r(*q)} l S" for v in (o,o+w) for p,q in (((v,far),(v,near)),((v,h+2*o-near),(v,h+2*o-far))))+" "+" ".join(f"{r(*p)} m {r(*q)} l S" for v in (o,o+h) for p,q in (((far,v),(near,v)),((w+2*o-near,v),(w+2*o-far,v))))
+        k=round(BLEED*W/mm[0]); W,H=W+2*k,H+2*k
+    show=f"q {pw} 0 0 {ph} {x} {y} cm /I Do Q{marks}".encode(); stream=lambda head,b: b"<<"+head.encode()+b"/Length %d>>stream\n"%len(b)+b+b"\nendstream"
     parts=[b"<</Type/Catalog/Pages 2 0 R>>",f"<</Type/Pages/Kids[{' '.join(f'{3+3*i} 0 R' for i in range(len(pics)))}]/Count {len(pics)}>>".encode()]
-    for i,p in enumerate(pics): n=3+3*i; parts+=[f"<</Type/Page/Parent 2 0 R/MediaBox[0 0 {w} {h}]/Contents {n+1} 0 R/Resources<</XObject<</I {n+2} 0 R>>>>>>".encode(),stream("",show),
+    for i,p in enumerate(pics): n=3+3*i; parts+=[f"<</Type/Page/Parent 2 0 R{box}/Contents {n+1} 0 R/Resources<</XObject<</I {n+2} 0 R>>>>>>".encode(),stream("",show),
         stream(f"/Type/XObject/Subtype/Image/Width {W}/Height {H}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode",p)]
     out=b"%PDF-1.4\n"; at=[]
     for i,o in enumerate(parts,1): at.append(len(out)); out+=b"%d 0 obj\n"%i+o+b"\nendobj\n"
@@ -260,12 +300,14 @@ def kit(pages):
         for name,data in files(pages): z.writestr(name,data)
     return out.getvalue()
 def files(pages):
-    """Every size, one after the other: (name, bytes). pages: (design, pic, cut) of each picture; when there are several, the sizes to swipe through have a folder with all of them."""
-    many=len(pages)>1; papers={k:[] for k in PAPER if many or k=="print"}
-    def one(job): k,n=job; img=draw(pages[n][0],k,*pages[n][1:]); return signed(pages[n][0],logo.coded(img)) if not n or k in SWIPED else None,jpg(pages[n][0],img) if k in papers else None
-    jobs=[(k,n) for k in SIZES for n in range(len(pages)) if not n or k in SWIPED or k in papers]
+    """The chosen sizes, one after the other: (name, bytes). pages: (design, pic, cut) of each picture; when there are several, the sizes to swipe through have a folder with all of them."""
+    sizes=pages[0][0]["sizes"]; many=len(pages)>1; papers={k:[] for k in sizes if sized(k)[1] or many and has_pdf(k)}
+    def one(job): k,n=job; d=pages[n][0]; img=draw(d,k,*pages[n][1:]); return signed(d,logo.coded(img)) if not n or swiped(k) else None,leaf(d,k,img) if k in papers else None
+    jobs=[(k,n) for k in sizes for n in range(len(pages)) if not n or swiped(k) or k in papers]
     with ThreadPoolExecutor(3) as pool:
-        for (k,n),(png,leaf) in zip(jobs,pool.map(one,jobs)):
-            if png: yield f"{SIZES[k][0]} {SIZES[k][1]}x{SIZES[k][2]}{f'/{n+1:02}' if many and k in SWIPED else ''}.png",png
-            if leaf: papers[k].append(leaf)
-    for k,pics in papers.items(): yield f"{SIZES[k][0]}.pdf",pdf(k,pics)
+        for i in range(0,len(jobs),3):  # three at a time: what is finished leaves before the next ones are drawn
+            for (k,n),(png,page) in zip(jobs[i:i+3],pool.map(one,jobs[i:i+3])):
+                (name,W,H,*_),_=sized(k)
+                if png: yield f"{name} {W}x{H}{f'/{n+1:02}' if many and swiped(k) else ''}.png",png
+                if page: papers[k].append(page)
+                if page and n==len(pages)-1: yield f"{name}.pdf",pdf(k,papers.pop(k),pages[0][0]["bleed"])
