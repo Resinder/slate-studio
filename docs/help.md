@@ -491,6 +491,20 @@ Words on one scene are set in the scene itself, under Text.
 <!-- words: look tone colour color grade vintage cinematic black white görünüm renk ton sinematik siyah beyaz -->
 Look of the whole film, under Finish, gives all scenes one tone: natural, warm, cool, vintage, or black and white. You see it at once, and no scene is rendered again.
 
+## Now, memories and dreams
+<!-- levels #/make/film -->
+<!-- words: level reality memory flashback dream imagined shadow ghost double katman gerçeklik anı hatıra rüya hayal gölge hayalet eş geçmiş -->
+A film can move between what happens now, what somebody remembers and what they only imagine. Each of these is a level, with a tone, a sound and, if you like, a style of its own.
+
+1. **Set the levels.** With no scene chosen, open Look: under “Levels of reality” are Memory and Imagined to begin with. Change them, copy them, remove them, or add your own. <!-- [data-act=leveladd] -->
+2. **Say which scene is which.** Choose a scene; under Picture, “Level of reality” has them all. Without one, a scene is now. Its card on the storyboard shows the name of its level. <!-- [data-act=level] -->
+
+Another tone or sound changes every scene of that level when you update the film, and nothing is drawn or spoken again. Only another style draws its scenes again. The tone is seen at once; “Hear it” plays the sound, which comes into the film when it is rendered, not into the quick preview. Music stays as it is.
+
+A new episode of a series begins with the levels of the last one.
+
+A living shadow, a ghost or a reflection is a double: open the person under Cast and press “Make a double”. It is drawn from their picture and speaks with their voice, unless you give it another one, and it can stand beside them in a scene. Say in its description how it is drawn. When their picture changes, the double is drawn again too.
+
 ## Voices and moving lips in a film
 <!-- lips #/make/film -->
 <!-- words: narrator dialogue speak talk lip mouth emotion pronounce own voice dudak ağız anlatıcı diyalog konuş replik duygu telaffuz ses -->

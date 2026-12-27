@@ -796,10 +796,11 @@ def concat_clips(clips, out, fps=32, enter=(), fade=False, hold=0, cuts=(), gain
     comes in with, or "", and long: the seconds it takes. Meanwhile the clip before it goes on with what was cut off its end, and then holds its last
     frame: so a transition never changes how long the film is, and the sound stays in step. fade: from and to black, or (from, to). hold: seconds the
     last picture stays (the end card is drawn on it, and then fades instead). cuts: per clip the seconds to leave out at its start and end.
-    gains: per clip what its red, green and blue are multiplied with. look: one of finish.LOOKS, over all of it. last: nothing is encoded after this.
+    gains: per clip what its red, green and blue are multiplied with. look: one of finish.LOOKS, over all of it, or a list with one for each clip. last: nothing is encoded after this.
     closer: per clip by how many per cent it is seen larger, a little above the middle, where faces are.
     More than GROUP clips are joined in parts, which are then put together as they are, without encoding them again. late: for such a part, by how many seconds the film before it is too long, so that the next transition is in step again."""
     fade=fade if isinstance(fade,tuple) else (fade,fade); closer=closer or [0]*len(clips); cuts=cuts or [(0,0)]*len(clips); gains=gains or [(1,1,1)]*len(clips)
+    each=look if isinstance(look,list) else [look]*len(clips); look=each[0] if len({*each})==1 else "none"  # one look for all goes over everything at once, as before there were several
     if len(clips)==1 and not any(fade) and not hold and not any(cuts[0]) and set(gains[0])=={1} and not closer[0] and not finish.graph(look,2,2): shutil.copy(clips[0],out); return out
     cmd=[]; parts=[]; groups=[]; same=f"fps={fps},settb=1/{fps},format=yuv420p"  # groups: clips joined by cuts, [transition, labels, seconds, how long the transition takes]
     durs=[ff_dur(c) for c in clips]; secs=[d-a-b-(1/fps if i else 0) for i,(d,(a,b)) in enumerate(zip(durs,cuts))]
@@ -812,7 +813,7 @@ def concat_clips(clips, out, fps=32, enter=(), fade=False, hold=0, cuts=(), gain
                 if k<count:  # the last clip of a part goes on in the next one, from a picture in the middle of what no transition covers
                     start=cuts[i][0]+1/fps; at=(round((durs[i]-cuts[i][1])*fps)-max(1,int((secs[i]-mix[i])*fps/2)))/fps; some[-1]=(some[-1][0],durs[i]-at); cuts[i]=(at,cuts[i][1])
                 made.append(out.with_name(f"{out.stem}_part{k}.mp4"))
-                concat_clips(clips[a:b],made[-1],fps,enter[a:b],(fade[0] and k==1,fade[1] and k==count),hold if k==count else 0,some,gains[a:b],long[a:b],look,last,closer[a:b],off); a=i
+                concat_clips(clips[a:b],made[-1],fps,enter[a:b],(fade[0] and k==1,fade[1] and k==count),hold if k==count else 0,some,gains[a:b],long[a:b],each[a:b],last,closer[a:b],off); a=i
             names.write_text("".join(f"file '{p.name}'\n" for p in made),encoding="utf-8"); ff("-f","concat","-safe","0","-i",names,"-c","copy",out)
         finally:
             for p in (*made,names): rid(p)
@@ -821,8 +822,9 @@ def concat_clips(clips, out, fps=32, enter=(), fade=False, hold=0, cuts=(), gain
         first=bool(i)+round(a*fps); stop=f":end_frame={round((d-b+min(b,mix[i+1]))*fps)}" if b else ""
         cmd+=["-threads",2,"-i",c]; parts.append(f"[{i}:v]{f'fps={fps},trim=start_frame={first}{stop},' if first or stop else ''}setpts=PTS-STARTPTS,{same}"
             +(nearer(c,closer[i]) if closer[i] else "")+(","+tint(gain) if set(gain)!={1} else "")+f"[v{i}]")
+        if len({*each})>1 and (graded:=finish.graph(each[i],*ff_size(c),f"[v{i}]",f"[w{i}]")): parts.append(graded+f";[w{i}]{same}[z{i}]")
         if mix[i] or not i: groups.append([enter[i] if i else "","",0.0,mix[i]])
-        groups[-1][1]+=f"[v{i}]"; groups[-1][2]+=secs[i]
+        groups[-1][1]+=f"[{'z' if parts[-1].endswith(f'[z{i}]') else 'v'}{i}]"; groups[-1][2]+=secs[i]
     now=""; end=-late
     for n,(blend,labels,sec,took) in enumerate(groups):
         parts.append(labels+f"concat=n={labels.count('[')}:v=1,{same}"+(f",tpad=stop_mode=clone:stop_duration={groups[n+1][3]+0.2:.3f}" if n+1<len(groups) else "")+f"[g{n}]")
@@ -985,6 +987,12 @@ def photo(src, out, w, h, sec, fps, move="", whole=False):
        "-r",fps,"-frames:v",n,*finish.encode(False,16),out)
     return handheld(out) if move=="handheld" else out
 
+def through(wav, how, out):
+    """The sound as it is heard through these filters of ffmpeg, as loud as before."""
+    ff("-i",wav,"-af",how,"-c:a","pcm_f32le",out); a,b=(float(np.sqrt(np.mean(read_wav(f)**2)+1e-12)) for f in (wav,out)); raw=out.with_suffix(".raw.wav"); os.replace(out,raw)
+    try: ff("-i",raw,"-af",f"volume={min(8,a/b):.4f},alimiter=limit=0.95:level=false","-ar","48000","-c:a","pcm_s16le",out)
+    finally: rid(raw)
+    return out
 def build_track(items, total_dur, out):
     """items: [(wav|None, scene_seconds[, seconds of the wav to skip[, how loud (1: as it is)[, fade in and out; ((seconds, curve), (seconds, curve)): in and out like this]]])] for all scenes in order; negative seconds go back. Place each scene's audio (narration or SFX) at its scene offset; fit to total_dur. None if no audio."""
     cmd=[]; fc=[]; labels=[]; off=0.0; k=0
