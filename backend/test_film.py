@@ -28,7 +28,7 @@ def fake_engines():
         P.ff("-loop","1","-i",config.COMFY_IN/start,"-vf",f"scale={w}:{h},setsar=1","-r",fps,"-frames:v",str(frames*up//nth),"-pix_fmt","yuv420p",f); return f
     def tone(kind,sec):
         CALLS.append(kind); f=OUT/f"voice_{next(n)}.wav" if kind=="voice" else TMP/f"{kind}{next(n)}.wav"
-        if kind=="voice": P.ff("-f","lavfi","-i",f"sine=frequency={172+next(n)%9}:duration={sec}","-af",f"tremolo=f=5:d=1,afade=t=out:st={max(0,sec-.15):.3f}:d=0.1",f)  # with syllables and a quiet end, or proof.py finds it weak
+        if kind=="voice": P.ff("-f","lavfi","-i",f"sine=frequency={172+next(n)%9}:duration={sec}","-af",f"aeval=val(0)*if(lt(t\\,{sec-.1:.3f})*lt(mod(t+0.1\\,0.2)\\,0.02)\\,0.05\\,1)*if(gt(t\\,{sec-.05:.3f})\\,0.2\\,1)",f)  # with syllables and a quieter end, or proof.py finds it weak
         else: P.ff("-f","lavfi","-i",f"sine=frequency={300+next(n)}:duration={sec}",f)
         return f
     def change(src,words,out,fps,refs=(),status=None): CALLS.append("change"); ASKED.append((words,[Path(r).name for r in refs])); P.ff("-i",src,"-vf","negate",out); return out
