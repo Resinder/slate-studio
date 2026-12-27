@@ -58,8 +58,8 @@ function stepsHtml(){ // where the film is, and the way to every part of it: non
 }
 function nextHtml(){ // the one yellow button: what comes next for this film, and how long it takes. Beside it, quiet, the short cut
   const edit=F.mode==="edit", all=F.scenes.length, left=F.scenes.filter(s=>!isMade(s)).length, st=F.status; if(st==="done"||F.scenes.every(bare)) return "";
-  const button=(act,name,sec,main,hint="")=>`<button${main?' class="primary"':""} data-act="${act}" data-k="${act}" title="${hint}">${name}${sec?`<span class="small">${about(sec)}</span>`:""}</button>`;
-  const film=main=>button("film",edit||!left?"Finish film":st==="changed"?"Update film":st==="partial"?"Continue":"Render film",F.estimate,main); if(edit) return film(true);
+  const button=(act,name,sec,main,hint="",guessed=false)=>`<button${main?' class="primary"':""} data-act="${act}" data-k="${act}" title="${hint}">${name}${sec?`<span class="small">${about(sec)}${unmeasured(guessed)}</span>`:""}</button>`;
+  const film=main=>button("film",edit||!left?"Finish film":st==="changed"?"Update film":st==="partial"?"Continue":"Render film",F.estimate,main,"",F.guessed); if(edit) return film(true);
   if(!SH) return `<span class="dust small">${tr("Looking at the scenes…")}</span>`;  // until the answers are here: a scene that was told "New picture" is not rendered as it is
   const lacks=F.scenes.some(s=>s.state==="new"&&!s.image&&s.visual&&ownPicture(s)), again=SH.make.again;
   if(lacks) return film(false)+button("sheetmake",tr("Draw the pictures"),SH.making,true,tr("Draws the first pictures and records the lines, before anything is animated"));
@@ -67,7 +67,7 @@ function nextHtml(){ // the one yellow button: what comes next for this film, an
   if(F.file||!left) return film(true);
   const open=F.scenes.filter(isOpen).length, go=SH.ready.length;
   return (go&&go<left?button("sheetgo",tr("Only what is fine"),SH.animate,false,tr("Shoots the scenes that you called fine; the others wait")):"")
-    +button("shootall",!open||phase==="shoot"?counted(left,tr("Shoot 1 scene"),tr("Shoot {n} scenes",{n:left})):open===all?tr("All fine, shoot"):tr("The rest is fine, shoot"),F.estimate,true);
+    +button("shootall",!open||phase==="shoot"?counted(left,tr("Shoot 1 scene"),tr("Shoot {n} scenes",{n:left})):open===all?tr("All fine, shoot"):tr("The rest is fine, shoot"),F.estimate,true,"",F.guessed);
 }
 async function shootAll(){ // what nobody spoke about is fine with that
   if(!SH) return;

@@ -6,6 +6,7 @@ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
 const url=f=>/^(\/|blob:)/.test(f)?f:"/outputs/"+encodeURIComponent(f);  // library files and new recordings bring their own address
 const clock=s=>{s=Math.round(s);return Math.floor(s/60)+":"+String(s%60).padStart(2,"0");};
 const about=s=>s<60?"under a minute":s<3600?`about ${Math.round(s/60)} min`:`about ${(s/3600).toFixed(1)} h`;
+const unmeasured=guessed=>guessed?", "+tr("not measured on this computer yet"):"";  // behind a time that is another graphics card's
 const cap=s=>s?s[0].toUpperCase()+s.slice(1):"";
 
 let O=null;                          // options: formats, languages, cameras, defaults
@@ -17,11 +18,11 @@ let pollTimer=0;
 const FAR=!["127.0.0.1","localhost"].includes(location.hostname);  // a phone or another computer (phones.py): programs, folders and keys are not its business
 async function api(path,body,method){
   if(body instanceof FormData) body=await withoutSvg(body);
-  let r; const json=body!==undefined&&!(body instanceof FormData);
+  let r, d; const json=body!==undefined&&!(body instanceof FormData);
   // a cut emoji is half a character, which no file can hold
-  try{r=await fetch(path,{method:method||(body===undefined?"GET":"POST"),body:json?JSON.stringify(body,(k,v)=>typeof v==="string"&&v.toWellFormed?v.toWellFormed():v):body,headers:json?{"Content-Type":"application/json"}:{}});}
+  try{r=await fetch(path,{method:method||(body===undefined?"GET":"POST"),body:json?JSON.stringify(body,(k,v)=>typeof v==="string"&&v.toWellFormed?v.toWellFormed():v):body,headers:json?{"Content-Type":"application/json"}:{}});
+    d=await r.json().catch(e=>{if(r.ok) throw e; return {};});}  // cut off, as when the page is left: that is no answer, and not an empty one
   catch{health();throw new Error("Slate Studio is not running. Start Slate Studio from your desktop, then try again.");}
-  const d=await r.json().catch(()=>({}));
   if(!r.ok) throw Object.assign(new Error(typeof d.detail==="string"?d.detail:d.error||`The request failed (${r.status}).`),{status:r.status});
   if(body!==undefined&&(d.job_id||d.job)) setTimeout(health,200);  // something was ordered: the menu shows it at once
   return d;
@@ -245,7 +246,7 @@ function paint(){ // everything that comes from the server; the form fields are 
   put($("#acts"),loading()?"":run?`<button class="stop" data-act="stop" data-k="stop"${stopping?" disabled":""}>${stopping?"Stopping…":"Stop"}</button>`:nextHtml()
     +(F.file?`<button${F.status==="done"?' class="primary"':""} data-act="exports" data-k="exports" aria-haspopup="dialog">${icon("download")}Export</button>`:""));
   const at=j&&F.scenes.findIndex(s=>s.id===j.scene)+1;
-  put($("#prog"),loading()?`<div class="now"><span>${loading()}</span></div>`:run?`<div class="now"><span class="live">${j.step.startsWith("Waiting")?"In the queue":j.what==="export"?"Exporting":"Rendering"}</span><span>${at?`${edit?"Clip":"Scene"} ${at} of ${n}: `:""}${j.part?esc(j.part)+": ":""}${esc(j.step)}</span><span class="dust small">${j.eta?about(j.eta)+" left":""}</span><span class="grow"></span>${j.what==="film"?stages(j.step):""}${tellButton()}</div>`
+  put($("#prog"),loading()?`<div class="now"><span>${loading()}</span></div>`:run?`<div class="now"><span class="live">${j.step.startsWith("Waiting")?"In the queue":j.what==="export"?"Exporting":"Rendering"}</span><span>${at?`${edit?"Clip":"Scene"} ${at} of ${n}: `:""}${j.part?esc(j.part)+": ":""}${esc(j.step)}</span><span class="dust small">${j.eta?about(j.eta)+" left"+unmeasured(F.guessed&&["film","approved","take","animate","rest"].includes(j.what)):""}</span><span class="grow"></span>${j.what==="film"?stages(j.step):""}${tellButton()}</div>`
     :thinking?.fid===F.fid?`<div class="now"><span class="live">${thinking.live||"Writing"}</span><span>${esc(thinking.text)}</span><span class="dust small">You can go on meanwhile.</span></div>`
     :F.error?`<div class="fail" role="alert"><span>${wentWrong()} ${esc(F.error)}</span><button type="button" class="quiet icon" data-act="hush" data-k="hush" title="Close" aria-label="Close">${icon("x")}</button></div>`
     :F.interrupted?`<div class="fail" role="alert"><span>${brokenOff()}</span><button type="button" data-act="goon" data-k="goon">Go on</button><button type="button" class="quiet icon" data-act="hush" data-k="hush" title="Close" aria-label="Close">${icon("x")}</button></div>`:"");
@@ -380,7 +381,7 @@ function flush(){
   const once=[f,...f.cast,...f.scenes].map(o=>{const was={}; for(const k of ONCE) if(k in o){was[k]=o[k]; delete o[k];} return [o,was];});
   return saving=api("/film/"+f.fid,sent).then(v=>{ unkept=false;
     if(f.again===sent.narrator) delete f.again;
-    for(const k of ["rev","file","built","status","size","change_time","estimate","error","failed","job","song","narrator","narrator_file","teller","logo","subtitles","tunes","references","exports","music","post","cover","review","same"]) if(f[k]!==false||sent[k]===false||!["song","narrator","logo"].includes(k)) f[k]=v[k];  // taken out since then: that is still to be sent
+    for(const k of ["rev","file","built","status","size","change_time","estimate","guessed","error","failed","job","song","narrator","narrator_file","teller","logo","subtitles","tunes","references","exports","music","post","cover","review","same"]) if(f[k]!==false||sent[k]===false||!["song","narrator","logo"].includes(k)) f[k]=v[k];  // taken out since then: that is still to be sent
     v.cast.forEach(n=>{const c=f.cast.find(x=>x.id===n.id); if(c) for(const k of ["image","own","sample","base"]) c[k]=n[k];});
     v.scenes.forEach((n,i)=>{const s=f.scenes.find(x=>x.id===n.id); if(!s) return; delete s.like;
       if(s.take===sent.scenes[i].take) s.take=n.take;
