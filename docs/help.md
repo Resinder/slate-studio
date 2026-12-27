@@ -378,7 +378,7 @@ The graphics card does one job at a time. You can order several things: they run
 
 “Tell me” beside a running job lets Slate Studio tell you when a long job is done, also when you are in another program. A page of Slate Studio must stay open. You can turn it off again: click the engine lights (at the bottom of the menu; on a phone and in an open film at the top).
 
-A film takes much longer than a picture. A shorter film, a smaller format and fewer pictures per second make it faster. The open film shows how long the rest takes. Enlarging the film to 1080p or 4K comes at the end.
+A film takes much longer than a picture. A shorter film, a smaller format and fewer pictures per second make it faster. The open film shows how long the rest takes. Slate Studio learns that from your own renders and remembers it. Until it has animated something on your graphics card, it says “not measured on this computer yet”: the time is then that of another card and can be far off. Enlarging the film to 1080p or 4K comes at the end.
 
 ## The engines and their lights
 <!-- engines -->

@@ -95,7 +95,7 @@ def test_film():
         except OSError: time.sleep(0.2)
     small={"fmt":"Custom","cw":64,"ch":64,"sfx":True}
     v=api("POST","/film",{"synopsis":"a robot","settings":small}); fid=v["fid"]
-    assert (v["title"],v["status"],v["size"],states(v))==("Robot","draft",[64,64],["new"]*3) and v["estimate"]>0, v
+    assert (v["title"],v["status"],v["size"],states(v))==("Robot","draft",[64,64],["new"]*3) and v["estimate"]>0 and v["guessed"], v
     assert api("POST",f"/film/{v['fid']}",{"title":"half \ud83d"})["title"]=="half ?" and "half ?" in [f["title"] for f in api("GET","/films")["items"]]; api("POST",f"/film/{v['fid']}",{"title":"Robot"})
     # two windows: the one that is behind cannot write over the other
     at=f"/film/{fid}"; then=api("GET",at); more=api("POST",at,{"title":"From the phone","rev":then["rev"]}); assert more["rev"]!=then["rev"] and api("GET",at)["rev"]==more["rev"]
@@ -163,7 +163,7 @@ def test_film():
     s=v["scenes"]; s[2]["visual"]="a frog"; v=edit(v,scenes=s); v=run(v,"image",s[2]["id"]); pic=v["scenes"][2]["image"]; SCORES[:]=[90]; v=run(v); assert "image" not in CALLS and not SCORES and v["scenes"][2]["image"]==pic, CALLS
 
     # stop, then continue: what is finished stays; a failure is reported and does not cost the film
-    s=v["scenes"]; s[0]["visual"]="a cat"; v=edit(v,scenes=s); HOLD.clear(); api("POST",f"/film/{fid}/render",{"what":"film"})
+    s=v["scenes"]; s[0]["visual"]="a cat"; v=edit(v,scenes=s); assert v["estimate"]>0 and not v["guessed"] and film.times.NOTE.is_file(), v; HOLD.clear(); api("POST",f"/film/{fid}/render",{"what":"film"})
     assert api("GET",f"/film/{fid}")["job"]["eta"]>0
     api("POST",f"/film/{fid}",{"title":"x"},fail=409); api("POST",f"/film/{fid}/render",{},fail=409); api("DELETE",f"/item/{fid}",fail=409); api("POST",f"/item/{fid}/name",{"title":"x"},fail=409)
     assert api("POST",f"/cancel/{fid}")["ok"]; v=wait(fid); HOLD.set(); assert v["status"]=="changed" and v["file"] and not v["error"], v
@@ -173,7 +173,7 @@ def test_film():
     assert "out of memory" in v["error"] and v["failed"]=={"what":"film","scene":None} and (OUT/v["file"]).is_file(), v
     api("POST",f"/film/{fid}",{"settings":{"vidmodel":"gone"}}); api("POST",f"/film/{fid}/render",{"what":"take","scene":v["scenes"][0]["id"]},fail=400); api("POST",f"/film/{fid}",{"settings":{"vidmodel":"auto"}})
     assert edit(v,title="x")["error"] and not api("POST",f"/film/{fid}",{"error":None})["error"] and not api("GET",f"/film/{fid}")["error"]  # it stays until it is closed
-    c=film.load(fid); s=c["scenes"][0]; c["settings"].update(vidmodel="ltx-2",fmt="YouTube HD 16:9 (1280×720) — heavy"); assert film.cost(c,s)==s["seconds"]*film.QUICK  # LTX-2 draws at one size, so a larger frame takes no longer
+    c=film.load(fid); s=c["scenes"][0]; c["settings"].update(vidmodel="ltx-2",fmt="YouTube HD 16:9 (1280×720) — heavy"); assert film.cost(c,s)==s["seconds"]*film.FIRST["ltx-2"]  # LTX-2 draws at one size, so a larger frame takes no longer
     v=run(v); assert v["status"]=="done" and not v["error"], v
 
     # a new picture or take that fails before there is one leaves the scene the picture it had
