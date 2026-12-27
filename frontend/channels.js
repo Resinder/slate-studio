@@ -79,6 +79,14 @@ function lineNotes(s,only=null){ // one note for each line that is weak; only: t
       +(odd.length?`<div class="note small">${odd.map(x=>esc(x.said?tr("Slate Studio hears “{said}” for “{text}” each time.",x):tr("Slate Studio does not hear “{text}”.",x))).join(" ")} ${tr("If it sounds wrong, write how it is said.")}<br><button data-act="names" data-k="faultnames${n}">${tr("How names are said")}</button></div>`:"");
   }).join("");
 }
+// what was looked at in the finished film, and what is wrong with it; only what really was looked at is named
+const FILM_FAULTS={length:x=>tr("The film is {sec} s long, planned were {plan} s.",x),black:x=>tr("It is black from {a} to {b}.",{a:stamp(x.at),b:stamp(x.to)}),ends:()=>tr("The sound ends before the picture."),clip:()=>tr("The sound is too loud and distorts.")};
+function filmChecked(){
+  const c=F.checked; if(!c) return "";
+  const did=[tr("length, black parts and sound of the film"),c.pictures&&tr("pictures: {n} of {all}",{n:c.pictures,all:c.scenes}),c.clips&&tr("movement: {n} of {all} scenes",{n:c.clips,all:c.scenes}),c.voices&&tr("voices: {n} of {all} lines",{n:c.voices,all:c.lines}),c.words&&tr("spoken words: {n} of {all} lines",{n:c.words,all:c.lines})].filter(Boolean);
+  return (c.faults.length?`<div class="note warn"><b>${tr("Something is wrong with the finished film.")}</b> ${c.faults.map(x=>esc(FILM_FAULTS[x.what](x))).join(" ")}<br><button data-act="film" data-k="checkfilm"${busy()?" disabled":""}>${tr("Put it together again")}</button></div>`:"")
+    +`<p class="dust small"><b>${tr("Checked:")}</b> ${esc(did.join(", "))}. ${c.again?tr("Made again: {n}.",{n:c.again}):tr("Nothing had to be made again.")}</p>`;
+}
 
 // ---------------- the panel ----------------
 const ONLY={narr:"Only this line is spoken again. The picture and every other sound stay.",fx:"Only these effects are made again. The picture, the voices and the music stay.",music:"Only the music is composed again. Everything else stays."}; ONLY.cast=ONLY.narr;

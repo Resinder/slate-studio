@@ -183,5 +183,19 @@
 "Slate Studio does not hear “{text}”.": "Slate Studio “{text}” sözünü duymuyor.",
 "If it sounds wrong, write how it is said.": "Yanlış geliyorsa nasıl söylendiğini yaz.",
 "How names are said": "Adlar nasıl okunur",
-"Listen": "Dinle"
+"Listen": "Dinle",
+"The film is {sec} s long, planned were {plan} s.": "Film {sec} sn sürüyor, planlanan {plan} sn idi.",
+"It is black from {a} to {b}.": "{a} ile {b} arası siyah.",
+"The sound ends before the picture.": "Ses görüntüden önce bitiyor.",
+"The sound is too loud and distorts.": "Ses çok yüksek ve bozuluyor.",
+"length, black parts and sound of the film": "filmin süresi, siyah yerleri ve sesi",
+"pictures: {n} of {all}": "resimler: {all} içinden {n}",
+"movement: {n} of {all} scenes": "hareket: {all} sahneden {n}",
+"voices: {n} of {all} lines": "sesler: {all} replikten {n}",
+"spoken words: {n} of {all} lines": "söylenen sözler: {all} replikten {n}",
+"Something is wrong with the finished film.": "Bitmiş filmde bir sorun var.",
+"Put it together again": "Yeniden birleştir",
+"Checked:": "Kontrol edildi:",
+"Made again: {n}.": "Yeniden yapılan: {n}.",
+"Nothing had to be made again.": "Hiçbir şeyi yeniden yapmak gerekmedi."
 }

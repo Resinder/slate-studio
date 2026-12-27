@@ -116,6 +116,8 @@ docs/       roadmap, needs analysis and design docs; help.md, which the program 
   `worth` stays. Kept with the recording: `proof: {looked, weak, unsure, again}`. `looked` names what was really checked, so nothing counts as right that nobody heard. `unsure`: whisper hears the same
   other word in two takes, so it may not know it. Recordings without `proof` are from before and are never judged. When lips already move with a line, it is only named.
   shortcut: tuned on 39 trial recordings, most of them Turkish; whisper's part only on pretend words so far.
+  `picture` finds black and frozen parts of a take (kept as `flaws` on the take; `film.check` makes it again like any weak take), `whole` looks at the finished file: length, black parts,
+  sound that ends early or clips. `film.examined` keeps both, with what was really looked at and made again, as the film's `checked`.
 - **reviewer.py**: scores a frame against its description (`verify_scene`) and decides about retries (`improve`). `describe` puts a picture into words.
   `missing` names what an action touches and the first picture does not show: `film.stills` draws it again with these things (`needs`) before anything is animated, because the video model
   would move the camera to bring them in. `happens` looks at the start, middle and end of a clip, each alone, for things that come out of nowhere or vanish; code decides what counts.

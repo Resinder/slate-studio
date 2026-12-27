@@ -398,6 +398,8 @@ A weak scene: change its description and render it again, or choose an earlier t
 
 A weak line: Slate Studio also listens to every line it speaks. Is it silent, cut off or noisy, does it sound like another person, does the voice fit sex and age? With the Dubbing models installed it also compares the words with yours. A weak line is said again by itself. What stays weak is named on the scene and on its block in the timeline, with a button that says it again. Lines from films made before this are not judged.
 
+Checked: when the film is put together, Slate Studio looks at it once more: is it as long as planned, is a part black, does the sound end early or distort? A scene that turns black or stops moving is made again before that. The panel of the film says what was looked at and how much was made again; what was not looked at is not counted. Your own videos and photos are left alone.
+
 ## Position, pose and movement of people
 <!-- stage #/make/film -->
 <!-- words: head neck chin nod tilt baş boyun kafa çene pose stand position arm place gesture poz duruş konum yerleştir kol bacak dur oturt ayakta hareket -->
