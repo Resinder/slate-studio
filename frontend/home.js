@@ -101,7 +101,7 @@ function paintHome(){
 // One list for something made here and for the user's own file. room: where it goes; as: the field of that room's form that takes it; many: how many files at once; keep: an entry of the library; now: these fields, ordered at once.
 const FILMS=[{room:"film",many:99,pic:"scenes",name:"Start a film with it"},{room:"ad",many:99,pic:"ad",name:"Start an ad with it"},{room:"edit",many:99,pic:"cut",name:"Edit it on a timeline"}];
 const USES={
-  image:[{room:"video",as:"file",pic:"motion",name:"Make it move"},{room:"picture",as:"file",pic:"pen",name:"Draw it differently"},{room:"picture",many:20,needs:"cutout",now:{kind:"image",cutout:true},pic:"cut",name:"Remove its background"},{room:"picture",as:"refs",many:4,needs:"references",pic:"plus",name:"Put it in a new picture"},{room:"poster",as:"file",pic:"poster",name:"Make a poster of it"},{room:"logo",as:"file",pic:"logo",name:"Make a logo of it"},{room:"object",as:"file",needs:"solid",pic:"object",name:"Make a 3D model of it"},...FILMS,{keep:"person",pic:"person",name:"Keep it in the library"}],
+  image:[{room:"video",as:"file",pic:"motion",name:"Make it move"},{room:"picture",as:"file",pic:"pen",name:"Draw it differently"},{room:"picture",many:20,needs:"cutout",now:{kind:"image",cutout:true},pic:"cut",name:"Remove its background"},{room:"picture",as:"refs",many:4,needs:"references",pic:"plus",name:"Put it in a new picture"},{room:"poster",as:"file",pic:"poster",name:"Make a poster of it"},{room:"logo",as:"file",pic:"logo",name:"Make a logo of it"},{room:"object",as:"file",needs:"solid",pic:"object",name:"Make a 3D model of it"},...FILMS,{keep:"person",many:99,pic:"person",name:"Keep it in the library"}],
   video:[{room:"video",as:"file",tick:"restyle",needs:"change",pic:"look",name:"Change what is in it"},{room:"video",as:"file",pic:"sound",name:"Give it a voice, music or effects"},{room:"dub",as:"file",needs:"dub",pic:"globe",name:"Say it in another language"},...FILMS],
   logo:[{room:"video",as:"file",pic:"motion",name:"Make it move"},{room:"picture",as:"refs",many:4,needs:"references",pic:"plus",name:"Put it on something"},{room:"poster",as:"logo",pic:"poster",name:"Put it on a poster"}],
   poster:[{room:"video",as:"file",pic:"motion",name:"Make it move"},...FILMS],
@@ -117,6 +117,7 @@ async function carry(files,use,from){  // from: what they are, when they were ma
     return;
   }
   if(!use.keep){carried={files,use}; return go("#/make/"+use.room);}
+  if(files.length>1) return intake(files);
   const [file]=files, got={file,name:file.name,url:URL.createObjectURL(file),invented:!!from?.asked&&!from.asked.files&&!from.asked.voice}; openEntry(); E.kind=use.keep; if(use.keep==="voice") setSound(got); else{Object.assign(E,{photo:got,touched:true}); paintEntry();}
 }
 function unpack(){ // the room is open

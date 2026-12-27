@@ -1,6 +1,7 @@
 """Slate Studio — HTTP: what is kept for every film: the library, brands, presets and how names are said, and all of it as one file."""
 import json, re, time, uuid
-import backup, brands, film, keeper, library, logo, looks, planner, poster, presets, reviewer, setup, spoken, webpage
+from urllib.parse import quote
+import backup, brands, faces, film, keeper, library, logo, looks, planner, poster, presets, reviewer, setup, spoken, webpage
 import models as M
 import pipeline as P
 from config import OUTDIR
@@ -26,10 +27,17 @@ def library_keeps(on:bool=Body(...,embed=True)):
     """Whether whom a film draws goes to the library by itself."""
     setup.save(**{keeper.OFF:not on}); return {"keeps":keeper.on()}
 
+@router.get("/library/file")
+def library_pack(ids:str):
+    """These entries, with commas between them, as one file that POST /backup brings in on another computer."""
+    some=[from_library(library.get,i) for i in dict.fromkeys(ids.split(","))]; name=some[0]["name"] if len(some)==1 else f"Library, {len(some)} entries"
+    return StreamingResponse(backup.pack(backup.only(some)),media_type="application/octet-stream",headers={"Content-Disposition":f"attachment; filename*=UTF-8''{quote(re.sub(r'[^\w ,-]+','',name)[:60].strip() or 'Library')}.slatebackup"})
+
 @router.post("/library")
 def library_put(id:str=Form(""), kind:str=Form("person"), name:str=Form(""), look:str=Form(""), about:str=Form(""), speed:float=Form(1.0), photo:UploadFile=File(None),
     recording:UploadFile=File(None), without:list[str]=Form([]), more:str=Form("")):
     """Create or change an entry. about: what is true about it, for the writer. without: photo and/or voice, to remove them.
+    photo may be a video: a picture is taken out of it, and somebody who has no voice yet gets the one that is heard in it.
     more: facts, tags and liked as JSON; what is not in it stays as it is. Facts, unless empty, become the look."""
     try: said=json.loads(more or "{}"); extra={k:type(library.MORE[k])(said[k]) for k in ("facts","tags","liked") if k in said}
     except (ValueError,TypeError): raise HTTPException(400,"unknown choice")
@@ -38,8 +46,12 @@ def library_put(id:str=Form(""), kind:str=Form("person"), name:str=Form(""), loo
     try:
         if photo and photo.filename:
             raw=receive(photo,tag)
-            if P.probe(raw)[0]!="image": raise ValueError("There is no picture in this file.")
-            new.update(image=P.own_photo(raw,OUTDIR/f"{tag}.png"),own=True)
+            shows,heard=P.probe(raw)
+            if shows not in ("image","video"): raise ValueError("There is no picture in this file.")
+            if shows=="video" and heard and kind=="person" and not (recording and recording.filename) and not (id and from_library(library.get,id)["sample"]):
+                try: wav=P.own_voice(raw,OUTDIR/f"{tag}_v.wav"); new.update(voice="",sample={"wav":wav,"name":photo.filename[:120],"sec":P.ff_dur(wav)})
+                except ValueError: pass  # too short, or silent: the picture is still wanted
+            new.update(image=P.own_photo(faces.shown(raw,OUTDIR/f"{tag}_f.png",kind=="person") if shows=="video" else raw,OUTDIR/f"{tag}.png"),own=True)
         elif "photo" in without: new.update(image=False,own=False)
         if recording and recording.filename:
             raw=receive(recording,tag)
