@@ -122,9 +122,13 @@ docs/       roadmap, needs analysis and design docs; help.md, which the program 
   All lines go to whisper in one sound, so it is told to forget the text of one before the next
   (`apart`, whisper.cpp's `-mc 0`): without that it wrote the line before once more. A whisper server (`SLATE_WHISPER`) has no such switch in its API, so there a good line may be said again without need.
   shortcut: the sound is tuned on 39 trial recordings, the words tried on 105 (87 Turkish, 18 English): no false alarm, every wrong word, missing end and added words found; other languages are untried.
+  `picture` finds black and frozen parts of a take (kept as `flaws` on the take; `film.check` makes it again like any weak take), `whole` looks at the finished file: length, black parts,
+  sound that ends early or clips. `film.examined` keeps both, with what was really looked at and made again, as the film's `checked`.
 - **reviewer.py**: scores a frame against its description (`verify_scene`) and decides about retries (`improve`). `describe` puts a picture into words.
   `missing` names what an action touches and the first picture does not show: `film.stills` draws it again with these things (`needs`) before anything is animated, because the video model
-  would move the camera to bring them in. `happens` looks at the start, middle and end of a clip, each alone, for things that come out of nowhere or vanish; code decides what counts.
+  would move the camera to bring them in. Nobody looks for a third
+  arm: asked about 60 pictures (12-27), the checker found none of the 11 that had one, by counting, and other questions called more right pictures wrong than they found. They come when one person has three things to do
+  at once, so the writer is told that a person has two hands (`planner.SCENE`). `happens` looks at the start, middle and end of a clip, each alone, for things that come out of nowhere or vanish; code decides what counts.
   `notes` says who and what is in a picture, and `compare` finds in the notes of all scenes who has to look the same and where they do not. The
   model sees one picture at a time and only describes; whether a difference counts is decided in code (`_apart`), because the model calls the same
   bee in warm light another bee. `film.same` runs it after a render of two scenes or more, keeps the notes of every take, and never redoes a scene by itself.
@@ -329,7 +333,10 @@ memory.
   made from: `film.twin` gives it the same take with a trim of its own, and a copy of the voice file, because a new recording removes the old one.
   Own files are used in their original size when the film is saved larger than its scenes (`lines` on a take).
 - **Speech**: a scene is spoken by the narrator or by someone from the cast. With `lips` the mouth follows the
-  recording (LTX-2). Its prompt names only the people: words for things that are not in the picture make LTX-2 cut away.
+  recording (LTX-2). Its prompt names only the people: words for things
+  that are not in the picture make LTX-2 cut away, and so do words about the face, the light or the look (on the card a close-up in 7 of 7 clips,
+  and in 3 of 4 with only "the lips close" added). The clip is led back to its first picture instead (`rests`: a guide after its last frame, which is
+  cut off): 4 of 4 clips kept the place, the light and a calm face. Not when the scene has an ending or the user's own words.
   It also closes the mouth when it moves the camera, so it always films standing still, and `pipeline.glide` makes the
   move (`TALK_MOVES`) on the finished picture. Somebody tiny in a wide view makes it cut to a face of its own; `talk`
   notices (`Wandered`), and the film then uses a clip without moving lips.
@@ -476,8 +483,8 @@ else it happens twice.
 **What the models are told.** `film.prompt` (and `film.spoken`, when lips move) sends every part through `film.wording`, which puts in what the user wants to say instead: `reworded` on a scene,
 `{part: {"text", "of"}}`. An empty `text` leaves the part out; `of` is what it stood in for, so the page can say when that has changed. `film.tells` runs the same functions and collects their parts for
 `GET /film/<id>/told/<scene>`, so the page (`gets.js`) cannot show anything else than what is sent. A new part needs its name in `planner.PART`, and in `film.STILL` when the picture is drawn from it.
-Pictures are drawn from English words: from others the picture model leaves out much of what is said (22 scenes measured, Turkish against English). `film.to_english` has the writer translate look, scene, pose, looks and ending in one go,
-before the first picture, and the film keeps them (`english`, `{the user's words: English}`). `film.english` finds them when the words are put together. They are not part of what makes a picture out of date, names of the cast stay, words in `reworded` go as they are,
+Pictures are drawn from English words: from others the picture model leaves out much of what is said (22 scenes measured, Turkish against English). `film.to_english` has the writer translate look, scene, pose, looks and ending in one go (one question for the scenes, one for each set of names that stays in looks; the writer stays loaded in between, and `planner.unload` takes it out at the end, also after an error or Stop),
+before the first picture, and the film keeps them (`english`, `{the user's words: English}`, a look under `name: look`). `film.english` finds them when the words are put together. They are not part of what makes a picture out of date, names of the cast stay (in a look only those of others, with a capital: `film.kept`, since a name like Shadow may be a plain word there), words in `reworded` go as they are,
 and without an answer the user's own words go. The page marks a part that is still to be translated (`later`). The video model and the scene checker get the user's words: that was not measured.
 
 **The time of day and the weather are the scene's.** The picture of a place shows a time and a weather of its own, and beside it words for another one lose: a snowy night came out as the dawn of the library's picture. So before the first picture `film.skies` asks the writer,

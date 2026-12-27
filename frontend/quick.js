@@ -63,12 +63,12 @@ function showFile(el){ // what a drop zone holds
 }
 const songFields=d=>`<div class="pair">${field("Tempo (BPM)",`<input type="number" name="tempo" data-auto="1" min="40" max="220" placeholder="Automatic">`)}${field("Time",`<select name="beat">${beats("4")}</select>`)}</div>${field("Key: major sounds bright, minor sad",`<select name="key">${keys("")}</select>`)}`
   +field("Lyrics",`<textarea name="lyrics" placeholder="Leave empty for music without singing."></textarea>`)+field("They sing in",`<select name="lyrics_lang">${langs(d.lang)}</select>`);
-const speechFields=d=>`${can("speech")?"":needs("Speech","VoxCPM2")}${field("Voice from your library",`<select name="voice">${voices("")}</select>`)}<div class="tools"><button type="button" data-act="ownvoice">${icon("voice")}Use your own voice</button><button type="button" data-act="voiceroom">${icon("mix")}${tr("Make a voice")}</button></div>
+const speechFields=d=>`${can("speech")?"":needs("Speech","VoxCPM2")}${field("Voice from your library",`<select name="voice">${voices("")}</select>`)}<div class="speaks" role="status"></div><div class="tools"><button type="button" data-act="ownvoice">${icon("voice")}Use your own voice</button><button type="button" data-act="voiceroom">${icon("mix")}${tr("Make a voice")}</button></div>
   <div class="designed"><div class="pair">${["gender","age","pitch","accent"].map(k=>field({gender:"Gender",age:"Age",pitch:"Tone",accent:"Accent, for English"}[k],`<select name="v_${k}">${opt("","Any","")}${O.voice_design[k].map(w=>opt(w,plain(w),"")).join("")}</select>`)).join("")}</div>
   ${field("Or describe the voice in your own words",`<input type="text" name="v_own" maxlength="200" placeholder="An old sailor, tired and hoarse">`)}</div>
   ${field("How it is said",`<input type="text" name="how" maxlength="120" placeholder="Normally, or: tired but relieved">`)}<div class="manners"></div>
   <div class="pair">${field("Sound of the recording",`<select name="effect">${opt("","Clean","")}${O.voice_effects.map(e=>opt(e,cap(e),"")).join("")}</select>`)}${slide(`name="speed"`,"Pace",1,.5,1.5,.05,"×")}</div><div class="tools">${namesButton()}</div>`;
-const voiceArrived=e=>{const el=$("#quick [name=voice]"); if(el&&e.sample) el.innerHTML=voices("lib:"+e.id);};  // kept while a room is open: the room uses it
+const voiceArrived=e=>{const el=$("#quick [name=voice]"); if(el&&e.sample){el.innerHTML=voices("lib:"+e.id); askAuto();}};  // kept while a room is open: the room uses it
 const howMany=()=>pill(tr("How many"),"copy",`<select name="count">${[1,2,3,4].map(n=>opt(n,n,1)).join("")}</select>`);
 function paintQuick(){
   const k=Q.kind, d=O.defaults, [ask,hint]=QUICK[k], r=roomOf(k);
@@ -201,7 +201,7 @@ document.addEventListener("timeupdate",e=>{const w=e.target.previousElementSibli
 document.addEventListener("click",e=>{const w=e.target.closest(".sounding"), a=w?.nextElementSibling; if(!a?.duration) return; const box=w.getBoundingClientRect(); a.currentTime=a.duration*(e.clientX-box.x)/box.width; a.play();});
 const quickActs={
   ownvoice:()=>{openEntry(); E.kind="voice"; paintEntry(); $("#dialog [data-l=name]").focus();},
-  idea:b=>{Q.topic=$("#quick [name=topic]").value=b.textContent.trim(); $("#quick [name=topic]").focus();},
+  idea:b=>{Q.topic=$("#quick [name=topic]").value=b.textContent.trim(); $("#quick [name=topic]").focus(); askAuto();},
   nofile:b=>{const el=b.previousElementSibling; el.value=""; showFile(el); el.focus();},
   qstop:b=>stopJob(b.dataset.id).then(watch).catch(oops), qdrop:b=>{const g=going.find(g=>g.id===b.dataset.id); if(g) endOrder(g); watch();},
   showlatest:()=>go(`#/make/${roomOf(latest.kind).id}/${latest.id}`),

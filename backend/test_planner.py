@@ -102,7 +102,9 @@ def test_ask():
     def answer(r, timeout): sent.append((r.full_url,json.loads(r.data))); return say(first,last) if "11434" in r.full_url else say({"choices":[{"message":{"content":"b"}}]})
     planner.urllib.request.urlopen=answer
     try:
-        assert planner._llm_chat([],as_json=True)=="a b"; planner.LLM_BASE="https://example.com/v1"; assert planner._llm_chat([],as_json=True)=="b"
+        assert planner._llm_chat([],as_json=True)=="a b"; planner.LLM_BASE="https://example.com/v1"; assert planner._llm_chat([],as_json=True)=="b"; planner.unload(); assert len(sent)==2  # nothing to unload there
+        # with more questions to come it stays loaded, until unload()
+        planner.LLM_BASE=base; planner._llm_chat([],more=True); planner.unload(); (_,kept),(url,gone)=sent[2:]; del sent[2:]; assert kept["keep_alive"]==60 and url.endswith(":11434/api/generate") and gone=={"model":planner.LLM_MODEL,"keep_alive":0},(kept,url,gone)
         # what breaks off is no answer
         for lines,why in (((first,{"error":"out of memory"}),"out of memory"),((first,),"in the middle")):
             planner.urllib.request.urlopen=lambda r,timeout: say(*lines)

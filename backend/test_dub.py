@@ -38,7 +38,7 @@ def fakes():
         WRITER.append((lang,shorter,lines))
         if DOWN: raise RuntimeError("The writer did not answer.")
         return [(t[:max(4,n)] if shorter else "x"*min(20,n)) for _,t,n in lines]
-    dub.separate=separate; dub.speakers=speakers; dub.listen=lambda wav,lang,tell: (lang or "en",[(w,([0]+[e for _,e in SAID])[i],e) for i,(w,e) in enumerate(SAID)]); planner.dub=writer
+    dub.separate=separate; dub.speakers=speakers; dub.listen=lambda wav,lang,tell,before="",apart=False: (lang or "en",[(w,([0]+[e for _,e in SAID])[i],e) for i,(w,e) in enumerate(SAID)]); planner.dub=writer
     lay=dub.lay
     def spy(d,sound,mix): lay(d,sound,mix); MIXES.append((sound[0].copy(),sound[1].copy(),np.fromfile(mix,np.float32).reshape(-1,2)))
     dub.lay=spy

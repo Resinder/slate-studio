@@ -18,7 +18,7 @@ def fake_engines():
     def klein(prompt,refs,w,h,part=None):
         P.check_stop(); CALLS.append("klein"); made.note("references",7); ASKED.append((prompt,[Path(r).name for r in refs])); f=TMP/f"klein{next(n)}.png"
         P.ff("-f","lavfi","-i",f"testsrc=s={w}x{h}:d=1","-vf",hue(),"-frames:v","1",f); return f
-    def talk(start,wav,prompt,sec,w,h,out,fps=32):
+    def talk(start,wav,prompt,sec,w,h,out,fps=32,rests=False):
         if "TINY" in prompt: raise P.Wandered("too small")
         CALLS.append(("talk",start)); made.note("lips",7); ASKED.append((prompt,Path(wav).name)); d=max(sec,P.ff_dur(wav)+0.7)
         P.ff("-loop","1","-i",config.COMFY_IN/start,"-vf",f"scale={w}:{h},setsar=1","-r",fps,"-t",d,"-pix_fmt","yuv420p",out); return Path(out)
@@ -36,6 +36,7 @@ def fake_engines():
         CALLS.append(("follow",Path(lead).name)); made.note("follow",7); ASKED.append((words,sec)); P.ff("-loop","1","-i",config.COMFY_IN/start,"-vf",f"scale={w}:{h},setsar=1","-r",fps,"-t",sec,"-pix_fmt","yuv420p",out); return Path(out)
     P.follow=follow; P.change=change; P.release=lambda engine: None; reviewer.unload=lambda: None  # the real engines may be running
     models.has=lambda sid: sid in HAVE or sid=="effects"; P.klein=klein; P.talk=talk
+    film.proof.picture=lambda *a: []  # these clips are one picture, standing still
     P.detail=lambda src,out,fps,status=None: CALLS.append("large") or made.note("detail",7) or P.upscale_video(src,out,P.LARGE) or out; P.first_frame=image; P.comfy_i2v=clip; P.image_models=lambda lora="":["m"]
     def say(text,like=None,plain=None,lang="",**more):
         ASKED.append((text,more)); LIKE.append(like and like.name); f=tone("voice",len(text)/15)
@@ -43,7 +44,7 @@ def fake_engines():
         return f
     P.g_voice=say; P.g_lines=lambda *a,**k: None  # each line alone; test_voice.py has several in one breath
     P.g_music=lambda tags,sec,song=None,change=None,**more: ASKED.append((tags,more)) or MUSIC.append((song and round(P.ff_dur(song)),change)) or tone("music",sec); P.g_sfx=lambda words,sec: ASKED.append((words,sec)) or tone("sfx",sec+1)
-    planner.voice_for=lambda *a: ""; planner.seen_in_english=lambda texts,names: {}; film.props.look=lambda *a,**k: ""; reviewer.verify_scene=lambda *a: {"match":SCORES.pop(0) if SCORES else 90,"depicts":"x","issues":"none"}; reviewer.notes=lambda pic,more=False: []; reviewer.compare=lambda scenes,cast=(),more=False: []; reviewer.missing=lambda *a: []; reviewer.happens=lambda *a: ""
+    planner.voice_for=lambda *a: ""; planner.seen_in_english=lambda texts,names,more=False: {}; planner.unload=lambda: None; film.props.look=lambda *a,**k: ""; reviewer.verify_scene=lambda *a: {"match":SCORES.pop(0) if SCORES else 90,"depicts":"x","issues":"none"}; reviewer.notes=lambda pic,more=False: []; reviewer.compare=lambda scenes,cast=(),more=False: []; reviewer.missing=lambda *a: []; reviewer.happens=lambda *a: ""
     plan={"title":"Robot","style":"ink","scenes":[{"visual":"a robot","seconds":2,"narration":"Hello there."},
         {"visual":"it walks","seconds":2,"narration":"","continues":True},{"visual":"a flower","seconds":2,"narration":""}]}
     planner.plan_film=lambda *a,**k: planner.normalize_plan(plan)
@@ -107,6 +108,7 @@ def test_film():
     v=run(v,"stills"); assert [bool(s["image"]) for s in v["scenes"]]==[True,False,True] and v["status"]=="draft", v
     v=run(v); assert v["status"]=="done" and v["estimate"]==0, v
     assert "image" not in CALLS and len(clips())==3, CALLS                   # the preview images are used
+    assert (c:=v["checked"]) and c["faults"]==[] and c["scenes"]==c["pictures"]==c["clips"]==3 and c["lines"]==c["voices"] and c["again"]==0,c  # and the finished film was looked at
     assert v["scenes"][1]["takes"][0]["follows"]==v["scenes"][0]["takes"][0]["clip"] and v["scenes"][2]["takes"][0]["follows"] is None
     assert 5.5<P.ff_dur(OUT/v["file"])<7.5
     old=v["file"]; v=run(v); assert not CALLS and v["file"]!=old             # nothing to do: only a new mix

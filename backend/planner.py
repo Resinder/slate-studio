@@ -22,7 +22,7 @@ FINISH=f'"finish":"the grade that goes over the whole finished film and suits th
 LOOK=STYLE+","+FINISH+","+CAST
 MANNER='"manner":"how a narrator tells this story, for a voice actor, English, 2 to 6 words, such as warm storyteller or dry documentary, whatever suits THIS one"'
 _one=lambda table: ", ".join(k for k in table)
-SCENE=('"visual":"what the camera sees in THIS scene, English, present tense. Begin with the place, the time of day and the weather, and say them again in every scene, because each picture is drawn on its own; then who is there and one clear action. When only hands or a part of somebody are seen, say whose, with age and sex: the wrinkled hands of an old woman. Every object that the action touches, holds, opens or turns is seen from the first picture on, so name it here and say where it is: the old man stands at the large iron crank. Do NOT repeat the style or the looks, they are added automatically. No logo, label, sign, slogan or written words, unless the user asks for them: the picture model draws garbled letters, and the film puts its logo and title over the picture itself",'
+SCENE=('"visual":"what the camera sees in THIS scene, English, present tense. Begin with the place, the time of day and the weather, and say them again in every scene, because each picture is drawn on its own; then who is there and one clear action. When only hands or a part of somebody are seen, say whose, with age and sex: the wrinkled hands of an old woman. A person has two hands: never give one more to do at once than two hands can, and say what each does: she raises her right hand, the left hand rests on the rail. Every object that the action touches, holds, opens or turns is seen from the first picture on, so name it here and say where it is: the old man stands at the large iron crank. Do NOT repeat the style or the looks, they are added automatically. No logo, label, sign, slogan or written words, unless the user asks for them: the picture model draws garbled letters, and the film puts its logo and title over the picture itself",'
        '"action":"what MOVES from the first second of this scene to its last, for a video model that already sees the picture: who does what and how fast, then hair, cloth, water, smoke or light. English, 15-45 words, one action only, nothing that is done and undone. When somebody holds or uses a thing, say how it is at the start and at the end: the closed diary stays closed, or the closed box is open at the end. Say who by what is seen, with age and sex, such as the old man, never by name. No place, looks, style or camera",'
        '"cast":["names from the cast above that are visible in this scene; whatever is named here must have an entry with a look above"],'
        '"blocking":"where each one is in the frame and which way they face, under 15 words",'
@@ -79,13 +79,20 @@ def ollama(base, body, timeout=300, most=4096):
         if d.get("done"): return text
     raise OSError("Ollama stopped in the middle of its answer")
 
-def _llm_chat(messages, timeout=900, as_json=False):
+def _llm_chat(messages, timeout=900, as_json=False, more=False):
+    """more: another question follows at once, so the model stays loaded. Who asks them calls unload() at the end, whatever happens."""
     body={"model":LLM_MODEL,"messages":messages}
     if ":11434" in LLM_BASE:  # Ollama's own endpoint: only there the model leaves the GPU at once, and the context has a size (else 4096 tokens below 24 GB, too few for a long film)
-        body.update({"think":False,"keep_alive":0,"options":{"temperature":0.7,"num_ctx":LLM_CONTEXT}},**({"format":"json"} if as_json else {}))  # thinking makes a storyboard no better, only slower
+        body.update({"think":False,"keep_alive":60 if more else 0,"options":{"temperature":0.7,"num_ctx":LLM_CONTEXT}},**({"format":"json"} if as_json else {}))  # thinking makes a storyboard no better, only slower
         return ollama(LLM_BASE.removesuffix("/v1"),body,timeout,LLM_CONTEXT)
     body.update({"stream":False,"temperature":0.7},**({"response_format":{"type":"json_object"}} if as_json else {}))
     return json.loads(b"".join(_lines(LLM_BASE+"/chat/completions",body,timeout,LLM_KEY)))["choices"][0]["message"]["content"]  # shortcut: the whole answer within the timeout, read it as a stream too when somebody runs a slow one
+
+def unload():
+    """Take the writer out of the memory after questions with more, see _llm_chat."""
+    if ":11434" not in LLM_BASE: return  # nothing was kept
+    try: urllib.request.urlopen(urllib.request.Request(LLM_BASE.removesuffix("/v1")+"/api/generate",data=json.dumps({"model":LLM_MODEL,"keep_alive":0}).encode()),timeout=30).read()
+    except Exception as e: print("unload:", repr(e)[:200])
 
 REPLIES_MAX = 7
 PART = re.compile(r"style|shot|angle|visual|where|look_[0-9a-f]{6}|light|lens|camera|action|moves|ending|spoken")  # of what the models are told about a scene, see film.prompt
@@ -426,8 +433,8 @@ def in_english(words):
     except Exception as e: print("in_english:", repr(e)[:200])
 
 def names_in(names, text): return [n for n in names if re.search(rf"(?<!\w){re.escape(n)}(?!\w)",text)]
-def seen_in_english(texts, names):
-    """{text: the same in English} of descriptions that pictures are drawn from. names: of the cast, which stay. What the writer did not answer, or lost a name of, is not in it."""
+def seen_in_english(texts, names, more=False):
+    """{text: the same in English} of descriptions that pictures are drawn from. names: of the cast, which stay. more: see _llm_chat. What the writer did not answer, or lost a name of, is not in it."""
     out={}
     for _ in range(2):
         left=[x for x in texts if x not in out]
@@ -435,7 +442,7 @@ def seen_in_english(texts, names):
         ask=("Put these descriptions of pictures into plain English for a model that draws them. Keep every person, thing, pose, action, number and colour, name things by their usual English word, and add nothing. What is English already stays word for word. "
              +(f"These are names of people, places and things. They stay exactly as they are written here, also when they mean something: {json.dumps(names,ensure_ascii=False)}. " if names else "")
              +f"Return a JSON object with the same keys: {json.dumps(dict(enumerate(left)),ensure_ascii=False)}")
-        try: got=json.loads(re.search(r"\{.*\}",_llm_chat([{"role":"system","content":"You translate descriptions of pictures into English. Output ONLY valid JSON."},{"role":"user","content":ask}],timeout=300,as_json=True),re.S).group(0))
+        try: got=json.loads(re.search(r"\{.*\}",_llm_chat([{"role":"system","content":"You translate descriptions of pictures into English. Output ONLY valid JSON."},{"role":"user","content":ask}],timeout=300,as_json=True,more=more),re.S).group(0))
         except OSError as e: print("seen_in_english:", repr(e)[:200]); break  # nobody is there
         except Exception as e: print("seen_in_english:", repr(e)[:200]); continue
         for i,x in enumerate(left):
