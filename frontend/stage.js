@@ -89,8 +89,7 @@ function showSeen(){
     T.end&&all.length&&T.talks&&"Somebody speaks in this scene. The model that moves the lips gets this end in words, without a last picture."].filter(Boolean).map(t=>`<p class="note small">${t}</p>`).join("")+(T.s.moments.length&&!can("follow")?needs(tr("Moving exactly from moment to moment"),"SCAIL-2"):""));
 }
 function paintStage(){
-  const T=STAGE;
-  paintTimes(); paintAbove(); paintPerson(); showSeen();
+  paintTimes(); $("#dialog .above figcaption").hidden=!!STAGE.at?.blow; paintAbove(); paintPerson(); showSeen();
 }
 const momentName=m=>`${m.t} s${m.blow?" · "+esc(cap(m.blow.move.split(",")[0])):""}`;
 function paintTimes(){ // the beginning, each key moment, the end
@@ -109,7 +108,7 @@ const TUBES=[["pelvis","chest",.1],["chest","neck",.05],["lsho","rsho",.058],["l
 const BOX=[...Array(8).keys()].flatMap(n=>[1,2,4].filter(b=>!(n&b)).map(b=>[n,n|b,.012]));  // a thing: the edges between its corners
 async function playStage(){
   const T=STAGE; if(T.film){T.film=null; return showSeen(),paintTimes();}
-  const film=T.film={}, c=$("#stagefilm"); paintTimes(); let got; try{got=await api("/stage/play",{scene:T.s,w:F.size[0],h:F.size[1]});}catch(e){if(T.film===film){T.film=null; T.error=e.message; showSeen(); paintTimes();} return;}
+  const film=T.film={}, c=$("#stagefilm"); paintTimes(); c.parentElement.scrollIntoView({block:"nearest"}); let got; try{got=await api("/stage/play",{scene:T.s,w:F.size[0],h:F.size[1]});}catch(e){if(T.film===film){T.film=null; T.error=e.message; showSeen(); paintTimes();} return;}
   if(T.film!==film) return; const box=c.parentElement.getBoundingClientRect(), k=devicePixelRatio||1, g=c.getContext("2d"), W=c.width=Math.round(box.width*k), H=c.height=Math.round(box.height*k), long=got.pictures.length/got.fps; c.hidden=false; $("#grips").hidden=true; let began=0;
   const step=now=>{
     if(T.film!==film||!c.isConnected){if(c.isConnected&&!T.film){c.hidden=true; $("#grips").hidden=false; paintTimes();} return;}
