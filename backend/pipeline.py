@@ -220,6 +220,7 @@ def pause(f):
     for quiet in db<np.percentile(db,75)-15: run=run+0.5 if quiet else 0; worst=max(worst,run)
     return max(worst,2*run)
 
+OLD_MUSIC = "ace_step_v1_3.5b.safetensors"  # for who has not downloaded the new one
 def g_music(tags, seconds, song=None, change=0.5, tempo=0, key="", beat="4", lyrics="", language="en", ends=False):
     """Music from a description. With song (a file as long as wanted), change says how far to move away from it (0-1).
     tempo 0 and key "" are chosen from the description; nobody sings without lyrics. ends: a piece of its own, about as
@@ -245,7 +246,7 @@ def g_music(tags, seconds, song=None, change=0.5, tempo=0, key="", beat="4", lyr
         return best[1]
     # the older model, for who has not downloaded the new one: it knows tempo and key only as words
     tags=", ".join(x for x in (tags,f"{tempo} bpm" if tempo else "",key) if x)
-    g={"ck":{"class_type":"CheckpointLoaderSimple","inputs":{"ckpt_name":"ace_step_v1_3.5b.safetensors"}},
+    g={"ck":{"class_type":"CheckpointLoaderSimple","inputs":{"ckpt_name":OLD_MUSIC}},
        "te":{"class_type":"TextEncodeAceStepAudio","inputs":{"clip":["ck",1],"tags":tags,"lyrics":lyrics,"lyrics_strength":0.99}},
        "zo":{"class_type":"ConditioningZeroOut","inputs":{"conditioning":["te",0]}},
        "la":{"class_type":"EmptyAceStepLatentAudio","inputs":{"seconds":float(seconds),"batch_size":1}},
@@ -300,6 +301,12 @@ def as_said(text, lang=""): return spoken.as_said(text,lang or language(text))
 def aloud(text, lang):
     """The words as the engine gets them. What stands in brackets at the start is not said, it would be a direction."""
     text=as_said(" ".join(re.sub(r"^\s*[(（]([^)）]*)[)）]",r"\1 ",text).split()),lang); return spoken.turkish(text) if lang=="tr" else text
+def engine_for(text, like, how="", lang="", words="", steady=True, acted_only=False):
+    """Which of engines.VOICES says this text, see g_voice. text: as aloud() gives it."""
+    if how.strip(" ,") and not acted_only and models.has("acting") and (steady or any(w.strip().lower() in ACTING for w in how.split(","))): return "acting"
+    if how or acted_only or lang not in READS and re.search(r"\d",text): return "voice"
+    return "natural" if lang in LANG_NAMES and (words if like else steady) and models.has("natural") else "steady" if steady and models.has("steady") else "voice"
+def composer(): return models.titled("music") if models.has("music") else "ACE-Step 1" if models.there(MODELS/"checkpoints"/OLD_MUSIC) else ""  # what g_music composes with
 def g_voice(text, like=None, instruct="", how="", speed=0, effect_preset="", seed=0, plain=None, lang="", acted_only=False, steady=True, words=""):
     """A wav of somebody saying the text, in the language it is written in (lang, when it is known). like: a recording whose voice
     is copied; without one, instruct describes the voice. how: the way it is said (whispering, afraid). effect_preset: one of
@@ -310,10 +317,9 @@ def g_voice(text, like=None, instruct="", how="", speed=0, effect_preset="", see
     FireRedTTS3, when it is installed, says what nobody has to act, narrator or not, once it has a voice to copy and knows its words (words: what is said in like).
     The rests between the words follow the marks in the text, except where somebody acts."""
     seed=seed or random.randrange(1,2**31); played=any(w.strip().lower() in ACTING for w in how.split(","))
-    ways=[re.sub("[()（）]"," ",y).strip() for y in (in_english(instruct),acted(how))]; acts=bool(ways[1]) and not acted_only and models.has("acting") and (steady or played)
+    ways=[re.sub("[()（）]"," ",y).strip() for y in (in_english(instruct),acted(how))]; lang=lang or language(text); text=aloud(text,lang); me=engine_for(text,like,how,lang,words,steady,acted_only); acts=me=="acting"
     said=", ".join(x for x in ways[:1 if acts else 2] if x); said=f"({said})" if said else ""
-    lang=lang or language(text); text=aloud(text,lang)
-    calm=not how and not acted_only and (lang in READS or not re.search(r"\d",text)); me="acting" if acts else "natural" if calm and lang in LANG_NAMES and (words if like else steady) and models.has("natural") else "steady" if calm and steady and models.has("steady") else "voice"; parts=[""]; flow=not (acts or played or acted_only)
+    parts=[""]; flow=not (acts or played or acted_only)
     for s in re.split(r"(?<=[.!?…。！？])\s*(?=\S)",text):  # the engine loses its way in long texts
         if parts[-1] and len(parts[-1])+len(s)>=300: parts.append(s)
         else: parts[-1]=f"{parts[-1]} {s}".strip()

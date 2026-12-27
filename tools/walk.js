@@ -1,7 +1,8 @@
 // Opens every page in the engines of Chrome, Firefox and Safari, on a computer and on a phone, and does the daily work in them. Fails on an error in a page, on something wider than the screen, and on work that does not get done.
 // It runs against the pretend studio (pretend.py). Once: npm install --no-save playwright && npx playwright install. Then: node tools/walk.js [chromium] [firefox] [webkit] [phone]
+// Two at a time on one computer: give each its own port, PORT=7901 node tools/walk.js
 const {spawn}=require("child_process"), path=require("path"), assert=require("assert"), {chromium,firefox,webkit,devices}=require("playwright");
-const PORT=7897, U=`http://127.0.0.1:${PORT}/`, DESK={viewport:{width:1440,height:830}}, FOUND=[];
+const PORT=process.env.PORT||7897, WALK=require("crypto").randomUUID(), U=`http://127.0.0.1:${PORT}/`, DESK={viewport:{width:1440,height:830}}, FOUND=[];
 const KINDS={chromium:[chromium,DESK],firefox:[firefox,DESK],webkit:[webkit,DESK],phone:[webkit,devices["iPhone 13"]]};
 const ROOMS=["film","ad","edit","video","picture","logo","poster","object","music","voice","dub","flow"].map(r=>"make/"+r);
 const get=async at=>(await fetch(U+at)).json(), pause=ms=>new Promise(r=>setTimeout(r,ms));
@@ -15,7 +16,7 @@ function wide(){ // runs in the page: what stands out on the right, unless somet
 async function walk(name){
   const [engine,look]=KINDS[name], browser=await engine.launch(), page=await (await browser.newContext(look)).newPage(); let at="";
   const found=text=>{FOUND.push(`${name}, #/${at}: ${text}`); console.log("  "+FOUND.at(-1));};
-  page.setDefaultTimeout(15000); page.on("pageerror",e=>found(e.message)); page.on("dialog",d=>d.accept());
+  page.setDefaultTimeout(15000); page.on("pageerror",e=>found(e.message+"\n"+e.stack)); page.on("dialog",d=>d.accept());
   await page.addInitScript(()=>{try{localStorage.setItem("slate.guide.off","1");}catch{}});  // about:blank has none
   const press=s=>{const b=page.locator(s).filter({visible:true}).first(); return look.hasTouch?b.tap():b.click();};
   const open=async to=>{at=to; await page.goto("about:blank"); await page.goto(U+"#/"+to); await page.locator("h1:visible,h2:visible,#title:visible").first().waitFor();};
@@ -25,6 +26,10 @@ async function walk(name){
   await does("writes a storyboard",async()=>{
     await open("make/film"); await page.locator("textarea:visible").first().fill("A robot finds a flower."); await page.getByText("Write storyboard").first().click();
     await page.waitForURL(/film\/\w{12}/); fid=page.url().split("/").pop(); await until("three scenes",async()=>await page.locator(".card").count()===3);
+  });
+  await does("says which model Automatic takes, in a film and in a clip",async()=>{
+    await open("film/"+fid); const film=(await get("film/"+fid)).auto, button=k=>page.locator(`[data-k=b${k}] .named`).filter({visible:true}).first(); assert.equal(await button("vidmodel").innerText(),`Automatic: ${film.vidmodel.name}`);
+    await open("make/video"); await until("its name",async()=>/^Automatic: ./.test(await button("vidmodel").innerText()));
   });
   await does("says how long a new film gets, and keeps the rarer shapes under More",async()=>{
     await open("make/film"); const n=page.locator("[data-d=scenes]"), says=()=>page.locator("#roughly").innerText(), more=page.locator("[data-k='Feed 4:5 (560×704)']"), was=await n.inputValue();
@@ -50,7 +55,9 @@ async function walk(name){
     await open("film/"+fid); await press(".card"); const words=page.locator("#side textarea:visible").first(), was=await words.inputValue(), film="**/film/"+fid;
     await page.route(film+"/render",async r=>{await pause(1200); await r.fulfill({status:400,json:{detail:"No"}});}); const asked=page.evaluate(()=>render("image",sel)).catch(()=>{});
     await until("the film is locked while an order is on its way",()=>words.isDisabled(),1); await asked; assert(!await words.isDisabled(),"it stays locked"); await page.unroute(film+"/render");
-    await page.route(film,r=>r.request().method()==="POST"?r.fulfill({status:500,json:{}}):r.fallback()); await words.fill("Kept all the same"); await page.locator("#toast").getByText("500").waitFor(); await page.unroute(film);
+    for(const [answer,said] of [[{status:200,body:'{"rev":'},/not running/],[{status:500,json:{}},/500/]]){  // the first one is cut off
+      await page.route(film,r=>r.request().method()==="POST"?r.fulfill(answer):r.fallback()); await words.fill("Kept all the same"+said); await page.locator("#toast").getByText(said).waitFor(); assert(await page.evaluate(()=>pending&&F.rev&&F.sounds),"the open film lost something"); await words.fill("Kept all the same"); await page.unroute(film);}
+    await page.route(film,r=>r.fulfill({status:200,body:'{"rev":'})); assert(await page.evaluate(()=>catchUp(true).catch(()=>{}).then(()=>pending&&F.rev&&F.sounds)),"a cut off answer became the open film"); await page.unroute(film);
     await page.evaluate(()=>{location.hash="#/work";}); await until("saved on the way out",async()=>(await get("film/"+fid)).scenes[0].visual==="Kept all the same");
     await open("film/"+fid); await press(".card"); await words.fill(was); await until("the words from before",async()=>(await get("film/"+fid)).scenes[0].visual===was); if(look.hasTouch) await press("[data-k=sheetshut]");
   });
@@ -101,7 +108,7 @@ async function walk(name){
     await shot.focus(); await page.keyboard.press("Delete"); assert.equal(await count(),2,"Delete on the timeline"); await page.keyboard.press("Control+z"); await until("saved",async()=>(await get("film/"+fid)).scenes.length===3);
   });
   await does("paints only the clip whose words are typed",async()=>{
-    await open("film/"+fid); await press("#vtabs [data-k=film]"); await press(".shot"); await page.locator("#side [data-f=visual]:visible").waitFor();
+    await open("film/"+fid); await press("[data-k=stepedit]"); await press(".shot"); await page.locator("#side [data-f=visual]:visible").waitFor();
     const r=await page.evaluate(()=>{const cols=()=>[...document.querySelectorAll("#clips .col")], was=cols(), e=document.querySelector("#side [data-f=visual]"), old=e.value, type=v=>{e.value=v; e.dispatchEvent(new Event("input",{bubbles:true}));};
       type("A lighthouse"); const now=cols(), html=$("#clips").innerHTML; redraw(); paintStrip(); const anew=$("#clips").innerHTML; type(old); return {kept:now.map((c,i)=>c===was[i]),said:now[0].textContent.includes("A lighthouse"),same:html===anew};});
     assert.deepEqual(r,{kept:[false,true,true],said:true,same:true});
@@ -246,11 +253,12 @@ async function walk(name){
   await browser.close();
 }
 (async()=>{
-  const names=process.argv.slice(2), studio=spawn(process.env.PYTHON||"python",["-X","utf8",path.join(__dirname,"pretend.py"),PORT],{stdio:["ignore","inherit","inherit"]});
+  const names=process.argv.slice(2), studio=spawn(process.env.PYTHON||"python",["-X","utf8",path.join(__dirname,"pretend.py"),PORT],{stdio:["ignore","inherit","inherit"],env:{...process.env,WALK}}); let ours=false, leaving=false;
+  const ended=why=>{if(!leaving){console.log(`The pretend studio of this walk ended (${why}). If port ${PORT} is taken, choose another: PORT=7901 node tools/walk.js`); process.exit(1);}};
+  studio.on("error",e=>ended(e.message)); studio.on("exit",(code,signal)=>ended(signal||"code "+code));
   try{
-    let ended=false; studio.on("error",e=>{console.log(e.message); ended=true;}); studio.on("exit",()=>{ended=true;});
-    await until("the pretend studio starts",async()=>{assert(!ended,"the pretend studio ended"); try{return (await fetch(U+"health")).ok;}catch{return false;}},60);
+    await until("the pretend studio starts",async()=>{try{const r=await fetch(U+"health"); return ours=r.ok&&r.headers.get("x-walk")===WALK;}catch{return false;}},60);  // another studio may answer at this port
     for(const n of names.length?names:Object.keys(KINDS)){console.log(n); await walk(n);}
-  }finally{await fetch(U+"quit",{method:"POST"}).catch(()=>{}); setTimeout(()=>studio.kill(),8000).unref();}
+  }finally{leaving=true; if(ours) await fetch(U+"quit",{method:"POST"}).catch(()=>{}); setTimeout(()=>studio.kill(),ours?8000:0).unref();}
   console.log(FOUND.length?`${FOUND.length} found:\n${FOUND.join("\n")}`:"ok"); process.exitCode=FOUND.length?1:0;
 })().catch(e=>{console.log(e); process.exitCode=1;});

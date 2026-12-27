@@ -238,6 +238,12 @@ def film_file(fid:str):
     idle(fid); ctx=get_film(fid)
     return StreamingResponse(filmfile.pack(ctx),media_type="application/octet-stream",headers={"Content-Disposition":f"attachment; filename*=UTF-8''{quote(re.sub(r'[^\w -]+','',ctx['title'])[:60].strip() or 'Film')}.slate"})
 
+@router.post("/automatic/film")
+def automatic_film(settings:dict=Body(...), cast:bool=Body(False)):
+    """What works on a film that is not written yet: {writer, imgmodel, people: the picture model once somebody comes back in it, vidmodel, voice}. cast: somebody is chosen already."""
+    ctx=lambda cast: {"settings":{**film.DEFAULTS,**{k:v for k,v in settings.items() if v and type(v)==type(film.DEFAULTS.get(k))}},"cast":cast,"scenes":[]}; s=film.new_scene(""); some=ctx([film.new_member(kind="person")]); draws=[film.will_draw(c,s) for c in (some if cast else ctx([]),some)]
+    return {"writer":planner.LLM_MODEL,"imgmodel":draws[0],"people":draws[1],"vidmodel":film.will_animate(some,s),"voice":film.automatic(ctx([]))[0]["voice"]}
+
 @router.get("/film/{fid}")
 def film_get(fid:str):
     j=running(fid)  # before the film is read: a job that ends in between would show the film from before its last step
@@ -259,11 +265,12 @@ def film_edit(fid:str, edit:dict=Body(...)):
     with film.lock:
         idle(fid); ctx=get_film(fid); now=film.mark(ctx)
         try:
-            film.edit(ctx, edit)
+            film.edit(ctx, edit); voices=film.chosen_voices(ctx,edit)
             if (new:=OFFERED.get(fid)) and any(s[k] in new for s in ctx["scenes"] for k in WRITTEN): wrote(ctx); OFFERED.pop(fid)
         except (ValueError,TypeError,AttributeError,StopIteration) as e: raise HTTPException(400,f"bad edit: {e}")
         # an edit brings all scenes: one from a page that was open since before would undo what another window or a phone changed. The same edit sent twice, because the answer got lost, changes nothing
-        if edit.get("rev",now)!=now and film.mark(ctx)!=now: raise HTTPException(409,"This film was changed in another window or on another device. Here is the newest version.")
+        if edit.get("rev",now)!=now and (voices or film.mark(ctx)!=now): raise HTTPException(409,"This film was changed in another window or on another device. Here is the newest version.")
+        for s,parts in voices: film.put_voice(ctx,s,film.together(ctx,s,parts))  # only now: this writes and deletes files
         film.save(ctx)
     return show(ctx)
 

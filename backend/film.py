@@ -2,10 +2,11 @@
 a render brings the film up to date with it, and nothing is lost when the server stops.
 Every render of a scene is kept as a "take"; the scene's `take` index says which one is in the film."""
 import copy, hashlib, json, os, re, shutil, threading, time, uuid
+from collections import Counter
 from pathlib import Path
 import cv2
 import numpy as np
-import captions, faces, finish, grade, made, models, motion, moved, planner, props, reviewer, rig, stage, titles
+import captions, faces, finish, grade, made, models, motion, moved, planner, props, reviewer, rig, stage, times, titles
 import stills as sizes  # stills() here gives scenes their first picture
 import pipeline as P
 from config import *
@@ -17,9 +18,10 @@ DEFAULTS = {"fmt":"YouTube 16:9 (832×480)","cw":832,"ch":480,"imgmodel":"auto",
     "qc_check":True,"autofix":True,"qc_threshold":QC_REGEN_THRESHOLD,"qc_retries":1, **titles.DEFAULTS}
 EDIT = {"narrate":False,"music":False,"qc_check":False,"match":False,"finish":"none","upscale":"1080p","fps":30}  # a film cut from the user's own files: nothing asks for a model
 LARGE = {"1080p":1080,"4K":2160}  # lines on the short side
-RATE = 3.2   # seconds per megapixel-frame (measured on an RTX 5070 Ti); replaced by the last real render
-FOLLOWED = 35  # seconds for one second that follows a video, the same way
-QUICK = 12     # seconds for one second with LTX-2, the same way: it draws at one size, whatever the frame
+# until times.py has measured this computer: what an RTX 5070 Ti takes
+RATE = 3.2   # seconds per megapixel-frame
+FIRST = {"scail-2":35,"lips":12,"ltx-2":12}  # seconds for one second, of the models that draw at a size of their own
+LOADS = {"scail-2":25,"lips":15}  # and to begin with; what was measured has this in it
 KEEP = 0.5   # a trimmed take keeps at least this many seconds
 lock = threading.RLock()  # hold it around load -> change -> save
 
@@ -225,7 +227,8 @@ def taken_back(s, was, words, new):
     else: s["before"]={**b,"now":now(s)}
 
 def edit(ctx, e):
-    """Apply an edit from the UI. Scenes and cast come as full lists, matched by id: that covers edit, add, remove and reorder. A new scene may be "like" one there is: a copy of it."""
+    """Apply an edit from the UI. Scenes and cast come as full lists, matched by id: that covers edit, add, remove and reorder. A new scene may be "like" one there is: a copy of it.
+    Nothing is written or deleted here, so an edit can still be refused. Other versions of what is said (`spoken`) need a file: see chosen_voices()."""
     st=ctx["settings"]; style=ctx["style"]; size=frame_size(ctx); before={s["id"]:(dict(s),told(ctx,s)) for s in ctx.get("removed",[])+ctx["scenes"]}
     for k in ("title","style","synopsis"):
         if k in e: ctx[k]=str(e[k]).strip()[:60000 if k=="synopsis" else 4000] or ("Untitled" if k=="title" else "")  # a finished script (screenplay.LETTERS_MAX) and what the library says about its people
@@ -314,7 +317,6 @@ def edit(ctx, e):
             scenes.append(s)
         ctx["scenes"]=scenes; ctx["removed"]=list(old.values())  # kept, so undo brings a scene back with its takes
     chosen={s["id"]:x["noise"] for s,x in zip(ctx["scenes"],e.get("scenes") or []) if isinstance(x.get("noise"),str)}
-    said={s["id"]:x["spoken"] for s,x in zip(ctx["scenes"],e.get("scenes") or []) if isinstance(x.get("spoken"),list)}
     for s in ctx["scenes"]:
         here=[c for c in s["cast"] if c in known]
         if style!=ctx["style"] or here!=s["cast"] or fresh&set(here): s["cast"]=here; outdate(s)
@@ -324,7 +326,6 @@ def edit(ctx, e):
             if p["who"] not in known: p["who"]=""
         if size!=frame_size(ctx) and not s["own"]: s["image"]=None
         if wav:=chosen.get(s["id"]): choose_noise(s,wav)
-        if wavs:=said.get(s["id"]): choose_voice(ctx,s,wavs)
         if s["id"] in before and not fresh&set(here): taken_back(s,*before[s["id"]],told(ctx,s))
     return ctx
 
@@ -672,7 +673,21 @@ def filmed(ctx, s):
     if films(ctx,s)==P.animate.QUICK and (models.has("video") or len(P.animate.usable())>1): return ["LTX-2","it can take the camera up into the air, which Wan hardly does"]
     climbs=s["motion"] in P.animate.RISES and models.has("quick")
     return [P.animate.auto(),"it keeps people and places steady"+". The camera can climb from a wide shot"*climbs+sinks if not quick(ctx,s) else "it is the only video model here"+sinks]
-def cost(ctx, s): w,h=frame_size(ctx); return 2 if s["photo"] else 25+s["seconds"]*FOLLOWED if led(s) else 15+s["seconds"]*12 if mouth(ctx,s) else s["seconds"]*rig.pace(mover(ctx,s)) if rig.tried(mover(ctx,s)) else s["seconds"]*QUICK if quick(ctx,s) else s["seconds"]*base_rate(ctx["settings"]["fps"])*w*h/1e6*RATE
+def animator(ctx, s):
+    """What times.py calls the model of a scene in which no lips move and that follows no video."""
+    if quick(ctx,s): return "ltx-2"
+    m=films(ctx,s); return m if m not in ("","auto") else "wan" if models.has("video") else (P.animate.usable() or ["wan"])[0]
+def timed(ctx, s): return "scail-2" if led(s) else "lips" if mouth(ctx,s) else mover(ctx,s) if rig.tried(mover(ctx,s)) else animator(ctx,s)
+def cost(ctx, s):
+    """Seconds to animate a scene."""
+    if s["photo"]: return 2
+    m=timed(ctx,s); w,h=frame_size(ctx)
+    if rig.tried(m): return s["seconds"]*rig.pace(m)
+    units=s["seconds"]*(1 if m in FIRST else base_rate(ctx["settings"]["fps"])*w*h/1e6); per=times.per(m,w*h)
+    return units*per if per else LOADS.get(m,0)+units*FIRST.get(m,RATE)
+def guessed(ctx, scenes):
+    """Is the time of one of these scenes that of another graphics card, because its model was never measured on this one?"""
+    w,h=frame_size(ctx); return any(not s["photo"] and not rig.tried(m:=timed(ctx,s)) and times.per(m,w*h) is None for s in scenes)
 def change_time(ctx): w,h=frame_size(ctx); return base_rate(ctx["settings"]["fps"])*min(w*h,P.CHANGE_AREA)/1e6*P.CHANGE_RATE  # seconds for one second of video
 def to_render(ctx, s): return s["stale"] or not take(ctx,s) and not own_take(s) or outdated(ctx,s)
 def voice_of(ctx, s):
@@ -769,20 +784,22 @@ def one_look(j, ctx, name, sid):
 
 def view(ctx, job=None, brief=False):
     """What the UI shows. The status is derived, never stored, so it cannot be wrong after a crash. brief: without the times, which take longest to find out."""
-    scenes=[]; have=recordings(ctx); kept_=long_enough(ctx,have) if not brief else {}
+    scenes=[]; have=recordings(ctx); kept_=long_enough(ctx,have) if not brief else {}; auto=None
+    if not brief:
+        with models.once(): auto,autos=automatic(ctx)
     for i,s in enumerate(ctx["scenes"]):
         t=take(ctx,s); n=s.get("narr"); x=have[i]
         scenes.append({**{k:v for k,v in s.items() if k not in ("narr","sfx","noises","voices","endkey","likeness","before")}, "recording":(recording(s) or {}).get("own"),
             "line":n and {"wav":n["wav"],"sec":n["sec"],"fresh":bool(recording(s)) or n["key"]==narr_key(ctx,s),"parts":[{"at":p["at"],"sec":p["sec"],"wav":p["wav"]} for p in n.get("parts",[])],"versions":[] if brief else line_versions(ctx,s)}, "on":goes_on(ctx,i), "effect":{"wav":x[0]["wav"],"at":x[1],"sec":x[0]["sec"],"fresh":True,"from":ctx["scenes"][x[2]]["id"],"versions":kept_.get(x[2],[])} if x else {"wav":s["sfx"]["wav"],"fresh":False} if (s.get("sfx") or {}).get("of") else None, "air":(x:=air(ctx,s)) and {k:x[k] for k in ("wav","sec","name")}, "talks":bool(mouth(ctx,s)) and not own_take(s), "still":not glides(s) and s["motion"] not in ("static","handheld"), "strangers":strangers(ctx,s), "strays":strays(ctx,s),
             "state":"new" if not t else "stale" if s["stale"] or outdated(ctx,s) else "ok",
-            "broken":jumps(ctx,i), "meets":meets(ctx,i), "lost":lost(ctx,i), "whole":whole(ctx,s), "written":bool(captions.entry(ctx,s)), "films":None if brief else filmed(ctx,s)})
+            "broken":jumps(ctx,i), "meets":meets(ctx,i), "lost":lost(ctx,i), "whole":whole(ctx,s), "written":bool(captions.entry(ctx,s)), "films":None if brief else filmed(ctx,s),"auto":None if brief else autos[i]})
     states=[s["state"] for s in scenes]; f=ctx.get("file"); f=f if f and (OUTDIR/f).is_file() else None
     kept=beside(ctx["fid"])
     built=bool(f and set(states)<={"ok"} and ctx.get("built")==signature(ctx))  # the file has every change in it, also while a job makes something from it
     status=("running" if job else "done" if built else "changed" if f else "partial" if set(states)-{"new"} else "draft")
     return {**{k:ctx.get(k) for k in ("fid","title","synopsis","mode","cta","style","settings","error","failed","brand")},"sounds":ctx.get("sounds",[]),**{k:(ctx.get(k) or {}).get("name") for k in ("song","narrator")},"narrator_file":(ctx.get("narrator") or {}).get("wav"),"teller":None if ctx["settings"]["voice"] or ctx.get("narrator") else (teller(ctx) or {}).get("wav"),"logo":ctx.get("logo"),"music":(m if (m:=ctx.get("score")) and m["tags"]==music_key(ctx) else None) or ctx.get("song"),"subtitles":list(subtitles(ctx)) if f else [],**{k:kept.get(k) for k in ("post","cover","review")},"file":f,"built":built,"exports":[x for x in ctx.get("exports",[]) if x["film"]==f],"status":status,"interrupted":None if job else interrupted(ctx,status,states),
-            "cast":[{**c,"fits":first_voice(c["look"])} for c in ctx["cast"]],"tunes":[{"wav":t["wav"],"sec":t["sec"],"used":t["wav"]==(ctx.get("score") or {}).get("wav")} for t in ctx["tunes"]],"references":with_klein(ctx),"same":compared(ctx),
-            "size":frame_size(ctx),**({} if brief else {"change_time":round(change_time(ctx)),"estimate":round(estimate(ctx)),"rev":mark(ctx)}),"scenes":scenes,
+            "cast":[{**c,"fits":first_voice(c["look"])} for c in ctx["cast"]],"tunes":[{"wav":t["wav"],"sec":t["sec"],"used":t["wav"]==(ctx.get("score") or {}).get("wav")} for t in ctx["tunes"]],"references":with_klein(ctx),"auto":auto,"same":compared(ctx),
+            "size":frame_size(ctx),**({} if brief else {"change_time":round(change_time(ctx)),"estimate":round(estimate(ctx)),"guessed":guessed(ctx,[s for s in ctx["scenes"] if to_render(ctx,s) or job and job.get("what") in ("take","animate","rest") and s["id"]==job.get("scene")]),"rev":mark(ctx)}),"scenes":scenes,
             "job":job and {"what":job.get("what"),"part":job.get("part"),"step":job["step"],"scene":job.get("scene"),"eta":left(ctx,job)}}
 def interrupted(ctx, status, states):
     """What a crash or a power cut broke off, see begin(): {what, scene: where it goes on, again}, or None when nothing of it is missing. Nothing goes on by itself."""
@@ -987,12 +1004,15 @@ def line_versions(ctx, s):
     if recording(s) or not current(ctx,s): return []
     now=lines_of(s["narr"]); free=room(ctx,s)-s["narr"]["sec"]
     return [[{"wav":x["wav"],"sec":x["sec"]} for x in voices(s) if x["key"]==n["key"] and x["sec"]<=n["sec"]+free+.01 and (OUTDIR/x["wav"]).is_file()] for n in now]
-def choose_voice(ctx, s, wavs):
-    """Other versions of the scene's lines go into the film, one name for each line. A name that is no version of its line changes nothing, nor do lines that are too long together."""
+def chosen_voices(ctx, e):
+    """The scenes in which this edit, which edit() has applied, wants other versions of the lines: [(scene, their recordings)]. Nothing is changed yet, put_voice() does that."""
+    return [(s,parts) for s,x in zip(ctx["scenes"],e.get("scenes") or []) if isinstance(x.get("spoken"),list) and (parts:=other_voices(ctx,s,x["spoken"]))]
+def other_voices(ctx, s, wavs):
+    """The recordings with these names, one for each line of the scene. None when they are in the film already, when a name is no version of its line, or when the lines are too long together."""
     can=line_versions(ctx,s); now=lines_of(s.get("narr"))
     if len(wavs)!=len(can) or wavs==[n["wav"] for n in now] or any(w not in [x["wav"] for x in c] for w,c in zip(wavs,can)): return
     parts=[next(x for x in voices(s) if x["wav"]==w) for w in wavs]
-    if sum(p["sec"] for p in parts)+ANSWER*(len(parts)-1)<=room(ctx,s)+.05: put_voice(ctx,s,together(ctx,s,parts))
+    return parts if sum(p["sec"] for p in parts)+ANSWER*(len(parts)-1)<=room(ctx,s)+.05 else None
 def still_there(ctx, s, now):
     """Whether undo can bring back what was said at s: its lines are still among the versions."""
     kept={x["wav"] for x in voices(now)}; parts=lines_of(s.get("narr"))
@@ -1196,6 +1216,52 @@ def tells(ctx, i):
     else: put("movement",lambda log: prompt(ctx,s,log=log),"",tail(ctx,s))
     return out
 
+def picks(ctx, s):
+    """(the picture model for a scene that is drawn from words alone, "" while the writer still has to choose; the add-on; the models to choose from). draw() and the page both ask here."""
+    mdl,lora=drawer(ctx,s),addon(ctx,s)
+    if mdl!="auto": return mdl,lora,[]
+    had=ctx.get("auto_model"); fits=P.image_models(lora) if lora or not had else [had]
+    if had in fits: return had,lora,fits
+    best=P.draw.best(fits); return best[0] if len(best)==1 else "",lora,fits
+def by_words(ctx, s):
+    """The part of will_draw() that is the same for every scene with this choice of a model."""
+    try: mdl,lora,_=picks(ctx,s)
+    except RuntimeError: here=P.draw.usable(); return {"name":"","why":"addon" if here else "","lacks":"" if here else models.titled("picture")}  # no model is here, or none that goes with the add-on
+    st=ctx["settings"]; auto=drawer(ctx,s)=="auto"; name=rig.title(mdl) if mdl.startswith(rig.MARK) else P.draw.titles().get(mdl,mdl)
+    return {"name":name,"why":"chosen" if not auto else "later" if not mdl else "addon" if lora else "look" if len(P.draw.best(P.draw.usable()))>1 else "words","lacks":models.titled("references") if auto and ctx["cast"] and st["consistent"] and not lora and not models.has("references") else ""}
+def will_draw(ctx, s, by_words=by_words):
+    """Which model draws the scene's first picture, for the page: {name, why, lacks: a model set that is not here}, or None when nothing is drawn. Why is a word that brushes.js has the sentence for."""
+    if own_take(s) or s["own"] or s["continues"] and ctx["scenes"] and ctx["scenes"][0]["id"]!=s["id"]: return None
+    staged,_,here=shown(ctx,s)
+    if here is not None: return {"name":models.titled("references"),"why":"stage" if staged else "cast","lacks":""}
+    return by_words(ctx,s)
+def will_animate(ctx, s):
+    """The same for the model that animates it, see filmed()."""
+    if s["photo"] or own_take(s): return None
+    x=filmed(ctx,s); return {"name":x[0],"why":x[1],"lacks":""} if x else {"name":"","why":"","lacks":models.titled("video")}
+def will_read(ctx):
+    """And for the narrator whom nobody chose: the engine for each line."""
+    lang=ctx["settings"]["lang"]; even=steady(ctx); lines=[(x["narration"],acted(ctx,x)) for s in ctx["scenes"] if not recording(s) for x in turns(s) if not says(ctx,x)] or [("","")]
+    return [{"name":models.titled({"voice":"speech"}.get(me,me)),"why":"","lacks":"" if models.has("speech") else models.titled("speech")} for text,how in lines for me in [P.engine_for(P.aloud(text,lang),True,how,lang,not even,even)]]
+def summed(found):
+    """One answer for many scenes: that of most of them, and [name, how many] of the others."""
+    n=Counter(x["name"] for x in found); top=next(x for x in found if x["name"]==n.most_common(1)[0][0]); return {**top,"lacks":next((x["lacks"] for x in found if x["lacks"]),""),"others":[[k,c] for k,c in n.most_common()[1:]]}
+def automatic(ctx):
+    """What Automatic takes: ({imgmodel, vidmodel, voice} for the film, {imgmodel, vidmodel} for each scene), also where a model is chosen now, so that the page can say what Automatic would be."""
+    known={}
+    def once(c, s):  # it looks through the folders of the models
+        k=c["settings"]["imgmodel"],s["imgmodel"]
+        if k not in known: known[k]=by_words(c,s)
+        return dict(known[k])
+    ways={"imgmodel":lambda c,s: will_draw(c,s,once),"vidmodel":will_animate}; film={"voice":summed(will_read(ctx))}; each=[{} for _ in ctx["scenes"]]
+    for k,tell in ways.items():
+        c={**ctx,"settings":{**ctx["settings"],k:"auto"}}; found=[]
+        for s,out in zip(ctx["scenes"],each):
+            x=out[k]=tell(c,s if not s[k] else {**s,k:"auto"})
+            if x and not s[k]: found.append(x)
+        film[k]=summed(found or [tell({**c,"scenes":[]},new_scene(""))])
+    return film,each
+
 def draw(j, ctx, s):
     """Draw a new start image for the scene; returns its file name."""
     P.check_stop(); j["scene"]=s["id"]; staged,placed,here=shown(ctx,s)
@@ -1213,15 +1279,13 @@ def draw(j, ctx, s):
         try: img=pictured(ctx,s["id"],likest)
         finally: plan and rid(plan)
         s["likeness"]={"image":img,"who":like}; return img
-    st=ctx["settings"]; mdl=drawer(ctx,s); lora=addon(ctx,s)
-    if mdl!="auto" and (not lora or mdl.startswith(rig.MARK)):
+    st=ctx["settings"]; mdl,lora,fits=picks(ctx,s); auto=drawer(ctx,s)=="auto"
+    if not auto and (not lora or mdl.startswith(rig.MARK)):
         j["step"]="Drawing the first image"; return pictured(ctx,s["id"],lambda: COMFY_IN/_retry(lambda: P.first_frame(prompt(ctx,s,still=True),mdl,*frame_size(ctx),f"{ctx['fid']}{s['id']}",lora,st.get("lora_weight",0.8))))
-    fits=P.image_models(lora) if lora or not ctx.get("auto_model") else [ctx["auto_model"]]
-    if mdl=="auto":
-        if ctx.get("auto_model") not in fits:
-            j["step"]="Choosing an image model"; P.release("comfy"); ctx["auto_model"]=planner.pick_model(ctx["style"] or ctx["synopsis"], fits)
-        mdl=ctx["auto_model"]
-    elif lora and mdl not in fits: raise RuntimeError(f"The style add-on “{lora}” does not work with the picture model “{mdl}”. Set the picture model to Auto, or choose another add-on.")
+    if auto:
+        if not mdl: j["step"]="Choosing an image model"; P.release("comfy"); mdl=planner.pick_model(ctx["style"] or ctx["synopsis"], fits)
+        ctx["auto_model"]=mdl
+    elif lora and mdl not in P.image_models(lora): raise RuntimeError(f"The style add-on “{lora}” does not work with the picture model “{mdl}”. Set the picture model to Auto, or choose another add-on.")
     j["step"]="Drawing the first image"
     return pictured(ctx,s["id"],lambda: COMFY_IN/_retry(lambda: P.first_frame(prompt(ctx,s,still=True), mdl, *frame_size(ctx), f"{ctx['fid']}{s['id']}", lora, st.get("lora_weight",0.8))))
 
@@ -1300,7 +1364,6 @@ def new_take(j, ctx, i, chain=True, meet=True):
     when the scene continues it, else from the scene's own start image. It ends at the first picture of the next scene
     when that one continues it and is not made again; meet=False: it is, after this one.
     shortcut: clips with moving lips or a led movement end where they end; LTX-2 could take a last picture there too, the way pipeline.quick_i2v does it."""
-    global RATE, FOLLOWED, QUICK
     s=ctx["scenes"][i]; n=len(s["takes"]); w,h=frame_size(ctx); name=f"{ctx['fid']}_{s['id']}_t{number(s)}"; follows=image=leads=None; left_out=0
     j["scene"]=s["id"]; j["eta"]=time.time()+cost(ctx,s)+sum(cost(ctx,x) for x in j.get("rest",[]) if x is not s)
     plainly=bool(strays(ctx,s))  # the take before went another way
@@ -1315,25 +1378,26 @@ def new_take(j, ctx, i, chain=True, meet=True):
         j["step"]="Preparing your photo"; P.check_stop(); src=OUTDIR/image if image else COMFY_IN/start; still={"photo":image,"move":s["motion"],"lines":min(P.ff_size(src)),"blur":whole(ctx,s)}
         clip=P.photo(src,OUTDIR/f"{name}.mp4",w,h,max(s["seconds"],wsec+0.5 if wsec else 0),fps,s["motion"],still["blur"])
     if said:
-        step("the lips follow the voice"); line=spoken(ctx,s)
+        step("the lips follow the voice"); line=spoken(ctx,s); t0=time.time()
         try:
             with made.noting() as by: clip=_retry(lambda: P.talk(start, wav, line, s["seconds"], w, h, OUTDIR/f"{name}.mp4", fps))
+            times.learn("lips",w*h,(time.time()-t0)/P.ff_dur(clip))
             if glides(s): P.glide(clip,s["motion"])
         except P.Wandered: pass  # nobody sees lips that small: they speak in a clip like any other
     lead,small=P.LEAD if clip else 0,bool(said and not clip)
     if not clip and led(s):
         step("the movement follows your video"); sec=max(s["seconds"],wsec+0.5 if wsec else 0); t0=time.time()
         with made.noting() as by: clip=_retry(lambda: P.follow(start, OUTDIR/s["follow"]["clip"], prompt(ctx,s,still=True), sec, w, h, OUTDIR/f"{name}.mp4", fps))
-        FOLLOWED=(time.time()-t0)/sec
+        times.learn("scail-2",w*h,(time.time()-t0)/sec)
         if glides(s): P.glide(clip,s["motion"])
     if not clip:
         led_to=rig.arrives(mover(ctx,s)); goal=arrives(ctx,i) if led_to and meet and not ends_anew(s) else None; end=None if goal or not led_to else end_picture(j,ctx,s,COMFY_IN/start); last=credit(ctx,s["end"]) or [(made.own if s["end_own"] else made.lost)("pictures")] if end else []; end=end and P.to_input(end,name)
         if goal: leads=goal; end=P.last_frame_to_input(OUTDIR/goal[0],name,round(goal[1]*take(ctx,ctx["scenes"][i+1]).get("fps",32)))
         t0=time.time()
         with made.noting() as by: clip=_retry(lambda: P.render_one_scene(prompt(ctx,s,plainly=plainly), frames, start, w, h, name, step, fps, end, prompt(ctx,s,before=True,plainly=plainly), films(ctx,s), tail(ctx,s)))
+        took=time.time()-t0
         if mover(ctx,s).startswith(rig.MARK): brought={"sound":f"{name}_sound.wav"} if (OUTDIR/f"{name}_sound.wav").is_file() else {}  # a workflow can make sound too
-        elif quick(ctx,s): QUICK=(time.time()-t0)/s["seconds"]
-        else: RATE=(time.time()-t0)/(frames*w*h/1e6)
+        else: m=animator(ctx,s); times.learn(m,w*h,took/(s["seconds"] if m in FIRST else frames*w*h/1e6))
     if s["motion"]=="handheld" and not still: P.handheld(clip,bool(follows),bool(leads))
     sec=P.ff_dur(clip); thumb=P.frame_at(clip, sec/2, OUTDIR/f"{name}.jpg")
     if not still: keep_credit(ctx,clip.name,made.got(by,"",*(drawn_by(ctx,s,image) if image else []),*last))

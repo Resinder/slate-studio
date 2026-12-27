@@ -5,7 +5,7 @@
 backend/    (one short group per line: add a file to its group, so that two branches seldom meet on a line)
             config.py, engines.py, families.py, draw.py, stills.py, paint.py, animate.py, pipeline.py
             planner.py, props.py, pens.py, writer.py, reviewer.py
-            film.py, sheet.py, night.py, tonight.py, motion.py, stage.py, posed.py
+            film.py, times.py, sheet.py, night.py, tonight.py, motion.py, stage.py, posed.py
             titles.py, grade.py, finish.py, export.py, review.py (with review.html)
             logo.py, poster.py, brands.py
             solid.py
@@ -101,6 +101,9 @@ docs/       roadmap, needs analysis and design docs; help.md, which the program 
   is changed, confirmed (`fits`), or the description comes back. `SLATE_MOTION_WORDS=0` is the old way; `tools/compare_motion.py` makes both with the same seeds.
   `animate.films` picks the model for a scene's camera move: with Automatic, a move up into the air goes to LTX-2 when it is there and the
   picture is wide. `motion.begins` gives the first picture the shot and angle such a move needs (wide; down begins high up), unless a closer shot was chosen. `film.filmed` tells the page who films a scene and why.
+  What Automatic takes is said on the buttons by `film.automatic`: for the film, with the scenes that differ counted, and for each scene. It asks what the render asks: `picks` and `shown`
+  (`film.draw` uses both), `filmed`, and `pipeline.engine_for`, which `g_voice` speaks with. `POST /automatic` does it for a single clip and `POST /automatic/film` for a film that is not written yet.
+  No page repeats a rule; `test_automatic.py` compares every name with the engine that is then called. The page has the sentences for the reasons (`BECAUSE` in `brushes.js`).
 - **props.py**: whether the things in a scene stay the same while somebody handles them. The vision model notes each thing (open or closed, colour) in three pictures
   of the clip, each alone; code decides what is a change: open or closed only once and only when the words say so, the colour never (one clean change that all three pictures agree on; dark colours count as one, so do pale ones). `film.check` then
   counts the take as weak, and animates it again from the same picture when that was good.
@@ -119,6 +122,9 @@ docs/       roadmap, needs analysis and design docs; help.md, which the program 
   `film.one_look` puts what differs into the cast, with a picture from a scene that is right, and marks the other scenes to be made again.
   Ollama vision model, changeable with `SLATE_VLM_*`.
 - **film.py**: film projects, see below.
+- **times.py**: how long this graphics card takes to animate, per model and size class (a class ends where the picture has twice the pixels): the middle one of the last five renders, in `data/times.json`.
+  Another card starts anew, and a damaged file is ignored. A size that was not measured is taken from the others of that model. Until there is something, `film.cost` takes an RTX 5070 Ti's numbers and `guessed` has the page say so.
+  A workflow has the time of its trial (`rig.pace`).
 - **solid.py**: 3D models. `make` has TRELLIS.2 make one from a cut-out and closes its surface (`RemeshMesh`). Print on it is garbled then, so `dress` looks for the camera
   that saw the picture (`found`: the model from hundreds of sides, compared by outline and colours), bakes the picture itself onto it from there and turns that side to the
   front. A model that looks like the picture from no side stays as it is. With `clean`, FLUX.2 klein takes the marks off the other three sides. `look` draws the picture for

@@ -29,5 +29,6 @@ def counts(d, place=None):  # a download only counts up: the real one gets dozen
     return True
 models.transfer=counts
 logging.getLogger("asyncio").setLevel(logging.CRITICAL)  # Windows reports every connection that a browser drops
-studio.SERVER=uvicorn.Server(uvicorn.Config(t.server.app,host="127.0.0.1",port=port,proxy_headers=False,timeout_graceful_shutdown=5,log_level="warning"))
+# x-walk: walk.js knows its own studio by it
+studio.SERVER=uvicorn.Server(uvicorn.Config(t.server.app,host="127.0.0.1",port=port,proxy_headers=False,timeout_graceful_shutdown=5,log_level="warning",headers=[("x-walk",os.environ.get("WALK",""))]))
 print(f"The pretend studio: http://127.0.0.1:{port}",flush=True); studio.SERVER.run()
