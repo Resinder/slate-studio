@@ -10,10 +10,9 @@ async function flowsPage(){
   page="flows"; flow=null; document.title="Workflows · Slate Studio";
   app.innerHTML=`<div class="page quick"><form id="flowadd"><h1>Use a ComfyUI workflow</h1>
     <div class="field"><span class="lab">Your workflow</span>${drop("file","A .json file: drop or paste it, or click",".json,.png"," required")}</div>
-    <button class="primary submit">Make a form of it</button>
     <ol class="note small steps"><li>Open the workflow in ComfyUI.</li><li>Choose File → Export Workflow (API).</li><li>Bring the file here. A PNG that ComfyUI made with it works too.</li></ol>
-    <p class="note small">It may use all nodes that come with ComfyUI. Add-ons (custom nodes) and nodes of paid services do not run in Slate Studio.</p>
-    <div id="flowhow" class="note"><b>For a model that Slate Studio does not know</b><ol class="small steps"><li>In ComfyUI, open Workflow → Browse Templates and choose one for your model. Run it once there.</li><li>Export it and bring it here, as above.</li><li>Under its form, open “Use it as a model” and try it. Then your films can use it.</li></ol><p class="small">Read the licence of the model before you use it for ads or other paid work.</p></div></form><div><div id="flowlist"></div></div></div>`;
+    <details id="flowhow"><summary>${tr("For ComfyUI users")}</summary><p class="small">It may use all nodes that come with ComfyUI. Add-ons (custom nodes) and nodes of paid services do not run in Slate Studio.</p><b>For a model that Slate Studio does not know</b><ol class="small steps"><li>In ComfyUI, open Workflow → Browse Templates and choose one for your model. Run it once there.</li><li>Export it and bring it here, as above.</li><li>Under its form, open “Use it as a model” and try it. Then your films can use it.</li></ol><p class="small">Read the licence of the model before you use it for ads or other paid work.</p></details>
+    <div class="send"><button class="primary submit">Make a form of it</button></div></form><div><div id="flowlist"></div></div></div>`;
   await paintFlows();
 }
 async function paintFlows(){
@@ -43,7 +42,7 @@ async function flowPage(id){
   if(location.hash!==at) return;
   flow=w; flowShown=x?id:""; document.title=w.name+" · Slate Studio";
   app.innerHTML=`<div class="page quick"><div><form id="flowform"></form><div id="flowrig"></div></div><div class="out"><div id="orders" aria-live="polite"></div><div id="result"></div><div id="library"></div></div></div>`;
-  flowFill(x?x.asked.values:LEFT["flow"+w.id]||{}); rigStart(); paintOrders(); flowResult();
+  flowFill(x&&at!==leftAt?x.asked.values:LEFT["flow"+w.id]||{}); rigStart(); paintOrders(); flowResult();
 }
 function flowField(f,v){
   const name=`name="${esc(f.key)}"`, hint=f.about?` title="${esc(f.about)}"`:"", label=esc(f.label), files={picture:["A picture",ACCEPT.image],video:["A video",ACCEPT.follow],sound:["A sound",ACCEPT.sound],model:["A 3D model",".glb,.gltf,.obj,.fbx,.stl,.ply"]}[f.kind];
@@ -61,7 +60,7 @@ function flowFill(values){
   $("#flowform").innerHTML=`<a class="btn quiet" href="#/make/flow">${icon("left")}All workflows</a><div class="flowname"><h1>${esc(flow.name)}</h1><button type="button" class="quiet icon" data-act="flowname" title="Rename" aria-label="Rename the workflow">${icon("pen")}</button></div>
     ${main.length?`<div class="ofnode">${main.map(row).join("")}</div>`:`<p class="note small">This workflow has nothing to fill in. Run it as it is.</p>`}
     ${more.length?`<details><summary>All settings&ensp;<span class="dust">${more.length}</span></summary>${nodes.map(n=>`<fieldset class="ofnode"><legend>${esc(n)}</legend>${more.filter(f=>f.node===n).map(row).join("")}</fieldset>`).join("")}</details>`:""}
-    <div class="send"><label class="pill" title="How many">${icon("copy")}<select name="count" aria-label="How many">${[1,2,3,4].map(n=>opt(n,n+"×",1)).join("")}</select></label><button class="primary">Run the workflow</button></div>`;
+    <div class="send">${howMany()}<button class="primary">Run the workflow</button></div>`;
   if(more.some(f=>f.missing)) $("#flowform details").open=true;
 }
 // what the form says, without the files, an empty seed and a choice that is still open
@@ -70,7 +69,7 @@ const flowLeave=()=>{if(flow&&$("#flowform")) LEFT["flow"+flow.id]=flowTyped();}
 async function flowGo(form){
   const w=flow, values=flowTyped(), b=form.querySelector(".send .primary"), title=flow.fields.filter(f=>f.main&&f.kind==="words").map(f=>values[f.key].trim()).find(Boolean)||flow.name; b.disabled=true;
   const fd=new FormData(); fd.set("values",JSON.stringify(values)); for(const f of flow.fields){const file=form.elements[f.key]?.files?.[0]; if(file){fd.append("fields",f.key); fd.append("files",file);}}
-  try{for(let i=0;i<+form.elements.count.value;i++){const {job_id:id}=await api(`/flows/${w.id}/run`,fd); going.push({id,kind:"flow",flow:w.id,title:title.slice(0,80)}); watch(); gather(id);}}catch(e){oops(e);} b.disabled=false;
+  try{for(let i=0;i<+form.elements.count.value;i++){const {job_id:id}=await api(`/flows/${w.id}/run`,fd); ordered({id,kind:"flow",flow:w.id,title:title.slice(0,80)}); gather(id);}}catch(e){oops(e);} b.disabled=false;
   if(page!=="flow"||flow!==w) return;
   if(flowShown) location.hash="#/make/flow/"+w.id;  // the new one is shown when it is ready
   if(innerWidth<=900) $("#orders").scrollIntoView({block:"center"});
