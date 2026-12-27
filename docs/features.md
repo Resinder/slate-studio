@@ -16,10 +16,10 @@ The short version is in the [README](../README.md). How to do each of these is i
 - **Key moments** — say what happens at which second of a scene: who stands where, who strikes whom, and whether it lands, is blocked or missed.
   Play it with mannequins first. Change one moment, and only that part of the clip is made again.
 - **Speech** — describe a voice, listen, keep it. Characters speak with their own voice, and their lips follow the words.
-- **Logos** — a mark from your words, your sketch or a logo you have, and a name in 14 letterings. Both are real shapes: change
+- **Logos** — a mark from your words, your sketch or a logo you have, and a name in 14 fonts or your own. Both are real shapes: change
   words, layout and colours and see it at once, then take SVG and PNG for light and dark grounds. A film takes it as its logo.
 - **Posters and social pictures** — say what it is for: words, picture and layout come as one design in six sizes, from a square post
-  to A4 for print, in more of them, and in one of your own in pixels or mm, for a print shop with bleed and cut marks. Change words, colours, lettering and the place of the picture and see every size at once; take PNG and PDF.
+  to A4 for print, in more of them, and in one of your own in pixels or mm, for a print shop with bleed and cut marks. Change words, colours, font and the place of the picture and see every size at once; take PNG and PDF.
   A post to swipe through has up to ten pictures, with one thought on each.
   “Another like this” makes the next one in the same design, with new words and a new picture; a brand offers its last one first.
 - **3D** — an object from words or a photo, to turn around in the browser and to download as GLB for Blender, game engines and web pages. The side in the
@@ -67,7 +67,7 @@ The short version is in the [README](../README.md). How to do each of these is i
   With Drama 3 they really sob, gasp, cough, shout and laugh. Built with Fish Audio.
 - **Dubbing** — a video, a podcast or a radio spot in another language. Slate Studio writes down who says what, translates it, and says it in the voices of the same
   people; the music and sounds behind the voices stay. Every line can be corrected and said again. Only with voices you may use.
-- **Brands** — a logo, colours, lettering, a line, a voice and a kind of music in one place; films, ads and posters wear them. The colours come from your logo, and the name and logo from your website if you like. An SVG works wherever a picture does.
+- **Brands** — a logo, colours, a font, a line, a voice and a kind of music in one place; films, ads and posters wear them. The colours come from your logo, and the name and logo from your website if you like. An SVG works wherever a picture does.
 - **Your own ComfyUI workflows** — export one from ComfyUI and Slate Studio makes a simple form of it, with the models under the names you know. What it makes goes on into films, posters and the other rooms.
 - **Leave it alone** — the computer does not go to sleep by itself while something is made or downloaded; afterwards it may again. The screen can go dark.
 - **On other devices** — scan or type a code from the Setup page, and everything opens on a phone, a tablet or another computer in your network: write, order, watch, download. You choose which device may delete. Off until you switch it on.

@@ -18,7 +18,7 @@ const sifts={}, touchy=noMouse?" autofocus":"";  // touchy: on a button beside t
 const siftBox=(list,n,what,items)=>n>8||sifts[list]?`<input type="search" data-sift="${list}" data-items="${items}" data-k="sift${list}" aria-label="Search ${what}" placeholder="Search" value="${esc(sifts[list]||"")}">`:"";
 function sift(list){
   const i=document.querySelector(`[data-sift=${list}]`); if(!i) return; sifts[list]=i.value;
-  const root=i.closest("dialog,.page"), all=[...root.querySelectorAll(i.dataset.items)]; let left=0;
+  const root=i.closest(".fontpick,dialog,.page"), all=[...root.querySelectorAll(i.dataset.items)]; let left=0;
   for(const x of all) if(!(x.hidden=!hasWords([...x.querySelectorAll("h2,h3,b,.dust")].map(y=>y.textContent).join(" "),i.value))) left++;
   let none=root.querySelector(".sifted"); if(!none&&all.length) all[0].parentElement.after(none=Object.assign(document.createElement("p"),{className:"dust sifted",role:"status"})); if(none) none.textContent=left?"":"Nothing matches.";
 }

@@ -3,7 +3,7 @@ import json, re, uuid, threading
 from functools import lru_cache
 from pathlib import Path
 from urllib.parse import quote
-import brands, film, logo, made, origin, planner, poster, projects, titles, writer
+import brands, film, logo, made, origin, planner, poster, projects, typefaces, writer
 import models as M
 import pipeline as P
 from config import LANG_NAMES, OUTDIR, swap
@@ -67,7 +67,7 @@ def poster_picture(j, id, words, src, keep, p=""):
     else: (OUTDIR/f"{at}.cut.png").unlink(missing_ok=True)
 def lettered(d, words):
     """The words in the chosen lettering, or in the first one that has all their letters."""
-    for f in dict.fromkeys((d["font"],*titles.LETTERING)):
+    for f in dict.fromkeys((d["font"],*typefaces.LETTERING)):
         try: return poster.bound({**d,**words,"font":f})
         except ValueError as e: last=e
     raise last

@@ -2,10 +2,10 @@
 Every file of a film begins with the film's id, and so does its name in the manifest: with another id in both, nothing has to be made again.
 A .slate file may come from a stranger, so nothing in it is believed: see checked()."""
 import datetime, json, re, shutil, uuid, zipfile
-import captions, film, improve, library, made, moved, projects, review
+import captions, film, improve, library, made, moved, projects, review, typefaces
 from config import *
 
-KNOWN = 1  # raise it when an older Slate Studio could not work with the file
+KNOWN = 2  # raise it when an older Slate Studio could not work with the file. 2: a film with fonts of the user's own; without them the file says 1
 ENDS = "mp4|webm|wav|flac|mp3|png|jpe?g|webp"  # nothing that a browser would run
 LEFT = ("laid_by","removed","removed_sounds","removed_cast","error","failed","began","export","exports","root","echo")  # what only undo and the last job need, what the film is a version of, and what it was translated from
 # What people and the writer wrote. The page escapes these; nothing else can hold a sign that means something in a page or in a path.
@@ -70,12 +70,16 @@ def pour(z, out, f, name):
     """A file into the zip z, piece by piece."""
     with f.open("rb") as src, z.open(zipfile.ZipInfo(name),"w",force_zip64=True) as dst:
         while data:=src.read(1<<20): dst.write(data); yield out.take()
+def fonts(ctx):
+    """{font: its name} of the user's own fonts that this film writes with, also of one that is not here."""
+    st,known=ctx["settings"],ctx.get("fonts") or {}; return {n:typefaces.called(n) or known.get(n,"") for n in dict.fromkeys((st["lettering"],st["captions_font"] if st["captions"] else "")) if typefaces.OWN.fullmatch(n)}
 def pack(ctx):
-    """The .slate file, piece by piece."""
-    by={k:ctx[k] for k in BY if k in ctx}; ctx={k:v for k,v in ctx.items() if k not in (*LEFT,*BY)}; more=film.beside(ctx["fid"]); out=Out()
+    """The .slate file, piece by piece. A font goes along when its maker allows it, else only its name does."""
+    by={k:ctx[k] for k in BY if k in ctx}; own_=fonts(ctx); along={n:f for n in own_ if (f:=typefaces.file(n)) and (typefaces.of(n)[1] or {}).get("may")}; ctx={k:v for k,v in ctx.items() if k not in (*LEFT,*BY,"fonts")}; more=film.beside(ctx["fid"]); out=Out()
     with zipfile.ZipFile(out,"w") as z:
-        z.writestr("film.json",json.dumps({"slate":KNOWN,"film":ctx,"beside":more,**by},ensure_ascii=False).encode("utf-8","replace"))
+        z.writestr("film.json",json.dumps({"slate":KNOWN if own_ else 1,"film":ctx,"beside":more,**by,**({"fonts":own_} if own_ else {})},ensure_ascii=False).encode("utf-8","replace"))
         for f in files({**ctx,"beside":more}): yield from pour(z,out,f,f.name)
+        for n,f in along.items(): yield from pour(z,out,f,f"fonts/{n}{f.suffix}")
     yield out.take()
 
 def checked(x, key="", take=False):
@@ -109,11 +113,14 @@ def unpack(src):
             if top.file_size>50e6: raise ValueError("film.json")
             d=json.loads(z.read(top),parse_constant=no_number)
             if isinstance(d.get("slate"),int) and d["slate"]>KNOWN: raise Problem("This film was saved by a newer Slate Studio. Update yours, then open it again.")
-            ctx=d["film"]; old=ctx["fid"]; film.manifest(old); all_=[i for i in z.infolist() if i is not top]
+            ctx=d["film"]; old=ctx["fid"]; film.manifest(old); LETTERS=rf"fonts/{typefaces.OWN.pattern}\.(ttf|otf)"; all_=[i for i in z.infolist() if i is not top and not re.fullmatch(LETTERS,i.filename)]
             if ctx["mode"] not in ("film","ad","edit"): raise ValueError(ctx["mode"])
             for i in all_:
                 if not re.fullmatch(own(old),i.filename): raise ValueError(i.filename)
             room(sum(i.file_size for i in all_)); checked(ctx); more=beside(d.get("beside") or {},old,{i.filename for i in all_})  # a file from before has none
+            named={n:str(t or "")[:120] for n,t in list((d.get("fonts") or {}).items())[:2] if typefaces.OWN.fullmatch(n)}; came={}
+            for i in z.infolist():
+                if re.fullmatch(LETTERS,i.filename) and (n:=i.filename[6:-4]) in named and i.file_size<=typefaces.LARGEST: came[n]=z.read(i)
             for i in all_:
                 with z.open(i) as a, (OUTDIR/i.filename.replace(old,new,1)).open("wb") as b: shutil.copyfileobj(a,b,1<<20)
         ctx=film.complete({k:v for k,v in renamed(ctx,old,new).items() if k not in LEFT})
@@ -128,6 +135,12 @@ def unpack(src):
         ctx.update(credits={k:made.checked(v) for k,v in (d.get("credits") or {}).items() if re.fullmatch(r"\w{1,60}",k)},credited=made.checked(d.get("credited") or []))
         film.edit(ctx,{k:ctx[k] for k in ("title","style","synopsis","settings","cast","scenes","sounds") if k in ctx})  # the same bounds as for what the page sends
         if "heard" in ctx: ctx["heard"]=captions.checked(ctx["heard"])
+        ctx.pop("fonts",None); away={}
+        for n,name in named.items():
+            if typefaces.file(n): continue
+            try: ctx=renamed(ctx,n,typefaces.keep(came[n])[0])
+            except (KeyError,typefaces.Problem): away[n]=name  # it did not come along: the film says which one it was
+        if away: ctx["fonts"]=away
         film.save(ctx); film.beside(new,**renamed(more,old,new)); film.card(ctx)  # what cannot be shown must not get into the list of films
     except Problem: clear(new); raise
     except Exception as e: clear(new); print("film file:",repr(e)[:300]); raise Problem("This is not a film file of Slate Studio, or it is damaged.")

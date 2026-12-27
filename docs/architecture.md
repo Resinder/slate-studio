@@ -8,7 +8,7 @@ backend/    (one short group per line: add a file to its group, so that two bran
             origin.py
             film.py, times.py, sheet.py, night.py, tonight.py, motion.py, stage.py, posed.py
             titles.py, grade.py, finish.py, export.py, review.py (with review.html)
-            logo.py, poster.py, brands.py
+            logo.py, poster.py, brands.py, typefaces.py
             solid.py
             dub.py, split.py, natural.py, spoken.py, enhance.py, improve.py, captions.py, stretch.py
             library.py, keeper.py, looks.py, faces.py
@@ -276,6 +276,10 @@ Look here first, then at the module below. The largest files have parts, each un
 - **scriptfile.py**: the text of a script in a file, in the form screenplay.py reads: PDF, Word, Final Draft. pypdf gives a PDF page as lines with spaces, so that things stand
   where they stood; from these come the columns of a table, two people who speak at once, and which lines were only wrapped, and page and scene numbers and (MORE) go away.
   shortcut: a scanned PDF has no words and is refused, a table without a head is read as running text, and .doc and .rtf have to be saved as something else.
+- **typefaces.py**: every font there is, the 14 in `fonts/` and the user's own in `data/fonts/<family>/`, behind one lookup: `named` (may be written down), `here` (what is drawn: `Modern` when
+  the font is gone), `face` (family for libass, scale, file). An own font is named `<family id>_<face id>` in films, brands, logos and posters. A file is read (`read`) before it is kept: size, tables,
+  every letter it has, the languages it lacks letters of, and the scale from the height of its capitals. libass gets a copy with a name of ours (`ready`, `renamed`), so neither a system font of the same
+  name nor signs in the name of a font can get into the subtitle file. The page chooses with `fontPick` in `fonts.js`, as often on one page as needed.
 - **brands.py**: a logo, colours, a lettering, a line, a voice, a kind of music and what the writer should know (`about`) under a name, one folder each in `data/brands/`. `on_film` and `on_poster` put it on and copy
   everything, so changing a brand never changes a film; `of` in the logo and the narrator of a film marks what a brand brought, and goes with it. The samples on its page are drawn by the same code as the films and posters. `planner.for_brand` puts the name and `about` above the brief, and `planner.tongue` finds the language of the brief first, because a local model would take that of the background; a film keeps both, so `writer.py` has them too.
 - **presets.py**: the look and settings of a film under a name, all in `data/presets.json`. What belongs to one film is left out
