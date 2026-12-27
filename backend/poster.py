@@ -8,8 +8,7 @@ from contextlib import nullcontext
 from functools import lru_cache
 from pathlib import Path
 import cv2, numpy as np
-import logo, origin
-from titles import LETTERING
+import logo, origin, typefaces
 
 SIZES = {  # name, width, height, what lies over it in the apps: parts of the height at the top and at the bottom
     "square":("Square post",1080,1080,0,0), "portrait":("Portrait post",1080,1350,0,0), "story":("Story",1080,1920,.11,.15),
@@ -45,7 +44,6 @@ TEXTS = {"head":160, "text":400, "call":40, "small":160}  # the words, and how m
 COLOURS = ("ground","ink","accent")
 DEFAULTS = {**dict.fromkeys(TEXTS,""),"style":"photo","font":"Heavy","upper":False,"side":"","at":None,"zoom":1.0,"logo":True,"sizes":[*FIRST],"bleed":False,"ground":"#101012","ink":"#f6f2ea","accent":"#ffcb3d","pages":[]}
 LEAF = (*TEXTS,"style","side","at","zoom")
-QUIET = {"Elegant","Geometric","Soft","Classic","Typewriter"}  # letterings that can also be read when they are small; the others go with Modern
 
 # ---------------- colours ----------------
 def bgr(c): return np.float32([int(c[i:i+2],16) for i in (5,3,1)])
@@ -157,7 +155,7 @@ def drawn(out, w, h):
 
 def pieces(d, what, wide, high, u, ground, middle=False):
     """The words of a design as pictures, one below the other, small enough for the box -> [(BGRA, room above it)], height. The headline gets what the others leave."""
-    quiet=d["font"] if d["font"] in QUIET else "Modern"; s=1.0; upper=lambda t: logo.big({"name":d["head"]+d["text"],"tagline":d["call"]},t); what=[k for k in what if (d.get("mark") if k=="logo" else d[k].strip())]
+    d={**d,"font":typefaces.here(d["font"])}; quiet=typefaces.small(d["font"]); s=1.0; upper=lambda t: logo.big({"name":d["head"]+d["text"],"tagline":d["call"]},t); what=[k for k in what if (d.get("mark") if k=="logo" else d[k].strip())]
     put=lambda paths,k,dx,dy: [logo.moved(p,k,dx,dy) for p in paths]
     def text(t, font, size, ink, most, tall):
         k,rows,w,h=fitted(t,font,round(wide),max(1,round(tall)),round(size,1),most)
@@ -255,9 +253,9 @@ def tint(d):
 def bound(d):
     """Bring what a page sent within bounds; ValueError for a choice that does not exist."""
     d={**DEFAULTS,**{k:v for k,v in d.items() if k in DEFAULTS}}
-    if d["style"] not in STYLES or d["font"] not in LETTERING or d["side"] not in SIDES: raise ValueError("unknown choice")
+    if d["style"] not in STYLES or not typefaces.named(d["font"]) or d["side"] not in SIDES: raise ValueError("unknown choice")
     if not all(re.fullmatch("#[0-9a-fA-F]{6}",str(d[k])) for k in COLOURS): raise ValueError("a colour is #rrggbb")
-    for k,n in TEXTS.items(): d[k]="\n".join(" ".join(l.split()) for l in str(d[k])[:n].strip().splitlines()); d[k].strip() and [logo.letters(l,f) for l in d[k].splitlines() for f in {d["font"] if k=="head" or d["font"] in QUIET else "Modern"}]  # what a lettering lacks shows now
+    for k,n in TEXTS.items(): d[k]="\n".join(" ".join(l.split()) for l in str(d[k])[:n].strip().splitlines()); d[k].strip() and [logo.letters(l,f) for l in d[k].splitlines() for f in {d["font"] if k=="head" else typefaces.small(d["font"])}]  # what a lettering lacks shows now
     d["zoom"]=max(.4,min(3,float(d["zoom"]))); d["upper"],d["logo"]=bool(d["upper"]),bool(d["logo"]); d["at"]=d["at"] and [max(0,min(1,float(v))) for v in d["at"]][:2]
     if d["at"] and len(d["at"])<2: raise ValueError("a place is two numbers")
     keys=[isinstance(p,dict) and str(p.get("p")) for p in d["pages"]]
