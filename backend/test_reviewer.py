@@ -70,18 +70,6 @@ def test_missing():
     finally: reviewer._ask,reviewer.unload=was
     print("missing self-check OK")
 
-def test_arms():
-    """More than two arms, and only when both questions say so."""
-    arm=lambda n,other=0: {"arms":[{"does":"x","whose":w} for w in ["this person"]*n+["somebody else"]*other]}; told=lambda a,h: {"arms":a,"hands":h}; said=[]; asked=[]
-    was=reviewer._ask,reviewer.unload; reviewer._ask=lambda c,f,p=(),more=False,**o: asked.append((list(p),more)) or said.pop(0); gone=[]; reviewer.unload=lambda: gone.append(1)
-    try:
-        for answers,want in (([arm(3),told(3,3)],"A person with 3 arms or hands"),([arm(3),told(2,3)],"A person with 3 arms or hands"),([arm(3),told(2,2)],""),([arm(2)],""),([arm(1)],""),([arm(0)],""),([arm(2,2)],""),([None],""),([arm(4),None],""),([{"arms":None}],""),([arm(3),{}],"")):
-            said[:]=answers; assert reviewer.arms(["a.png"])==want and not said,(answers,want)
-        assert len(gone)==11 and all(more for _,more in asked)
-        gone.clear(); asked.clear(); said[:]=[arm(2),arm(3),told(3,2)]; assert reviewer.arms(["a.png","b.png","c.png"],True) and [p for p,_ in asked]==[["a.png"],["b.png"],["b.png"]] and not gone
-    finally: reviewer._ask,reviewer.unload=was
-    print("arms self-check OK")
-
 def test_happens():
     """Start, middle and end of a clip: each picture alone, then code decides what counts."""
     look=lambda **k: {"there":True,"near":False,"share":30,**k}; gone=look(there=False,share=0); said={}; asked=[]
@@ -108,4 +96,4 @@ def test_happens():
     print("happens self-check OK")
 
 if __name__ == "__main__":
-    test_parse(); test_improve(); test_same(); test_missing(); test_arms(); test_happens()
+    test_parse(); test_improve(); test_same(); test_missing(); test_happens()

@@ -114,10 +114,6 @@ for p in people:
         got=photo(p["name"],turn); off={k:stage.apart(p,got["limbs"],k) for k in LIMB if k!="spine"}
         assert max(off.values())<25 and abs((got["turn"]-turn+180)%360-180)<=40,(p["name"],turn,got["turn"],off)
 got=photo("stand",0,("lhip","rhip","lkne","rkne","lank","rank","ltoe","rtoe","lwri")); assert set(got["limbs"])=={"larm","rarm","rfore"},got
-# each person alone, with room for raised arms, inside the picture; tiny ones and what is no person are left out
-wide=np.zeros((400,800,3),np.uint8); posed.people=lambda im: [(np.array([200.,200.]),np.array([200.,100.])),(np.array([780.,200.]),np.array([780.,100.])),(np.array([500.,200.]),np.array([500.,170.])),(np.array([400.,200.]),np.array([400.,100.]))]
-posed.look=lambda im,mid,far: (1,None,None,None); assert [p.shape[:2] for p in posed.each(wide)]==[(280,280),(280,160)]
-posed.look=lambda im,mid,far: (.2,None,None,None); assert posed.each(wide)==[]
 posed.people=lambda im: []; assert posed.read(None) is None
 # the head by hand: apart from the eyes, and no further than a neck goes
 W=lambda head,gaze="ahead",**k: stage.checked([{"pose":"stand","gaze":gaze,"limbs":{"head":head},**k}])[0]

@@ -116,7 +116,9 @@ docs/       roadmap, needs analysis and design docs; help.md, which the program 
   when the move is changed; `filmed` in an edit writes the way into the storyboard (`named`).
 - **reviewer.py**: scores a frame against its description (`verify_scene`) and decides about retries (`improve`). `describe` puts a picture into words.
   `missing` names what an action touches and the first picture does not show: `film.stills` draws it again with these things (`needs`) before anything is animated, because the video model
-  would move the camera to bring them in. `arms` counts the arms of each person alone (`posed.each` cuts them out): more than two, in two answers that agree, and the picture is drawn again too. `happens` looks at the start, middle and end of a clip, each alone, for things that come out of nowhere or vanish; code decides what counts.
+  would move the camera to bring them in. Nobody looks for a third
+  arm: asked about 60 pictures (12-27), the checker found none of the 11 that had one, by counting, and other questions called more right pictures wrong than they found. They come when one person has three things to do
+  at once, so the writer is told that a person has two hands (`planner.SCENE`). `happens` looks at the start, middle and end of a clip, each alone, for things that come out of nowhere or vanish; code decides what counts.
   `notes` says who and what is in a picture, and `compare` finds in the notes of all scenes who has to look the same and where they do not. The
   model sees one picture at a time and only describes; whether a difference counts is decided in code (`_apart`), because the model calls the same
   bee in warm light another bee. `film.same` runs it after a render of two scenes or more, keeps the notes of every take, and never redoes a scene by itself.
