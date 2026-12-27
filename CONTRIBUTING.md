@@ -29,6 +29,7 @@ python -X utf8 backend/test_film.py     (one test file; there is one for each pa
 python -X utf8 tools/run_tests.py       (all of them, three at a time)
 node tools/check_frontend.js            (the page scripts share one scope: no name twice)
 python -X utf8 tools/pretend.py         (a studio with pretend engines on http://127.0.0.1:7898, to try the pages without a graphics card)
+python -X utf8 tools/trial.py           (one short film on the real graphics card, with the engines and models of the Slate Studio you use: passed, or what failed)
 ```
 
 Every `backend/test_*.py` runs by itself, also beside the others: it takes a free port and a folder of its own. A pull request runs all of them on Windows, Linux and macOS, installs

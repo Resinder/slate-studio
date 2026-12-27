@@ -601,6 +601,12 @@ wait and are sent when it returns.
   that Slate downloads (#42). ZONOS3-Mini runs in the same program (#95).
 - **Ollama could be next.** The same `llama-server` can run the writer's model.
 
+## Trying a change on the real card
+`tools/trial.py` starts this copy with a folder (`slate-trial` beside it, or `--folder`), data and ports of its own (7985, engines from 17890) and makes one film of two scenes:
+a narrator, a character whose lips move, effects and music, and with `--workflow` or `--addon` also those. ComfyUI, the models and the speech programs are those of the installed Slate Studio (the one
+that runs, or `--slate`); they are only read, and the models are links. It does not begin while another Slate has a job, and stops when one gets a job. The verdict is Slate's own: `checked` of the film, and
+what `film.check` and `proof.py` wrote at each scene. It prints the seconds of each step, the most memory used, the film's place, and `PASSED`, `FAILED` or `NOT TRIED` (exit code 0, 1, 2).
+
 ## Principle
 Planning, checking, media engine, film projects and HTTP are separate modules. A new capability extends the right one;
 `web/` only passes requests on.
