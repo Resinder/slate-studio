@@ -617,7 +617,7 @@ def test_same():
         # already in the cast: nothing is drawn, it is only made again
         answer[0]=thing("same","same","other"); v=run(v,"same"); v=run(v,"alike",a,"the robot"); assert len(v["cast"])==1 and states(v)==["ok","ok","stale"] and not CALLS, (CALLS,states(v))
         # the picture in the library counts: a film that has another one takes it, and every scene that shows it is made again
-        answer[0]=thing("other","same","other"); v=run(v); render={"what":"alike","text":"the robot"}; api("POST",f"/film/{fid}/render",render,fail=404); ctx=film.load(fid); library.from_film(ctx,m["id"]); film.save(ctx)
+        answer[0]=thing("other","same","other"); v=run(v); render={"what":"alike","text":"the robot"}; ctx=film.load(fid); library.delete(ctx["cast"][0]["saved"]); api("POST",f"/film/{fid}/render",render,fail=404); library.from_film(ctx,m["id"]); film.save(ctx)  # it was kept there by itself
         api("POST",f"/film/{fid}/render",render); v=wait(fid); assert states(v)==["stale","ok","stale"] and v["cast"][0]["base"]==v["cast"][0]["image"], states(v)
         answer[0]=thing("same","same","other"); v=run(v); (OUT/v["cast"][0]["image"]).write_bytes(b"retouched"); api("POST",f"/film/{fid}/render",render); v=wait(fid); assert states(v)==["stale"]*3 and (OUT/v["cast"][0]["image"]).read_bytes()!=b"retouched", states(v)
         v=run(v); v=run(v,"alike",a,"the robot"); assert states(v)==["ok","ok","stale"], states(v)
