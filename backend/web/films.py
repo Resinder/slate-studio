@@ -252,10 +252,11 @@ def film_told(fid:str, sid:str):
 def film_edit(fid:str, edit:dict=Body(...)):
     with film.lock:
         idle(fid); ctx=get_film(fid); now=film.mark(ctx)
-        try: film.edit(ctx, edit)
+        try: film.edit(ctx, edit); voices=film.chosen_voices(ctx,edit)
         except (ValueError,TypeError,AttributeError,StopIteration) as e: raise HTTPException(400,f"bad edit: {e}")
         # an edit brings all scenes: one from a page that was open since before would undo what another window or a phone changed. The same edit sent twice, because the answer got lost, changes nothing
-        if edit.get("rev",now)!=now and film.mark(ctx)!=now: raise HTTPException(409,"This film was changed in another window or on another device. Here is the newest version.")
+        if edit.get("rev",now)!=now and (voices or film.mark(ctx)!=now): raise HTTPException(409,"This film was changed in another window or on another device. Here is the newest version.")
+        for s,parts in voices: film.put_voice(ctx,s,film.together(ctx,s,parts))  # only now: this writes and deletes files
         film.save(ctx)
     return show(ctx)
 

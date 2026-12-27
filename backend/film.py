@@ -190,7 +190,8 @@ def taken_back(s, was, words, new):
     else: s["before"]={**b,"now":now(s)}
 
 def edit(ctx, e):
-    """Apply an edit from the UI. Scenes and cast come as full lists, matched by id: that covers edit, add, remove and reorder. A new scene may be "like" one there is: a copy of it."""
+    """Apply an edit from the UI. Scenes and cast come as full lists, matched by id: that covers edit, add, remove and reorder. A new scene may be "like" one there is: a copy of it.
+    Nothing is written or deleted here, so an edit can still be refused. Other versions of what is said (`spoken`) need a file: see chosen_voices()."""
     st=ctx["settings"]; style=ctx["style"]; size=frame_size(ctx); before={s["id"]:(dict(s),told(ctx,s)) for s in ctx.get("removed",[])+ctx["scenes"]}
     for k in ("title","style","synopsis"):
         if k in e: ctx[k]=str(e[k]).strip()[:60000 if k=="synopsis" else 4000] or ("Untitled" if k=="title" else "")  # a finished script (screenplay.LETTERS_MAX) and what the library says about its people
@@ -279,7 +280,6 @@ def edit(ctx, e):
             scenes.append(s)
         ctx["scenes"]=scenes; ctx["removed"]=list(old.values())  # kept, so undo brings a scene back with its takes
     chosen={s["id"]:x["noise"] for s,x in zip(ctx["scenes"],e.get("scenes") or []) if isinstance(x.get("noise"),str)}
-    said={s["id"]:x["spoken"] for s,x in zip(ctx["scenes"],e.get("scenes") or []) if isinstance(x.get("spoken"),list)}
     for s in ctx["scenes"]:
         here=[c for c in s["cast"] if c in known]
         if style!=ctx["style"] or here!=s["cast"] or fresh&set(here): s["cast"]=here; outdate(s)
@@ -289,7 +289,6 @@ def edit(ctx, e):
             if p["who"] not in known: p["who"]=""
         if size!=frame_size(ctx) and not s["own"]: s["image"]=None
         if wav:=chosen.get(s["id"]): choose_noise(s,wav)
-        if wavs:=said.get(s["id"]): choose_voice(ctx,s,wavs)
         if s["id"] in before and not fresh&set(here): taken_back(s,*before[s["id"]],told(ctx,s))
     return ctx
 
@@ -945,12 +944,15 @@ def line_versions(ctx, s):
     if recording(s) or not current(ctx,s): return []
     now=lines_of(s["narr"]); free=room(ctx,s)-s["narr"]["sec"]
     return [[{"wav":x["wav"],"sec":x["sec"]} for x in voices(s) if x["key"]==n["key"] and x["sec"]<=n["sec"]+free+.01 and (OUTDIR/x["wav"]).is_file()] for n in now]
-def choose_voice(ctx, s, wavs):
-    """Other versions of the scene's lines go into the film, one name for each line. A name that is no version of its line changes nothing, nor do lines that are too long together."""
+def chosen_voices(ctx, e):
+    """The scenes in which this edit, which edit() has applied, wants other versions of the lines: [(scene, their recordings)]. Nothing is changed yet, put_voice() does that."""
+    return [(s,parts) for s,x in zip(ctx["scenes"],e.get("scenes") or []) if isinstance(x.get("spoken"),list) and (parts:=other_voices(ctx,s,x["spoken"]))]
+def other_voices(ctx, s, wavs):
+    """The recordings with these names, one for each line of the scene. None when they are in the film already, when a name is no version of its line, or when the lines are too long together."""
     can=line_versions(ctx,s); now=lines_of(s.get("narr"))
     if len(wavs)!=len(can) or wavs==[n["wav"] for n in now] or any(w not in [x["wav"] for x in c] for w,c in zip(wavs,can)): return
     parts=[next(x for x in voices(s) if x["wav"]==w) for w in wavs]
-    if sum(p["sec"] for p in parts)+ANSWER*(len(parts)-1)<=room(ctx,s)+.05: put_voice(ctx,s,together(ctx,s,parts))
+    return parts if sum(p["sec"] for p in parts)+ANSWER*(len(parts)-1)<=room(ctx,s)+.05 else None
 def still_there(ctx, s, now):
     """Whether undo can bring back what was said at s: its lines are still among the versions."""
     kept={x["wav"] for x in voices(now)}; parts=lines_of(s.get("narr"))

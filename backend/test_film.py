@@ -788,6 +788,10 @@ def test_versions():
     v=use(v,[a,c]); mix=line()["wav"]; assert v["status"]=="changed" and v["scenes"][0]["takes"]==takes
     for bad in ([a],[b,c],[a,"other.wav"],[a,None],[a,c]): v=use(v,bad); assert line()["wav"]==mix, bad
     v=run(v); assert not CALLS and v["status"]=="done"; v=use(use(v,[a,b]),[a,c]); assert v["status"]=="done", "the same recordings in another file are the same film"
+    # an old window that asks for another version is refused, and leaves the film and its files as they are; the same edit sent twice is not
+    at=f"/film/{fid}"; files=lambda: {f.name:f.read_bytes() for f in OUT.glob(f"{fid}*")}; old=v; v=edit(v,title="From the phone"); disk=files()
+    api("POST",at,{"scenes":[{**old["scenes"][0],"spoken":[a,b]}],"rev":old["rev"]},fail=409); assert files()==disk, "a refused edit was kept"
+    twice={"scenes":[{**v["scenes"][0],"spoken":[a,b]}],"rev":v["rev"]}; v=api("POST",at,twice); assert now()==[a,b]; disk=files(); assert api("POST",at,twice)["rev"]==v["rev"] and files()==disk; v=use(v,[a,c]); assert now()==[a,c]
     # undo brings the choice back, and no version is lost
     was=api("POST",f"/film/{fid}/render",{"what":"voice","scene":one})["was"]; v=wait(fid); d=now(); assert has()==[[a,d[0]],[b,c,d[1]]] and not {a,c}&set(d), line()
     v=api("POST",f"/film/{fid}/back",{"to":was}); assert now()==[a,c] and has()==[[a,d[0]],[b,c,d[1]]] and (OUT/line()["wav"]).is_file(), line()
