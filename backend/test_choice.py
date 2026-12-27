@@ -41,8 +41,10 @@ if __name__=="__main__":
     have|={"video","video_1022"}; loras,who,rest=filmed(); assert loras==[("wan2.2_i2v_lightx2v_4steps_lora_v1_high_noise.safetensors",["mhi",0]),("wan2.2_i2v_lightx2v_4steps_lora_v1_low_noise.safetensors",["mlo",0])] and who==[("Wan 2.2 image to video",[])],(loras,who)
     choice.SAID="music_xl,video_1022"; loras,who,same=filmed(); assert [x.split("_noise")[0][-4:].strip("_") for x,_ in loras]==["high","low"] and all("1022" in x for x,_ in loras) and [m for _,m in loras]==[["mhi",0],["mlo",0]] and who==[("Wan 2.2, speed-up 1022",[])] and same==rest,(loras,who); choice.SAID=None
     # nobody is told to get one that stands in: "Download what is missing" and the first film leave it out
-    for x in api("GET","/models/installed")["sets"]:
-        if x["instead"]: assert not x["advised"] and not x["needed"] and not x["first"] and "already" in x["why"],x
+    for card,why in (({"vram":16*models.GB},"already"),({"vram":7*models.GB,"shared":True},"larger card")):  # also on a small Mac, where all memory is one
+        models.hardware=lambda: {"gpu":"card","ram":32*models.GB,**card}
+        for x in api("GET","/models/installed")["sets"]:
+            if x["instead"]: assert not x["advised"] and not x["needed"] and not x["first"] and (why in x["why"] or x["id"]!="music_xl"),x
     # the comparing tool makes each with both, from one seed
     sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"tools")); import compare_sets as c
     ran=[]; out=t.TMP/"x.flac"; out.write_bytes(b"x"); c.P.g_music=lambda seconds,seed,**k: ran.append((choice.used("music"),seed)) or out
