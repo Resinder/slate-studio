@@ -79,8 +79,8 @@ async function paintWork(){
 const humming=n=>`<svg class="wave" viewBox="0 0 90 100" preserveAspectRatio="none" aria-hidden="true"><path d="${Array.from({length:90},(_,i)=>{const h=48*Math.max(.04,Math.abs(Math.sin(i*.9+n)*Math.cos(i*.23+n*2))*(.35+.65*Math.sin(Math.PI*i/90))); return `M${i+.5} ${(50-h).toFixed(1)}V${(50+h).toFixed(1)}`;}).join("")}"/></svg>`;
 function homePage(){
   page="home"; document.title="Slate Studio";
-  app.innerHTML=`<div class="page home"><div class="glow"></div><div class="mhead"><h1>What do you want to make?</h1><button type="button" data-act="start">${icon("upload")}Start from a file</button></div><div id="night"></div><div id="tonight"></div><div id="latest">${onItsWay()}</div><div id="doors"></div></div>`;
-  loadNight(); loadTonight(); if(work.length) paintHome(); paintWork();  // else the doors wait for the answer: the latest work stands above them and would push them away
+  app.innerHTML=`<div class="page home"><div class="glow"></div><div class="mhead"><h1>What do you want to make?</h1><button type="button" data-act="start">${icon("upload")}Start from a file</button></div><div id="news"></div><div id="night"></div><div id="tonight"></div><div id="latest">${onItsWay()}</div><div id="doors"></div></div>`;
+  loadNews(); loadNight(); loadTonight(); if(work.length) paintHome(); paintWork();  // else the doors wait for the answer: the latest work stands above them and would push them away
 }
 function paintHome(){
   const door=(r,i)=>{const last=work.find(x=>x.room===r.id&&x.seen);

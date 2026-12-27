@@ -89,6 +89,18 @@ def setup_update():
     no_job("Update Slate Studio")
     def work(j): fresh.get(lambda s: j.update(step=s)); restart()
     return start_job(uuid.uuid4().hex[:12],work)
+@router.post("/setup/version/back")
+def setup_version_back():
+    """The version before the last update, as a job like the update."""
+    no_job("Go back to the version before")
+    def work(j): fresh.back(lambda s: j.update(step=s)); restart()
+    return start_job(uuid.uuid4().hex[:12],work)
+@router.get("/news")
+def news():
+    """What is new in this version, as long as nobody has read it, and in all of them; back: what the last update replaced."""
+    b=fresh.before(); return {"version":fresh.NUMBER,"new":fresh.unseen(),"all":fresh.STORY,"back":b and {"number":b["number"],"at":b["at"]}}
+@router.post("/news")
+def news_seen(): fresh.seen(); return news()
 @router.get("/setup/api")
 def setup_api(): return setup.api_status()
 @router.post("/setup/api")
@@ -188,4 +200,4 @@ def disk():
 @router.get("/report")
 def problem():
     """What somebody who helps needs to know. The page shows it to the user, who sends it or not."""
-    return {"text":report.text((RUNS,fresh.version()[1]),[j for j in list(JOBS.values()) if j["error"]][-3:])}
+    return {"text":report.text((fresh.NUMBER,RUNS,fresh.version()[1]),[j for j in list(JOBS.values()) if j["error"]][-3:])}

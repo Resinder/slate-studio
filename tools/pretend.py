@@ -21,7 +21,7 @@ t.P.cutout=lambda src,out: (t.P.ff("-i",src,"-vf","format=rgba,geq=r='r(X,Y)':g=
 dub.listen=lambda *a: ("",[])  # nobody hears words here; breaths and pauses are found all the same
 captions.heard_in=lambda sound,tag,lang,tell: (lang or "en",[[w,round(n*.4,2),round(n*.4+.35,2)] for n,w in enumerate(("These are the words of the pretend studio. "*200).split()) if n*.4+.35<len(sound)/16000])  # but captions have some
 night.LONG=0; nights.start()  # nothing takes long here
-setup.get=setup.shortcut=fresh.get=no
+setup.get=setup.shortcut=fresh.get=fresh.back=no
 def counts(d, place=None):  # a download only counts up: the real one gets dozens of gigabytes
     for n in range(1,21):
         if models.paused(d): return False

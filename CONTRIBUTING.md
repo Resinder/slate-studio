@@ -43,4 +43,11 @@ and starts the program as a new user would, and does the daily work in the engin
 - Never copy code from programs under the GPL: Slate Studio is MIT. Ideas are fine. A model needs a line about its licence in [docs/needs-analysis.md](docs/needs-analysis.md).
 - The code and the docs are in English. A text on a page is `tr("English")`, with its translation in `frontend/lang/`; `backend/test_words.py` says what is missing. Another language is one more file there. If you change what a button does, change [docs/help.md](docs/help.md) too: it is the help inside the program.
 
+- What people will notice gets a line in [docs/news.md](docs/news.md), in their words, under a number that is not published yet: a new one at the top when the first one there is under [Releases](https://github.com/Resinder/slate-studio/releases) already.
+
+## Publish a version
+
+Only when the maintainer has said so. When `docs/news.md` on main begins with the new number and main has passed its checks, run `gh workflow run release.yml -f version=0.9` (or Actions, release, Run workflow) with that number.
+It makes the tag and the release with the text from `docs/news.md`, and refuses any other number, a number that is there already, and a commit that has not passed.
+
 A pull request says what somebody needed, what is new, what you checked and what you did not.

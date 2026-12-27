@@ -350,8 +350,12 @@ If Windows lacks something that the engines need, such as Microsoft’s C++ runt
 
 ## Updating Slate Studio
 <!-- renew #/setup -->
-<!-- words: update version new upgrade güncelle sürüm yeni versiyon yükselt -->
+<!-- words: update version new upgrade güncelle sürüm yeni versiyon yükselt news back downgrade previous release number geri dön önceki eski numara -->
 Open Setup. When there is a new version, a yellow frame at the top says what has changed: press “Update Slate Studio”. It gets the new version from GitHub and starts again. Films, files, models and settings stay as they are. While something renders, it waits: update when it is done. Slate Studio asks GitHub only when you open Setup.
+
+After an update, the first page and Setup tell what is new until you press “Got it”. “What is new in each version” in Setup keeps all of it.
+
+Something worked better before? Press “Go back to the version before” in Setup: Slate Studio starts again as it was before the last update, and what you made stays. The button is there after an update from Setup, for one step back. You can update again at any time.
 
 If a line says “Slate Studio was updated. It has to start again”, press “Start again”.
 
