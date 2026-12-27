@@ -37,9 +37,26 @@ def test_rule():
     for k in ({},{"story":"Yaşlı bir bekçi mektup bulur."}): b=tune.brief(seconds=30,ask=none,**k); assert "film score" in b["caption"] and b["caption"].isascii(),b
     assert "vocal" in tune.brief(words="indie folk",lyrics="la la",seconds=30,ask=none)["caption"] and "vocal" not in tune.brief(words="indie folk",seconds=30,ask=none)["caption"]
     assert tune.brief(words="a slow waltz for harp",seconds=30,ask=none)["beat"]=="3"
+    b=tune.brief(words="hüzünlü vals",seconds=30,ask=none); assert b["caption"].startswith("Melancholic waltz") and b["beat"]=="3",b
     # not everything is C major at 98
     many=[tune.brief(words=w,seconds=30,ask=none) for w in ("calm piano","dark strings","epic brass","happy ukulele","techno","jazz trio","lo-fi rain","rock guitar","sad cello","romantic strings")]; assert len({b["tempo"] for b in many})>=7 and len({b["key"] for b in many})>=4,[(b["tempo"],b["key"]) for b in many]
     assert tune.brief(words="calm piano",seconds=30,ask=none)==tune.brief(words="calm piano",seconds=30,ask=none)
+
+def test_refused():
+    """An instrument that the user does not want is neither put back as lost nor listed as playing."""
+    calm={**GOOD,"caption":"A calm solo guitar piece, warm and close, that opens slowly."}
+    for w in ("no drums","without drums","without any drums","but no drums","with no heavy drums","no drums or percussion","don't want drums","drumless","drum-free","davulsuz","DAVULSUZ","davul olmasın","davul olmasin","davul yok","hiç davul olmasın","davul istemiyorum","davul ve bateri olmadan","ne davul ne bateri"):
+        for lead in ("calm guitar","sakin gitar"):
+            words=f"{lead}, {w}"; b,asked=said(calm,words=words,seconds=30); assert b["caption"]==calm["caption"] and asked[0][0]==words,(words,b["caption"])  # the writer reads all of it
+            got=tune.brief(words=words,seconds=30,ask=none)["caption"]; assert got=="Calm guitar. Polished studio production.",(words,got)
+    # nor does it come in with the mood
+    for w in ("epic, no drums","destansı, davulsuz"): got=tune.brief(words=w,seconds=30,ask=none)["caption"]; assert "strings and brass" in got and "drum" not in got,got
+    got=tune.brief(parts=[("epic, no drums",20)],seconds=20,ask=none)["caption"]; assert "strings and brass" in got and "drum" not in got,got
+    # the others still count, and what only looks like a refusal does not
+    b,_=said(calm,words="calm guitar and cello, no drums",seconds=30); assert b["caption"].endswith("with cello."),b
+    assert "Violin" in tune.brief(words="no drums, bass or guitar, violin",seconds=30,ask=none)["caption"]
+    for w,play in (("piano, davul yok","piano"),("piyano, davul yok","piano"),("davul ve gitar","drums"),("not too loud, drums","drums"),("electric guitar, no acoustic guitar","guitar"),("basit değil, piyano","piano")): got=tune.brief(words=w,seconds=30,ask=none)["caption"].lower(); assert play in got,(w,got)
+    assert tune.wanted("davul ve gitar olmasın")==("",{"drum","guitar","percussion","hand clap"}) and tune.wanted("basit değil")==("basit değil",set())
 
 def test_asked():
     """What the writer is asked, and that it is asked once for several versions."""
@@ -54,4 +71,4 @@ def test_asked():
         planner._llm_chat=lambda m,**k: json.dumps(GOOD); assert P.music_brief(words="umutlu piyano",seconds=30)["by"]=="writer"  # asked again when it is back
     finally: planner._llm_chat,P.release=real
 
-test_writer(); test_rule(); test_asked(); print("ok: the writer's words, the rules without it, and what the user set")
+test_writer(); test_rule(); test_refused(); test_asked(); print("ok: the writer's words, the rules without it, and what the user set")

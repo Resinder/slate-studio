@@ -21,7 +21,16 @@ STYLE = re.compile(r"\b(?:"+"|".join(STYLES)+r")\b",re.I); PLAY = re.compile(rf"
 # The beginnings of words that people use for music, for when nobody is there to translate.
 TURKISH = {"huzurlu":"peaceful","sakin":"calm","dingin":"serene","yumuşak":"soft","hüzünlü":"melancholic","üzgün":"sad","üzücü":"sad","acıklı":"sad","melankoli":"melancholic","nostalji":"nostalgic","yalnız":"lonely","umut":"hopeful","neşeli":"cheerful","mutlu":"happy","eğlenceli":"playful","coşkulu":"uplifting","ilham":"inspiring","romantik":"romantic","sıcak":"warm","rüya":"dreamy",
     "gergin":"tense","gerilim":"tense","karanlık":"dark","gizemli":"mysterious","korku":"horror","tehdit":"threatening","destansı":"epic","epik":"epic","görkemli":"majestic","kahraman":"heroic","güçlü":"powerful","enerjik":"energetic","hareketli":"energetic","tempolu":"driving","aksiyon":"action","hızlı":"fast","yavaş":"slow","ağır":"slow","dramatik":"dramatic","duygusal":"emotional",
-    "piyano":"piano","gitar":"guitar","akustik":"acoustic","elektronik":"electronic","elektro":"electric","keman":"violin","çello":"cello","viyolonsel":"cello","yaylı":"strings","davul":"drums","bateri":"drums","vurmalı":"percussion","trompet":"trumpet","saksafon":"saxophone","flüt":"flute","ud":"oud","ney":"ney","bağlama":"bağlama","saz":"bağlama","kanun":"qanun","darbuka":"darbuka","bas":"bass","orkestra":"orchestral","senfoni":"symphonic","caz":"jazz","rock":"rock","pop":"pop","türk":"Turkish","halk":"folk","türkü":"Turkish folk","anadolu":"Anatolian","klasik":"classical","film":"film score","sinema":"cinematic","ninni":"lullaby","dans":"dance"}
+    "piyano":"piano","gitar":"guitar","akustik":"acoustic","elektronik":"electronic","elektro":"electric","keman":"violin","çello":"cello","viyolonsel":"cello","yaylı":"strings","davul":"drums","bateri":"drums","vurmalı":"percussion","trompet":"trumpet","saksafon":"saxophone","flüt":"flute","ud":"oud","ney":"ney","bağlama":"bağlama","saz":"bağlama","kanun":"qanun","darbuka":"darbuka","bas":"bass","orkestra":"orchestral","senfoni":"symphonic","caz":"jazz","rock":"rock","pop":"pop","türk":"Turkish","halk":"folk","türkü":"Turkish folk","anadolu":"Anatolian","klasik":"classical","film":"film score","sinema":"cinematic","ninni":"lullaby","dans":"dance","vals":"waltz"}
+# Instruments that the user does not want: "no drums", "without drums or bass", "davulsuz", "davul ve gitar olmasın".
+_IN = rf"(?:(?:any|an?|the|big|loud|heavy|hard|soft|live|real|electric|acoustic|distorted|deep)\s+)*(?:{PLAYS})\b(?!\s+solo)"
+_TR = "(?:"+"|".join([k+(r"\w{0,5}" if len(k)>3 else "") for k,v in TURKISH.items() if re.fullmatch(PLAYS,v)]+[PLAYS])+")"
+NOT = re.compile("|".join((
+    rf"(?:\b(?:but|and|with)\s+)?\b(?:without|no|not|never|avoid|skip|minus|except|(?:do\s+not|don['’]?t)\s+(?:want|use|add|like|need))\s+{_IN}(?:(?:\s*,\s*{_IN})*\s*,?\s*\bn?or\s+{_IN})?(?:\s+(?:kit|beat|sound|track|machine)s?\b)?",
+    rf"\b(?:{PLAYS})(?:less|[- ]free)\b",
+    rf"\b(?:{'|'.join(k for k,v in TURKISH.items() if re.fullmatch(PLAYS,v))}|{PLAYS})s[ıiuü]z\b",
+    rf"\bne\s+{_TR}(?:\s+ne\s+(?:de\s+)?{_TR})+\b(?:\s+ols?un\b)?",
+    rf"(?:\bhiç\s+)?\b{_TR}(?:\s+(?:ve|veya|ya\s+da)\s+{_TR})*\s+(?:(?:sesi|hiç|da|de)\s+)*(?:olmas[ıi]n|olmadan|yok|istemiyorum|istemem|kullanma\w*|hari[cç]|de[gğ]il)\b")),re.I)
 KEY = re.compile(r"(?:\b(?:in|the key of)\s+)*\b(C#|C|Db|D#|D|Eb|E|F#|F|Gb|G#|G|Ab|A#|A|Bb|B)[ -]?([Mm]ajor|[Mm]inor)\b"); BPM = re.compile(r"(?:\b(?:at|around|about)\s+)*\b(\d{2,3})\s?bpm\b",re.I)
 
 def tidy(text): return re.sub(r"\s+([,.;])",r"\1",re.sub(r"([,;])(?:\s*[,;.])+",r"\1"," ".join(text.split()))).strip(" ,;")
@@ -43,6 +52,15 @@ def key(text):
     minor=MOODS[has][2]=="minor" if (has:=mood(text)) else False
     return f"{('ADEB' if minor else 'CGDF')[zlib.crc32(text.encode())%4]} {'minor' if minor else 'major'}"
 
+def wanted(text):
+    """(the words without the instruments that the user refuses, those instruments in English)."""
+    no=set()
+    for m in NOT.finditer(text):
+        for w in re.findall(r"\w+",m[0].lower()):
+            stem=max((k for k,v in TURKISH.items() if PLAY.fullmatch(v) and w.startswith(k) and (len(k)>3 or re.fullmatch("(?:s[ıiuü]z)?",w[len(k):]))),key=len,default="")
+            if e:=TURKISH.get(stem) or (x[0] if (x:=re.match(PLAYS,w)) else ""): no.add(e.rstrip("s"))
+    if "drum" in no: no|={"percussion","hand clap"}
+    return tidy(NOT.sub(" ",text)),no
 def foreign(text): return not re.search(r"\b(?:and|with|the|of|for)\b",text,re.I) and (not text.isascii() or not (mood(text) or STYLE.search(text) or PLAY.search(text)) or any(w in TURKISH and w!="film" and w not in TURKISH.values() for w in re.findall(r"\w+",text.lower())))
 def by_table(text):
     """Turkish words for music in English. What the table does not know goes when it knows anything at all, for a model makes nothing of it."""
@@ -74,8 +92,8 @@ def course(steps, seconds, ends):
     tag=lambda name,m: f"{name} - {m}" if m else name
     return ["Instrumental",tag("Intro",a),tag("Main Theme",b or a),*(["Build"] if seconds>=45 else []),*([tag("Climax" if c in ("","epic","driving","hopeful","happy","tense") else "Final Theme",c)] if c or seconds>=60 else []),*(["Outro"] if ends else [])]
 FILM = re.compile(r"\b(?:cinematic|film score|orchestral|classical)\b",re.I)  # styles that leave open what plays
-def by_rule(words, parts, seconds, spoken, sung, ends):
-    """The description without a writer."""
+def by_rule(words, parts, seconds, spoken, sung, ends, no=()):
+    """The description without a writer. no: instruments that must not play."""
     tags=[x.strip() for x in words.split(",") if x.strip()]
     if any(clash(mood(a),mood(b)) for a in tags for b in tags) and all(len(x.split())<5 for x in tags):  # clashing tags: one after the other, and what names no mood holds for all
         parts=[(x,seconds/len(tags)) for x in tags if mood(x)]; words=", ".join(x for x in tags if not mood(x))
@@ -83,7 +101,7 @@ def by_rule(words, parts, seconds, spoken, sung, ends):
     steps=stages(parts); main=max(steps,key=lambda x:x[2],default=("","",0)); alone=steps[0][0] if len(steps)==1 else ""
     base=[x for x in (alone,words) if x]; known=", ".join(base)
     if not STYLE.search(known) and not (words and PLAY.search(known)): base.append("cinematic film score")
-    if not PLAY.search(known) and not STYLE.search(FILM.sub("",known)): base.append(MOODS[main[1] or mood(words) or "hopeful"][3])
+    if not PLAY.search(known) and not STYLE.search(FILM.sub("",known)): base+=[", ".join(play[:-1])+" and "*(len(play)>1)+play[-1]] if (play:=[x for x in re.split(", | and ",MOODS[main[1] or mood(words) or "hopeful"][3]) if not any(n in x for n in no)]) else []
     if sung and not SINGS.search(known): base.append("expressive lead vocal")
     base=[", ".join(base)]; a_=lambda x: x if PLAY.search(x) or STYLE.search(x) else f"{'an' if x[:1].lower() in 'aeiou' else 'a'} {x} mood"
     if len(steps)>1: base.append("It begins with "+", then turns to ".join(a_(x) for x,*_ in steps[:-1])+f", and ends with {a_(steps[-1][0])}. One theme carries through")
@@ -110,8 +128,8 @@ def brief(words="", parts=(), story="", seconds=30, spoken=False, ends=False, fi
     if m:=re.search(r"\b([2346])/[48]\b|\b(?:waltz|vals)\b",words,re.I): set_={"beat":m[1] or "3",**set_}
     if fixed.strip(): got={"caption":" ".join(fixed.split()),"tempo":0,"key":"","beat":"","sections":course([("",mood(fixed),seconds)],seconds,ends),"for":fixed}; by="user"
     else:
-        english=by_table(plain); got=checked((ask or planner.music)(plain,[] if plain else parts,"" if plain or parts else story,seconds,spoken,said.get("lyrics","").strip(),ends,set_),english); by="writer" if got else "rule"
-        if not got: got=by_rule(english or ("" if parts else by_table(story) if mood(by_table(story)) and len(story)<80 else ""),[(by_table(w),s) for w,s in parts],seconds,spoken,sung,ends)
+        kept,no=wanted(plain); english=by_table(kept) if kept else ""; got=checked((ask or planner.music)(plain,[] if plain else parts,"" if plain or parts else story,seconds,spoken,said.get("lyrics","").strip(),ends,set_),english); by="writer" if got else "rule"
+        if not got: got=by_rule(english or ("" if parts else by_table(story) if mood(by_table(story)) and len(story)<80 else ""),[(by_table(k),s) for w,s in parts if (k:=wanted(w)[0])],seconds,spoken,sung,ends,no.union(*(wanted(w)[1] for w,_ in parts)))
     feel=got.pop("for",got["caption"]); sections=got.pop("sections") or course([("",mood(feel),seconds)],seconds,ends)
     if sections[0].lower()!="instrumental": sections=["Instrumental",*sections]
     if not ends: sections=[x for x in sections if not re.match("outro|fade|end",x,re.I)]
