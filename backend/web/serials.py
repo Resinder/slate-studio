@@ -1,6 +1,6 @@
 """Slate Studio — HTTP: series, projects whose episodes have the same cast. The name of one is no part of an address: it may hold any character."""
 import re, uuid
-import library, planner, series
+import library, made, planner, series
 import pipeline as P
 from fastapi import APIRouter, Body, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
@@ -43,7 +43,7 @@ def series_theme(name:str=Form(...), file:UploadFile=File(None)):
         raw=receive(file,f"ser_{uuid.uuid4().hex[:12]}"); wav=raw.with_name(raw.name+".wav")
         try:
             if not P.probe(raw)[1]: raise ValueError("There is no sound in this file.")
-            P.own_sound(raw,wav); new=series.theme(wav,library.text(file.filename or "Theme",120),P.ff_dur(wav))
+            P.own_sound(raw,wav); new={**series.theme(wav,library.text(file.filename or "Theme",120),P.ff_dur(wav)),"credits":made.given(raw,"music")}
         except (ValueError,RuntimeError) as e: no_room(e); raise HTTPException(400,str(e) if isinstance(e,ValueError) else "Slate Studio cannot read this file.")
         finally: raw.unlink(missing_ok=True); wav.unlink(missing_ok=True)
     with series.lock: from_library(series.get,name); series.put(name,theme=new)

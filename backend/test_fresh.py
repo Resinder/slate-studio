@@ -6,7 +6,7 @@ sys.path.insert(0,str(Path(__file__).parent)); import config, scratch
 TMP=scratch.folder(); config.DATA=TMP/"data"
 import fresh, models as M
 
-OLD={"requirements.txt":"numpy\n","backend/server.py":"old","backend/gone.py":"x","start-slate.bat":"old","backend/version.txt":"a"*40}
+OLD={"requirements.txt":"numpy\n","docs/news.md":"## 0.9\n\n- One\n","backend/server.py":"old","backend/gone.py":"x","start-slate.bat":"old","backend/version.txt":"a"*40}
 NEW={"requirements.txt":"numpy\n","backend/server.py":"new","backend/more/fresh.py":"new","start-slate.bat":"new","backend/version.txt":"b"*40}
 def write(root,files):
     for n,t in files.items(): (root/n).parent.mkdir(parents=True,exist_ok=True); (root/n).write_text(t)
@@ -57,6 +57,15 @@ def main():
     assert len(done)==2 and same(OLD) and not (home/"backend/more/fresh.py").exists()
     steps=[]; fresh.get(steps.append); assert same(NEW) and mine() and len(steps)==2 and fresh.version()==("b"*40,"zip")
     assert (config.DATA/"update.before/backend/server.py").read_text()=="old" and not (config.DATA/"update.new").exists() and not (config.DATA/"update.zip").exists()
+    # ---- and back ----
+    b=fresh.before(); assert (b["from"],b["number"],b["added"])==("a"*40,"0.9",["backend/more/fresh.py"]),b
+    (home/"backend/version.txt").write_text("c"*40); assert fresh.before() is None and "no version before" in refused(fresh.back)  # somebody unpacked another one over it
+    (home/"backend/version.txt").write_text("b"*40); done=[]; os.replace=stuck
+    try: assert "everything is as it was" in refused(fresh.back) and same(NEW) and fresh.before()==b
+    finally: os.replace=real
+    fresh.back(); assert same(OLD) and not (home/"backend/more/fresh.py").exists() and mine() and fresh.version()==("a"*40,"zip") and fresh.before() is None
+    fresh.get(); assert same(NEW) and fresh.before()["from"]=="a"*40  # and forward again
+    answers[ZIP]=200,packed(NEW); fresh.get(); assert fresh.before() is None  # nothing was newer, and the files from before are gone
     (home/"backend/version.txt").write_text("$Format:%H$"); assert fresh.version()==("","") and "does not know" in fresh.news()["note"] and refused(fresh.get)
 
     # ---- a copy made with git ----
@@ -70,6 +79,22 @@ def main():
     assert fresh.version()[0]==old and (home/"start-slate.bat").read_text()=="my own" and (home/"backend/server.py").read_text()=="old"  # what somebody changed stays
     git(home,"checkout","-q","--","."); git(home,"checkout","-q","-b","mine"); assert fresh.news()["note"]; git(home,"checkout","-q","main")
     fresh.get(); assert fresh.version()==(new,"git") and (home/"backend/server.py").read_text()=="new" and not (home/"backend/gone.py").exists() and mine()
+    b=fresh.before(); assert (b["from"],b["to"],b["how"])==(old,new,"git"); fresh.get(); assert fresh.before()==b  # there was nothing newer
+    git(home,"checkout","-q","-b","other"); assert fresh.before() is None; git(home,"checkout","-q","main")
+    (home/"start-slate.bat").write_text("my own"); assert "Git says" in refused(fresh.back) and fresh.version()[0]==new and (home/"start-slate.bat").read_text()=="my own"; git(home,"checkout","-q","--",".")
+    fresh.back(); assert fresh.version()==(old,"git") and (home/"backend/server.py").read_text()=="old" and mine() and fresh.before() is None
+    os.environ["SLATE_IMAGE"]="1"; fresh.get.__globals__["note"](new,"0.9"); assert fresh.before() is None; del os.environ["SLATE_IMAGE"]; (config.DATA/"update.json").unlink()
+
+    # ---- what is new: once, and only what came since ----
+    assert fresh.STORY and all(x["text"] for x in fresh.STORY) and fresh.NUMBER==fresh.STORY[0]["version"], "docs/news.md"
+    order=[[*map(int,x["version"].split("."))] for x in fresh.STORY]; assert order==sorted(order,reverse=True) and len({*map(tuple,order)})==len(order), "docs/news.md: the newest first"
+    write(home,{"docs/news.md":"# News\n\n<!-- - no -->\n\n## 0.10\n\n- It sings\n- It draws\n\n## 0.9\n\n- It speaks\n\n## 0.8\n\n- It is there\n"}); was=fresh.STORY,fresh.NUMBER; fresh.STORY=fresh.story(); fresh.NUMBER="0.10"
+    assert fresh.STORY[0]=={"version":"0.10","text":["It sings","It draws"]} and len(fresh.STORY)==3,fresh.STORY
+    fresh.SETTINGS.pop("news",None); assert [x["version"] for x in fresh.unseen()]==["0.10"]
+    fresh.SETTINGS["news"]="0.8"; assert [x["version"] for x in fresh.unseen()]==["0.10","0.9"]
+    fresh.seen(); assert fresh.unseen()==[] and M.stored("settings.json")["news"]=="0.10"
+    fresh.SETTINGS["news"]="0.11"; fresh.seen(); assert fresh.unseen()==[] and fresh.SETTINGS["news"]=="0.11"  # after going back: not told again with the next update
+    fresh.STORY,fresh.NUMBER=was; fresh.SETTINGS.pop("news")
 
     # ---- the server: an update starts Slate again, and pages hear which version runs ----
     from test_film import api, PORT, fake_engines
@@ -87,6 +112,10 @@ def main():
         if api("GET","/status/"+j)["status"]!="running": break
         time.sleep(.05)
     assert api("GET","/status/"+j)["status"]=="done" and got==starts==[1]
+    n=api("GET","/news"); assert n["version"]==fresh.NUMBER and n["new"]==fresh.STORY[:1] and n["all"]==fresh.STORY and n["back"] is None; assert api("POST","/news",{})["new"]==[]==api("GET","/news")["new"]
+    went=[]; fresh.back=lambda step: went.append(1); j=api("POST","/setup/version/back")["job_id"]
+    while api("GET","/status/"+j)["status"]=="running": time.sleep(.05)
+    assert went==[1] and starts==[1,1]; starts.pop()
     # shutting down from the page: not in the middle of a render, and only after the answer
     studio.SERVER=type("S",(),{"should_exit":False})(); end=threading.Event(); jobs.start_job("busy",lambda j: end.wait(20)); api("POST","/quit",fail=409); end.set()
     while jobs.JOBS["busy"]["status"]=="running": time.sleep(.05)

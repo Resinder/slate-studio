@@ -29,7 +29,7 @@ assert [m for _,m in ASKED]==[True,True,False] and "diary" in ASKED[0][0] and "i
 ANSWERS[:]=[n(),None,n()]; assert props.look(clip,1,["diary"],"")==""
 
 import moved
-moved.path=lambda clip: WAY.pop(0) if WAY else []; reviewer.happens=lambda pics,action,moves,more=False: HAPPENS.pop(0) if HAPPENS else ""; reviewer.missing=lambda *a: []; WAY=[]; HAPPENS=[]
+moved.path=lambda clip: WAY.pop(0) if WAY else []; reviewer.happens=lambda pics,action,moves,more=False: HAPPENS.pop(0) if HAPPENS else ""; reviewer.missing=lambda *a: []; reviewer.letters=lambda *a: ""; WAY=[]; HAPPENS=[]
 # the film: a take in which a thing changes counts as weak, keeps the picture it began with, and the better take stays
 def scene_of(kind="object"):
     s={**film.new_scene("aaaaaa"),**planner.normalize_scene({"visual":"Elif holds the diary","cast":["diary"]})}; s["cast"]=["d"]; s["image"]="a.png"
@@ -88,7 +88,7 @@ c,s=picture_scene(); ARMS[:]=["A person with 3 arms or hands"]; film.stills({},c
 c,s=picture_scene(); ARMS[:]=["A person with 3 arms or hands"]*2; film.stills({},c,[s],vet=True); assert len(DRAWN)==2 and s["image"]=="p1.png" and (config.OUTDIR/"p1.png").is_file()
 COUNTED.clear(); c,s=scene_of(); s.update(image=None); film.stills({},c,[s],vet=True); assert not COUNTED
 film.models.has=lambda i: i=="pose"; film.posed.each=lambda im: [BLANK]*2  # each person alone, and nothing of it stays on the disk
-c,s=picture_scene(); film.stills({},c,[s],vet=True); assert len(COUNTED[0][0])==2 and all(p.endswith("_alone.png") for p in COUNTED[0][0]) and not list(config.OUTDIR.glob("*_alone.png")),COUNTED
+c,s=picture_scene(); film.stills({},c,[s],vet=True); assert len(COUNTED[0][0])==2 and all(p.endswith("_person.png") for p in COUNTED[0][0]) and not list(config.OUTDIR.glob("*_person.png")),COUNTED
 def broken(im): raise OSError("no model")
 # an answer nobody can read: no further question follows, so the checker leaves the card before the animation, and stays for the next picture
 FREED=[]; reviewer.unload=lambda: FREED.append(1); real=reviewer.verify_scene; reviewer.verify_scene=lambda *a: None

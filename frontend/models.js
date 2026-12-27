@@ -38,7 +38,7 @@ const bases=()=>new Set(I?.bases);
 
 function modelsPage(){
   page="models"; document.title="Models · Slate Studio";
-  app.innerHTML=`<div class="page"><div class="mhead"><h1>Models</h1><div class="seg tabs" role="group" aria-label="Models"><button data-act="tab" data-v="mine">Installed</button><button data-act="tab" data-v="find">Find more</button></div></div><div id="rig"></div><div id="locked"></div><div id="loads" aria-live="polite"></div>
+  app.innerHTML=`<div class="page"><div class="mhead"><h1>${tr("Models")}</h1><div class="seg tabs" role="group" aria-label="Models"><button data-act="tab" data-v="mine">Installed</button><button data-act="tab" data-v="find">Find more</button></div></div><div id="rig"></div><div id="locked"></div><div id="loads" aria-live="polite"></div>
     <div id="mbody"></div></div>`;
   paintTab(); loadMine(); watchLoads(); loadFound();
 }
@@ -82,20 +82,20 @@ const shelf=(title,note,tiles)=>`<div class="shelf"><h2>${title}</h2><span class
 
 // how much of the card's memory a set takes; what does not fit is drawn in another colour
 const memory=s=>{const v=I.hardware.vram, n=s.heavy+2*2**30, say=[!lacks(s)&&`${gb(s.size)} on your disk`,s.heavy>5e8&&`${n>v&&v?"wants":"works in"} about ${gb(n)} of video memory`].filter(Boolean); return say.length?`<p class="small dust">${cap(say.join(", "))}</p>`:"";};
-const setTile=(s,n)=>`<article class="tile${s.advised||!lacks(s)?"":" off"}"><button class="open" data-act="model" data-from="set" data-n="${n}">${icon(KIND[s.id])}<h3>${esc(s.name)}</h3><p class="dust small">${esc(s.job)}</p>${s.why&&lacks(s)?`<p class="small why">${esc(s.why)}</p>`:""}${tags(s)}${memory(s)}</button>${lacks(s)?`<div class="btnrow"><button${s.advised?` class="primary"`:""} data-act="getset" data-id="${s.id}"${coming(s)?" disabled":""}>${coming(s)?"Downloading…":s.missing?(s.advised?"Download ":"Download anyway, ")+gb(s.missing):"Get its program"}</button></div>`:""}</article>`;
+const setTile=(s,n)=>`<article class="tile${s.advised||!lacks(s)?"":" off"}"><button class="open" data-act="model" data-from="set" data-n="${n}">${icon(KIND[s.id])}<h3>${esc(s.name)}</h3><p class="dust small">${esc(s.job)}</p>${s.why&&lacks(s)?`<p class="small why">${esc(s.why)}</p>`:""}${tags(s)}${memory(s)}</button>${lacks(s)?`<div class="btnrow"><button data-act="getset" data-id="${s.id}"${coming(s)?" disabled":""}>${coming(s)?"Downloading…":s.missing?(s.advised?"Download ":"Download anyway, ")+gb(s.missing):"Get its program"}</button></div>`:""}</article>`;
 const DAMAGED="Longer or shorter than it should be, so Slate Studio does not use it. If you are still copying it here, wait until that is done";
 function paintMine(){
   paintRig(); if(!I) return put($("#mbody"),`<p class="dust" style="margin-top:22px">Looking at your model folder…</p>`);
   const at=new Map(I.items.map((i,n)=>[i,n])), listed=inTurn(I.items,MODELSORT,"models").map(i=>[i,at.get(i)]);
   const rows=k=>listed.filter(([i])=>i.kind===k&&!i.mine&&!i.damaged), works=i=>i.works, own=(k,title,note,only=()=>true)=>{const r=rows(k).filter(([i])=>only(i)&&hasWords(`${i.name} ${i.file} ${i.base}`,ownSeek)); return r.length?shelf(title,note,r.map(([i,n])=>tile(i,"mine",n,[baseName(i.base),gb(i.size)].filter(Boolean).map(esc).join(", "),needs(i)||newerHere(i))).join("")):"";};
   // where a damaged file came from is known: its site, or a download that did not end well
-  const again=i=>{const on=loads.some(l=>l.file===i.file&&(l.status==="waiting"||l.status==="running")); return i.site||loads.some(l=>l.file===i.file)?`<div class="btnrow"><button class="primary" data-act="renewmodel" data-path="${esc(i.path)}"${on?" disabled":""}>${on?"Downloading…":"Download again"}</button></div>`:"";};
+  const again=i=>{const on=loads.some(l=>l.file===i.file&&(l.status==="waiting"||l.status==="running")); return i.site||loads.some(l=>l.file===i.file)?`<div class="btnrow"><button data-act="renewmodel" data-path="${esc(i.path)}"${on?" disabled":""}>${on?"Downloading…":"Download again"}</button></div>`:"";};
   const bad=I.items.map((i,n)=>[i,n]).filter(([i])=>i.damaged&&!i.mine);
   const idle=["lora","picture","video","music"].flatMap(rows).filter(([i])=>!i.works);
   const mine=["picture","video","lora"].flatMap(rows).filter(([i])=>i.works), parts=rows("part"), makeRoom=`<div class="btnrow" style="margin:0 0 16px"><button type="button" data-act="freeup">${icon("trash")}Choose what to delete</button></div>`, rank=s=>!lacks(s)?1:s.advised?0:2;  // what to get, what is there, what does not suit this card
   // a video model is two files; how large the other one is, only its site knows
   function needs(i){const f=[...(i.other?[{file:i.other,half:true}]:[]),...i.needs]; if(!f.length) return ""; const on=coming({files:f});
-    return `<p class="note small">It cannot ${i.pair?"animate":"draw"} yet: ${f.map(x=>x.half?"its other half":esc(x.file)).join(" and ")} ${f.length>1?"are":"is"} missing.</p><div class="btnrow"><button class="primary" data-act="getparts" data-path="${esc(i.path)}"${on?" disabled":""}>${on?"Downloading…":i.other?"Download it":"Download "+gb(f.reduce((a,x)=>a+x.size,0))}</button></div>`;}
+    return `<p class="note small">It cannot ${i.pair?"animate":"draw"} yet: ${f.map(x=>x.half?"its other half":esc(x.file)).join(" and ")} ${f.length>1?"are":"is"} missing.</p><div class="btnrow"><button data-act="getparts" data-path="${esc(i.path)}"${on?" disabled":""}>${on?"Downloading…":i.other?"Download it":"Download "+gb(f.reduce((a,x)=>a+x.size,0))}</button></div>`;}
   put($("#mbody"),(I.scanning?`<p class="note small" style="margin:18px 0 0">Asking Civitai and Hugging Face what your models are: ${esc(I.scanning)}</p>`:"")
     +(bad.length?shelf(bad.length===1?"A damaged file":"Damaged files",DAMAGED,bad.map(([i,n])=>tile(i,"mine",n,[i.file,gb(i.size)].map(esc).join(", "),again(i))).join("")):"")
     +newerShelf()
