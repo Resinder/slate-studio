@@ -69,7 +69,7 @@ The files are one PNG for each of the six sizes (`<id>.square.png`, `portrait`, 
 makes the words in the language of the prompt; give `head`, `text`, `call` (the button) and `small` to write them yourself. More fields:
 `picture` (what the picture shows), `style` (`poster_styles` in `/options`), `font` (one of `lettering`), `start` (the id of your own picture, with
 `"keep": false` put into a new one), `logo` (the id of a picture of your logo) and `brand` (the id of one of the `brands` in `/options`: its
-logo, colours, lettering and line). The poster stays open to changes in the Poster room.
+logo, colours, lettering and line; when sizes were chosen for that brand, the files come in those, and each size in mm also as a PDF). The poster stays open to changes in the Poster room.
 
 `pages` (1 to 10) makes a post of that many pictures to swipe through; the writer makes the words of those after the first. They come as
 `<id>.square.2.png`, `<id>.square.3.png` and so on, also in `portrait` and `story`, and `<id>.portrait.pdf` holds them all for LinkedIn.

@@ -6,7 +6,7 @@ import cv2, numpy as np
 import config, film, library, logo, poster, titles, trash
 
 FIELDS = {"name":60, "line":80, "music":200, "about":800}  # the words, and how many letters each may have. line: a slogan or an address; music: what its music sounds like; about: what the writer should know
-START = {"line":"", "font":"Modern", **{k:poster.DEFAULTS[k] for k in poster.COLOURS}, "logo":None, "shape":None, "music":"", "about":"", "voice":None}
+START = {"line":"", "font":"Modern", **{k:poster.DEFAULTS[k] for k in poster.COLOURS}, "sizes":[], "logo":None, "shape":None, "music":"", "about":"", "voice":None}
 lock = threading.RLock()  # taken after film.lock, never before it
 
 def folder(bid):
@@ -37,10 +37,12 @@ def worn(b):
 def put(bid="", sign=None, hue="", voice=None, **more):
     """Create a brand (without bid), or change one. sign: the logo as a picture; False removes it. A brand whose colours nobody
     has chosen yet takes them from its logo, or from hue (#rrggbb) when that is black, white or grey. voice: the entry of the library whose voice it gets a copy of; "" removes it."""
-    more={k:v for k,v in more.items() if v is not None and k in ("font",*FIELDS,*poster.COLOURS)}
+    more={k:v for k,v in more.items() if v is not None and k in ("font","sizes",*FIELDS,*poster.COLOURS)}
     for k,n in FIELDS.items():
         if k in more: more[k]="\n".join(" ".join(l.split()) for l in more[k].strip().split("\n"))[:n] if k=="about" else " ".join(more[k].split())[:n]
     poster.bound({k:v for k,v in more.items() if k in ("font",*poster.COLOURS)}|({"accent":hue} if hue else {}))  # ValueError for what does not exist
+    if more.get("sizes"): more["sizes"]=poster.bound({"sizes":more["sizes"]})["sizes"]
+    elif "sizes" in more: more["sizes"]=[]  # none of its own: a poster keeps those it has
     said=library.get(voice.removeprefix("lib:")) if voice else None
     if said and not said["sample"]: raise ValueError("There is no voice in this entry.")
     with lock:
@@ -111,8 +113,9 @@ def on_film(ctx, b, new=False):
     ctx["brand"]={k:b[k] for k in ("id",*FIELDS)}
 
 def on_poster(d, b):
-    """The design in the brand's colours, and in its lettering when that has the letters; its line only where nothing is written."""
+    """The design in the brand's colours, and in its lettering when that has the letters; its line only where nothing is written, and its sizes only where none were chosen."""
     d={**d,**{k:b[k] for k in poster.COLOURS},"logo":True}
+    if b["sizes"] and d["sizes"]==[*poster.FIRST]: d["sizes"]=b["sizes"]
     try: poster.bound({**d,"font":b["font"]}); d["font"]=b["font"]
     except ValueError: pass
     return d if d["small"].strip() else {**d,**settable({"font":d["font"]},small=b["line"])}

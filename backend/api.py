@@ -375,7 +375,7 @@ def show(jid, base):
     if kind=="logo" and files and (line:=f.with_suffix(".svg")).is_file(): files.append(line)
     if kind=="workflow" and files: files=[g for n in about(f).get("made") or [f.name] if (g:=OUTDIR/n).is_file()]
     if kind=="object" and files and (view:=f.with_suffix(".view.png")).is_file(): files.append(view)
-    if kind=="poster" and files: n=len(read_poster(jid)["poster"]["pages"]); files=[f.with_name(x) for x in (*(f"{jid}.{k}.png" for k in poster.SIZES),*(f"{jid}.{k}.{i}.png" for i in range(2,n+2) for k in poster.SWIPED),*[f"{jid}.portrait.pdf"]*(n>0),f"{jid}.print.pdf")]  # laid out when they are fetched
+    if kind=="poster" and files: d=read_poster(jid)["poster"]; n=len(d["pages"]); to=d["sizes"]; files=[f.with_name(x) for x in (*(f"{jid}.{k}.png" for k in to),*(f"{jid}.{k}.{i}.png" for i in range(2,n+2) for k in to if poster.swiped(k)),*(f"{jid}.{k}.pdf" for k in to if poster.sized(k)[1] or n and poster.has_pdf(k)))]  # laid out when they are fetched
     return {"id":jid,"kind":kind,"status":state,"step":": ".join(filter(None,(j.get("part"),j["step"]))) if state in ("queued","running") else None,"error":error,
             "files":[{"url":f"{base}{ROOT}/files/{f.name}","type":TYPES.get(f.suffix) or KINDS.get(f.suffix[1:],"image"),"name":f.name,**({"platform":shaped[f.name]} if f.name in shaped else {})} for f in files]}
 def base_of(request): return str(request.base_url).rstrip("/")

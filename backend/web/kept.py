@@ -157,8 +157,8 @@ def brand_page(url:str=Body(...,embed=True)):
     except ValueError as e: raise HTTPException(400,str(e))
 @router.post("/brands/{id}")
 def brand_change(id:str, change:dict=Body(...)):
-    """Change its name, line, colours, lettering, music or about, what the writer should know; {"logo": false} takes the logo away. voice: an entry of the library, or "" for none."""
-    try: return brands.show(from_library(brands.put,id,False if change.get("logo") is False else None,**{k:v for k,v in change.items() if k in ("font","voice",*brands.FIELDS,*poster.COLOURS)}))
+    """Change its name, line, colours, lettering, sizes of posters, music or about, what the writer should know; {"logo": false} takes the logo away. voice: an entry of the library, or "" for none."""
+    try: return brands.show(from_library(brands.put,id,False if change.get("logo") is False else None,**{k:v for k,v in change.items() if k in ("font","voice","sizes",*brands.FIELDS,*poster.COLOURS)}))
     except (TypeError,AttributeError): raise HTTPException(400,"unknown choice")
 @router.post("/brands/{id}/logo")
 def brand_logo(id:str, file:UploadFile=File(...)): return with_sign(file,lambda sign: brands.put(id,sign))

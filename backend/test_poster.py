@@ -56,6 +56,27 @@ def test_design():
         except ValueError: continue
         raise AssertionError(bad)
 
+def test_sizes():
+    """More sizes, sizes of one's own and their bounds, and the PDF for a print shop."""
+    b=lambda *k: poster.bound({"sizes":list(k)})["sizes"]; own=lambda k: (lambda s,mm: (s[1],s[2],mm))(*poster.sized(k)); assert poster.bound({})["sizes"]==[*poster.FIRST] and poster.bound({})["bleed"] is False,"a poster of before has the six"
+    assert b("a3","210x100mm","a3","1000x500px")==["a3","210x100mm","1000x500px"] and own("210x100mm")==(2480,1181,(210,100)) and own("1000x500px")==(1000,500,None) and own("print")==(2480,3508,(210,297)) and own("a3")==(3508,4961,(297,420))
+    for k in [*poster.SIZES,"3000x3000mm","3000x1000mm"]: (_,w,h,*_),mm=poster.sized(k); assert w*h<=poster.MOST*1.001 and max(w,h)<=3*min(w,h)+2 and (not mm or abs(w/h-mm[0]/mm[1])<.01),(k,w,h)
+    for bad in ("round","100x100px","9000x9000px","8000x7000px","1000x200px","20x20mm","9999x9999mm","0100x500px","1000x500","1000x500px\n","1000x500cm","٣٠٠x٣٠٠px","99999999x99999999mm","../../x",5,None,["a3"]):
+        try: b(bad)
+        except ValueError: continue
+        raise AssertionError(bad)
+    for bad in ([],"a3",{"a3":1},None,5,[f"{300+i}x300px" for i in range(poster.OWN["sizes"]+1)]):
+        try: poster.bound({"sizes":bad})
+        except ValueError: continue
+        raise AssertionError(bad)
+    # 3 mm more on each side, in which the edge goes on; the marks stand on the paper around it, and what is left after the cut is the poster itself
+    d={**poster.bound({**WORDS,"sizes":["card","square"],"bleed":True}),"mark":None}; img=poster.draw(d,"card",cup()); h,w=img.shape[:2]; more=poster.bled("card",img); k=round(3*w/85); assert more.shape==(h+2*k,w+2*k,3) and (more[k:-k,k:-k]==img).all() and (more[k-1]==more[k]).all()
+    box=lambda p,k: [round(float(x)*25.4/72,1) for x in re.search(rb"/%s\[([^]]+)"%k,p)[1].split()]; files=dict(poster.files([(d,cup(),None)])); p=files["Business card.pdf"]; assert sorted(files)==["Business card 1004x650.png","Business card.pdf","Square post 1080x1080.png"],files.keys()
+    assert box(p,b"MediaBox")==[0,0,105,75] and box(p,b"BleedBox")==[7,7,98,68] and box(p,b"TrimBox")==[10,10,95,65] and p.count(b" l S")==8 and b"/Width %d/Height %d"%(w+2*k,h+2*k) in p and cv2.imdecode(np.frombuffer(p[p.index(b"\xff\xd8"):],np.uint8),1).shape==more.shape
+    p=dict(poster.files([({**d,"bleed":False},cup(),None)]))["Business card.pdf"]; assert box(p,b"MediaBox")==[0,0,85,55] and b"TrimBox" not in p and b" l S" not in p
+    # a post to swipe through: the first picture in all sizes, the others where one swipes and in the PDFs
+    post=poster.bound({**WORDS,"sizes":["portrait","400x300px","card"],"pages":[{"p":"aaaaaa","head":"x"}]}); names=[n for n,_ in poster.files([({**poster.page(post,n),"mark":None},None,None) for n in (0,1)])]; assert names==["Portrait post 1080x1350/01.png","Portrait post 1080x1350/02.png","Portrait post.pdf","Own size 400x300/01.png","Own size 400x300/02.png","Business card 1004x650.png","Business card.pdf"],names
+
 def test_many_lines():
     k,rows,w,h=poster.fitted("\n".join("abcdef"),"Modern",300,300,40,3); assert len(rows)==6 and w<=301 and h<=301,(len(rows),w,h)
 def test_order():
@@ -66,7 +87,7 @@ def test_order():
     P.cutout=cutout; planner.poster=lambda brief,lang,pages: asked.append(brief) or {**WORDS,"picture":"a red cup","pages":[{"head":f"Neden {i}","text":"","call":""} for i in range(1,pages)]}
     threading.Thread(target=lambda: uvicorn.run(server.app,host="127.0.0.1",port=PORT,log_level="error"),daemon=True).start()
     for _ in range(50):
-        try: assert len(api("GET","/options")["poster_sizes"])==6; break
+        try: assert len(api("GET","/options")["poster_sizes"])==len(poster.SIZES); break
         except OSError: time.sleep(.2)
     def order(fail=None,file=None,sign=None,**f): return many("/poster",{k:v for k,v in (("file",file),("logo",sign)) if v},fail,**f)
     order(400); order(400,topic="x",style="round"); order(400,head="Жук",font="Fashion"); order(400,topic="x",file=b"nothing"); order(400,topic="x",sign=b"nothing"); assert not list(OUT.glob("*_*")),"nothing of a refused order stays"
@@ -91,6 +112,13 @@ def test_order():
     kept=fetch(f"/outputs/{id}.png"); a=f"/poster/{id}/wide.jpg?w=240"; assert fetch(a)!=fetch(a+"&draft=%7B%22ground%22%3A%22%23ff0000%22%7D") and fetch(f"/outputs/{id}.png")==kept,"a draft is shown and not kept"
     for bad in ("5","%7B%22zoom%22%3A%22big%22%7D","no"): fetch(a+"&draft="+bad,400)
     for no in (f"/poster/{id}/round.png",f"/poster/{id}/story.pdf",f"/poster/{id}/story.gif","/poster/"+"0"*12,"/poster/x.zip"): fetch(no,404)
+
+    # other sizes: kept with the poster, and only they are in the zip and among the files of the job
+    w=api("POST","/poster/"+id,{"sizes":["card","600x300px"],"bleed":True}); assert (w["sizes"],w["bleed"])==(["card","600x300px"],True) and look(fetch(f"/poster/{id}/600x300px.png"))==(300,600,3) and look(fetch(f"/poster/{id}/a3.jpg?w=300"))==(424,300,3) and b"/TrimBox" in fetch(f"/poster/{id}/card.pdf")
+    assert sorted(zipfile.ZipFile(io.BytesIO(fetch(f"/poster/{id}.zip"))).namelist())==["Business card 1004x650.png","Business card.pdf","Own size 600x300.png"] and [f["name"] for f in api("GET",f"/api/v1/jobs/{id}")["files"]]==[f"{id}.card.png",f"{id}.600x300px.png",f"{id}.card.pdf"] and look(fetch(f"/api/v1/files/{id}.600x300px.png"))==(300,600,3)
+    for bad in ([],["20000x20000px"],["100x3000mm"],"card",[1]): api("POST","/poster/"+id,{"sizes":bad},400)
+    for no in ("20000x20000px.png","600x300px.pdf","100x3000mm.jpg?w=300"): fetch(f"/poster/{id}/{no}",404)
+    assert api("GET","/poster/"+id)["sizes"]==["card","600x300px"]; api("POST","/poster/"+id,{"sizes":[*poster.FIRST],"bleed":False})
 
     # a logo, another picture, the user's own one
     sign=np.full((80,220,3),255,np.uint8); sign[20:60,20:200]=(30,160,20)
@@ -160,7 +188,7 @@ def test_film_poster():
     assert given==[f["scenes"][0]["takes"][0]["image"]],given  # the picture the clip was made from: it is larger than the clip
     # it goes along when everything of the film is put into one zip
     pack=lambda q,code=200: fetch(f"/film/{f['fid']}/package{q}",code); p=json.loads(pack("")); assert p["posters"]==[{"id":id,"title":v["head"],"pictures":1}],p
-    n=zipfile.ZipFile(io.BytesIO(pack(".zip?posters="+id))).namelist(); assert len(n)==len(poster.SIZES)+1 and all(x.startswith("Posters/") and x.count("/")==2 for x in n),n
+    n=zipfile.ZipFile(io.BytesIO(pack(".zip?posters="+id))).namelist(); assert len(n)==len(poster.FIRST)+1 and all(x.startswith("Posters/") and x.count("/")==2 for x in n),n
     pack(".zip?posters=000000000000",400)
     id,j=done(api("POST",to,{"scene":one,"anew":True})); assert j["status"]=="done" and CALLS.count("klein")==1 and ASKED[-1][1]==1 and f["scenes"][0]["visual"] in ASKED[-1][0],(j,ASKED[-1])
     HAVE.discard("references"); api("POST",to,{"scene":one,"anew":True},400); HAVE.add("references")
@@ -200,5 +228,5 @@ def test_another():
     planner.poster=fails; b,j=done(another(a,topic="x")); assert j["status"]=="error" and set(OUT.iterdir())==have; planner.poster=real
 
 if __name__=="__main__":
-    for t in (test_logo_on_ground,test_design,test_many_lines,test_order,test_another,test_film_poster): t(); print("ok:",t.__name__,flush=True)
+    for t in (test_logo_on_ground,test_design,test_sizes,test_many_lines,test_order,test_another,test_film_poster): t(); print("ok:",t.__name__,flush=True)
     P.STOP.set(); shutil.rmtree(TMP,ignore_errors=True); os._exit(0)

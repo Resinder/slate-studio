@@ -17,7 +17,7 @@ The short version is in the [README](../README.md). How to do each of these is i
 - **Logos** — a mark from your words, your sketch or a logo you have, and a name in 14 letterings. Both are real shapes: change
   words, layout and colours and see it at once, then take SVG and PNG for light and dark grounds. A film takes it as its logo.
 - **Posters and social pictures** — say what it is for: words, picture and layout come as one design in six sizes, from a square post
-  to A4 for print. Change words, colours, lettering and the place of the picture and see every size at once; take PNG and PDF.
+  to A4 for print, in more of them, and in one of your own in pixels or mm, for a print shop with bleed and cut marks. Change words, colours, lettering and the place of the picture and see every size at once; take PNG and PDF.
   A post to swipe through has up to ten pictures, with one thought on each.
   “Another like this” makes the next one in the same design, with new words and a new picture; a brand offers its last one first.
 - **3D** — an object from words or a photo, to turn around in the browser and to download as GLB for Blender, game engines and web pages. The side in the
