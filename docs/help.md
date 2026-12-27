@@ -341,6 +341,8 @@ Models are the files that draw, film, speak and compose. They stay on your disk 
 
 Slate Studio picks the version and file of a model that suit your card. “Paid on Civitai” means that its maker sells it there. “Not for ads”: its licence does not allow paid work. A video model you add must be a Wan 2.2 model that starts from a picture (I2V-A14B): two files, high and low, and Slate Studio downloads both. Choose it in a film under Look, or in the video room. LTX-2 video stands there too once installed: less than half the time, less true to the picture.
 
+For some work there is a second model set, for example ACE-Step 1.5 XL for the music, or another speed-up for Wan 2.2. It is never downloaded by itself. Once it is here, “Use it in place of …” on its card gives it the work, and switching that off brings the usual one back.
+
 Newer versions are looked for once a day, or when you press “Look for newer versions now”. They come beside the old ones. The recommended sets get theirs with an update of Slate Studio.
 
 A file that is longer or shorter than it should be is damaged, and gives broken pictures. Slate Studio does not use it: it stands at the top of Installed, where you download it again or delete it.

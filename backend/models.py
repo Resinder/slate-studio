@@ -288,6 +288,7 @@ def advise(sets, hw):
         elif s["id"]=="picture" and small: s["why"]="FLUX.2 klein draws the pictures on your card: it is much smaller."
         elif card and need(s)>1.75*card and not s["needed"]: s["why"]="Most of it would run from system memory here, which takes very long."
         elif s["ads"] is False: s["why"]="Its licence does not allow ads."
+        elif s.get("instead"): s["why"]=f"{by[s['instead']]['name']} does this work already. This one is there for who wants to choose it."
         s["advised"]=not s["why"]; s["first"]=s["needed"] or s["id"]=="speech" or s["id"]=="music" and s["advised"]  # without a voice a film that speaks stops
         if s["missing"] and remote.listed() and not all(remote.ours(f["path"]) for f in s["files"]): s["why"]="Its files go into the ComfyUI on the other computer."; s["advised"]=s["first"]=False
 
@@ -340,7 +341,7 @@ def kind(rel, info):
     top=rel.split("/")[0]; n=rel.lower(); base=info.get("base") or ""
     if top=="loras": return "lora"
     if top not in MAIN or is_part(MODELS/rel): return "part"
-    if "ace_step" in n: return "music"
+    if re.search("ace_?step",n): return "music"
     return "video" if re.search(r"Wan|LTX|Video|SVD|MiniMax",base) or base not in BASES and re.search(r"wan2|wan_|ltx|hunyuan.?video|svd|minimax.?h3(?!.?image)",n) else "picture"
 WITH = {}  # model set that needs a program of its own -> (is that here, get it); setup.py fills it in
 def program(sid): return sid not in WITH or remote.speaks(sid) or WITH[sid][0]()
@@ -375,7 +376,7 @@ def installed():
         for f in files: f["here"]=remote.speaks(s["id"]) or there(MODELS/f["path"])
         mine|={f["path"] for f in files}; card=info.get("set:"+s["id"],{})
         sets.append({**card,"id":s["id"],"name":s["name"],"job":s["job"],"ads":s.get("ads",card.get("ads")),"licence":s.get("licence",card.get("licence")),"files":files,
-            "size":sum(f["size"] for f in files),"heavy":(sum if s["id"]=="acting" else max)(f["size"] for f in files if not f["path"].startswith("text_encoders/")),"missing":sum(f["size"] for f in files if not f["here"]),"program":program(s["id"])})
+            "size":sum(f["size"] for f in files),"heavy":(sum if s["id"]=="acting" else max)(f["size"] for f in files if not f["path"].startswith("text_encoders/")),"missing":sum(f["size"] for f in files if not f["here"]),"program":program(s["id"]),"instead":s.get("instead","")})
         sets[-1]["fit"]=fit(sets[-1]["heavy"],hw)  # heavy: without the text encoders, which work before the model and leave; both halves of a voice that acts work at once
     advise(sets,hw)
     items=[]
