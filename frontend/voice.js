@@ -83,8 +83,8 @@ function paintVoices(){ // apart from the form: somebody may be typing there whe
 
 // ---- making ----
 async function voiceWork(what,fn){ // one thing at a time; the page may have been left when it is done
-  if(V.busy) return; const mine=V; mine.busy=what; paintVoices();
-  try{return await fn(mine);}catch(e){oops(e);}finally{mine.busy=""; if(studioHere(mine)) paintVoices();}
+  if(V.busy) return; const mine=V, at=document.activeElement?.dataset.k; mine.busy=what; paintVoices();
+  try{return await fn(mine);}catch(e){oops(e);}finally{mine.busy=""; if(studioHere(mine)){paintVoices(); if(at) for(const k of [at,"p"+mine.pick,"voicesay"]) if(document.activeElement===document.body) $(`#voices [data-k="${k}"]`)?.focus({preventScroll:true});}}  // its button was off, or is gone
 }
 function voiceArrives(mine,t){
   const x={n:++mine.count,title:t.rec?tr("Your recording"):tr("Voice {n}",{n:mine.count}),...t}; mine.tries.push(x);
