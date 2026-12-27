@@ -1,6 +1,6 @@
 """Slate Studio — the writer works on a storyboard that exists: changes a scene, adds one, or goes through the whole script.
 Nothing here touches the film: rewrite() says what would be different, and the UI puts that in like any other edit.
-So undo, saving and what is out of date work as they do for an edit by hand. Only translate() writes into the film it gets: that one becomes a copy."""
+So undo, saving and what is out of date work as they do for an edit by hand. Only translate() and follow() write into the film they get: that one is a copy, or becomes one."""
 import copy, json, re, unicodedata
 import dub, film, planner, titles
 import pipeline as P
@@ -220,19 +220,36 @@ def poster(ctx, s):
         'Return a JSON object {"head":"the headline","text":"..."'+(',"call":"..."' if ad else "")+"}", read)
 
 # ---------------- the whole film in another language ----------------
-def translate(ctx, lang, tell=lambda t:None):
-    """What is said and what is written on the picture, in another language. A line gets the room its take has: one that is longer would have the scene animated again."""
-    st=ctx["settings"]; pace=dub.LETTERS.get(st["lang"],14); names={c["id"]:c["name"] for c in ctx["cast"]}; rows=[]  # [the scene or the answer the line is in, who, words, most letters]
+def spoken(ctx):
+    """{key: a line of the film}, which is the scene or the answer that the words are in."""
+    return {f"{s['id']}/{n}":x for s in ctx["scenes"] for n,x in enumerate((s,*s["replies"]))}
+def behind(ctx, first):
+    """{key: the new words} of the lines that were changed since in the film this one was translated from (first). ctx["echo"] has what each line was and what came of it:
+    a line that says something else by now was corrected by hand, and stays. So does one with a recording of the user's own."""
+    if not first or not ctx.get("echo"): return {}
+    here=spoken(ctx); there=spoken(first); own={s["id"] for s in ctx["scenes"] if film.recording(s)}
+    return {k:new for k,(was,made) in ctx["echo"]["lines"].items() if k in here and k in there and k.split("/")[0] not in own and (new:=there[k]["narration"]).strip() and new!=was and here[k]["narration"]==made}
+def follow(ctx, first, tell=lambda t:None):
+    """Translate those lines again. What else is in this film stays."""
+    here=spoken(ctx); new=behind(ctx,first)
+    for k,words in new.items(): here[k]["narration"]=words
+    say_in(ctx,ctx["settings"]["lang"],first["settings"]["lang"],tell,new)
+def say_in(ctx, lang, was, tell, only=None):
+    """What is said, from one language (was) in another. A line gets the room its take has: one that is longer would have the scene animated again. only: the keys of these lines."""
+    pace=dub.LETTERS.get(was,14); names={c["id"]:c["name"] for c in ctx["cast"]}; keys={id(x):k for k,x in spoken(ctx).items()}; rows=[]  # [the scene or the answer the line is in, who, words, most letters]
     for s in ctx["scenes"]:
         said=[x for x in (s,*s["replies"]) if x["narration"].strip()]; t=film.take(ctx,s); whole=sum(len(x["narration"]) for x in said)
         if film.recording(s): continue  # the user's own voice stays
         sec=(film.length(t) if t else max(s["seconds"],whole/pace+1))-.5-film.ANSWER*(len(said)-1)  # a scene without a take still grows with its words
-        rows+=[(x,names.get(x["speaker"]) or "Narrator",x["narration"],max(6,round(sec*dub.LETTERS.get(lang,14)*len(x["narration"])/whole))) for x in said]
+        rows+=[(x,names.get(x["speaker"]) or "Narrator",x["narration"],max(6,round(sec*dub.LETTERS.get(lang,14)*len(x["narration"])/whole))) for x in said if only is None or keys[id(x)] in only]
     for n in range(0,len(rows),25):
         tell(f"Translating, line {n+1} of {len(rows)}"); P.check_stop(); some=rows[n:n+25]; new=planner.dub([r[1:] for r in some],LANG_NAMES[lang])
         if long:=[i for i,r in enumerate(some) if len(new[i])>r[3]*1.1]:
             for i,x in zip(long,planner.dub([(some[i][1],new[i],some[i][3]) for i in long],LANG_NAMES[lang],shorter=True)): new[i]=min(new[i],x,key=len)
-        for r,x in zip(some,new): r[0]["narration"]=x[:1000]
+        for r,x in zip(some,new): r[0]["narration"]=x[:1000]; ctx["echo"]["lines"][keys[id(r[0])]]=[r[2],r[0]["narration"]]
+def translate(ctx, lang, tell=lambda t:None):
+    """What is said and what is written on the picture, in another language."""
+    st=ctx["settings"]; ctx["echo"]={"film":ctx["fid"],"lines":{}}; say_in(ctx,lang,st["lang"],tell)
     seen=[(st,k) for k in ("title_text","card_text")]+[(s,"text") for s in ctx["scenes"]]; words=list(dict.fromkeys(x[k] for x,k in seen if x[k].strip()))
     if words:
         tell("Translating the words on the picture"); P.check_stop(); new=planner.translate(words,LANG_NAMES[lang])

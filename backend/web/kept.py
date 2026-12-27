@@ -157,9 +157,9 @@ def brand_page(url:str=Body(...,embed=True)):
     except ValueError as e: raise HTTPException(400,str(e))
 @router.post("/brands/{id}")
 def brand_change(id:str, change:dict=Body(...)):
-    """Change its name, line, colours, lettering, music or about, what the writer should know; extra: up to five more colours. logos: [{file, dark}], which of its logos stay, and whether they are for a dark ground; {"logo": false} takes them all away. voice: an entry of the library, or "" for none.
+    """Change its name, line, colours, lettering, sizes of posters, music or about, what the writer should know; extra: up to five more colours. logos: [{file, dark}], which of its logos stay, and whether they are for a dark ground; {"logo": false} takes them all away. voice: an entry of the library, or "" for none.
     A logo and a voice that were taken out in the last day can be named again, which brings them back."""
-    try: return brands.show(from_library(brands.put,id,False if change.get("logo") is False else None,**{k:v for k,v in change.items() if k in ("voice","logos","extra",*brands.FIELDS,*brands.LOOK)}))
+    try: return brands.show(from_library(brands.put,id,False if change.get("logo") is False else None,**{k:v for k,v in change.items() if k in ("voice","logos","extra","sizes",*brands.FIELDS,*brands.LOOK)}))
     except (TypeError,AttributeError,KeyError): raise HTTPException(400,"unknown choice")
 @router.post("/brands/{id}/logo")
 def brand_logo(id:str, file:UploadFile=File(...)):

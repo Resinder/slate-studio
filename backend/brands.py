@@ -8,7 +8,7 @@ import config, film, library, logo, poster, titles, trash
 
 FIELDS = {"name":60, "line":80, "music":200, "about":800}  # the words, and how many letters each may have. line: a slogan or an address; music: what its music sounds like; about: what the writer should know
 LOOK = ("font","textfont",*poster.COLOURS)  # font: of the headlines; textfont: of the smaller words, "": as before there were two
-START = {"line":"", **{k:poster.DEFAULTS[k] for k in poster.COLOURS}, "extra":[], "font":"Modern", "textfont":"", "logos":[], "logo":None, "shape":None, "music":"", "about":"", "voice":None, "gone":[]}
+START = {"line":"", **{k:poster.DEFAULTS[k] for k in poster.COLOURS}, "extra":[], "font":"Modern", "textfont":"", "sizes":[], "logos":[], "logo":None, "shape":None, "music":"", "about":"", "voice":None, "gone":[]}
 EXTRA = 5  # colours beside the three with a role
 UNDO = 86400  # seconds that a logo or a voice which was taken out can still come back; until then it stands in gone
 lock = threading.RLock()  # taken after film.lock, never before it
@@ -58,10 +58,12 @@ def put(bid="", sign=None, hue="", voice=None, logos=None, **more):
     """Create a brand (without bid), or change one. sign: a logo as a picture, which takes the place of the one of its kind; False removes them all.
     A brand whose colours nobody has chosen yet takes them from its logo, or from hue (#rrggbb) when that is black, white or grey. voice: the entry of the library whose voice it gets a copy of; "" removes it.
     logos: [{file, dark}], the ones it has from now on. A file here, and as voice, may also be one that was taken out before (gone): that is how the page undoes."""
-    more={k:v for k,v in more.items() if v is not None and k in ("extra",*FIELDS,*LOOK)}
+    more={k:v for k,v in more.items() if v is not None and k in ("extra","sizes",*FIELDS,*LOOK)}
     for k,n in FIELDS.items():
         if k in more: more[k]="\n".join(" ".join(l.split()) for l in more[k].strip().split("\n"))[:n] if k=="about" else " ".join(more[k].split())[:n]
     poster.bound({k:v for k,v in more.items() if k in LOOK}|({"accent":hue} if hue else {}))  # ValueError for what does not exist
+    if more.get("sizes"): more["sizes"]=poster.bound({"sizes":more["sizes"]})["sizes"]
+    elif "sizes" in more: more["sizes"]=[]  # none of its own: a poster keeps those it has
     if "extra" in more and not (isinstance(more["extra"],list) and len(more["extra"])<=EXTRA and all(re.fullmatch("#[0-9a-fA-F]{6}",str(c)) for c in more["extra"])): raise ValueError(f"A brand has up to {EXTRA} more colours, each #rrggbb.")
     with lock:
         b=get(bid) if bid else {"id":uuid.uuid4().hex[:12],**START}; was=b; b={**b,**more}; now=time.time(); gone=[g for g in b["gone"] if now-g["at"]<UNDO]
@@ -140,8 +142,9 @@ def on_film(ctx, b, new=False):
     ctx["brand"]={k:b[k] for k in ("id",*FIELDS)}
 
 def on_poster(d, b):
-    """The design in the brand's colours, and in its lettering when that has the letters; its line only where nothing is written."""
+    """The design in the brand's colours, and in its lettering when that has the letters; its line only where nothing is written, and its sizes only where none were chosen."""
     d={**d,**{k:b[k] for k in poster.COLOURS},"logo":True}
+    if b["sizes"] and d["sizes"]==[*poster.FIRST]: d["sizes"]=b["sizes"]
     for f in ({"font":b["font"],"textfont":b["textfont"]},{"font":b["font"],"textfont":""}):
         try: poster.bound({**d,**f}); d.update(f); break
         except ValueError: pass

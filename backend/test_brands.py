@@ -35,6 +35,9 @@ def test_more_than_one():
         except ValueError: pass
     b=put(logos=names(b)[2:],extra=["#aabbcc","#112233"],textfont="Classic"); assert len(b["logos"])==2 and brands.signs(b)["logo"].shape[0]==180 and brands.listed()[0]["extra"]==["#aabbcc","#112233"]
     only=put(logos=names(b)[:1]); assert brands.signs(only)["logo_dark"] is None
+    was={k:b[k] for k in ("extra","textfont","sizes")}|{"logos":names(b)}; b=put(sizes=["a5","600x300px"],textfont="",logos=[]); assert b["sizes"]==["a5","600x300px"] and put(line="x")["sizes"]==b["sizes"]
+    b=put(**was); assert b["sizes"]==[] and b["textfont"]=="Classic" and len(b["logos"])==2 and put(sizes=["a5"],**{k:v for k,v in was.items() if k!="sizes"})["sizes"]==["a5"]; b=put(**was)  # a step back brings the sizes back with the rest
+    import backup; y=backup.a_brand({**b,"sizes":["a5"]},lambda n: True); assert y["sizes"]==["a5"] and len(y["logos"])==2 and y["textfont"]=="Classic" and backup.a_brand(b,lambda n: True)["sizes"]==[]  # and so does a backup
 
     # a poster wears both letterings, and one without a second looks as it always did
     d=poster.bound({**poster.DEFAULTS,"font":"Heavy","small":"kahve.com","head":"Tea","style":"words"}); on=brands.on_poster(d,{**b,"font":"Heavy"}); assert (on["font"],on["textfont"])==("Heavy","Classic")
@@ -88,6 +91,11 @@ def test_brands():
     v=api("POST",f+"/brand",{"brand":m["id"]}); assert v["settings"]["accent"]=="#8020a0" and "mor.com" in v["settings"]["card_text"] and "kadikoy" not in v["settings"]["card_text"] and v["brand"]["id"]==m["id"],v
     api("POST",f+"/brand",{"brand":nobody},404); v=api("POST",f+"/brand",{"brand":id}); api("DELETE",to); fetch(to+"/card.jpg",404)
     assert api("GET",f)["settings"]==v["settings"] and (OUT/v["logo"]["image"]).is_file(),"a film keeps what it wears"
+
+    # the sizes of its posters: for new ones, and for one whose sizes nobody has chosen
+    z=new(name="Boy"); assert z["sizes"]==[]; z=change(z,sizes=["a5","600x300px"]); assert z["sizes"]==["a5","600x300px"] and change(z,line="x")["sizes"]==z["sizes"]; six={**poster.DEFAULTS}
+    for wrong in (["round"],["9999x9999mm"],"a5",[5],5): api("POST","/brands/"+z["id"],{"sizes":wrong},400)
+    assert brands.on_poster(six,z)["sizes"]==z["sizes"] and brands.on_poster({**six,"sizes":["card"]},z)["sizes"]==["card"] and brands.on_poster(six,change(z,sizes=[]))["sizes"]==[*poster.FIRST]==poster.DEFAULTS["sizes"]; api("DELETE","/brands/"+z["id"])
 
     # what the writer should know goes with the brief, and stays with the film for later changes
     real=planner.plan_ad; heard=[]; named=[]; told=planner.tongue; planner.tongue=lambda text: "tr"; planner.plan_ad=lambda brief,n,ln,*a,**k: named.append(ln) or heard.append(brief) or planner.normalize_plan({"scenes":[{"visual":"a cup"}]}); w=new(name="Kahve",about="  We roast  on Mondays.\n\nNever say <cheap>. "); assert w["about"]=="We roast on Mondays.\n\nNever say <cheap>.",w

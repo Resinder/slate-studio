@@ -4,7 +4,7 @@
 let kitPage=null;                       // that page in the dialog: {url, reading, got: what POST /brands/page answered, pics: the logos as pictures, pick, name, line, about}
 let kit=null, kitNext={}, kitTimer=0, kitSaving=Promise.resolve(), kitAway=false;  // the open brand; its changes that wait to be saved; the savings, one after another; Slate did not answer the last one
 let kitPast=[], kitStep=0;              // earlier states of it, for Undo; when the last change began
-const KITKEYS=["name","line","about","music","ground","ink","accent","extra","font","textfont"], EXTRAHUES=5;  // what a step back brings back, besides logos and voice; how many colours without a role (EXTRA in brands.py)
+const KITKEYS=["name","line","about","music","ground","ink","accent","extra","font","textfont","sizes"], EXTRAHUES=5;  // what a step back brings back, besides logos and voice; how many colours without a role (EXTRA in brands.py)
 const brandList=()=>M.brands||[], brandPic=(b,name,w)=>`/brands/${b.id}/${name}.jpg?w=${w}&v=${b.at}`;
 const swatch=b=>`<span class="swatch" aria-hidden="true">${[b.ground,b.ink,b.accent,...b.extra||[]].map(c=>`<i style="background:${esc(c)}"></i>`).join("")}</span>`;
 const brandOptions=cur=>opt("","No brand",cur)+brandList().map(b=>opt(b.id,b.name,cur)).join("");
@@ -69,7 +69,8 @@ function brandRows(){ // what depends on the logo, the colours and the name
   put($("#brandlook"),`<span class="lab">Colours</span>${b.palettes.length?`<div class="chips hues" role="group" aria-label="Colours that go with the logo">${b.palettes.map((p,i)=>`<button type="button" data-act="brandhues" data-n="${i}" data-k="rh${i}" aria-pressed="${same(p)}" aria-label="Set ${i+1}" style="background:${esc(p.ground)};color:${esc(p.ink)}"><b>Aa</b><i style="background:${esc(p.accent)}"></i></button>`).join("")}</div>`:""}
     <div class="spots">${[["ground",tr("Ground")],["ink",tr("Words")],["accent",tr("Accent")]].map(([k,n])=>hue(n,"rc"+k,`data-r="${k}"`,b[k])).join("")}</div>
     <span class="lab">${tr("More colours")}</span><div class="spots more">${b.extra.map((c,i)=>`<div class="spot">${hue(tr("Colour {n}",{n:i+4}),"re"+i,`data-r="extra" data-n="${i}"`,c)}<button type="button" class="icon quiet" data-act="huedrop" data-n="${i}" data-k="rx${i}" aria-label="${tr("Remove colour {n}",{n:i+4})}">${icon("x")}</button></div>`).join("")}${b.extra.length<EXTRAHUES?`<button type="button" class="quiet" data-act="hueadd" data-k="hueadd">${icon("plus")}${tr("Add a colour")}</button>`:""}</div><p class="dust small">${tr("They stand ready in every colour field.")}</p>${hardNote("rcground rcink",b.ground,b.ink)}
-    ${fontPick("brandfont",b.font,b.name,{label:tr("Font of the headlines"),fold:true})}${fontPick("brandtextfont",b.textfont,b.line||b.name,{label:tr("Font of the smaller words"),none:tr("Chosen by itself"),fold:true})}${b.lacks?`<p class="note warn">This font does not have all the letters of your name or line. Choose another one, or those words are left out.</p>`:""}`);
+    ${fontPick("brandfont",b.font,b.name,{label:tr("Font of the headlines"),fold:true})}${fontPick("brandtextfont",b.textfont,b.line||b.name,{label:tr("Font of the smaller words"),none:tr("Chosen by itself"),fold:true})}${b.lacks?`<p class="note warn">This font does not have all the letters of your name or line. Choose another one, or those words are left out.</p>`:""}
+    <span class="lab">${tr("Sizes of its posters")}</span><p class="dust small">${b.sizes.length?b.sizes.map(shapeOf).map(s=>s.own?sizeSays(s):s.name).join(" · "):tr("The usual six. Choose others, and new posters of this brand come in them.")}</p><button type="button" data-act="brandsizes" data-k="brandsizes" aria-haspopup="dialog">${tr("Choose sizes")}</button>`);
 }
 function tellBrand(){document.querySelectorAll("[data-sees]").forEach(i=>{i.src=brandPic(kit,i.dataset.sees,i.dataset.sees==="card"?960:640);});}
 function brandSet(change){brandMark(); Object.assign(kit,change); Object.assign(kitNext,change); clearTimeout(kitTimer); kitTimer=setTimeout(brandSave,400);}
@@ -130,6 +131,7 @@ const brandActs={
   signdrop:b=>brandStep({logos:signsNow().filter(l=>l.file!==b.dataset.v)}).then(()=>$("[data-r=logo]")?.focus()),
   signdark:b=>{const {wide,dark}=kit.logos.find(l=>l.file===b.dataset.v); return brandStep({logos:kit.logos.map(l=>({file:l.file,dark:l.file===b.dataset.v?!dark:l.wide===wide?dark:l.dark}))}).then(()=>$(`[data-k="${b.dataset.k}"]`)?.focus());},  // the other one of its shape takes its place
   brandunvoice:()=>{if(playing===kit.voice.wav) hear(playing); return brandStep({voice:""});},
+  brandsizes:()=>{const {id}=kit; chooseSizes(kit.sizes,sizes=>{if(kit?.id===id){brandSet({sizes}); brandRows();}},tr("New posters of this brand come in these sizes. With none chosen they come in the usual six."));},
   branddrop:async()=>{const {id,name}=kit; await brandSave();  // Undo brings the last change back too
     try{await dropKept("brands",id,name);}catch(e){return oops(e);} kitNext={}; kit=null; go("#/brands");},
   brandad:()=>{DRAFT.brand=kit.id; go("#/make/ad");}, brandposter:()=>{LEFT.poster={...LEFT.poster,brand:kit.id}; go("#/make/poster");},

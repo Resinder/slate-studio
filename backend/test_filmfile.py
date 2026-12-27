@@ -53,6 +53,15 @@ def test_filmfile():
     assert r["result"]["recordings"]==0 and d["title"]==title+" (German)" and d["settings"]["lang"]=="de" and d["status"]=="changed" and states(d)==states(v) and d["scenes"][0]["narration"]=="German 0" and not d.get("post") and not d.get("cover") and not d["scenes"][0]["line"]["fresh"] and not CALLS, d
     assert film.load(d["fid"])["root"]=={"film":fid,"as":"German"}; e=api("POST",f"/film/{d['fid']}/copy",{"name":"15 seconds"}); assert e["title"]==title+" (German) (15 seconds)" and film.load(e["fid"])["root"]=={"film":fid,"as":"German, 15 seconds"} and api("DELETE",f"/item/{e['fid']}")["ok"]
     assert same(v,api("GET",f"/film/{fid}")) and api("DELETE",f"/item/{d['fid']}")["ok"]
+    # several languages: they know each other, and hear of what is changed in the first one, but not where somebody wrote the words
+    kin=lambda i: (x:=api("GET",f"/film/{i}/also"),[y["lang"] for y in x["also"]],{y["lang"]:y["n"] for y in x["behind"]})[1:]; planner.dub=lambda lines,lang,shorter=False: [f"{lang} {t}" for _,t,_ in lines]
+    ids={k:abroad(k)["result"]["fid"] for k in ("de","tr")}; short=api("POST",f"/film/{ids['de']}/copy",{"name":"15 seconds"})["fid"]; assert sorted(kin(fid)[0])==["de","tr"] and sorted(kin(ids["de"])[0])==["en","tr"] and kin(short)==([],{}) and kin(new)==([],{}) and not kin(fid)[1],kin(fid)
+    line=v["scenes"][0]["narration"]; c=api("GET",f"/film/{ids['tr']}"); assert c["scenes"][0]["narration"]=="Turkish "+line; s=c["scenes"]; s[0]["narration"]="Elle yazıldı."; edit(c,scenes=s); api("POST",f"/film/{ids['de']}/follow",fail=400)
+    s=api("GET",f"/film/{fid}")["scenes"]; s[0]["narration"]="Another line."; edit(v,scenes=s); assert kin(fid)[1]=={"de":1}==kin(ids["de"])[1],kin(fid)
+    api("POST",f"/film/{ids['tr']}/follow",fail=400); api("POST",f"/film/{ids['de']}/follow"); c=wait(ids["de"]); assert c["scenes"][0]["narration"]=="German Another line." and c["status"]=="changed" and not kin(fid)[1] and api("GET",f"/film/{ids['tr']}")["scenes"][0]["narration"]=="Elle yazıldı.",c["scenes"][0]
+    s=api("GET",f"/film/{fid}")["scenes"]; s[0]["narration"]=line; edit(v,scenes=s); assert kin(fid)[1]=={"de":1}
+    for i in (*ids.values(),short): assert api("DELETE",f"/item/{i}")["ok"]
+    planner.dub=said; v=api("GET",f"/film/{fid}")
     def down(*a,**k): raise RuntimeError("The writer did not answer.")
     planner.dub=down; there=len(list(OUT.iterdir())); r=abroad("de"); planner.dub=said; assert r["status"]=="error" and "writer" in r["error"] and len(list(OUT.iterdir()))==there, r
     api("POST",f"/film/{fid}/copy",{"lang":"xx"},fail=400); w=api("POST",f"/film/{fid}/copy",{"lang":"en"}); assert w["title"]==title+" copy" and api("DELETE",f"/item/{w['fid']}")["ok"]; w=api("GET",f"/film/{new}")

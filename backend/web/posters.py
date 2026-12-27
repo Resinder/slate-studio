@@ -256,14 +256,16 @@ def poster_change(id:str, change:dict=Body(...)):
     return show_poster(id)
 @router.get("/poster/{id}/{size}.{ext}")
 def poster_file(id:str, size:str, ext:str, w:int=0, draft:str="", page:str=""):
-    """One size as png, as jpg, small with w (its width), or print and portrait as a PDF with every picture of the post. page: the key or the number (from 1) of a picture of the post, else the first.
+    """One size as png, as jpg, small with w (its width), or one in mm, or portrait, as a PDF with every picture of the post. size: a key of poster.SIZES, or one's own as 1000x500px or 210x100mm, also when it is not among the chosen ones. page: the key or the number (from 1) of a picture of the post, else the first.
     draft: a changed design of that picture as JSON, which is not kept."""
     d=read_poster(id)["poster"]; keys=["",*(p["p"] for p in d["pages"])]; n=keys.index(page) if page in keys else int(page)-1 if re.fullmatch("[1-9][0-9]?",page) else len(keys)
-    if size not in poster.SIZES or ext not in ("png","jpg","pdf") or ext=="pdf" and size not in poster.PAPER or not draft and n>=len(keys): raise HTTPException(404,"There is no such file.")
-    if ext=="pdf": return Response(poster.pdf(size,[poster.jpg(full,poster.draw(full,size,pic,cut)) for i in range(len(keys)) for full,pic,cut in [poster_of(id,poster.page(d,i))]]),media_type="application/pdf")
+    try: W=poster.sized(size)[0][1]
+    except ValueError: raise HTTPException(404,"There is no such size.")
+    if ext not in ("png","jpg","pdf") or ext=="pdf" and not poster.has_pdf(size) or not draft and n>=len(keys): raise HTTPException(404,"There is no such file.")
+    if ext=="pdf": return Response(poster.pdf(size,[poster.leaf(full,size,poster.draw(full,size,pic,cut)) for i in range(len(keys)) for full,pic,cut in [poster_of(id,poster.page(d,i))]],d["bleed"]),media_type="application/pdf")
     if draft:  # of a picture that may not be saved yet: then it has no key here
         try: d={**poster.bound({**d,"pages":[],**{k:v for k,v in json.loads(draft).items() if k in poster.DEFAULTS}}),"p":keys[n] if n<len(keys) else ""}
         except (ValueError,TypeError,AttributeError): raise HTTPException(400,"unknown choice")
     else: d=poster.page(d,n)
-    full,pic,cut=poster_of(id,d); img=poster.draw(full,size,pic,cut,scale=min(1,max(64,w)/poster.SIZES[size][1]) if w else 1)
+    full,pic,cut=poster_of(id,d); img=poster.draw(full,size,pic,cut,scale=min(1,max(64,w)/W) if w else 1)
     return Response(poster.signed(full,logo.coded(img)) if ext=="png" else poster.jpg(full,img,90),media_type=f"image/{'png' if ext=='png' else 'jpeg'}",headers={"Cache-Control":"max-age=3600"} if w else {})

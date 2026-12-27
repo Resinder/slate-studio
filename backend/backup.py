@@ -57,8 +57,8 @@ def an_entry(e, there):
             "from":{"fid":f["fid"],"title":words(f["title"],200),"cid":f["cid"] if re.fullmatch("[0-9a-f]{6}",f.get("cid") or "") else ""} if f and re.fullmatch("[0-9a-f]{12}",f["fid"]) else None,**base(e),"kind":e["kind"],"look":words(e["look"],1000),"about":words(e.get("about") or "",2000),"image":e["image"] if there(e["image"]) else None,"own":bool(e["own"]),
             "sample":sound(e["sample"],there),"speed":number(e["speed"],.5,1.5),"face":None if e.get("face") is None else bool(e["face"])}
 def a_brand(b, there):
-    b=brands.whole(b); look=poster.bound({k:b[k] for k in brands.LOOK}); signs=[{"file":l["file"],"shape":number(l["shape"],.01,100),"dark":l["dark"] is True} for l in b["logos"][:4] if there(l["file"])]
-    return brands.led({**{k:look[k] for k in brands.LOOK},"extra":[c for c in b["extra"][:brands.EXTRA] if re.fullmatch("#[0-9a-fA-F]{6}",c)],**{k:words(b[k],n) for k,n in brands.FIELDS.items()},**base(b),"logos":signs,"gone":[],"voice":sound(b["voice"],there)})
+    b=brands.whole(b); look=poster.bound({k:b[k] for k in brands.LOOK}|({"sizes":b["sizes"]} if b["sizes"] else {})); signs=[{"file":l["file"],"shape":number(l["shape"],.01,100),"dark":l["dark"] is True} for l in b["logos"][:4] if there(l["file"])]
+    return brands.led({**{k:look[k] for k in brands.LOOK},"sizes":look["sizes"] if b["sizes"] else [],"extra":[c for c in b["extra"][:brands.EXTRA] if re.fullmatch("#[0-9a-fA-F]{6}",c)],**{k:words(b[k],n) for k,n in brands.FIELDS.items()},**base(b),"logos":signs,"gone":[],"voice":sound(b["voice"],there)})
 def a_font(e, there):
     """Only what says which files to take; typefaces.brought reads the rest from those."""
     faces=[{"id":f["id"]} for f in e["faces"] if re.fullmatch("[0-9a-f]{8}",f["id"]) and any(there(f["id"]+end) for end in (".ttf",".otf"))]
@@ -79,6 +79,7 @@ def read(z):
     for k,clean in (("library",an_entry),("brands",a_brand),("fonts",a_font)):
         new[k]=[clean(e,lambda n,at=f"{k}/{e['id']}/": isinstance(n,str) and bool(re.fullmatch(rf"(more/)?[0-9a-f]{{8}}\.({filmfile.ENDS}|ttf|otf)",n)) and at+n in has) for e in d.get(k) or []]
     new.update(presets=[a_preset(p) for p in d["presets"]],flows=[a_flow(f) for f in d["flows"]]); new={k:list({e["id"]:e for e in v}.values()) for k,v in new.items()}
+    new["fonts"]=[e for e in new["fonts"] if e["faces"]]  # its files were gone when the backup was made: the rest still comes back
     new["names"]=[{k:words(n[k],120) for k in ("write","say","lang")} for n in d["names"]]
     new["series"]=list({s["name"]:s for s in (a_series(s,lambda n: f"series/{n}" in has) for s in d.get("series") or [])}.values())  # an older backup has none
     json.dumps(new,ensure_ascii=False,allow_nan=False).encode(); return new  # what could not be written or sent later
