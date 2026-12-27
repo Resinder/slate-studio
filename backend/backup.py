@@ -57,8 +57,8 @@ def an_entry(e, there):
             "from":{"fid":f["fid"],"title":words(f["title"],200),"cid":f["cid"] if re.fullmatch("[0-9a-f]{6}",f.get("cid") or "") else ""} if f and re.fullmatch("[0-9a-f]{12}",f["fid"]) else None,**base(e),"kind":e["kind"],"look":words(e["look"],1000),"about":words(e.get("about") or "",2000),"image":e["image"] if there(e["image"]) else None,"own":bool(e["own"]),
             "sample":sound(e["sample"],there),"speed":number(e["speed"],.5,1.5),"face":None if e.get("face") is None else bool(e["face"])}
 def a_brand(b, there):
-    b={**brands.START,**b}; look=poster.bound({k:b[k] for k in ("font",*poster.COLOURS)}); sign=b["logo"] if there(b["logo"]) else None
-    return {**{k:look[k] for k in ("font",*poster.COLOURS)},**{k:words(b[k],n) for k,n in brands.FIELDS.items()},**base(b),"logo":sign,"shape":number(b["shape"] or 1,.01,100) if sign else None,"voice":sound(b["voice"],there)}
+    b={**brands.START,**b}; look=poster.bound({k:b[k] for k in ("font",*poster.COLOURS)}|({"sizes":b["sizes"]} if b["sizes"] else {})); sign=b["logo"] if there(b["logo"]) else None
+    return {**{k:look[k] for k in ("font",*poster.COLOURS)},**{k:words(b[k],n) for k,n in brands.FIELDS.items()},**base(b),"sizes":look["sizes"] if b["sizes"] else [],"logo":sign,"shape":number(b["shape"] or 1,.01,100) if sign else None,"voice":sound(b["voice"],there)}
 def a_preset(p):
     st={k:type(film.DEFAULTS[k])(v) for k,v in p["settings"].items() if k in film.DEFAULTS and k not in presets.MINE}; filmfile.checked(st)
     return {**base(p),"style":words(p.get("style") or "",4000),"voice":v if re.fullmatch("lib:[0-9a-f]{12}",v:=p.get("voice") or "") else "","settings":st}
