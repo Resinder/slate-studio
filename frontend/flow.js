@@ -43,7 +43,7 @@ async function flowPage(id){
   if(location.hash!==at) return;
   flow=w; flowShown=x?id:""; document.title=w.name+" · Slate Studio";
   app.innerHTML=`<div class="page quick"><div><form id="flowform"></form><div id="flowrig"></div></div><div class="out"><div id="orders" aria-live="polite"></div><div id="result"></div><div id="library"></div></div></div>`;
-  flowFill(x?x.asked.values:LEFT["flow"+w.id]||{}); rigStart(); paintOrders(); flowResult();
+  flowFill(x&&at!==leftAt?x.asked.values:LEFT["flow"+w.id]||{}); rigStart(); paintOrders(); flowResult();
 }
 function flowField(f,v){
   const name=`name="${esc(f.key)}"`, hint=f.about?` title="${esc(f.about)}"`:"", label=esc(f.label), files={picture:["A picture",ACCEPT.image],video:["A video",ACCEPT.follow],sound:["A sound",ACCEPT.sound],model:["A 3D model",".glb,.gltf,.obj,.fbx,.stl,.ply"]}[f.kind];

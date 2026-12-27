@@ -61,6 +61,18 @@ async function walk(name){
   await does("keeps the words about a new film when the page is loaded again",async()=>{
     await open("make/film"); await page.locator("#synopsis").fill("Bir robot çiçek bulur"); await page.reload(); await page.locator("#synopsis").waitFor(); assert.equal(await page.locator("#synopsis").inputValue(),"Bir robot çiçek bulur"); await page.locator("#synopsis").fill("");
   });
+  await does("keeps what is typed in a room, and its model, when the page is loaded again",async()=>{
+    const words=page.locator("#quick [name=topic]"), model=page.locator("#quick [name=vidmodel]"), form=page.locator("#flowform textarea"), id="0123456789ab", made="ba9876543210";
+    await open("make/video"); await until("the models",()=>model.evaluate(e=>[...e.options].some(o=>o.value==="ltx-2"))); await words.fill("Buharı tüten bir fincan"); await model.evaluate(e=>{e.value="ltx-2";});
+    await page.evaluate(()=>{location.hash="#/make/music";}); await page.locator("#quick [name=musicseconds]").waitFor(); await words.fill("Rain on a window"); await page.reload(); await page.locator("#quick [name=musicseconds]").waitFor(); assert.equal(await words.inputValue(),"Rain on a window");
+    await page.evaluate(()=>{location.hash="#/make/video";}); await model.waitFor({state:"attached"}); assert.equal(await words.inputValue(),"Buharı tüten bir fincan","the room that was left");
+    await page.reload(); await words.waitFor(); await until("the model that was chosen",async()=>await model.inputValue()==="ltx-2"); assert.equal(await words.inputValue(),"Buharı tüten bir fincan"); await words.fill(""); await model.evaluate(e=>{e.value="auto";});
+    await page.route(U+"flows/"+id,r=>r.fulfill({json:{id,name:"Fox",makes:["image"],found:{},use:null,addons:[],bases:[],fields:[{key:"2.text",kind:"words",label:"Text",node:"Encode",value:"a fox",main:true}]}}));
+    await page.route(U+"gallery",async r=>{const all=await (await r.fetch()).json(); all.items.push({id:made,kind:"image",type:"image",title:"Fox",file:"fox.png",asked:{flow:id,values:{"2.text":"an old fox"}}}); await r.fulfill({json:all});});
+    await open("make/flow/"+id); await form.fill("a hare"); await page.reload(); await form.waitFor(); assert.equal(await form.inputValue(),"a hare");
+    await open("make/flow/"+made); await form.waitFor(); assert.equal(await form.inputValue(),"an old fox","a result opens with its own words"); await form.fill("an owl"); await page.reload(); await form.waitFor(); assert.equal(await form.inputValue(),"an owl");
+    await page.unroute(U+"flows/"+id); await page.unroute(U+"gallery");
+  });
   await does("one press is one step, and one order",async()=>{
     const was=(await get("film/"+fid)).settings.fmt, saved=()=>until("saved",()=>page.evaluate(()=>!pending&&!saving&&!busy()));
     await open("film/"+fid); await page.evaluate(()=>{pick(null); panel="look"; paint(); paintFields();}); await page.evaluate(()=>[...document.querySelectorAll("#fields [data-act=fmt][aria-pressed=false]")][0].click()); await saved();
