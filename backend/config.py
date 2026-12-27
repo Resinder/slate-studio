@@ -112,7 +112,8 @@ _LTX_PARTS = [(_LTX,"ltx-2-19b-dev-fp8.safetensors","checkpoints",27078716018),
 _CUT = [("Comfy-Org/BiRefNet","background_removal/birefnet.safetensors","background_removal",444473596),
     ("Comfy-Org/BiRefNet","background_removal/lucida.safetensors","background_removal",884878856)]
 _FIRE = "FireRedTeam/FireRedTTS3"
-MODEL_SETS = [  # what Slate itself works with. about: the repository that describes it; files: repository, path in it, model folder, bytes; credit: the words its licence asks for
+_ACE_AIO = (_ACE,"checkpoints/ace_step_1.5_turbo_aio.safetensors","checkpoints",10025478736)
+MODEL_SETS = [  # what Slate itself works with. about: the repository that describes it; files: repository, path in it, model folder, bytes; credit: the words its licence asks for; instead: the set whose work it can do, for who chooses it (choice.py)
     {"id":"picture","name":"Z-Image Turbo","job":"Draws the first picture of every scene","about":"Tongyi-MAI/Z-Image-Turbo","ads":True,"licence":"Apache 2.0","files":[
         (_ZIT,"split_files/diffusion_models/z_image_turbo_bf16.safetensors","diffusion_models",12309866400),PARTS["qwen_3_4b"],PARTS["ae"]]},
     {"id":"references","name":"FLUX.2 klein","job":"Keeps characters and places the same, and changes pictures as you ask","about":"black-forest-labs/FLUX.2-klein-4B","ads":True,"licence":"Apache 2.0","files":[
@@ -158,7 +159,9 @@ MODEL_SETS = [  # what Slate itself works with. about: the repository that descr
         *((_FIRE,f"{d}/{f}","natural/"+d,size) for d,f,size in (("fireredtts3_base","model.safetensors",8482608484),("fireredtts3_base","config.json",420),("redae","model.safetensors",3775160672),("redae","config.json",853),
             ("campp","campplus_voxceleb.bin",29357703),("text_tokenizer","tokenizer.json",11422654),("text_tokenizer","tokenizer_config.json",9732)))]},
     {"id":"music","name":"ACE-Step 1.5","job":"Composes the music, with tempo, key and sung words","about":"ACE-Step/Ace-Step1.5","ads":True,"licence":"MIT","files":[
-        (_ACE,"checkpoints/ace_step_1.5_turbo_aio.safetensors","checkpoints",10025478736)]},
+        _ACE_AIO]},
+    {"id":"music_xl","instead":"music","name":"ACE-Step 1.5 XL","job":"Composes the music with a model twice as large","about":"ACE-Music/acestep-v15-xl-turbo","ads":True,"licence":"MIT","files":[  # what reads the words, and the VAE, come out of the other file
+        (_ACE,"split_files/diffusion_models/acestep_v1.5_xl_turbo_bf16.safetensors","diffusion_models",9974719892),_ACE_AIO]},
     {"id":"effects","name":"Stable Audio 3","job":"Makes the sound effects, from what is heard in each scene","about":"stabilityai/stable-audio-3-medium","ads":True,"licence":"Stability AI Community: free below $1 million yearly revenue","credit":"Powered by Stability AI","files":[
         (_SA,"checkpoints/stable_audio_3_medium.safetensors","checkpoints",9222116660),
         (_SA,"text_encoders/t5gemma_b_b_ul2.safetensors","text_encoders",1187264003)]},

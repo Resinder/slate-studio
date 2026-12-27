@@ -11,4 +11,5 @@ The first number below is the version of this copy: the program shows it, and .g
 - Paint over a part of a picture, and only that part is drawn again or taken out.
 - Captions follow every spoken word, also on your own videos.
 - The film page has four steps, with one main button for what comes next.
+- A larger music model, ACE-Step 1.5 XL, can be downloaded on the Models page and used in place of the usual one.
 - Slate Studio begins to speak Turkish: choose the language at the top of Setup.

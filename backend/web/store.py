@@ -1,6 +1,6 @@
 """Slate Studio — HTTP: what there is to choose from, and models from Civitai and Hugging Face."""
 from pathlib import Path
-import animate, brands, draw, dub, families, film, finds, finish, library, logo, looks, planner, poster, rig, room, stage, titles
+import animate, brands, choice, draw, dub, families, film, finds, finish, library, logo, looks, planner, poster, rig, room, setup, stage, titles
 import models as M
 import pipeline as P
 from config import *
@@ -52,6 +52,7 @@ def models_installed():
         m=mine.get(i["path"]); i["works"]=bool(m) or i["path"] in loras; i["use"]=use.get(i["path"])
         i["needs"]=[{"file":Path(PARTS[p][1]).name,"size":PARTS[p][3]} for p in (draw.missing(m) if m else [])]
         if not (i["works"] or i["mine"] or i["damaged"] or i["kind"]=="part"): i["base"]=M.base_of(i["base"] or "",i["file"]); i["unused"]=M.unused(i["kind"],i["base"],f"{i['name'] or ''} {i['file']}")
+    for s in r["sets"]: s["chosen"]=bool(s["instead"]) and choice.on(s["id"])
     by={i["path"]:i for i in r["items"]}
     for n,m in animate.all_models().items():  # two files, shown as one model. pair: its name; other: the file of the half that is not here
         both=[by[p] for p in animate.halves(m) if p in by]
@@ -89,6 +90,10 @@ def models_fast(name:str=Body(...), on:bool=Body(...)):
     """Say whether a video model has the speed-up built in."""
     if name not in animate.all_models(): raise HTTPException(404,"This model is not installed any more.")
     M.remember("fast:"+name,on); return models_installed()
+@router.post("/models/instead")
+def models_instead(id:str=Body(...), on:bool=Body(...)):
+    """Let a model set do the work of the one it can stand in for, or give that its work back."""
+    setup.save(instead=ask_site(choice.switched,id,on)); return models_installed()
 @router.get("/models/keys")
 def models_keys_work(): return M.check_keys()
 @router.post("/models/keys")
