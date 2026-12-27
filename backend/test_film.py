@@ -395,7 +395,7 @@ def test_direction():
     v=run(v); a,b=v["scenes"]; mara,attic=v["cast"]
     assert CALLS.count("klein")==4 and "image" not in CALLS and [c[0] for c in CALLS if len(c)==2]==["talk","clip"] and v["status"]=="done" and "24 fps" in probe(v["file"]), (CALLS,v)
     said=[x for x in ASKED if isinstance(x[1],dict)]; assert said[0][1]=={"instruct":film.STORYTELLER,"steady":False} and said[1:3]==[("What is this?",{"instruct":"female, elderly"}),("Nobody knew.",{"steady":False,"words":said[0][0]})], said  # the narrator is copied from the first recording, whose words go along
-    drawn=[x for x in ASKED if isinstance(x[1],list) and x[1]]; assert drawn[0][1]==[mara["image"],attic["image"]] and drawn[0][0].startswith("Mara is the person from image 1. Attic is the place from image 2. ") and drawn[1][1]==[attic["image"]], drawn
+    drawn=[x for x in ASKED if isinstance(x[1],list) and x[1]]; assert drawn[0][1]==[mara["image"],attic["image"]] and drawn[0][0].startswith("Mara is the person from image 1. The place is the one from image 2. ") and drawn[1][1]==[attic["image"]], drawn
     assert a["line"]["fresh"] and a["takes"][0]["lead"]==P.LEAD and [x[0] for x in ASKED if '"What is this?"' in x[0]]==['an old woman in a red coat. This person speaks, the lips clearly forming the words: "What is this?"'], (a,ASKED)
 
     # the lips follow the words: another line makes that take out of date, but not the narrator's; "keep" accepts it
@@ -450,7 +450,7 @@ def test_direction():
 
     # a stage: the picture model gets the mannequins first, then who they are; the end pose gets its own picture; nothing of it stays on the disk
     s=v["scenes"]; s[1]["stage"]=[{"id":"a","who":mara["id"],"pose":"sit","gaze":"camera"}]; s[1]["blocking"]="Mara stands"; v=edit(v,scenes=s); assert mara["id"] in v["scenes"][1]["cast"] and states(v)==["ok","stale"] and not v["scenes"][1]["image"], v
-    v=run(v,"image",b["id"]); text,refs=ASKED[0]; assert text.startswith("Replace the blue figure in image 1 with Mara, the person from image 2. ") and "Mara sits" in text and "Mara stands" not in text and "Attic is the place from image 3. " in text, text
+    v=run(v,"image",b["id"]); text,refs=ASKED[0]; assert text.startswith("Replace the blue figure in image 1 with Mara, the person from image 2. ") and "Mara sits" in text and "Mara stands" not in text and "The place is the one from image 3. " in text, text
     assert refs[0].endswith("_stage.png") and refs[1:]==[c["image"] for c in v["cast"]] and not list(OUT.glob("*_stage.png")), refs
     s=v["scenes"]; s[1]["stage_end"]=[{"id":"a","who":mara["id"],"pose":"kneel"}]; v=run(edit(v,scenes=s)); assert any(len(x[1])==3 and x[1][0].endswith("_stage.png") and x[1][1].startswith("film_") for x in ASKED) and any("in the end: Mara kneels" in x[0] for x in ASKED), ASKED
     s=v["scenes"]; s[1]["stage"].append({"id":"b","pose":"stand","x":1}); s[1]["stage_end"].append({"id":"b","pose":"stand","x":1}); v=run(edit(v,scenes=s)); alone=[x for x in ASKED if isinstance(x[1],list) and x[0].startswith(("Remove all people","Put "))]
@@ -485,7 +485,7 @@ def test_direction():
     # without the models: words only, no lip sync, and the finished film stays finished
     # with the face check: a close-up of the face as another reference, except in wide shots, and a word about who came out wrong
     HAVE.add("faces"); up=TMP/"up.png"; shutil.copy(OUT/v["cast"][0]["image"],up); real=(faces.cv2,faces.close_up,faces.likest); faces.cv2=True; faces.close_up=lambda pic: up
-    faces.likest=lambda draw,people: (draw(),{p:0.05 for p in people}); draft=[dict(s) for s in v["scenes"]]
+    faces.likest=lambda draw,people,alone: (draw(),{p:0.05 for p in people}); draft=[dict(s) for s in v["scenes"]]
     for shot,refs in (("medium",3),("wide",2)):
         v=edit(v,scenes=[{**v["scenes"][0],"shot":shot},v["scenes"][1]]); v=run(v,"image",v["scenes"][0]["id"]); a=v["scenes"][0]
         assert len(ASKED[0][1])==refs and ("Image 3 shows the face of Mara up close. " in ASKED[0][0])==(shot=="medium") and a["strangers"]==["Mara"] and "likeness" not in a, (ASKED,a)

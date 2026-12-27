@@ -46,8 +46,8 @@ function paintKept(){
 // ---- one entry ----
 function openEntry(id){
   const e=kept.find(e=>e.id===id), d=$("#dialog"), lang=navigator.language.slice(0,2);
-  E={id:"",kind:SORTS[sortBy]?sortBy:"person",name:"",look:"",about:"",speed:1,image:null,sample:null,face:null,liked:false,...e,facts:{...e?.facts},tagged:(e?.tags||[]).join(", "),wrote:null,lang:O.langs[lang]?lang:"en",photo:null,recording:null,without:[],agreed:false,touched:false,working:"",heard:""};
-  E.read=READ[E.lang]||""; E.say=LINES[E.lang]||LINES.en; E.at=location.hash;
+  E={id:"",kind:SORTS[sortBy]?sortBy:"person",name:"",look:"",about:"",speed:1,image:null,sample:null,face:null,liked:false,...e,facts:{...e?.facts},tagged:(e?.tags||[]).join(", "),wrote:null,lang:O.langs[lang]?lang:"en",photo:null,recording:null,without:[],agreed:false,touched:false,working:""};
+  E.read=READ[E.lang]||""; E.at=location.hash;
   d.className="vox entry"; d.oncancel=leaving; d.onkeydown=e=>{if(e.key==="Escape") leaving(e);};  // Chrome closes a dialog at the third Escape without asking
   d.onclose=()=>{stopTaking(true); if(playing) hear(playing); for(const f of [E.photo,E.recording]) if(f) URL.revokeObjectURL(f.url); E=null; d.oncancel=d.onkeydown=null; d.innerHTML="";};
   paintEntry(); d.showModal(); d.querySelector("[data-l=name]").focus();
@@ -58,8 +58,8 @@ function paintEntry(){
   const picture=E.kind==="voice"?"":`<div class="entrypic"><span class="pic">${photo?`<img src="${esc(url(photo))}" alt="${esc(E.name)}">`:icon(SORTS[E.kind][1])}</span><div>${drop("photo",photo?"Another photo":person?"Add a photo or a video":"Add a picture or a video",ACCEPT.picture)}`
     +(person?E.face===false&&!E.photo?`<p class="note warn small">Slate Studio cannot find a face in this photo. Take one where the face is large and turned to the camera.</p>`:`<p class="dust small">One face, large, turned to the camera, in soft light. Slate Studio draws this person from it in every scene.</p>`:"")
     +(photo?`<div class="tools picks">${paintButton("paintentry")}<button type="button" class="quiet" data-act="unphoto">Remove the photo</button></div>`:"")+`</div></div>`;
-  const recorder=taking?`<div class="taking"><p class="read">${esc(E.read)}</p><div class="btnrow"><button type="button" class="stop" data-act="stoprec" data-k="rec">Stop</button><meter id="level" min="0" max="1" aria-label="Loudness"></meter><output id="taken">0:00</output></div></div>`
-    :`<div class="tools"><button type="button" data-act="startrec" data-k="rec">${icon("voice")}${sound?"Record again":"Record now"}</button><button type="button" data-act="pickvoice">${icon("upload")}Use a recording</button><input type="file" name="recording" accept="${ACCEPT.voice}" aria-label="A recording" hidden></div>
+  const recorder=E.id&&!E.recording&&!taking?`<div class="tools"><button type="button" data-act="tostudio" data-k="tostudio"${off}>${icon("mix")}${E.sample?tr("Change the voice"):person?tr("Give this person a voice"):tr("Make a voice")}</button></div>`:taking?recordingNow(E.read)
+    :`<div class="tools"><button type="button" data-act="startrec" data-k="rec">${icon("voice")}${sound?"Record again":"Record now"}</button><button type="button" data-act="pickvoice">${icon("upload")}Use a recording</button><input type="file" name="recording" accept="${ACCEPT.voice}" aria-label="A recording" hidden><button type="button" data-act="tostudio" data-k="tostudio"${off}>${icon("mix")}${tr("Make up a voice")}</button></div>
       ${E.recording||E.sample?"":`<div class="field"><label for="reading">You will read this aloud. Change it if you like</label><textarea id="reading" data-l="read" placeholder="Two or three sentences in your own language">${esc(E.read)}</textarea></div>${field("Language",`<select data-l="lang">${langs(E.lang)}</select>`)}`}`;
   const voice=!likely(E)?"":`<h3>Voice</h3>`+(sound?`<div class="mine">${listen(sound)}<span>${esc((E.recording||E.sample).name)}</span><button type="button" class="quiet" data-act="unsound">Remove</button></div>`:"")+recorder;
   const asks=likely(E)&&[E.recording,person&&E.photo].some(f=>f&&!f.invented);  // nobody has to agree to a face or a voice that Slate Studio made up
@@ -70,8 +70,7 @@ function paintEntry(){
     +(E.kind==="voice"?"":field("What the writer should know",`<textarea data-l="about" maxlength="2000" placeholder="${{person:"Character, work, how they talk",place:"What happens here, and to whom it belongs",object:"What it does, who it is for, what it costs"}[E.kind]}">${esc(E.about)}</textarea>`))
     +field("Tags, with commas between them",`<input type="text" data-l="tagged" maxlength="300" value="${esc(E.tagged)}" placeholder="harbour, episode 1">`)
     +voice+(asks?`<label class="check"><input type="checkbox" required data-l="agreed"${E.agreed?" checked":""}><span>This is me, or this person agreed to it<small>Copying a face or a voice without permission can be against the law.</small></span></label>`:"")
-    +(E.leaves?`<p class="note warn" role="alert">You changed something that is not saved yet.</p>`:"")+`<div class="end">${E.leaves?`<button type="button" data-act="staying">Keep editing</button><button type="button" class="stop" data-act="leavenow">Close without saving</button>`:E.id?`<button type="button" class="quiet" data-act="unkeep">${icon("trash")}Delete</button>`:""}<button class="primary"${off||(taking?" disabled":"")}>${E.working==="save"?"Saving…":E.id?"Save":"Add to the library"}</button></div></form>`
-    +(E.id&&likely(E)&&E.sample&&!E.recording&&!taking?`<h3>Hear this voice say something</h3>${field("Any words",`<textarea data-l="say">${esc(E.say)}</textarea>`)}${can("speech")?"":needs("Speech","VoxCPM2")}<div class="btnrow"><button type="button" data-act="say"${off||(can("speech")?"":" disabled")}>${icon("play")}${E.working==="say"?"Speaking…":"Speak"}</button>${E.heard?listen(E.heard):""}</div>`:"");
+    +(E.leaves?`<p class="note warn" role="alert">You changed something that is not saved yet.</p>`:"")+`<div class="end">${E.leaves?`<button type="button" data-act="staying">Keep editing</button><button type="button" class="stop" data-act="leavenow">Close without saving</button>`:E.id?`<button type="button" class="quiet" data-act="unkeep">${icon("trash")}Delete</button>`:""}<button class="primary"${off||(taking?" disabled":"")}>${E.working==="save"?"Saving…":E.id?"Save":"Add to the library"}</button></div></form>`;
   d.scrollTop=at; if(focus) d.querySelector(`[data-k="${focus}"]`)?.focus();
 }
 const working=async(what,fn)=>{ // one thing at a time; the dialog may be closed, or show another entry, when it is done
@@ -95,30 +94,31 @@ async function sendEntry(mine){
 const saveEntry=()=>working("save",async mine=>{const fresh=!mine.id, heard=mine.recording&&likely(mine); await sendEntry(mine); if(mine===E&&!heard) $("#dialog").close(); toast(fresh?`${mine.name} is in your library.`:"Saved.");});  // a new voice stays open: the next thing is to hear it
 
 // ---- recording a voice ----
-async function take(){
-  if(taking||E.working) return; if(E.sample||E.recording){E.read=E.read||READ[E.lang]||"";}
+const recordingNow=read=>`<div class="taking"><p class="read">${esc(read)}</p><div class="btnrow"><button type="button" class="stop" data-act="stoprec" data-k="rec">Stop</button><meter id="level" min="0" max="1" aria-label="Loudness"></meter><output id="taken">0:00</output></div></div>`;
+async function take(at){ // at: {here: whether its page is still open, paint, done: gets {file,name,url,sec}}; the entry's dialog and the voice studio record
+  if(taking) return;
   if(!navigator.mediaDevices) return toast("This browser records only on the computer that Slate Studio runs on. Record it with another app, and add the file here.");  // plain http
   let stream; try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false}});}catch(e){return toast(e.name==="NotFoundError"?"No microphone was found.":"Slate Studio may not use the microphone. Allow it in the address bar of your browser.");}
-  if(!E||taking) return stream.getTracks().forEach(t=>t.stop());  // closed while the browser asked
+  if(!at.here()||taking) return stream.getTracks().forEach(t=>t.stop());  // closed while the browser asked
   if(playing) hear(playing);
-  const mine=E, parts=[], rec=new MediaRecorder(stream), ctx=new AudioContext(), ear=ctx.createAnalyser(), wave=new Float32Array(ear.fftSize), t0=performance.now(); ctx.createMediaStreamSource(stream).connect(ear);
+  const parts=[], rec=new MediaRecorder(stream), ctx=new AudioContext(), ear=ctx.createAnalyser(), wave=new Float32Array(ear.fftSize), t0=performance.now(); ctx.createMediaStreamSource(stream).connect(ear);
   taking={rec,drop:false}; rec.ondataavailable=e=>parts.push(e.data);
-  rec.onstop=()=>{const {drop}=taking; taking=null; stream.getTracks().forEach(t=>t.stop()); ctx.close(); if(E!==mine) return; if(drop) return paintEntry();
+  rec.onstop=()=>{const {drop}=taking; taking=null; stream.getTracks().forEach(t=>t.stop()); ctx.close(); if(!at.here()) return; if(drop) return at.paint();
     const file=new Blob(parts,{type:rec.mimeType});
-    setSound({file,name:"Recorded here",url:URL.createObjectURL(file)});};
-  rec.start(); paintEntry();
+    at.done({file,name:"Recorded here",url:URL.createObjectURL(file),sec:(performance.now()-t0)/1000});};
+  rec.start(); at.paint();
   const tick=()=>{if(taking?.rec!==rec) return; const sec=(performance.now()-t0)/1000; ear.getFloatTimeDomainData(wave); const m=$("#level");
     if(m){m.value=Math.min(1,Math.max(...wave.map(Math.abs))*1.4); $("#taken").textContent=clock(Math.floor(sec));} if(sec>=TAKE_MAX) return stopTaking(); requestAnimationFrame(tick);}; tick();
 }
 function stopTaking(drop=false){if(taking&&taking.rec.state!=="inactive"){taking.drop=drop; taking.rec.stop();}}
-function setSound(r){if(E.recording) URL.revokeObjectURL(E.recording.url); Object.assign(E,{recording:r,touched:true,heard:""}); paintEntry();}
+function setSound(r){if(E.recording) URL.revokeObjectURL(E.recording.url); Object.assign(E,{recording:r,touched:true}); paintEntry();}
 document.addEventListener("change",e=>{
   const el=e.target, file=el.files?.[0]; if(!E||!el.closest("#dialog")) return;
   if(el.name==="photo"&&file){if(E.photo) URL.revokeObjectURL(E.photo.url); Object.assign(E,{photo:{file,name:file.name,url:URL.createObjectURL(file)},touched:true}); paintEntry();}
   if(el.name==="recording"&&file) setSound({file,name:file.name,url:URL.createObjectURL(file)});
-  if(el.dataset.l==="lang"){if(!E.read||Object.values(READ).includes(E.read)) E.read=READ[E.lang]||""; E.say=LINES[E.lang]||E.say; paintEntry();}
+  if(el.dataset.l==="lang"){if(!E.read||Object.values(READ).includes(E.read)) E.read=READ[E.lang]||""; paintEntry();}
 });
-function typedEntry(k,v){E[k]=v; if(k!=="say"&&k!=="lang") E.touched=true;}
+function typedEntry(k,v){E[k]=v; if(k!=="lang") E.touched=true;}
 
 // ---- between the library and the open film ----
 function bringDialog(id,voice){ // id: the cast member it replaces, or "" for a new one; voice: only the voice (id "" is the narrator)
@@ -145,9 +145,9 @@ const libraryActs={
   onetext:()=>{E.facts={}; E.wrote=null; paintEntry(); $("#dialog [data-l=look]").focus();}, entry:b=>openEntry(b.dataset.id), leave:(b,e)=>{leaving(e); if(!E.touched) $("#dialog").close();}, leavenow:()=>$("#dialog").close(), staying:()=>{E.leaves=false; paintEntry(); $("#dialog [data-l=name]").focus();},
   entrykind:b=>{stopTaking(true); Object.assign(E,{kind:b.dataset.v,facts:{},wrote:null}); paintEntry();}, unphoto:()=>{if(E.photo){URL.revokeObjectURL(E.photo.url); E.photo=null;} else{E.image=null; E.face=null; E.without.push("photo");} E.touched=true; paintEntry();},
   unsound:()=>{if(playing) hear(playing); if(E.recording){URL.revokeObjectURL(E.recording.url); E.recording=null;} else{E.sample=null; E.without.push("voice");} E.touched=true; paintEntry();},
-  startrec:take, stoprec:()=>stopTaking(), pickvoice:()=>$("#entry [name=recording]").click(),
+  startrec:()=>{if(E.working) return; const mine=E; if(E.sample||E.recording) E.read=E.read||READ[E.lang]||""; take({here:()=>E===mine,paint:paintEntry,done:setSound});}, stoprec:()=>stopTaking(), pickvoice:()=>$("#entry [name=recording]").click(),
   describe:()=>{if($("#entry").reportValidity()) working("describe",async mine=>{if(mine.touched) await sendEntry(mine); mine.look=await jobDone(await api("/describe",{file:mine.image,kind:mine.kind})); mine.touched=true;});},
-  say:()=>{if(E.say.trim()) working("say",async mine=>{mine.heard=await jobDone(await api("/voice/try",{text:mine.say,voice:"lib:"+mine.id})); if(E===mine&&playing!==mine.heard) hear(mine.heard);});},
+  tostudio:()=>{if(!E.touched&&E.id) return go(`#/voice/${E.id}`); if($("#entry").reportValidity()) working("save",async mine=>{const e=await sendEntry(mine); if(E===mine) go(`#/voice/${e.id}`);});},  // what was typed is saved first
   unkeep:async()=>{const {id,name}=E, d=$("#dialog"); await new Promise(r=>{d.addEventListener("close",r,{once:true}); d.close();}); try{await dropKept("library",id,name); await loadKept();}catch(e){oops(e);} if(page==="library") paintKept();},
   bring:async b=>{try{await loadKept();}catch(e){return oops(e);} bringDialog(b.dataset.id||"",!!b.dataset.voice);}, bringit:b=>{const d=$("#dialog").dataset; bring(b.dataset.id,d.member,!!d.voice);}, tolibrary:b=>keep(b.dataset.id||""),
   fromphoto:async b=>{const c=someone(b), {fid}=F; toast("Looking at the photo…"); try{await settle(); const look=await jobDone(await api("/describe",{file:c.image,kind:c.kind})); if(F?.fid===fid) change(()=>F.cast.find(x=>x.id===c.id).look=look); toast("Described. Change the words if something is off.");}catch(e){oops(e);}},
