@@ -6,6 +6,7 @@ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
 const url=f=>/^(\/|blob:)/.test(f)?f:"/outputs/"+encodeURIComponent(f);  // library files and new recordings bring their own address
 const clock=s=>{s=Math.round(s);return Math.floor(s/60)+":"+String(s%60).padStart(2,"0");};
 const about=s=>s<60?"under a minute":s<3600?`about ${Math.round(s/60)} min`:`about ${(s/3600).toFixed(1)} h`;
+const unmeasured=guessed=>guessed?", "+tr("not measured on this computer yet"):"";  // behind a time that is another graphics card's
 const cap=s=>s?s[0].toUpperCase()+s.slice(1):"";
 
 let O=null;                          // options: formats, languages, cameras, defaults
@@ -178,9 +179,9 @@ function paintBrief(){
       <div class="setup">${choice("look",lookOf(DRAFT.style)).replace("Automatic",DRAFT.style?"From your preset":"Automatic")}${shapes(s.fmt,false,front,`<button type="button" data-act="briefmore" data-k="briefmore" aria-expanded="${briefMore}" aria-controls="extras" title="Other shapes, and pictures per second">${icon("more")}More</button>`)}</div>
       <div id="extras"${briefMore?"":" hidden"}>${shapes(s.fmt,false,O.formats.filter(f=>!front.includes(f)))}${pill("Pictures per second","motion",`<select data-d="fps">${O.fps.map(f=>opt(f.fps,f.fps+" fps",s.fps)).join("")}</select>`)}</div>
       <div class="bar">${exact?"":pill("Scenes","scenes",`<input type="number" min="1" max="${O.max_scenes}" ${pics.length?`value="${pics.length}" disabled title="One scene for each file"`:`value="${DRAFT.scenes}" data-d="scenes"`} aria-describedby="roughly"><small id="roughly">${roughly()}</small>`)}${pill("Language","globe",`<select data-d="lang">${opt("","As you write",s.lang)}${langs(s.lang)}</select>`)}${pill("Voice","voice",`<select data-d="voice">${voices(s.voice)}</select>`)}${brandList().length?pill("Brand","look",`<select data-d="brand">${brandOptions(DRAFT.brand)}</select>`):""}${exact?"":`<label class="pill toggle" title="The writer gives lines to the people in the film"><input type="checkbox" data-d="dialogue"${s.dialogue?" checked":""}>${icon("lips")}People talk</label>`}</div>
-      <div class="go">${exact?`<button type="button" class="quiet" data-act="openscript"${off}>Open a file</button>`:pics.length?"":`<button type="button" class="quiet" data-act="blank"${off}>${tr("Start blank")}</button>`}<button class="primary"${off}>${icon("spark")}${writing===true?"Writing the storyboard…":writing||(eachAd()?`Write ${products().length} ads`:"Write storyboard")}</button>${pen?`<button type="button" class="stop" data-act="penstop">Stop</button>`:""}</div></div>
+      <div class="go">${exact?`<button type="button" class="quiet" data-act="openscript"${off}>Open a file</button>`:pics.length?"":`<button type="button" class="quiet" data-act="blank"${off}>${tr("Start blank")}</button>`}<button class="primary"${off}>${icon("spark")}${writing===true?"Writing the storyboard…":writing||(eachAd()?`Write ${products().length} ads`:"Write storyboard")}</button>${pen?`<button type="button" class="stop" data-act="penstop">Stop</button>`:""}</div></div><p id="uses" class="dust small" role="status">${usesNow()}</p>
     ${writing?`<p class="examples dust small">${pen?`<span id="penstep">${esc(penStep)}</span><br>`:""}${pics.length?"Slate Studio looks at every file first, then it writes. If something is rendering, it waits for that.":"The writer loads first, so this can take a minute, and longer without a fast graphics card. You can go on elsewhere meanwhile."}</p>`:exact||DRAFT.synopsis||pics.length||DRAFT.series?"":`<div class="examples">${longNext()}${EXAMPLES[DRAFT.mode].map(e=>`<button type="button" data-act="example">${icon("spark")}<span>${esc(e)}</span></button>`).join("")}</div>`}`;
-  paintPenless(); scriptRead();
+  paintPenless(); scriptRead(); askAuto();
 }
 // above the words, where a phone shows it too: words need the writer. The banner leaves it to this line on these pages
 function paintPenless(){
@@ -248,12 +249,12 @@ function paint(){ // everything that comes from the server; the form fields are 
   put($("#acts"),loading()?"":run?`<button class="stop" data-act="stop" data-k="stop"${stopping?" disabled":""}>${stopping?"Stopping…":"Stop"}</button>`:nextHtml()
     +(F.file?`<button${F.status==="done"?' class="primary"':""} data-act="exports" data-k="exports" aria-haspopup="dialog">${icon("download")}Export</button>`:""));
   const at=j&&F.scenes.findIndex(s=>s.id===j.scene)+1;
-  put($("#prog"),loading()?`<div class="now"><span>${loading()}</span></div>`:run?`<div class="now"><span class="live">${j.step.startsWith("Waiting")?"In the queue":j.what==="export"?"Exporting":"Rendering"}</span><span>${at?`${edit?"Clip":"Scene"} ${at} of ${n}: `:""}${j.part?esc(j.part)+": ":""}${esc(j.step)}</span><span class="dust small">${j.eta?about(j.eta)+" left":""}</span><span class="grow"></span>${j.what==="film"?stages(j.step):""}${tellButton()}</div>`
+  put($("#prog"),loading()?`<div class="now"><span>${loading()}</span></div>`:run?`<div class="now"><span class="live">${j.step.startsWith("Waiting")?"In the queue":j.what==="export"?"Exporting":"Rendering"}</span><span>${at?`${edit?"Clip":"Scene"} ${at} of ${n}: `:""}${j.part?esc(j.part)+": ":""}${esc(j.step)}</span><span class="dust small">${j.eta?about(j.eta)+" left"+unmeasured(F.guessed&&["film","approved","take","animate","rest"].includes(j.what)):""}</span><span class="grow"></span>${j.what==="film"?stages(j.step):""}${tellButton()}</div>`
     :thinking?.fid===F.fid?`<div class="now"><span class="live">${thinking.live||"Writing"}</span><span>${esc(thinking.text)}</span><span class="dust small">You can go on meanwhile.</span></div>`
     :F.error?`<div class="fail" role="alert"><span>${wentWrong()} ${esc(F.error)}</span><button type="button" class="quiet icon" data-act="hush" data-k="hush" title="Close" aria-label="Close">${icon("x")}</button></div>`
     :F.interrupted?`<div class="fail" role="alert"><span>${brokenOff()}</span><button type="button" data-act="goon" data-k="goon">Go on</button><button type="button" class="quiet icon" data-act="hush" data-k="hush" title="Close" aria-label="Close">${icon("x")}</button></div>`:"");
   put($("#whylocked"),!run?"":`<p class="note small"><span>${loading()?`${loading()} You can change this again when that is done.`:`${j.step.startsWith("Waiting")?"The film waits in the queue":j.what==="export"?"The film is being exported":"Slate Studio is working on this film"}. You can change this again when it is finished.`}</span>${loading()?"":`<button type="button" class="stop" data-act="stop" data-k="stophere"${stopping?" disabled":""}>${stopping?"Stopping…":"Stop"}</button>`}</p>`);
-  put($("#aged"),agedWords(scene())); put($("#filmedby"),filmedBy(scene())); put($("#saysit"),scene()?saysIt(scene()):"");
+  put($("#aged"),agedWords(scene())); put($("#filmedby"),filmedBy(scene())); put($("#drawnby"),drawnBy(scene())); paintFaces(); put($("#saysit"),scene()?saysIt(scene()):"");
   paintView(); paintStrip(); paintInfo();
 }
 let unkept=false;                    // the last try to save got no answer
@@ -383,7 +384,7 @@ function flush(){
   const once=[f,...f.cast,...f.scenes].map(o=>{const was={}; for(const k of ONCE) if(k in o){was[k]=o[k]; delete o[k];} return [o,was];});
   return saving=api("/film/"+f.fid,sent).then(v=>{ unkept=false;
     if(f.again===sent.narrator) delete f.again;
-    for(const k of ["rev","file","built","status","size","change_time","estimate","error","failed","job","song","narrator","narrator_file","teller","logo","subtitles","tunes","references","exports","music","post","cover","review","same"]) if(f[k]!==false||sent[k]===false||!["song","narrator","logo"].includes(k)) f[k]=v[k];  // taken out since then: that is still to be sent
+    for(const k of ["rev","file","built","status","size","change_time","estimate","guessed","error","failed","job","song","narrator","narrator_file","teller","logo","subtitles","tunes","references","exports","music","post","cover","review","same"]) if(f[k]!==false||sent[k]===false||!["song","narrator","logo"].includes(k)) f[k]=v[k];  // taken out since then: that is still to be sent
     v.cast.forEach(n=>{const c=f.cast.find(x=>x.id===n.id); if(c) for(const k of ["image","own","sample","base"]) c[k]=n[k];});
     v.scenes.forEach((n,i)=>{const s=f.scenes.find(x=>x.id===n.id); if(!s) return; delete s.like;
       if(s.take===sent.scenes[i].take) s.take=n.take;

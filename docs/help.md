@@ -364,7 +364,7 @@ The graphics card does one job at a time. You can order several things: they run
 
 “Tell me” beside a running job lets Slate Studio tell you when a long job is done, also when you are in another program. A page of Slate Studio must stay open. You can turn it off again: click the engine lights (at the bottom of the menu; on a phone and in an open film at the top).
 
-A film takes much longer than a picture. A shorter film, a smaller format and fewer pictures per second make it faster. The open film shows how long the rest takes. Enlarging the film to 1080p or 4K comes at the end.
+A film takes much longer than a picture. A shorter film, a smaller format and fewer pictures per second make it faster. The open film shows how long the rest takes. Slate Studio learns that from your own renders and remembers it. Until it has animated something on your graphics card, it says “not measured on this computer yet”: the time is then that of another card and can be far off. Enlarging the film to 1080p or 4K comes at the end.
 
 ## The engines and their lights
 <!-- engines -->
@@ -420,7 +420,7 @@ Click a name to go to where that part comes from. The pen says a part in your ow
 
 You can write in any language. Picture models follow English best, so the writer puts the words for a picture into English before it is drawn, and the list shows both. Names and words you said with the pen stay exactly as they are.
 
-What stands on Automatic is not said at all: there the model decides.
+What stands on Automatic is not said at all: there the model decides. A picture or video model on Automatic says on its button which one it takes, and why.
 
 ## Text, captions, title and end card
 <!-- text #/make/film -->
@@ -479,6 +479,13 @@ Under Subtitles you get what is said as a file (SRT) for YouTube or a player. Ch
 Everything else has a download button under its result, and it is also under Your work.
 
 The three dots beside the film's title have “Copy or save”. “Make a copy” gives a second film with the same scenes, takes, voices and music, for example for another format; the first one stays as it is. Choose a language there and the writer translates what is said and what is written on the picture. Read the lines of the copy, then press “Update film”: only the voices and the words are made again, and a scene is animated again only when its new line is longer than its take, or when lips move in it. Lines you recorded yourself stay in the old language. “Save the file” puts the whole film in one .slate file, as a backup or for another computer. To open such a file, drop it on any page or choose “Start from a file” on the first page. The models are not in it.
+
+## Which models made it
+<!-- madewith #/work -->
+<!-- words: made with credit credits which model ai licence attribution künye neyle yapıldı hangi model yapay zeka lisans atıf -->
+Open a finished film, press Export and open “Made with”. It lists the models that wrote, drew, animated, spoke and composed the film, each with its licence and a warning where that limits paid work. It is what was used when the film was made, also when you choose other models later. Your own files are called your own.
+
+The same line is under every picture, video, song, voice, logo, poster and 3D model you make. “Copy a credit text” gives you a text for the place where you publish, with the words a licence asks for. What was made before Slate Studio kept this is called not recorded.
 
 ## Room on the disk
 <!-- space #/work -->
