@@ -7,7 +7,7 @@ import psutil, trial
 
 def free(n):
     """The first of n ports in a row that nobody has."""
-    for at in range(21000,60000,17):
+    for at in range(21000+os.getpid()%500*20,32000,20):
         try:
             for p in range(at,at+n):
                 with socket.socket() as s: s.bind(("127.0.0.1",p))
@@ -62,6 +62,8 @@ def test_server():
         assert "is taken" in stopped(trial.Studio,home,theirs,settings)
         trial.others,jobs,trial.jobs=lambda: [1],trial.jobs,lambda p: [{"id":"x"}] if p==1 else jobs(p); s.looked=0; assert "has a job" in stopped(s.tick)  # another Slate gets a job meanwhile
         trial.jobs=jobs
+        two=object.__new__(trial.Studio); two.__dict__.update(s.__dict__,mine=False,home=TMP/"another",proc=psutil.Popen([sys.executable,"-c","input()"],stdin=subprocess.PIPE)); assert "Another trial" in stopped(two.ready)
+        two.end(); assert s.proc.poll() is None and two.proc.poll() is not None and "runs" in trial.ask(s.url+"/health")  # it ended its own program and left ours
     finally: s.end(); trial.others=was
     assert not any(p.is_running() and p.status()!=psutil.STATUS_ZOMBIE for p in tree) and sorted(theirs.rglob("*"))==before and s.ram,tree
 

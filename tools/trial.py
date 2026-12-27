@@ -107,7 +107,7 @@ def serve(theirs, parent, engines):
 class Studio:
     """The trial's own Slate, and what it costs."""
     def __init__(self, home, theirs, settings):
-        self.url=f"http://127.0.0.1:{PORT}"; self.card=self.card_before=self.of=self.ram=0; self.steps={}; self.looked=0; self.until=time.time()+LONGEST; self.home=home
+        self.url=f"http://127.0.0.1:{PORT}"; self.card=self.card_before=self.of=self.ram=0; self.steps={}; self.mine=False; self.looked=0; self.until=time.time()+LONGEST; self.home=home
         for p in (PORT,*range(ENGINES,ENGINES+5)):
             if taken(p): raise Stop(f"Port {p} is taken. Another trial may be running.")
         (home/"data").mkdir(exist_ok=True); (home/"data"/"settings.json").write_text(json.dumps({**settings,"models":str(home/"models")}),encoding="utf-8")
@@ -138,7 +138,9 @@ class Studio:
     def ready(self):
         while True:
             self.tick()
-            try: e=ask(self.url+"/health",wait=30)["engine"]
+            try:
+                if not self.mine and Path(ask(self.url+"/setup",wait=30)["home"])!=self.home: raise Stop(f"Another trial took port {PORT} at the same moment.")
+                self.mine=True; e=ask(self.url+"/health",wait=30)["engine"]
             except (OSError,ValueError,http.client.HTTPException): continue
             if e["state"] in ("failed","missing"): raise RuntimeError(f"ComfyUI: {e['error']}")
             if e["state"]=="ready": return
@@ -155,11 +157,13 @@ class Studio:
         """Stop what it does and then the server, which ends its engines; and whatever of them is left."""
         all_=self.tree()
         try:
-            for j in jobs(PORT) or (): ask(f"{self.url}/cancel/{j['id']}",{"sure":True})
+            for j in self.mine and jobs(PORT) or (): ask(f"{self.url}/cancel/{j['id']}",{"sure":True})
             for _ in range(60):
-                if not jobs(PORT): break
+                if not self.mine or not jobs(PORT): break
                 time.sleep(1)
-            all_=list({*all_,*self.tree()}); ask(self.url+"/quit",{})
+            all_=list({*all_,*self.tree()})
+            if self.mine: ask(self.url+"/quit",{})
+            else: self.proc.kill()  # what answers at the port may be another trial's
         except (OSError,ValueError,KeyError,RuntimeError,http.client.HTTPException) as e: print("ending:",e)
         for p in psutil.wait_procs(all_,timeout=30)[1]:
             try: p.kill()
