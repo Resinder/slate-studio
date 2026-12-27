@@ -195,6 +195,17 @@ def breathe(f, text):
             up=np.linspace(0,1,soft); out+=[a[done:i+half-soft],a[i+half-soft:i+half]*(1-up)+a[k-half-soft:k-half]*up]; done=k-half
     if out: write_wav(f,np.concatenate([*out,a[done:]]))
 
+def air(a):
+    """The faint sound of the room in a recording (as read_wav gives it): its quietest .12 s. None when it has no such moment, or only digital silence."""
+    a=a[:len(a)//480*480]; x=a.reshape(-1,480); e=(x**2).mean(1)
+    if len(e)<12: return None
+    twelve=np.convolve(e,np.ones(12)/12,"valid"); dead=np.convolve(abs(x).max(1)<2/32768,np.ones(12),"valid")>.5; twelve[dead]=np.inf; i=int(twelve.argmin())
+    return a[i*480:(i+12)*480] if twelve[i]<np.percentile(e,90)/10**2.4 else None  # 24 dB under the voice, as in _rests
+def between(a, b, sec):
+    """The sound of a rest between two recordings: the room of the first, that becomes the room of the second."""
+    n=round(sec*48000); t=np.linspace(0,np.pi/2,n)
+    return sum(np.resize(np.concatenate([r[::-1],r]),n)*way for r,way in ((air(a),np.cos(t)),(air(b),np.sin(t))) if r is not None)+np.zeros(n)
+
 def height(a):
     """How high somebody speaks in a recording (as read_wav gives it): the middle of it in Hz, 0 when nothing in it has a tone."""
     a=a[:len(a)//3*3].reshape(-1,3).mean(1); found=[]  # 16000 a second
@@ -312,6 +323,12 @@ def script(text, how):
     said="".join(p+(f" [{mid[i%len(mid)]}] " if mid else " ") for i,p in enumerate(parts[:-1]))+parts[-1]
     if "whisper" in ", ".join(ways): said=f"<whisper>{said}</whisper>"
     return " ".join([f"[{', '.join(ways)}]",*(f"[{x}]" for x in before[:2]),said,*(f"[{x}]" for x in after[:1])])
+def louder(how, said):
+    """How many dB a line lies above one that is just said. said: what acted() makes of how; words of the user's own count when they whisper or shout."""
+    words=[x.strip().lower() for x in how.split(",")]
+    if "whisper" in said.lower(): return LOUDER["whispering"]
+    if any(w in ACTING for w in words): return max(LOUDER["whispering"],min(LOUDER["shouting"],sum(LOUDER.get(w,0) for w in words)))
+    return LOUDER["shouting"] if re.search(r"\b(shout|scream|yell)",said,re.I) else 0
 WHISPER="highpass=f=150,afftfilt=real='hypot(re,im)*cos((random(0)*2-1)*2*3.14)':imag='hypot(re,im)*sin((random(1)*2-1)*2*3.14)':win_size=512:overlap=0.8"  # takes the pitch out: the model only speaks softly
 READS=("en","fr","de","es","it","pt","ja","zh")  # the languages whose numbers ZONOS3 reads
 def language(text):
@@ -354,11 +371,15 @@ def g_voice(text, like=None, instruct="", how="", speed=0, effect_preset="", see
         n=len(files); chain="".join(f"[{i}:a]{'apad=pad_dur=0.3' if i<n-1 else 'anull'}[a{i}];" for i in range(n))+"".join(f"[a{i}]" for i in range(n))+f"concat=n={n}:v=0:a=1"
         if speed and speed!=1: chain+=f",atempo={speed}"
         effect=",".join(x for x in ("whisper" in ways[1].lower() and WHISPER,VOICE_EFFECTS.get(effect_preset)) if x)
-        def save(files, chain, to):
-            src=[x for f in files for x in ("-i",f)]
-            loud=float(re.findall(r"I:\s+(\S+) LUFS",ff(*src,"-filter_complex",chain+",ebur128[a]","-map","[a]","-f","null","-"))[-1])  # some voices come out much quieter than others
-            ff(*src,"-filter_complex",chain+f",volume={max(-12,min(20,-18-loud)):.1f}dB,alimiter=limit=0.9:level=false[a]","-map","[a]","-ar","48000","-ac","1",to)
-        save(files,chain+(","+effect if effect else ""),out)
+        def save(files, chain, to, by=0):
+            raw=Path(to).with_suffix(".raw.wav")
+            try:
+                ff(*(x for f in files for x in ("-i",f)),"-filter_complex",chain+"[a]","-map","[a]","-ar","48000","-ac","1","-c:a","pcm_f32le",raw); first,last,_=_rests(read_wav(raw))
+                # some voices come out much quieter than others. ebur128 hears nothing shorter than .4 s, and the quiet around a short word as part of it: so the voice alone, four times
+                loud=float(re.findall(r"I:\s+(\S+) LUFS",ff("-i",raw,"-af",f"atrim={first}:{last},asetpts=PTS-STARTPTS,aloop=loop=3:size=2147483647,ebur128","-f","null","-"))[-1])
+                ff("-i",raw,"-af",f"volume={max(-12,min(20,-18-loud))+by:.1f}dB,alimiter=limit=0.9:level=false","-ar","48000","-ac","1",to)
+            finally: rid(raw)
+        save(files,chain+(","+effect if effect else ""),out,louder(how,ways[1]))
         if plain: save([like],"[0:a]anull",plain) if acts else save(files,chain,plain)  # nobody copies a voice from its sobs
     finally:
         for f in (*files,design): f and rid(f)
