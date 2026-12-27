@@ -18,7 +18,7 @@ def fake_engines():
     def klein(prompt,refs,w,h,part=None):
         P.check_stop(); CALLS.append("klein"); ASKED.append((prompt,[Path(r).name for r in refs])); f=TMP/f"klein{next(n)}.png"
         P.ff("-f","lavfi","-i",f"testsrc=s={w}x{h}:d=1","-vf",hue(),"-frames:v","1",f); return f
-    def talk(start,wav,prompt,sec,w,h,out,fps=32):
+    def talk(start,wav,prompt,sec,w,h,out,fps=32,rests=False):
         if "TINY" in prompt: raise P.Wandered("too small")
         CALLS.append(("talk",start)); ASKED.append((prompt,Path(wav).name)); d=max(sec,P.ff_dur(wav)+0.7)
         P.ff("-loop","1","-i",config.COMFY_IN/start,"-vf",f"scale={w}:{h},setsar=1","-r",fps,"-t",d,"-pix_fmt","yuv420p",out); return Path(out)
@@ -396,7 +396,7 @@ def test_direction():
     assert CALLS.count("klein")==4 and "image" not in CALLS and [c[0] for c in CALLS if len(c)==2]==["talk","clip"] and v["status"]=="done" and "24 fps" in probe(v["file"]), (CALLS,v)
     said=[x for x in ASKED if isinstance(x[1],dict)]; assert said[0][1]=={"instruct":film.STORYTELLER,"steady":False} and said[1:3]==[("What is this?",{"instruct":"female, elderly"}),("Nobody knew.",{"steady":False,"words":said[0][0]})], said  # the narrator is copied from the first recording, whose words go along
     drawn=[x for x in ASKED if isinstance(x[1],list) and x[1]]; assert drawn[0][1]==[mara["image"],attic["image"]] and drawn[0][0].startswith("Mara is the person from image 1. Attic is the place from image 2. ") and drawn[1][1]==[attic["image"]], drawn
-    assert a["line"]["fresh"] and a["takes"][0]["lead"]==P.LEAD and [x[0] for x in ASKED if '"What is this?"' in x[0]]==['an old woman in a red coat. This person speaks, the lips clearly forming the words: "What is this?"'], (a,ASKED)
+    assert a["line"]["fresh"] and a["takes"][0]["lead"]==P.LEAD and [x[0] for x in ASKED if '"What is this?"' in x[0]]==['an old woman in a red coat. This person speaks, the lips clearly forming the words: "What is this?". The face stays calm and natural. After the last word the lips close and the face comes to rest. The light and the colours stay as they are: '+v["style"].rstrip(" .,")], (a,ASKED)
 
     # the lips follow the words: another line makes that take out of date, but not the narrator's; "keep" accepts it
     s=v["scenes"]; s[0]["narration"]="Look at this!"; s[1]["narration"]="Nobody."; v=edit(v,scenes=s); assert states(v)==["stale","ok"] and not v["scenes"][0]["line"]["fresh"], v

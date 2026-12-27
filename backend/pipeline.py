@@ -622,19 +622,20 @@ def ltx(prompt, rate):
 LEAD = 0.3      # seconds before a character starts to speak
 TALK_MAX = 12   # seconds of one speaking clip. shortcut: a longer line would have to be cut between words and chained; do that when people ask for speeches
 class Wandered(RuntimeError): """The model left the picture and showed the speaker somewhere else."""
-def talk(start, wav, prompt, sec, w, h, out, fps=32):
+def talk(start, wav, prompt, sec, w, h, out, fps=32, rests=False, seed=None):
     """A clip of the picture (in ComfyUI input) speaking the wav, with LTX-2. The voice starts LEAD seconds in. The prompt is
-    about the people only: words for something that is not in the picture make the model cut to another place, and "tripod" draws one."""
+    about the people only: words for something that is not in the picture make the model cut to another place, and "tripod" draws one.
+    rests: the clip is on its way back to its picture at the end. With only the first frame given, the model lost the table and the light on the way, and went on smiling after the last word."""
     prompt=f"Static shot, the picture does not move. One continuous shot. {prompt}"
     said=ff_dur(wav); least=LEAD+said+0.4; sec=min(max(sec,least),TALK_MAX)  # shortcut: a longer scene with a short line is this long; go on without the voice when people miss the rest
     if least>TALK_MAX: raise RuntimeError(f"This line takes {said:.0f} seconds to say, and lip sync works up to {TALK_MAX-1}. Split the line over two scenes, or switch lip sync off for this scene.")
     only("ltx"); tag=uuid.uuid4().hex[:6]; level,voice=(OUTDIR/f"{Path(out).stem}_{tag}{x}.wav" for x in ("_level","_said"))
     rate=30 if fps==60 else fps; k=min(1,(832*480/(w*h))**0.5); gw,gh=(max(256,round(x*k/32)*32) for x in (w,h))
-    skip=round(rate*0.7); frames=-(-round(sec*rate+skip)//8)*8+1  # skip: the compressed start picture shows for this long
+    skip=round(rate*0.7); last=skip+round(sec*rate); frames=-(-(last+skip*rests)//8)*8+1  # skip: a compressed picture shows for this long, at the start and, when it rests, after the end: neither is in the clip
     try:
         ff("-i",wav,"-af","loudnorm=I=-16:TP=-1.5","-ar","48000","-ac","2",level)
         heard=to_input(build_track([(None,LEAD+skip/rate),(level,sec)],frames/rate,voice),"talk")
-        for seed in (random.randint(1,2**31),random.randint(1,2**31)):
+        for seed in (random.randint(1,2**31) if seed is None else seed,random.randint(1,2**31)):
             g=ltx(prompt,rate)|{
                "cam":N("LoraLoaderModelOnly",model=["lo",0],lora_name="ltx-2-19b-lora-camera-control-static.safetensors",strength_model=1.0),
                # img_compression: from a clean picture the model likes to make a clip that does not move at all
@@ -645,10 +646,14 @@ def talk(start, wav, prompt, sec, w, h, out, fps=32):
                "r":N("RandomNoise",noise_seed=seed),
                "sa":N("SamplerCustomAdvanced",noise=["r",0],guider=["g",0],sampler=["k",0],sigmas=["s",0],latent_image=["al",0]),"sp":N("LTXVSeparateAVLatent",av_latent=["sa",0]),
                "d":N("VAEDecodeTiled",samples=["sp",0],vae=["ck",2],tile_size=512,overlap=64,temporal_size=64,temporal_overlap=8)}
+            if rests:
+                g["gd"]=N("LTXVAddGuide",positive=["c",0],negative=["c",1],vae=["ck",2],latent=["iv",0],image=["pp",0],frame_idx=frames-1,strength=1.0)
+                g["al"]["inputs"]["video_latent"]=["gd",2]; g["g"]["inputs"]|={"positive":["gd",0],"negative":["gd",1]}
+                g["cg"]=N("LTXVCropGuides",positive=["gd",0],negative=["gd",1],latent=["sp",0]); g["d"]["inputs"]["samples"]=["cg",2]
             g|={"cv":N("CreateVideo",images=smooth(g,["d",0],fps//rate),fps=float(fps)),"o":N("SaveVideo",video=["cv",0],filename_prefix="slate_talk",format="auto",codec="auto")}
             raw=comfy_run(g,timeout=1800)
             if cut:="pts_time" in ff("-i",raw,"-vf","select='gte(scene,0.2)',showinfo","-an","-f","null","-"): continue  # somebody tiny in a wide view: it cuts to a face of its own
-            ff("-i",raw,"-an","-vf",f"trim=start_frame={skip*fps//rate},setpts=PTS-STARTPTS,"+fill(w,h),*finish.encode(False,18),out)
+            ff("-i",raw,"-an","-vf",f"trim=start_frame={skip*fps//rate}{f':end_frame={last*fps//rate}' if rests else ''},setpts=PTS-STARTPTS,"+fill(w,h),*finish.encode(False,18),out)
             if "freeze_start" not in ff("-i",out,"-vf","freezedetect=n=0.001:d=1.2","-f","null","-"): break
         if cut: raise Wandered("The speaker is too small in this picture for moving lips. Choose a closer shot, or switch the moving lips off.")
         return Path(out)
