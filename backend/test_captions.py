@@ -47,7 +47,7 @@ def test_own():
         try: api("GET","/films"); break
         except OSError: time.sleep(0.2)
     asked=[]; words="This is a tset of words. And here is more."
-    def listen(wav,lang,tell,before=""): asked.append(lang); return lang or "en",[tuple(x) for x in heard(words,.2,.4,.3)]
+    def listen(wav,lang,tell,before="",apart=False): assert not apart, "a long video needs what was said before"; asked.append(lang); return lang or "en",[tuple(x) for x in heard(words,.2,.4,.3)]
     dub.listen=listen; enhance.hear=lambda a: ([(0,len(a)/enhance.RATE)],[],[])
     v=api("POST","/film",{"blank":True,"mode":"edit","settings":{"fmt":"Custom","cw":144,"ch":256,"upscale":"None"}}); fid=v["fid"]
     file=media("own.mp4","-f","lavfi","-i","testsrc=s=144x256:r=30:d=5","-f","lavfi","-i","sine=frequency=300:duration=5","-pix_fmt","yuv420p"); v=send(f"/film/{fid}/upload",file); s=v["scenes"][0]; sid=s["id"]
@@ -77,7 +77,7 @@ def test_own():
 def test_spoken():
     """The narrator's own words, with the times that were heard in the recording; and a guess where something else was heard."""
     HAVE.add("dub"); asked=[]
-    def listen(wav,lang,tell,before=""): asked.append(P.ff_dur(wav)); return "en",[("Hello",.1,.3),("there",.5,.7)]
+    def listen(wav,lang,tell,before="",apart=False): assert apart, "lines are no text that goes on"; asked.append(P.ff_dur(wav)); return "en",[("Hello",.1,.3),("there",.5,.7)]
     dub.listen=listen; v=api("POST","/film",{"synopsis":"x","settings":{"fmt":"Custom","cw":64,"ch":64,"sfx":False,"captions":"Pop"}}); v=run(v); ctx=film.load(v["fid"]); row=ctx["said"][0]
     assert len(asked)==1 and row[2]=="Hello there." and len(row[3])==2 and abs(row[3][1][0]-row[3][0][0]-.4)<.01, (asked,row)
     v=run(edit(v,settings={"captions":"Sing-along"})); assert len(asked)==1, "a recording is listened to once"

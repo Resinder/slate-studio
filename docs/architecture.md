@@ -115,7 +115,9 @@ docs/       roadmap, needs analysis and design docs; help.md, which the program 
   engine is loaded and before another line copies it; `film.listened` compares the words of all new lines in one go. A weak line is said again, `qc_retries` times in all, and the take with the least
   `worth` stays. Kept with the recording: `proof: {looked, weak, unsure, again}`. `looked` names what was really checked, so nothing counts as right that nobody heard. `unsure`: whisper hears the same
   other word in two takes, so it may not know it. Recordings without `proof` are from before and are never judged. When lips already move with a line, it is only named.
-  shortcut: tuned on 39 trial recordings, most of them Turkish; whisper's part only on pretend words so far.
+  All lines go to whisper in one sound, so it is told to forget the text of one before the next
+  (`apart`, whisper.cpp's `-mc 0`): without that it wrote the line before once more. A whisper server (`SLATE_WHISPER`) has no such switch in its API, so there a good line may be said again without need.
+  shortcut: the sound is tuned on 39 trial recordings, the words tried on 105 (87 Turkish, 18 English): no false alarm, every wrong word, missing end and added words found; other languages are untried.
 - **reviewer.py**: scores a frame against its description (`verify_scene`) and decides about retries (`improve`). `describe` puts a picture into words.
   `missing` names what an action touches and the first picture does not show: `film.stills` draws it again with these things (`needs`) before anything is animated, because the video model
   would move the camera to bring them in. `happens` looks at the start, middle and end of a clip, each alone, for things that come out of nowhere or vanish; code decides what counts.

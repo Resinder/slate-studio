@@ -69,7 +69,7 @@ def test_film():
         if plain: P.write_wav(plain,a)
         return f
     WORDS={}; GOOD=voice(120,1.5); have=[True]
-    def listen(sound, tag, lang, tell):  # whisper: it knows what was said by how long each recording is
+    def listen(sound, tag, lang, tell, apart):  # whisper: it knows what was said by how long each recording is
         ears.append(1); out=[]; at=0
         for sec,parts in NOW:
             for b,long_,words in parts: out+=[[x,at+b+p,at+b+q] for x,p,q in heard(words,long_-.15)]

@@ -150,14 +150,14 @@ def separate(src, out, tell):
     """Only the voices of a file of raw stereo sound at 44100 Hz, as another. ComfyUI's Python does it: it has torch."""
     P.release("voice"); P.release("comfy")
     run([engines.comfy_python(),"-I",HERE/"split.py",MODELS/"dub/MelBandRoformer.ckpt",src,out],tell)
-def listen(wav, lang, tell, before=""):
-    """before: words that seem to come before it, for the way it is written down. (language, [(word, seconds at which it begins, ... ends)]) of a mono wav at 16000 Hz. The times are rough at pauses: lines() mends them."""
+def listen(wav, lang, tell, before="", apart=False):
+    """before: words that seem to come before it, for the way it is written down. apart: the sound is separate lines, so whisper forgets the text of one before the next (-mc 0, which drops before too): with it, it wrote the line before once more in 10 of 105 good recordings, without it in none. (language, [(word, seconds at which it begins, ... ends)]) of a mono wav at 16000 Hz. The times are rough at pauses: lines() mends them."""
     if config.WHISPER: P.check_stop(); lang,parts=remote.listen(wav,lang,before); P.check_stop(); return lang,words(parts,lang)
     home=MODELS/"dub"; out=home/f"{wav.stem}.words.json"; told=home/f"{wav.stem}.args"
     try:
         with lent(wav,home):
             # -nfa: whisper.cpp only finds the times of words (dtw) without flash attention
-            told.write_bytes("\n".join(map(str,["-m","ggml-large-v3-turbo-q5_0.bin","-l",lang or "auto","-ojf","-nfa","--dtw",DTW,"-t",max(1,(os.cpu_count() or 4)//2),"-pp",*(["--prompt",before] if before else []),"-of",out.stem,"-f",wav.name])).encode())
+            told.write_bytes("\n".join(map(str,["-m","ggml-large-v3-turbo-q5_0.bin","-l",lang or "auto","-ojf","-nfa","--dtw",DTW,"-t",max(1,(os.cpu_count() or 4)//2),"-pp",*(["--prompt",before] if before else []),*(["-mc",0] if apart else []),"-of",out.stem,"-f",wav.name])).encode())
             run([tool("whisper"),"@"+told.name],tell,r"progress =\s*(\d+)%",home)  # from a file: the letters of before would not survive the command line
         d=json.loads(out.read_bytes().decode("latin-1"))  # latin-1: a token may be half a letter
     finally: config.rid(told); config.rid(out)

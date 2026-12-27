@@ -1,7 +1,8 @@
 """Slate Studio — proof: is a recording what was written, and is it the person who should say it? Code and whisper tell, no language model is asked.
 A fault is {what, ...}, the first that a listener would name first: silent; other (said: something else is said); fit (the voice of another sex or age);
 voice (somebody else, by: semitones); cut (the end is missing, text: the words); words (text is written, said is heard); more (said: words nobody wrote); noise; rest.
-The limits were set on 39 recordings of the voice trials (most Turkish, several engines): their ends lay 31 dB and more under the voice, their quiet moments 37, their longest rest was 1.5 s."""
+The limits were set on 39 recordings of the voice trials (most Turkish, several engines): their ends lay 31 dB and more under the voice, their quiet moments 37, their longest rest was 1.5 s.
+The words were tried with whisper on 105 good recordings (87 Turkish, 18 English): 0 false alarms with -mc 0 (dub.listen, apart), 10 without; 392 other words, 105 missing ends, 105 other lines, 65 additions: all found. Six lines take 7 s."""
 import difflib, re
 import numpy as np
 import captions, dub, pipeline as P, spoken, titles
