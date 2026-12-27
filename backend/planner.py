@@ -432,6 +432,22 @@ def in_english(words):
     try: return " ".join(_llm_chat([{"role":"system","content":"You translate short descriptions of a voice, of a way to speak, of sounds or of a change to a video into plain English. Keep the meaning and names like image 1, and add nothing. Output ONLY the translation, in lower case."},{"role":"user","content":words}],timeout=120).split()).strip(' ."“”')[:600] or None
     except Exception as e: print("in_english:", repr(e)[:200])
 
+def music(words, parts, story, seconds, spoken, lyrics, ends, given):
+    """A brief for a music model as the writer sees it, see tune.brief: {caption, tempo, key, beat, sections}, or None when the writer does not answer."""
+    at=0; rows=[]
+    for w,s in parts: rows.append(f"{at:.0f} to {at+s:.0f} s: {w}"); at+=s
+    ask=(f"What the user wants to hear: {words}\n" if words else "The scenes of a film and the mood of each, in order:\n"+"\n".join(rows[:40])+"\n" if rows else f"The music is for this story: {story[:1500]}\n")+f"Length: {seconds:.0f} seconds. "+(
+        f"It is sung. The words, only for you to read:\n{lyrics[:1500]}\n" if lyrics else "It is instrumental: nobody sings, and no choir. ")+("Somebody speaks over it: keep it sparse, without a lead melody in the range of a voice. " if spoken else "")+("" if ends else "It plays under a film without a pause and has no ending of its own. ")+(
+        "\nAlready decided, so write music that fits it: "+", ".join(f"{k} {v}" for k,v in given.items())+"." if given else "")+(
+        '\n\nOutput ONLY JSON: {"caption":"...","tempo":0,"key":"...","beat":"4","sections":["..."]}\n'
+        "caption: English, 30 to 70 words in plain sentences. One clear idea: one style, one main mood, two to four instruments that go together, how they sound (warm, airy, punchy), the production, and how the piece develops. "
+        "Keep every style, instrument and mood the user names. Words that do not go together, or a film whose mood changes, become an order in time with one theme that carries through: it begins ..., then ..., and ends .... Never list conflicting moods side by side. No more than three stages. "
+        "Say nothing about tempo, BPM, key, length, characters, places or what happens in the story.\n"
+        "tempo: beats per minute that suit this music, 60 to 180. key: such as D minor or G major; do not always take C major. beat: 4, or 3 for a waltz, 6 for a lilting feel.\n"
+        +('sections: []' if lyrics else 'sections: three to six short tags in the order of the piece, one for about every ten seconds or longer, each a part and one word, with instruments from the caption, such as "Intro - soft piano", "Main Theme - strings", "Build", "Climax - full". No sung parts.'))
+    try: return json.loads(re.search(r"\{.*\}",_llm_chat([{"role":"system","content":"You are a film composer who briefs a music model. You know which sounds go together. Output ONLY valid JSON."},{"role":"user","content":ask}],timeout=180,as_json=True),re.S).group(0))
+    except Exception as e: print("music:", repr(e)[:200])
+
 def names_in(names, text): return [n for n in names if re.search(rf"(?<!\w){re.escape(n)}(?!\w)",text)]
 def seen_in_english(texts, names, more=False):
     """{text: the same in English} of descriptions that pictures are drawn from. names: of the cast, which stay. more: see _llm_chat. What the writer did not answer, or lost a name of, is not in it."""

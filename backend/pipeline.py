@@ -6,7 +6,7 @@ import cv2, psutil
 import numpy as np
 from pathlib import Path
 from config import *
-import animate, choice, draw, engines, finish, grade, made, models, motion, planner, remote, spoken, stills
+import animate, choice, draw, engines, finish, grade, made, models, motion, planner, remote, spoken, stills, tune
 from draw import N
 
 # ---- HTTP helpers ----
@@ -130,13 +130,6 @@ def run_graph(graph, timeout, every):
                 return saved if every else saved[0]
         time.sleep(1.5)
 
-def guess_tempo(tags):
-    """Beats per minute for a description that may not name them."""
-    m=re.search(r"(\d{2,3}) ?bpm",tags,re.I)
-    if m: return max(40,min(220,int(m[1])))
-    return 72 if re.search("slow|ambient|calm|sad|tender|dreamy|lullaby|gentle|quiet|melanchol",tags,re.I) else 126 if re.search("techno|house|dance|energetic|fast|upbeat|driving|action|punk|chase",tags,re.I) else 98
-def guess_key(tags): return "A minor" if re.search("sad|dark|tense|minor|melanchol|myster|noir|horror|epic|lonely|storm",tags,re.I) else "C major"
-
 def peaks(f, n=90):
     """How loud a sound is from beginning to end: n numbers from 0 to 1, to draw it."""
     raw=subprocess.run([FFMPEG,"-v","error","-i",str(f),"-ac","1","-ar","4000","-f","f32le","-"],capture_output=True).stdout
@@ -223,8 +216,17 @@ def pause(f):
     return max(worst,2*run)
 
 OLD_MUSIC = "ace_step_v1_3.5b.safetensors"  # for who has not downloaded the new one
-def g_music(tags, seconds, song=None, change=0.5, tempo=0, key="", beat="4", lyrics="", language="en", ends=False, seed=None):
-    """Music from a description. With song (a file as long as wanted), change says how far to move away from it (0-1).
+_briefs={}  # what the writer said once: several versions of one piece differ in the playing, not in the idea
+def music_brief(**wish):
+    """What to tell the composer, see tune.brief."""
+    if str(wish.get("fixed") or "").strip(): return tune.brief(**wish)
+    if (k:=json.dumps(wish,sort_keys=True)) not in _briefs:
+        release("voice"); release("comfy"); got=tune.brief(**wish)  # the writer needs the memory for a moment
+        if got["by"]!="writer": return got  # it may answer the next time
+        _briefs[k]=got
+    return dict(_briefs[k])
+def g_music(tags, seconds, song=None, change=0.5, tempo=0, key="", beat="4", lyrics="", language="en", ends=False, seed=None, course=""):
+    """Music from a description, see music_brief. course: the sections of a piece without words. With song (a file as long as wanted), change says how far to move away from it (0-1).
     tempo 0 and key "" are chosen from the description; nobody sings without lyrics. ends: a piece of its own, about as
     long as wanted, that comes to its end; without it the music plays all the time, to fade out with a film."""
     seed=random.randint(1,2**31) if seed is None else seed; best=None
@@ -233,8 +235,8 @@ def g_music(tags, seconds, song=None, change=0.5, tempo=0, key="", beat="4", lyr
         # Recorded and planned seconds more than wanted; measured: under a film the music then played to the end in 28 of 28 pieces, before in 3 of 32.
         more,plan=(0,0) if song else (5,5) if ends or lyrics.strip() else (15,30)
         g={"ck":N("CheckpointLoaderSimple",ckpt_name="ace_step_1.5_turbo_aio.safetensors"),
-           "te":N("TextEncodeAceStepAudio1.5",clip=["ck",1],tags=tags,lyrics=lyrics.strip() or "[Instrumental]",seed=seed,bpm=int(tempo) or guess_tempo(tags),duration=float(seconds+plan),timesignature=str(beat),language=language,
-                  keyscale=key or guess_key(tags),generate_audio_codes=not song,cfg_scale=2.0,temperature=0.85,top_p=0.9,top_k=0,min_p=0.0),
+           "te":N("TextEncodeAceStepAudio1.5",clip=["ck",1],tags=tags,lyrics=lyrics.strip() or course or "[Instrumental]",seed=seed,bpm=int(tempo) or tune.tempo(tags),duration=float(seconds+plan),timesignature=str(beat),language=language,
+                  keyscale=key or tune.key(tags),generate_audio_codes=not song,cfg_scale=2.0,temperature=0.85,top_p=0.9,top_k=0,min_p=0.0),
            "zo":N("ConditioningZeroOut",conditioning=["te",0]),"la":N("EmptyAceStep1.5LatentAudio",seconds=float(seconds+more),batch_size=1),"ms":N("ModelSamplingAuraFlow",model=["ck",0],shift=3.0),
            "ks":N("KSampler",model=["ms",0],positive=["te",0],negative=["zo",0],latent_image=["la",0],seed=seed,steps=8,cfg=1.0,sampler_name="euler",scheduler="simple",denoise=1.0),
            "da":N("VAEDecodeAudio",samples=["ks",0],vae=["ck",2]),"sa":N("SaveAudio",audio=["da",0],filename_prefix="slate_music")}

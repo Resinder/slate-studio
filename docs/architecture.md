@@ -3,7 +3,7 @@
 ## Layout
 ```
 backend/    (one short group per line: add a file to its group, so that two branches seldom meet on a line)
-            config.py, engines.py, choice.py, families.py, draw.py, stills.py, paint.py, animate.py, pipeline.py
+            config.py, engines.py, choice.py, families.py, draw.py, stills.py, paint.py, animate.py, tune.py, pipeline.py
             planner.py, props.py, pens.py, writer.py, reviewer.py
             origin.py
             film.py, times.py, sheet.py, night.py, tonight.py, motion.py, stage.py, posed.py
@@ -76,6 +76,7 @@ docs/       roadmap, needs analysis and design docs; help.md, which the program 
 - **paint.py**: a part of a picture drawn anew. The model gets the part with as much again around it, at one megapixel (`around`), with noise only where it was painted (`part` in `pipeline.klein`). Of what comes back only
   the painted part is put into the picture, with an edge that gets soft inwards, so every other pixel is the same as before (`test_paint.py`). To take something out, its place is filled from its surroundings first: the model would draw again what it sees.
   `web/paint.py`: `POST /paint` makes a picture to look at (`paint_<job>.png`, the last ten stay) and changes nothing else. `/paint/keep`, `/film/{fid}/painted`, `/poster/{id}/picture` (`placed`) or a photo of the library take it.
+- **tune.py**: what the music model is told, without naming a model: one English description, tempo, key, time and the course of the piece. `brief` asks the writer (`planner.music`), checks its answer (`checked`) and works by rule when nobody answers (`by_rule`, with a small Turkish table). Moods that clash become an order in time. What the user set or wrote counts first. A film keeps it as `told` on each tune, a result in its note; `music_key` does not know of it, so older films stay up to date.
 - **pipeline.py**: the media engine. Runs graphs (`comfy_run`), pictures (`picture`), clips (`comfy_i2v`), generators
   (`g_music`, `g_sfx`, `g_voice`), pictures drawn from reference pictures, lip sync, ffmpeg helpers (`concat_clips`, `upscale_video`, `detail`, `build_track`, `master_mix`), and
   `render_one_scene`, which splits a long scene into chained clips. `probe` and the `own_*` helpers turn an uploaded

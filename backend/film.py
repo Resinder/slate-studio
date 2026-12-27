@@ -13,7 +13,7 @@ from config import *
 
 DEFAULTS = {"fmt":"YouTube 16:9 (832×480)","cw":832,"ch":480,"imgmodel":"auto","vidmodel":"auto","lora":"","lora_weight":0.8,"upscale":"None","detail":False,"lang":"en",
     "fps":24,"consistent":True,"dialogue":False,"narrate":True,"voice":"","manner":"","told_by":"","reader":"","speed":1.0,"voice_effect":"","sfx":False,
-    "music":True,"musicstyle":"","remix":0.0,"tempo":0,"key":"","beat":"4","lyrics":"","lyrics_lang":"en",
+    "music":True,"musicstyle":"","musicbrief":"","remix":0.0,"tempo":0,"key":"","beat":"4","lyrics":"","lyrics_lang":"en",
     "vol_voice":100,"vol_music":100,"vol_sfx":100,"fade":False,"match":True,"match_by":70,"match_tone":True,"finish":finish.BEST,
     "qc_check":True,"autofix":True,"qc_threshold":QC_REGEN_THRESHOLD,"qc_retries":1, **titles.DEFAULTS}
 EDIT = {"narrate":False,"music":False,"qc_check":False,"match":False,"finish":"none","upscale":"1080p","fps":30}  # a film cut from the user's own files: nothing asks for a model
@@ -242,7 +242,7 @@ def edit(ctx, e):
     st["manner"]=" ".join(st["manner"].split())[:120]
     titles.bound(st)
     for k,lo,hi in (("vol_voice",0,200),("vol_music",0,200),("vol_sfx",0,200),("speed",0.5,1.5),("match_by",0,100)): st[k]=max(lo,min(hi,st[k]))
-    st["tempo"]=st["tempo"] and max(40,min(220,st["tempo"])); st["lyrics"]=st["lyrics"][:4000]
+    st["tempo"]=st["tempo"] and max(40,min(220,st["tempo"])); st["lyrics"]=st["lyrics"][:4000]; st["musicbrief"]=st["musicbrief"].strip()[:1000]
     if "tune" in e: ctx["score"]={**next(t for t in ctx["tunes"] if t["wav"]==e["tune"]),"tags":music_key(ctx)}
     fresh=set()  # cast members that look different now
     if "cast" in e:
@@ -681,12 +681,17 @@ def music_prompt(ctx):
 def music_key(ctx):
     """What the film's music is made from."""
     song=ctx.get("song"); change=ctx["settings"].get("remix",0)
-    more={} if song and not change else music_options(ctx)
+    more={} if song and not change else {**music_options(ctx),**({"brief":own} if (own:=ctx["settings"]["musicbrief"]) else {})}
     return (f"{song['wav']}|{change}|{music_prompt(ctx) if change else ''}" if song else music_prompt(ctx))+(json.dumps(more) if more else "")
 def music_options(ctx):
     """What the user set about the music, as g_music takes it."""
     st=ctx["settings"]; more={k:st[k] for k in ("tempo","key","beat","lyrics") if st[k]!=DEFAULTS[k]}
     return {**more,"language":st["lyrics_lang"]} if st["lyrics"].strip() else more
+def music_brief(ctx, dur):
+    """What the composer is told, see tune.py. Another version of the same music keeps the words of the first, if the writer or the user wrote them."""
+    st=ctx["settings"]; of=[music_key(ctx),bool(st["narrate"] and any(turns(s) for s in ctx["scenes"]) or any(x["talk"] for x in ctx.get("sounds",[])))]
+    if (had:=(ctx.get("score") or {}).get("told")) and had["of"]==of and had["by"]!="rule": return had
+    return {**P.music_brief(words=st["musicstyle"],parts=[] if st["musicstyle"] else [(s["music_mood"],round((take(ctx,s) or {"sec":s["seconds"]})["sec"],1)) for s in ctx["scenes"]],story=ctx["synopsis"],seconds=round(dur),spoken=of[1],fixed=st["musicbrief"],**{k:st[k] for k in ("tempo","key","lyrics")},beat=st["beat"] if st["beat"]!=DEFAULTS["beat"] else ""),"of":of}
 def mixes(ctx):
     """How each scene begins: (transition, its seconds), or ("",0) for a cut and for a scene that goes on with the shot before."""
     return [(s["enter"],s["enter_sec"]) if i and s["enter"] and not s["continues"] else ("",0) for i,s in enumerate(ctx["scenes"])]
@@ -880,7 +885,7 @@ def view(ctx, job=None, brief=False):
     built=bool(f and set(states)<={"ok"} and ctx.get("built")==signature(ctx))  # the file has every change in it, also while a job makes something from it
     status=("running" if job else "done" if built else "changed" if f else "partial" if set(states)-{"new"} else "draft")
     return {**{k:ctx.get(k) for k in ("fid","title","synopsis","mode","cta","style","settings","error","failed","brand")},"sounds":ctx.get("sounds",[]),**{k:(ctx.get(k) or {}).get("name") for k in ("song","narrator")},"narrator_file":(ctx.get("narrator") or {}).get("wav"),"narrator_saved":(ctx.get("narrator") or {}).get("saved"),"teller":None if ctx["settings"]["voice"] or ctx.get("narrator") else (teller(ctx) or {}).get("wav"),"logo":ctx.get("logo"),"music":(m if (m:=ctx.get("score")) and m["tags"]==music_key(ctx) else None) or ctx.get("song"),"subtitles":list(subtitles(ctx)) if f else [],"holds":holds(ctx),**{k:kept.get(k) for k in ("post","cover","review")},"file":f,"checked":ctx.get("checked") if built else None,"built":built,"exports":[x for x in ctx.get("exports",[]) if x["film"]==f],"status":status,"interrupted":None if job else interrupted(ctx,status,states),
-            "cast":[{**c,"fits":first_voice(c["look"])} for c in ctx["cast"]],"tunes":[{"wav":t["wav"],"sec":t["sec"],"used":t["wav"]==(ctx.get("score") or {}).get("wav")} for t in ctx["tunes"]],"references":with_klein(ctx),"auto":auto,"same":compared(ctx),
+            "cast":[{**c,"fits":first_voice(c["look"])} for c in ctx["cast"]],"tunes":[{"wav":t["wav"],"sec":t["sec"],"used":t["wav"]==(ctx.get("score") or {}).get("wav"),"told":{k:v for k,v in (t.get("told") or {}).items() if k!="of"} or None} for t in ctx["tunes"]],"references":with_klein(ctx),"auto":auto,"same":compared(ctx),
             "size":frame_size(ctx),**({} if brief else {"change_time":round(change_time(ctx)),"estimate":round(estimate(ctx)),"guessed":guessed(ctx,[s for s in ctx["scenes"] if to_render(ctx,s) or job and job.get("what") in ("take","animate","rest") and s["id"]==job.get("scene")]),"rev":mark(ctx)}),"scenes":scenes,
             "job":job and {"what":job.get("what"),"part":job.get("part"),"step":job["step"],"scene":job.get("scene"),"eta":left(ctx,job)}}
 def interrupted(ctx, status, states):
@@ -1749,18 +1754,20 @@ def effects(j, ctx, again=None):
             if x not in s["noises"]: discard(x["wav"])
     j["scene"]=None
 
-def compose(j, ctx, dur):
-    """Another version of the film's music, dur seconds long; it is the one in the film from now on."""
+def composes(ctx): return not ctx.get("song") or bool(ctx["settings"].get("remix",0))
+def compose(j, ctx, dur, told=None):
+    """Another version of the film's music, dur seconds long; it is the one in the film from now on. told: what music_brief said, when it was asked before."""
     P.check_stop(); song=ctx.get("song"); change=ctx["settings"].get("remix",0); cut=None
     j["step"]="Composing music" if not song else "Remixing your music" if change else "Fitting your music"
+    if composes(ctx): told=told or music_brief(ctx,dur)
     try:
         src=cut=P.own_sound(OUTDIR/song["wav"], OUTDIR/f"{ctx['fid']}_song.wav", dur, loop=True) if song else None
         with made.noting() as by:
-            if not song or change: src=P.g_music(music_prompt(ctx), dur, *([src,change] if song else []), **music_options(ctx))
+            if told: src=P.g_music(told["caption"], dur, *([src,change] if song else []), **{**music_options(ctx),**{k:told[k] for k in ("tempo","key","beat","course")}})
         dst=OUTDIR/f"{ctx['fid']}_{uuid.uuid4().hex[:6]}_score{src.suffix}"; shutil.copy(src,dst); keep_credit(ctx,dst.name,made.got(by,src,*(credit(ctx,song["wav"]) or [made.own("music")] if song else [])))
     finally:
         if cut: rid(cut)
-    m=ctx["score"]={"tags":music_key(ctx),"wav":dst.name,"sec":P.ff_dur(dst)}; ctx["tunes"].append(m)
+    m=ctx["score"]={"tags":music_key(ctx),"wav":dst.name,"sec":P.ff_dur(dst),**({"told":told} if told else {})}; ctx["tunes"].append(m)
     while len(ctx["tunes"])>8: discard(ctx["tunes"].pop(0)["wav"])
     save(ctx); return m
 
@@ -1946,11 +1953,12 @@ def mix(j, ctx):
     j["step"]="Joining the scenes"; silent=join(ctx, takes, clips, gains, out("silent.mp4"), last=not (text or grows)); dur=P.ff_dur(silent)
     said,spoke,lang=captions.said(j,ctx,takes,secs,voices,starts)
     words=[(round(sum(secs[:i]),3),secs[i],*w) for i,w in enumerate(written(ctx)) if w[0]]
+    m=ctx.get("score") or {}; stale=st["music"] and (m.get("tags")!=music_key(ctx) or m["sec"]<dur-1 or not (OUTDIR/m["wav"]).is_file()); told=None
+    if stale and composes(ctx): j["step"]="Thinking about the music"; told=music_brief(ctx,dur)  # before the effects: the writer and ComfyUI do not fit into the memory together
     if st["sfx"]: effects(j,ctx)
     voice,sfx=tracks(ctx,takes,secs,voices,starts,dur,out)
     if st["music"]:
-        m=ctx.get("score") or {}
-        if m.get("tags")!=music_key(ctx) or m["sec"]<dur-1 or not (OUTDIR/m["wav"]).is_file(): m=compose(j,ctx,dur)
+        if stale: m=compose(j,ctx,dur,told)
         music=OUTDIR/m["wav"]
     ctx["models"]=sorted({*ctx.get("models",[]),*origin.named()})
     P.check_stop(); j["step"]="Mixing the sound"; mixed=P.master_mix(silent, voice, music, sfx, out("mixed.mp4"), [st[k]/100 for k in ("vol_voice","vol_music","vol_sfx")], any(map(speech,takes,ctx["scenes"])) or any(x["talk"] for x in ctx.get("sounds",[])))
