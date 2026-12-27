@@ -615,5 +615,21 @@
 "The writer writes the words": "Sözleri yazar yazsın",
 "What is the new one for?": "Yenisi ne için?",
 "What should the picture show?": "Resimde ne görünsün?",
-"Your look": "Senin tarzın"
+"Your look": "Senin tarzın",
+"New languages": "Yeni diller",
+"Choose one or several. Slate Studio listens only once, and each language becomes a dub of its own.": "Bir ya da birkaç tane seç. Slate Studio yalnızca bir kez dinler, her dil kendi dublajı olur.",
+"Choose a new language first.": "Önce yeni bir dil seç.",
+"More languages": "Başka diller",
+"Each becomes a dub of its own, from the lines you see here. This one stays as it is.": "Her biri burada gördüğün satırlardan kendi dublajı olur. Bu dublaj olduğu gibi kalır.",
+"Add these languages": "Bu dilleri ekle",
+"Also in {langs}": "Şu dillerde de var: {langs}",
+"The original was corrected since it was translated into {langs}. What you corrected there by hand stays.": "Orijinal, şu dillere çevrildikten sonra düzeltildi: {langs}. Orada elle düzelttiklerin kalır.",
+"Translate these lines again": "Bu satırları yeniden çevir",
+"In the queue: {langs}. Each opens as its own dub.": "Sırada: {langs}. Her biri kendi dublajı olarak açılır.",
+"The lines are being translated again. Read them there, then make the new version.": "Satırlar yeniden çevriliyor. Onları orada oku, sonra yeni sürümü yap.",
+"In other languages": "Başka dillerde",
+"Choose one or several, and each becomes a film of its own: the writer translates what is said and what is written on the picture. You can read it before anything is spoken. Choose none for a copy in {lang}.": "Bir ya da birkaç tane seç, her biri kendi filmi olur: yazar söylenenleri ve resimdeki yazıları çevirir. Seslendirilmeden önce okuyabilirsin. Bu filmin dilinde ({lang}) bir kopya için hiçbirini seçme.",
+"Make {n} copies": "{n} kopya yap",
+"The copies in {langs} are ready. Read their lines, then update each film.": "Kopyalar hazır: {langs}. Satırlarını oku, sonra her filmi güncelle.",
+"The lines are translated again. Read them, then update the film.": "Satırlar yeniden çevrildi. Onları oku, sonra filmi güncelle."
 }

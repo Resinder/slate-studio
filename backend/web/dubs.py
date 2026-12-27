@@ -8,7 +8,7 @@ import pipeline as P
 from config import LANG_NAMES, OUTDIR, mtime
 from fastapi import APIRouter, Form, Body, File, UploadFile, HTTPException
 from fastapi.responses import Response
-from web.common import receive
+from web.common import no_room, receive, swept
 from web.jobs import running, start_job
 
 router=APIRouter()
@@ -17,9 +17,9 @@ def get_dub(did):
     d=dub.load(did) if re.fullmatch("[0-9a-f]{12}",did) else None
     if not d: raise HTTPException(404,"This video does not exist any more.")
     return d
-def dub_words(**langs):
+def dub_words(*langs):
     """Refuse a language that is not in the list, and to work without what dubbing needs."""
-    for l in langs.values():
+    for l in langs:
         if l and l not in LANG_NAMES: raise HTTPException(400,f"There is no language “{l}” here.")
     if not (M.has("dub") and engines.comfy_python()): raise HTTPException(400,"Slate Studio cannot listen yet. Download Dubbing on the Models page; ComfyUI is needed as well.")
     if not M.has("speech"): raise HTTPException(400,"Dubbing needs VoxCPM2 to speak. You can download it on the Models page.")
@@ -39,18 +39,35 @@ def new_dub(raw, name, to, lang, people, move=os.replace):
 def dub_job(did, work, **extra):
     dub.change(did,lambda d: d.update(error=None))
     return start_job(did,work,lambda msg: dub.change(did,lambda d: d.update(error=msg)),**extra)
+def dub_all(new):
+    """A job for each of these dubs: one that fails or is stopped does not stop the others."""
+    for d in new: dub_job(d["id"],lambda j,did=d["id"]: dub.analyse(j,did))
+def twins(d, langs):
+    """The same video for more languages: all of them or, when the disk is full, none."""
+    new=[]
+    try:
+        for to in langs: new.append(dub.twin(d,to))
+    except OSError as e:
+        for x in new: swept(x["id"])
+        no_room(e); raise
+    for x in new: projects.follow(d["id"],x["id"])
+    return new
 
 @router.get("/dubs")
-def dubs(): fav=stars.all_(); of=projects.all_(); return {"items":[{"starred":d["id"] in fav,"project":of.get(d["id"],""),**{k:v[k] for k in ("id","title","to","src","file","sound","ready","step","error")},"lines":len(v["lines"]),"at":mtime(dub.manifest(d["id"]))} for d in dub.all_dubs() for v in (dub.view(d,running(d["id"])),)]}
+def dubs(): fav=stars.all_(); of=projects.all_(); return {"items":[{"starred":d["id"] in fav,"project":of.get(d["id"],""),**{k:v[k] for k in ("id","title","to","src","file","sound","ready","step","error")},"lines":len(v["lines"]),"at":mtime(dub.manifest(d["id"]))} for d in dub.all_dubs() for v in (dub.view(d,running(d["id"]),alone=True),)]}
 @router.post("/dub")
-def dub_create(file:UploadFile=File(...), to:str=Form(...), lang:str=Form(""), people:int=Form(0,ge=0,le=20), sure:bool=Form(False)):
-    """Listen to a video or a recording and translate it. sure: the user says that they may use the voices."""
+def dub_create(file:UploadFile=File(...), to:list[str]=Form(...), lang:str=Form(""), people:int=Form(0,ge=0,le=20), sure:bool=Form(False)):
+    """Listen to a video or a recording and translate it. sure: the user says that they may use the voices.
+    to: one language or several. Each becomes a dub of its own, the answer is the first; what was heard is used for all."""
     if not sure: raise HTTPException(400,"Confirm first that you may use these voices.")
+    to=list(dict.fromkeys(filter(None,to)))
     if not to: raise HTTPException(400,"Choose the new language.")
-    dub_words(to=to,lang=lang); raw=receive(file,"dub")
-    try: d=new_dub(raw,file.filename,to,lang,people)
+    dub_words(*to,lang); raw=receive(file,"dub")
+    try: d=new_dub(raw,file.filename,to[0],lang,people)
     finally: raw.unlink(missing_ok=True)
-    dub_job(d["id"],lambda j: dub.analyse(j,d["id"])); return dub.view(d,running(d["id"]))
+    try: more=twins(d,to[1:])
+    except BaseException: swept(d["id"]); raise
+    dub_all([d,*more]); d=get_dub(d["id"]); return dub.view(d,running(d["id"]))
 @router.get("/dub/{did}")
 def dub_get(did:str): j=running(did); return dub.view(get_dub(did),j)
 def dub_change(did, fn):
@@ -71,6 +88,15 @@ def dub_lines(did:str, what:Literal["split","join","drop","add","undo"]=Body(), 
         if not d["lines"] or what in ("split","join","drop") and not any(l["id"]==line for l in d["lines"]): raise ValueError("There is no such line any more.")
         dub.rearrange(d,what,line,at)
     return dub_change(did,work)
+@router.post("/dub/{did}/also")
+def dub_also(did:str, langs:list[str]=Body(...,embed=True)):
+    """The same video in more languages, each as a dub of its own. This one stays as it is, and what was heard in it is used."""
+    dub_words(*langs)
+    with dub.lock:
+        d=get_dub(did); have={d["to"],*(x["to"] for x in dub.family(d))}; to=[l for l in dict.fromkeys(langs) if l and l not in have]
+        if not to: raise HTTPException(400,"Choose a language that is not there yet.")
+        new=twins(d,to)
+    dub_all(new); return dub.view(get_dub(did),running(did))
 @router.get("/dub/{did}/subtitles.srt")
 def dub_subtitles(did:str, of:Literal["said","text"]="said"):
     """What is said as a subtitle file: the new words, or the original ones (text)."""
@@ -78,14 +104,16 @@ def dub_subtitles(did:str, of:Literal["said","text"]="said"):
 @router.post("/dub/{did}/make")
 def dub_make(did:str, what:str=Body("all"), line:str=Body(""), to:str=Body(""), lang:str=Body(""), people:int=Body(0,ge=0,le=20)):
     """what: all (say what is missing, then the video), say (one line again), translate (one line, or all of them, also into another language: to),
+    follow (what was corrected in the original lines of another language: translate that again, but no line that was corrected by hand),
     listen (from the beginning; lang and people when Slate got them wrong)."""
     with dub.lock:
         if running(did): raise HTTPException(409,"Slate Studio is already working on this one.")
-        d=get_dub(did); dub_words(to=to,lang=lang); one=next((l for l in d["lines"] if l["id"]==line),None)
-        if what not in ("all","say","translate","listen"): raise HTTPException(400,"unknown work")
+        d=get_dub(did); dub_words(to,lang); one=next((l for l in d["lines"] if l["id"]==line),None)
+        if what not in ("all","say","translate","listen","follow"): raise HTTPException(400,"unknown work")
         if line and not one or what=="say" and not (one and one["said"]): raise HTTPException(400,"There is no line to say yet.")
         if what=="translate" and one and not one["text"]: raise HTTPException(400,"Write first what is said in the original, or write the new words yourself.")
         if what=="all" and not any(l["said"] for l in d["lines"]): raise HTTPException(400,"No line has a translation yet.")
+        if what=="follow" and not dub.view(d)["behind"]: raise HTTPException(400,"Nothing was corrected in the other languages.")
         dub.change(did,lambda x: x.pop("before",None)); to=to if not one and what in ("translate","listen") else ""
         if what=="listen": dub.change(did,lambda x: x.update(lang=lang,people=people))
         dub_job(did,(lambda j: dub.analyse(j,did,to)) if what=="listen" else lambda j: dub.make(j,did,what,line,to)); return dub.view(get_dub(did),running(did))

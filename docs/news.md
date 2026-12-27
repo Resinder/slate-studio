@@ -16,4 +16,5 @@ The first number below is the version of this copy: the program shows it, and .g
 - The newest music model of the same makers, ACE Music V1 Flash, can be downloaded there too. It needs ComfyUI 0.49 or newer.
 - Wherever you choose a colour, the colours of your brands and the last ones you used are there to pick, and a note says when words would be hard to read.
 - Make another poster or post in the same design: new words and a new picture, and everything else stays. A brand offers its last one as “Your look”.
+- Dub a video, or copy a film, into several languages at once. Slate Studio listens only once, and when you correct an original line it offers to translate it again in the others.
 - Slate Studio begins to speak Turkish: choose the language at the top of Setup.

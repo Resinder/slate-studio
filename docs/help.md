@@ -244,7 +244,7 @@ Below a kept voice you hear it sad, whispering, shouting and in other moods. In 
 A video or a recording in another language, in the voices of the people who speak in it: a film, a podcast, a radio spot.
 
 1. **Choose the file.** It needs speech that can be understood. Music and sounds behind the voices stay. <!-- #dubform .dropzone -->
-2. **Choose the new language.** <!-- [name=to] -->
+2. **Choose the new languages.** One or several: Slate Studio listens once, and each language becomes a dub of its own with a line of its own in the queue. One that fails does not stop the others. <!-- #dubform .tongues -->
 3. **Confirm the voices.** Dub only voices you may use. <!-- [name=sure] -->
 4. **Listen and translate.** Slate Studio writes down who says what and translates it. Then you can correct every line. <!-- #dubform .submit -->
 
@@ -259,6 +259,8 @@ The lines of one video or recording, with their translation.
 2. **Put the lines right.** Split a line where the cursor is, join it with the next, or take it out. Choose Somebody else when Slate Studio mixed two people up. <!-- #dublines .shapers -->
 3. **Add what was not heard.** Stop the player there and press Add a line here. <!-- [data-act=dubadd] -->
 4. **Make it.** Only then the new voices are put in. You can correct lines afterwards and make it again. <!-- #dubnow -->
+
+“Also in” leads to the same video in its other languages, and “More languages” adds some without listening again. When you correct an original line, Slate Studio offers to translate it again in the others; what you corrected there by hand stays.
 
 Under Subtitles you get what is said as an SRT file, in both languages. When a name is read wrongly, open “How names are said”.
 
@@ -529,7 +531,7 @@ Under Subtitles you get what is said as a file (SRT) for YouTube or a player. Ch
 
 Everything else has a download button under its result, and it is also under Your work.
 
-The three dots beside the film's title have “Copy or save”. “Make a copy” gives a second film with the same scenes, takes, voices and music, for example for another format; the first one stays as it is. Choose a language there and the writer translates what is said and what is written on the picture. Read the lines of the copy, then press “Update film”: only the voices and the words are made again, and a scene is animated again only when its new line is longer than its take, or when lips move in it. Lines you recorded yourself stay in the old language. “Save the file” puts the whole film in one .slate file, as a backup or for another computer. To open such a file, drop it on any page or choose “Start from a file” on the first page. The models are not in it.
+The three dots beside the film's title have “Copy or save”. “Make a copy” gives a second film with the same scenes, takes, voices and music, for example for another format; the first one stays as it is. Choose one or several languages there: each becomes a film of its own, and the writer translates what is said and what is written on the picture. The films know each other: “Also in” above the settings leads from one to the next, and when you change a line in the first film, it offers to translate that line again in the others, but none you corrected by hand. Read the lines of the copy, then press “Update film”: only the voices and the words are made again, and a scene is animated again only when its new line is longer than its take, or when lips move in it. Lines you recorded yourself stay in the old language. “Save the file” puts the whole film in one .slate file, as a backup or for another computer. To open such a file, drop it on any page or choose “Start from a file” on the first page. The models are not in it.
 
 ## Saying that AI made it
 <!-- madeby #/work -->

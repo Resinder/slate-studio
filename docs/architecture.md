@@ -537,6 +537,11 @@ line. The finished video is `<id>.mp4`, a recording `.wav` or `.mp3`, a work of 
    near it), joins, adds and takes out; `before` in the file is what the last of these can be undone to, until anything else changes.
 3. `make`: copies each voice from its clearest 10 to 25 seconds, says the lines that are new or changed, and puts them in their place.
 
+**Several languages.** Each is a dub of its own with its own job; `of` names the first one, and `dub.family` finds the others. `analyse` takes the lines of one that has heard the video already (`adopt`), so whichever job
+comes first listens, also when another failed or was stopped. They share the source and the voices as hard links where the disk can: replace such a file, never write into it. The lines keep their ids: `mended` is when the original words were corrected,
+`cut` marks a line that was split or joined and matches no other any more. `corrected()` finds what a dub lacks, and `make` with `follow` translates that again, never a line the user wrote (`own`) or emptied.
+A film's copy in another language notes in `echo` what each line was and what came of it; `writer.behind` compares both films with it, and a line that says something else by now was corrected by hand.
+
 A line that is too long uses the pause after it, then the writer shortens it, then it is spoken up to 35% faster; if that is not enough,
 the line says so. The user's own words are never shortened.
 
