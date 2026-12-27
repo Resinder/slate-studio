@@ -46,6 +46,7 @@ The words on buttons, in every room. `backend/test_words.py` refuses the old one
 | Something is taken from it | From your library, Add from your library | | Take from, Add from the library |
 | A scene, a clip or a sound twice in one film | Duplicate | copy | |
 | A whole film, brand or entry twice | Make a copy | copy | |
+| The same design with new words and a new picture | Another like this | poster | Make a copy, Reuse settings |
 | The page where a voice is made and changed opens | Voice studio | sliders | Make a voice, Change this voice |
 | What the user has, on a button, a switch or a heading | your, yours | | my, mine; only what the user names is “My voice” |
 | The list of a room, of what was made or brought there | Your … (Your films, Your pictures, Your workflows) | | Made here |
