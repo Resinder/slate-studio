@@ -45,6 +45,7 @@ def writer():
 def note(sid, seed=None, out="", job=""): add({**named(sid,job),"seed":seed},out)
 def graph(g, out):
     """A graph that ComfyUI has run, and the file it made: every model in it with its add-ons."""
+    g={k:n for k,n in g.items() if isinstance(n,dict)}  # the work is done by now: a node that cannot be read must not cost it
     files=[(k,v) for n in g.values() for k,v in (n.get("inputs") or {}).items() if isinstance(v,str) and v.lower().endswith(ENDS)]; seed=next((v for n in g.values() for k in ("noise_seed","seed") if type(v:=(n.get("inputs") or {}).get(k)) is int),None)
     ours={}  # file name -> the sets it belongs to; several share their parts
     for s in MODEL_SETS:
