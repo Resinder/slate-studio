@@ -31,7 +31,7 @@ frontend/   (plain JavaScript, no build step)
             logo.js, poster.js, brands.js, print.js
             solid.js
             dub.js, names.js
-            library.js, looks.js
+            library.js, looks.js, intake.js
             writer.js, script.js, tell.js
             presets.js, serial.js, flow.js
             sheet.js, export.js, review.js, post.js, filmfile.js, parcel.js
@@ -174,7 +174,7 @@ docs/       roadmap, needs analysis and design docs; help.md, which the program 
     what was sent (the spans of the scenes as they were then), so a note finds its scene after the film has changed.
 - **backup.py**: what is kept for every film (library, brands, presets, names, workflows) as one `.slatebackup` file, a zip with `kept.json` and the
   pictures and voices. Ids stay the same, because films, posters and presets refer to them. Bringing it back only adds what is missing or damaged; every field is read anew, and all
-  files are written beside the data first, so that a damaged backup changes nothing. Keys, folders and models stay out.
+  files are written beside the data first, so that a damaged backup changes nothing. Keys, folders and models stay out. `only` makes the same file of some entries of the library (`GET /library/file`), so there is one way back for both.
 - **copies.py**: everything in `outputs/` that belongs to an id, as plain files in a folder on another disk (`<folder>/Slate Studio films`). A thread looks every two minutes while no job runs (`stop`), and compares sizes and times;
   while nothing changes it leaves the other disk alone, except once a day. The notes of a film go last and only when they can be read, so the copy is always whole and a damaged note never takes the place of a good one. The later of two versions wins. Without
   `about.json` in the folder the disk counts as not connected: an empty mount point must not be filled. Nothing is deleted there. `back` brings what is missing or damaged here under the same ids. `data/copies.json` knows the folder and the last time.
@@ -571,6 +571,7 @@ Somebody who says only a few words gets a voice that is less like theirs. The so
 - `dub.js`: the dubbing room: `#/make/dub` starts one and lists them, `#/make/dub/<id>` is its video and the lines to correct.
 - `flow.js`: the workflow room: `#/make/flow` adds and lists them, `#/make/flow/<id>` is the form of one, or a work it made with the settings of that work; `#flowrig` below the form makes it a model (rig.py).
 - `looks.js`: the looks of a person, above the form of an entry; kept at once, without its Save button.
+- `intake.js`: many files at once into the library, also a folder: one `POST /library` for each, so what fails stays in the list and costs nobody else.
 - `library.js`: `#/library`, recording a voice, and saving to and adding from the library.
   `models.js`: `#/models`. `freeing.js`: deleting models, one or many (room.py counts the same way). `finds.js`: what fits the card and newer versions, on that page. `accounts.js`: the keys of the two sites, on the Setup page. `setup.js`: `#/setup`, where a new user begins. `place.js`: its part about the folder of the films. `phone.js`: its section about phones and other devices, and what those see instead of the Setup page. `connect.js`: its section about the API, other computers and keys.
 - `help.js`: the "?" at the top right of every page. A guide opens by itself once on each page (`slate.guide.seen` in the browser) and frames the parts of
