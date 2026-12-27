@@ -16,7 +16,7 @@ assert [by("aerial",x) for x in ("wide","extreme wide","medium","close-up","full
 wide=config.SHOTS["wide"]; s=scene(motion="aerial"); assert wide in film.prompt(ctx(s),s,still=True) and wide not in film.prompt(ctx(scene()),scene(),still=True)
 s=scene(motion="crane down",shot="medium"); assert config.SHOTS["medium"] in film.prompt(ctx(s),s,still=True) and config.STARTS["crane down"] not in film.prompt(ctx(s),s,still=True)
 assert by("aerial",vidmodel="mine")=="mine" and by("static",vidmodel="ltx-2")=="ltx-2"             # the user chose
-s=scene(motion="aerial",action="He waves"); c=ctx(s); assert film.quick(c,s) and "pier" in film.prompt(c,s) and film.quick(c,scene()) is False and film.cost(c,s)==s["seconds"]*film.QUICK
+s=scene(motion="aerial",action="He waves"); c=ctx(s); assert film.quick(c,s) and "pier" in film.prompt(c,s) and film.quick(c,scene()) is False and film.cost(c,s)==s["seconds"]*film.FIRST["ltx-2"]
 HAVE.discard("quick"); assert by("aerial")=="auto" and not film.quick(c,s) and "pier" not in film.prompt(c,s)
 HAVE.clear(); HAVE.add("quick"); assert by("truck left")=="auto" and film.quick(ctx(scene()),scene())  # the only one there is
 mine.append("mine"); assert by("aerial")=="ltx-2" and by("truck left")=="auto" and not film.quick(ctx(scene()),scene()); mine.clear()

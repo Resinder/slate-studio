@@ -7,6 +7,7 @@ from functools import lru_cache
 import cv2, numpy as np
 import uharfbuzz as hb
 import vtracer
+import origin
 from titles import capitals, FONTS, LETTERING
 
 SIDE = 1024      # pixels: the picture of a mark is looked at in this size
@@ -207,19 +208,19 @@ def paper(l, side=1024, on="colour"):
     out[y:y+h,x:x+w]=(p[...,:3]*a+255*(1-a)).round(); return out
 def coded(img): return cv2.imencode(".png",img)[1].tobytes()
 
-def files(l):
-    """Everything a printer, a web page and a social network ask for, one after the other: (name, text or bytes)."""
+def files(l, made=("",())):
+    """Everything a printer, a web page and a social network ask for, one after the other: (name, text or bytes). made: who drew the mark, as origin.py takes it."""
     has=[k for k in LAYOUTS if (l["mark"] or k=="words") and (l["name"] or k=="mark")]; jobs=[(k,on) for k in has for on in ON]
     with ThreadPoolExecutor(6) as pool:
         pics=pool.map(lambda job: coded(png({**l,"layout":job[0]},2048,job[1])),jobs)
         for (k,on),pic in zip(jobs,pics):
-            name=f"{LAYOUTS[k]}/{ON[on]}"; yield name+".svg",svg({**l,"layout":k},on); yield name+".png",pic
-    yield "Profile picture.png",coded(paper({**l,"layout":"mark" if l["mark"] else "words"}))
-def kit(l):
+            name=f"{LAYOUTS[k]}/{ON[on]}"; yield name+".svg",origin.drawing(svg({**l,"layout":k},on),*made); yield name+".png",origin.picture(pic,*made)
+    yield "Profile picture.png",origin.picture(coded(paper({**l,"layout":"mark" if l["mark"] else "words"})),*made)
+def kit(l, made=("",())):
     """files(l) as the bytes of a zip."""
     out=io.BytesIO()
     with zipfile.ZipFile(out,"w",zipfile.ZIP_DEFLATED) as z:
-        for name,data in files(l): z.writestr(name,data,zipfile.ZIP_STORED if name.endswith(".png") else None)
+        for name,data in files(l,made): z.writestr(name,data,zipfile.ZIP_STORED if name.endswith(".png") else None)
     return out.getvalue()
 
 def sample(text, name, colour="#f4f1ea"):

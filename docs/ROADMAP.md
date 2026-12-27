@@ -66,7 +66,7 @@ Feature design docs live beside this file in `docs/`.
 - Lower music while somebody speaks in an uploaded video (#55)
 - Exact position, pose, gaze and action of the people in a scene, at its beginning and its end (#76); arms, legs and upper body moved by hand, the whole pose read from a photo, or the movement taken from a video
 - Brands: a logo, colours, lettering, a line, a voice and a kind of music that films, ads and posters share; the colours come from the logo (#80), and name and logo from the company’s own web page
-- Updates of Slate Studio itself from the Setup page, with git or from a ZIP file (#108)
+- Updates of Slate Studio itself from the Setup page, with git or from a ZIP file (#108); numbered versions that say what is new, and the way back to the version before
 - Setup says what Windows itself lacks, makes the shortcuts, and Slate Studio can be shut down from its page; a start script for Linux and macOS, where Setup gets ComfyUI too; every change is installed and started on a clean Windows, Linux and macOS before it is taken
 - What was deleted can be brought back for 30 days; a notification when a long job is done; a log that stays, and a problem report to copy
 - 3D: an object from words or a photo, to turn around and to download as GLB; the side on the screen goes on into pictures, videos and posters (#79).
@@ -82,6 +82,7 @@ Feature design docs live beside this file in `docs/`.
 - The same in the API and for AI assistants: a film, its versions for platforms and its copy in another language, in one order if you like
 - Copy a film, save it as one `.slate` file, and open such a file on another computer
 - A backup of the library, brands, presets, names and workflows as one file, and bringing it back
+- Films, takes and pictures copied to another disk or a NAS by themselves, and brought back from there
 - A file that a power cut damaged is put aside and named; everything else still opens
 - People who answer each other in one scene, each in their own voice, with a caption per line (#114, first part)
 - Edit: own videos, photos and music on a timeline, without any model; the same timeline for films and ads (#87)

@@ -39,6 +39,7 @@ def test_series():
     ctx=film.load(fid); ctx["scenes"][0]["visual"]="Ada burns the letter"; film.save(ctx); assert not one()["told"][0]["fresh"]; tell(); assert len(asked)==n+1 and "burns the letter" in asked[-1]
     say=lambda t,fail=None,f=fid: api("POST","/series/story",{"name":N,"fid":f,"text":t},fail); say(" My words "); ctx["scenes"][0]["visual"]="Something else"; film.save(ctx); tell(); assert text()=="My words" and len(asked)==n+1; say("x",404,"0"*12)
     job=api("POST","/series/tell",{"name":N}); assert re.fullmatch("[0-9a-f]{12}",job["job_id"])
+    while api("GET",f"/status/{job['job_id']}")["status"]=="running": time.sleep(.02)  # else it tells what the next lines make, or answers in the place of their writer
     # the writer of a new episode knows it, and how she looks now; the film's own synopsis does not have it
     got={}; plans=planner.plan_film; planner.plan_film=lambda a,*x,**k: (got.update(asked=a,known=k["known"]),plans())[1]; y=make(); planner.plan_film=plans
     assert "My words" in got["asked"] and "Ada: short hair" in got["asked"] and got["asked"].endswith("What happens in it: on") and "short hair" in got["known"][0]["look"] and y["synopsis"]=="on",got
