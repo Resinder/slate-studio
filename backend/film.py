@@ -589,11 +589,13 @@ def to_english(j, ctx, texts):
     if not new: return
     P.check_stop(); j["step"]="Putting the words into English"; tried+=[english_key(ctx,*x) for x in new]; P.release("voice"); P.release("comfy"); asks={}
     for t,who in sorted(new,key=lambda x: bool(x[1])): asks.setdefault(tuple(kept(ctx,t,who) if who else names(ctx).values()),[]).append((t,who))
-    for stay,all_ in asks.items():
-        for n in range(0,len(all_),20):
-            P.check_stop(); some=all_[n:n+20]; got=planner.seen_in_english(list(dict.fromkeys(t for t,_ in some)),list(stay),ctx["style"])
-            ctx.setdefault("english",{}).update({english_key(ctx,t,who):got[t] for t,who in some if t in got}); save(ctx)
-            if not any(english(ctx,*x) for x in new): return  # no writer, or none that can do it
+    try:
+        for stay,all_ in asks.items():
+            for n in range(0,len(all_),20):
+                P.check_stop(); some=all_[n:n+20]; got=planner.seen_in_english(list(dict.fromkeys(t for t,_ in some)),list(stay),more=True)
+                ctx.setdefault("english",{}).update({english_key(ctx,t,who):got[t] for t,who in some if t in got}); save(ctx)
+                if not any(english(ctx,*x) for x in new): return  # no writer, or none that can do it
+    finally: planner.unload()  # it stays loaded between the questions; also when one fails or the job is stopped
 def sky_asked(ctx, s):
     """What planner.skies is asked about this scene, or None when no place of the cast is in it."""
     put=lambda text, who="": english(ctx,text,who) or text; there={c["id"]:put(c["look"].rstrip(" ."),c["id"]) for c in seen(ctx,s) if c["kind"]=="place"}
