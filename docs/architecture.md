@@ -472,6 +472,14 @@ Pictures are drawn from English words: from others the picture model leaves out 
 before the first picture, and the film keeps them (`english`, `{the user's words: English}`). `film.english` finds them when the words are put together. They are not part of what makes a picture out of date, names of the cast stay, words in `reworded` go as they are,
 and without an answer the user's own words go. The page marks a part that is still to be translated (`later`). The video model and the scene checker get the user's words: that was not measured.
 
+**The time of day and the weather are the scene's.** The picture of a place shows a time and a weather of its own, and beside it words for another one lose: a snowy night came out as the dawn of the library's picture. So before the first picture `film.skies` asks the writer,
+for all scenes with a place at once (`planner.skies`), what each scene asks for (`sky`), and which words of the place show another time or weather. Slate takes only those out (`plain`, `planner.without`): a writer who was asked for the whole text again also left out a boat and the cupboards. The film keeps the answers (`skies`, by a hash of the words
+they are about, so other words ask anew). `plain` goes to the models and the checker instead of the look. The checker of the first picture is told what has to be seen. Without an answer everything is drawn as before.
+A second drawing that changed only the sky was tried on the card and taken out again: the first one had the right time and weather already, and the second took 4.5 s and changed the colour of a coat.
+
+**No writing in the pictures.** The picture models write names and logos into the picture, in letters nobody can read. `film.nameless` puts "the place from image 2" where the words for a picture name a place or a thing; people keep their names. The writer is told to leave logos and words out, and
+`planner.unlettered` takes them out of a new storyboard, unless the user's own text has such a word (`planner.LETTERED`). `reviewer.letters` looks at the first picture: letters nobody asked for make it weak, so it is drawn again. It says first what they stand on and whether that is in front: a blurred shop front behind a window does not count.
+
 **Movement from a video.** A scene may have `follow`: a silent copy of the user's video, at most 30 s. `film.led` says whether it counts: not in a photo, and only with SCAIL-2 installed. `pipeline.follow`
 then makes the clip instead of the usual video model: SAM 3.1 finds the people in the video and in the first picture, both from left to right, and SCAIL-2 moves the second like the first, in pieces of 81 frames.
 The first picture may show another pose; the clip begins in the pose of the video. The video wins over the end pose, the words for the end and the lips. The camera makes only the moves it can make over a finished clip.
