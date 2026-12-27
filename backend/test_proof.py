@@ -62,7 +62,7 @@ def test_no_false_alarm():
         assert not (x:=proof.sound(a)+proof.person(P.height(a),hz)+proof.words(line,got,"tr" if n in (5,6,7) else "en",())+proof.noise(a,got)),(line,x)
 
 # ---- in a film, with an engine that errs ----
-LAMP="drawbox=t=fill:c=black,drawbox=x='20+10*t':y=40:w=14:h=14:t=fill:c=white"; GRAIN="drawbox=t=fill:c=black,noise=alls=6:allf=t"  # a small bright thing in the night, 1.4 % of the picture; nothing at all, with film grain
+LAMP="geq=lum='if(lt(hypot(X-20-10*T,Y-40),8),235,16)':cb=128:cr=128"; GRAIN="drawbox=t=fill:c=black,noise=alls=6:allf=t"  # a small bright thing in the night, 1.4 % of the picture; nothing at all, with film grain
 def test_picture():
     """What a clip shows, or no longer shows, in small clips that ffmpeg draws."""
     from pathlib import Path
