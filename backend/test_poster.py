@@ -167,6 +167,38 @@ def test_film_poster():
     def fails(ctx,s): raise RuntimeError("no writer")
     writer.poster=fails; id,j=done(api("POST",to,{"scene":one})); assert j["status"]=="error" and not list(OUT.glob(id+"*")),j
 
+def test_another():
+    """After test_order: its server and its picture models. Another one in the same design: what the design is stays, words and picture are new."""
+    told=[]; real=planner.poster
+    def writes(brief, lang, pages=1, has=None): told.append((brief,pages,has)); only=lambda x,n: {k:v if not has or k in has[n] or not n and k=="picture" else "" for k,v in x.items()}; return {**only({"head":"Yeni hafta","text":"Taze çekirdek.","call":"Gel","small":"","picture":"a blue pot"},0),"pages":[only({"head":f"Sebep {i}","text":"Bir söz" if i>1 else "","call":"","picture":f"a spoon {i}"},i) for i in range(1,pages)]}
+    HAVE.update(("references","cutout")); same=("font","upper","ground","ink","accent","logo","style","side","zoom"); look=lambda v: {k:v[k] for k in same}; another=lambda id,fail=None,file=None,**f: many(f"/poster/{id}/another",{"file":file} if file else {},fail,**f)
+    a,_=done(many("/poster",{"file":cv(cup()),"logo":cv(cup())},head="Sale",text="Now",small="Kadıköy")); projects.put([a],"Kahve"); old=api("POST","/poster/"+a,{"ground":"#123456","font":"Classic","upper":True,"side":"end","zoom":1.6,"at":[.1,.2]}); files=lambda id: {f.name[12:]:f.read_bytes() for f in OUT.glob(id+"*")}; was=files(a)
+
+    # the writer: only for the fields the design has, and a new picture that is placed by itself
+    planner.poster=writes; b,j=done(another(a,topic="the week of filter coffee",small="Moda")); assert j["status"]=="done",j
+    v=api("GET","/poster/"+b); assert b!=a and look(v)==look(old) and (v["head"],v["text"],v["call"],v["small"],v["at"])==("Yeni hafta","Taze çekirdek.","","Moda",None) and v["has"]==["picture","cut","logo"],v
+    assert "filter coffee" in told[-1][0] and "Moda" in told[-1][0] and told[-1][1:]==(1,[["head","text","small"]]) and "a blue pot" in ASKED[-1][0],(told[-1],ASKED[-1])
+    assert files(a)==was and not list(OUT.glob(b+"_*")) and projects.all_()[b]=="Kahve" and next(x for x in api("GET","/gallery")["items"] if x["id"]==b)["asked"]["topic"]=="the week of filter coffee"
+
+    # brought: used as it is. Cut out, the place of the subject belongs to the design
+    api("POST","/poster/"+a,{"style":"cut","at":[.7,.6]}); n=len(ASKED); blue=cup()[...,::-1].copy(); b,j=done(another(a,topic="x",file=cv(blue))); v=api("GET","/poster/"+b); assert j["status"]=="done" and len(ASKED)==n and v["at"]==[.7,.6] and files(b)[".picture.png"]!=files(a)[".picture.png"],(j,v)
+    # without the writer: empty fields; with nothing said about a picture the one of now stays, where it sat
+    n=len(told); b,j=done(another(a,write="false",small="Moda")); v=api("GET","/poster/"+b); assert j["status"]=="done" and len(told)==n and [v[k] for k in poster.TEXTS]==["","","","Moda"] and look(v)==look(api("GET","/poster/"+a)) and v["at"]==[.7,.6] and files(b)[".picture.png"]==files(a)[".picture.png"],v
+    b,j=done(another(b,topic="tea")); assert told[-1][2] is None and api("GET","/poster/"+b)["call"]=="Gel","a design without words gets all of them"
+
+    # a post: as many pictures, each with its own fields; one that had a picture of its own gets a new one
+    planner.poster=real; s,_=done(many("/poster",{},head="Üç neden",pages=4)); v=api("GET","/poster/"+s); done(many(f"/poster/{s}/picture",{},picture="a door",page=v["pages"][0]["p"]))
+    v=api("GET","/poster/"+s); v["pages"][1].update(head="",text=""); v["pages"][2].update(text="Bir söz",side="end"); v=api("POST","/poster/"+s,{"pages":v["pages"]}); planner.poster=writes; b,j=done(another(s,topic="spring")); assert j["status"]=="done",j
+    w=api("GET","/poster/"+b); assert told[-1][1:]==(3,[["head"],["head","picture"],["head","text"]]) and [p["head"] for p in w["pages"]]==["Sebep 1","","Sebep 2"] and [(p["p"],p["style"],p["side"]) for p in w["pages"]]==[(p["p"],p["style"],p["side"]) for p in v["pages"]],(told[-1],w)
+    own=w["pages"][0]["p"]; assert w["pages"][0]["pic"]==f"{b}.{own}.picture.png" and w["pages"][1]["pic"]==f"{b}.picture.png" and "a spoon 1" in ASKED[-1][0] and not w["pages"][0]["back"],(w,ASKED[-1])
+    c,_=done(another(s,write="false")); assert files(c)[f".{own}.picture.png"]==files(s)[f".{own}.picture.png"],"kept with the first one"
+
+    # words only: nothing is drawn. What is refused or fails leaves nothing
+    t,_=done(many("/poster",{},head="Sale",style="words")); n=len(ASKED); b,j=done(another(t,topic="x")); assert j["status"]=="done" and len(ASKED)==n and api("GET","/poster/"+b)["has"]==[],j
+    have=set(OUT.iterdir()); another(a,400); another(a,400,topic=" "); another("0"*12,404,topic="x"); another(a,400,topic="x",file=b"no"); HAVE.discard("cutout"); another(a,400,topic="x"); HAVE.add("cutout"); assert set(OUT.iterdir())==have,set(OUT.iterdir())-have
+    def fails(*x): raise RuntimeError("The writer did not answer.")
+    planner.poster=fails; b,j=done(another(a,topic="x")); assert j["status"]=="error" and set(OUT.iterdir())==have; planner.poster=real
+
 if __name__=="__main__":
-    for t in (test_logo_on_ground,test_design,test_many_lines,test_order,test_film_poster): t(); print("ok:",t.__name__,flush=True)
+    for t in (test_logo_on_ground,test_design,test_many_lines,test_order,test_another,test_film_poster): t(); print("ok:",t.__name__,flush=True)
     P.STOP.set(); shutil.rmtree(TMP,ignore_errors=True); os._exit(0)
