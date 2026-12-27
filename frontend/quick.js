@@ -69,6 +69,7 @@ const speechFields=d=>`${can("speech")?"":needs("Speech","VoxCPM2")}${field("Voi
   ${field("How it is said",`<input type="text" name="how" maxlength="120" placeholder="Normally, or: tired but relieved">`)}<div class="manners"></div>
   <div class="pair">${field("Sound of the recording",`<select name="effect">${opt("","Clean","")}${O.voice_effects.map(e=>opt(e,cap(e),"")).join("")}</select>`)}${slide(`name="speed"`,"Pace",1,.5,1.5,.05,"×")}</div><div class="tools">${namesButton()}</div>`;
 const voiceArrived=e=>{const el=$("#quick [name=voice]"); if(el&&e.sample) el.innerHTML=voices("lib:"+e.id);};  // kept while a room is open: the room uses it
+const howMany=()=>pill(tr("How many"),"copy",`<select name="count">${[1,2,3,4].map(n=>opt(n,n,1)).join("")}</select>`);
 function paintQuick(){
   const k=Q.kind, d=O.defaults, [ask,hint]=QUICK[k], r=roomOf(k);
   const crafts=list=>`<div class="choices4">${list.map(c=>choice(c,Q[c]||(c==="motion"?"static":""))).join("")}</div>`, change=field("How much AI may change it",`<select name="change">${REMIX.slice(1).map(([v,n])=>opt(v,n,.5)).join("")}</select>`);
@@ -111,7 +112,7 @@ function paintQuick(){
       music:()=>genres(Q.topic)+field("Seconds",`<input type="number" name="musicseconds" min="5" max="240" value="30">`)+songFields(d)
         +`<div class="field"><span class="lab">Start from a song (optional)</span>${drop("file","A song: drop or paste it, or click",ACCEPT.music)}</div>`+change,
       voice:()=>speechFields(d),
-    })[k]()+`<div class="send"><label class="pill" title="How many">${icon("copy")}<select name="count" aria-label="How many">${[1,2,3,4].map(n=>opt(n,n+"×",1)).join("")}</select></label><button class="primary">Make ${{image:"the picture",voice:"the voice",music:"the music",logo:"the logo",poster:"the poster",object:"the 3D model"}[k]||"the video"}</button></div>`;
+    })[k]()+`<div class="send">${howMany()}<button class="primary">Make ${{image:"the picture",voice:"the voice",music:"the music",logo:"the logo",poster:"the poster",object:"the 3D model"}[k]||"the video"}</button></div>`;
 }
 async function order(fd){
   const kind=fd.get("kind"), {job_id:id}=await api({logo:"/logo",poster:"/poster",object:"/object"}[kind]||"/generate",fd); going.push({id,kind,title:(fd.get("name")||fd.get("head")||fd.get("topic")||fd.get("file")?.name||"").slice(0,80)}); watch(); gather(id);
@@ -153,7 +154,7 @@ async function watch(){
 }
 function arrived(g){
   const r=roomOf(g.kind); latest=g; if(page==="quick"||page==="flow") paintLibrary(); else if(page==="home"||page==="work") paintWork();
-  if(page==="quick"&&Q.kind===g.kind&&!onShow||page==="flow"&&flow?.id===g.flow&&!flowShown) aloud("Ready."); else toast(`${r.name} is ready.`,"showlatest","Show");
+  if(page==="quick"&&Q.kind===g.kind&&!onShow||page==="flow"&&flow?.id===g.flow&&!flowShown) aloud("Ready."); else toast(tr("{name} is ready.",{name:r.name}),"showlatest","Show");
 }
 const paintOrders=()=>put($("#orders"),going.map((g,i)=>g.error?`<div class="fail" role="alert"><span><b>${esc(g.title)}</b> ${esc(g.error)}</span><button type="button" class="quiet icon" data-act="qdrop" data-id="${g.id}" aria-label="Close">${icon("x")}</button></div>`
   :`<div class="now"><span class="live">${roomOf(g.kind).name}</span><span class="what">${esc(g.title)}</span><span class="dust small">${esc(g.step||"Waiting for its turn")}</span>${i?"":tellButton()}<button type="button" class="stop" data-act="qstop" data-id="${g.id}" data-k="q${g.id}">Stop</button></div>`).join(""));
@@ -172,7 +173,7 @@ const penButton=(x,name="")=>`<button type="button" class="quiet${name?"":" icon
 const moreActs=x=>`${usesOf([x.kind]).length?`<button type="button" popovertarget="deeds" data-act="usemenu" data-id="${x.id}" data-k="usemenu" aria-haspopup="menu">${icon("spark")}Go on with it</button>`:""}${x.asked?`<button type="button" class="quiet" data-act="reuse" data-id="${x.id}" title="Put its words and settings back into the form">${icon("undo")}Reuse settings</button>`:""}
       ${x.kind==="logo"||x.kind==="poster"?penButton(x,"Rename"):""}<button type="button" class="quiet" data-act="remove" data-id="${x.id}" data-title="${esc(x.title.slice(0,60))}">${icon("trash")}Delete</button>`;
 const madeFigure=x=>{const u=url(x.file); return `<figure class="made">${x.type==="video"?`<video src="${u}" controls loop playsinline aria-label="${esc(x.title)}"></video>`:x.type==="image"?`<img${x.clear} src="${u}" alt="${esc(x.title)}">`:x.type==="model"?solidHtml(x):`<div class="sounding">${x.media}</div><audio src="${u}" controls aria-label="${esc(x.title)}"></audio>`}
-      <figcaption><div class="flowname"><h2>${esc(x.title)}</h2>${penButton(x)}</div>${x.asked?.topic&&!x.title.startsWith(x.asked.topic.trim())?`<p class="dust small asked">${esc(x.asked.topic)}</p>`:""}<div class="btnrow"><a class="btn primary" href="${u}" download="${esc(saveAs(x))}">${icon("download")}Download</a>${x.type==="model"?`<button type="button" data-act="solidsave" data-id="${x.id}" title="A PNG without a background, from the side you see">${icon("picture")}Save this view</button><button type="button" data-act="solidturn" data-id="${x.id}" aria-haspopup="dialog">${icon("motion")}Turntable video</button>`:""}${x.kind==="image"&&!x.clear?paintButton("paintmade",`data-id="${x.id}"`):""}${moreActs(x)}</div></figcaption></figure>`;};
+      <figcaption><div class="flowname"><h2>${esc(x.title)}</h2>${penButton(x)}</div>${x.asked?.topic&&!x.title.startsWith(x.asked.topic.trim())?`<p class="dust small asked">${esc(x.asked.topic)}</p>`:""}<div class="btnrow"><a class="btn" href="${u}" download="${esc(saveAs(x))}">${icon("download")}Download</a>${x.type==="model"?`<button type="button" data-act="solidsave" data-id="${x.id}" title="A PNG without a background, from the side you see">${icon("picture")}Save this view</button><button type="button" data-act="solidturn" data-id="${x.id}" aria-haspopup="dialog">${icon("motion")}Turntable video</button>`:""}${x.kind==="image"&&!x.clear?paintButton("paintmade",`data-id="${x.id}"`):""}${moreActs(x)}</div></figcaption></figure>`;};
 const putMade=(list,x)=>put($("#library"),list.length>1?`<div class="shelf"><h2>Made here</h2><span class="dust small">${list.length}</span></div>${tilesOf(list,y=>workTile(y,"",y.id===x.id))}`:"");
 function paintResult(){
   const r=roomOf(Q.kind), list=library.filter(x=>x.kind===Q.kind).map(clipWork), x=list.find(x=>x.id===onShow)||list[0], own=x&&(x.kind==="logo"||x.kind==="poster");  // these stay open for changes: logo.js, poster.js

@@ -10,10 +10,9 @@ async function flowsPage(){
   page="flows"; flow=null; document.title="Workflows · Slate Studio";
   app.innerHTML=`<div class="page quick"><form id="flowadd"><h1>Use a ComfyUI workflow</h1>
     <div class="field"><span class="lab">Your workflow</span>${drop("file","A .json file: drop or paste it, or click",".json,.png"," required")}</div>
-    <button class="primary submit">Make a form of it</button>
     <ol class="note small steps"><li>Open the workflow in ComfyUI.</li><li>Choose File → Export Workflow (API).</li><li>Bring the file here. A PNG that ComfyUI made with it works too.</li></ol>
-    <p class="note small">It may use all nodes that come with ComfyUI. Add-ons (custom nodes) and nodes of paid services do not run in Slate Studio.</p>
-    <div id="flowhow" class="note"><b>For a model that Slate Studio does not know</b><ol class="small steps"><li>In ComfyUI, open Workflow → Browse Templates and choose one for your model. Run it once there.</li><li>Export it and bring it here, as above.</li><li>Under its form, open “Use it as a model” and try it. Then your films can use it.</li></ol><p class="small">Read the licence of the model before you use it for ads or other paid work.</p></div></form><div><div id="flowlist"></div></div></div>`;
+    <details id="flowhow"><summary>${tr("For ComfyUI users")}</summary><p class="small">It may use all nodes that come with ComfyUI. Add-ons (custom nodes) and nodes of paid services do not run in Slate Studio.</p><b>For a model that Slate Studio does not know</b><ol class="small steps"><li>In ComfyUI, open Workflow → Browse Templates and choose one for your model. Run it once there.</li><li>Export it and bring it here, as above.</li><li>Under its form, open “Use it as a model” and try it. Then your films can use it.</li></ol><p class="small">Read the licence of the model before you use it for ads or other paid work.</p></details>
+    <div class="send"><button class="primary submit">Make a form of it</button></div></form><div><div id="flowlist"></div></div></div>`;
   await paintFlows();
 }
 async function paintFlows(){
@@ -61,7 +60,7 @@ function flowFill(values){
   $("#flowform").innerHTML=`<a class="btn quiet" href="#/make/flow">${icon("left")}All workflows</a><div class="flowname"><h1>${esc(flow.name)}</h1><button type="button" class="quiet icon" data-act="flowname" title="Rename" aria-label="Rename the workflow">${icon("pen")}</button></div>
     ${main.length?`<div class="ofnode">${main.map(row).join("")}</div>`:`<p class="note small">This workflow has nothing to fill in. Run it as it is.</p>`}
     ${more.length?`<details><summary>All settings&ensp;<span class="dust">${more.length}</span></summary>${nodes.map(n=>`<fieldset class="ofnode"><legend>${esc(n)}</legend>${more.filter(f=>f.node===n).map(row).join("")}</fieldset>`).join("")}</details>`:""}
-    <div class="send"><label class="pill" title="How many">${icon("copy")}<select name="count" aria-label="How many">${[1,2,3,4].map(n=>opt(n,n+"×",1)).join("")}</select></label><button class="primary">Run the workflow</button></div>`;
+    <div class="send">${howMany()}<button class="primary">Run the workflow</button></div>`;
   if(more.some(f=>f.missing)) $("#flowform details").open=true;
 }
 // what the form says, without the files, an empty seed and a choice that is still open

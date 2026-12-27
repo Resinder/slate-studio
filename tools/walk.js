@@ -197,6 +197,18 @@ async function walk(name){
     await page.route("**/gallery",r=>r.fulfill({status:500,body:"{}"})); await open("make/picture"); await page.locator("#result .failed").waitFor(); await page.unroute("**/gallery"); await until("the results",()=>page.locator("#result .made").isVisible());
   });
   await does("searches",async()=>{await open(""); if(look.hasTouch) await press("[aria-label^=Search],.lookup"); else await page.keyboard.press("Control+k"); await page.locator("dialog[open] input").waitFor(); await page.keyboard.type("robot"); await page.locator("dialog[open]").getByText("Robot").first().waitFor();});
+  await does("leads to every room from every page",async()=>{
+    await open("library"); const video=page.locator("#rooms a[href='#/make/video']");
+    if(look.hasTouch){for(const [v,to,n] of [["make","make/video",12],["more","setup",3]]){await press(`[data-v=${v}].onbar`); assert.equal(await page.locator("#deeds a:visible").count(),n); await press(`#deeds [href="#/${to}"]`); await page.waitForURL(U+"#/"+to); await page.locator(`[data-v=${v}].onbar[aria-current]`).waitFor();} return;}
+    assert.equal(await video.count(),0,"the tools are not folded"); await press("[data-act=foldtools]"); assert.equal(await page.evaluate(()=>document.activeElement.dataset.act),"foldtools","the button lost the keyboard"); await page.reload(); await video.click(); await page.waitForURL(/make.video/);
+    await press("[data-act=foldtools]"); assert.equal(await video.count(),1,"the open tool is not in the menu"); assert.equal(await page.locator("#rooms a[href='#/make/music']").count(),0);
+  });
+  await does("has one yellow button on a page, and misses the writer only where it writes",async()=>{
+    for(const to of ["","work","library","brands","models","make/film","make/picture","make/music","make/poster","make/dub","make/flow"]){
+      await open(to); await page.waitForFunction(()=>H); const [yellow,said]=await page.evaluate(()=>{H.writer={state:"stopped"}; banner(); paintPenless(); return [[...document.querySelectorAll("main .primary")].filter(b=>b.checkVisibility()).length,[...document.querySelectorAll("#banner,#penless")].filter(b=>b.checkVisibility()&&/writer/.test(b.innerText)).length];});
+      assert(yellow<2,`${yellow} yellow buttons on #/${to}`); assert.equal(said,["make/film","make/poster","make/dub"].includes(to)?1:0,"the writer on #/"+to);
+    }
+  });
   await does("finds the latest work first",async()=>{
     await open(""); await page.locator("#latest .tile").first().waitFor(); const [last,doors]=await page.evaluate(()=>["#latest .tile","#doors"].map(s=>document.querySelector(s).getBoundingClientRect()));
     assert(last.top<doors.top&&last.bottom<page.viewportSize().height,"the latest work is not on the first screen");

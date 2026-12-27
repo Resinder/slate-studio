@@ -17,8 +17,8 @@ function dubsPage(){
     ${field("New language",`<select name="to" required>${tongues("","Choose a language")}</select>`)}
     <div class="pair">${field("Spoken now",`<select name="lang">${tongues("","Find out")}</select>`)}${field("How many people speak",headcount(0))}</div>
     ${check(`name="sure" value="true" required`,false,"I may use these voices","They are copied to say the new words. Ask the people who speak.")}
-    <button class="primary submit">Listen and translate</button>
-    <p class="note small">You correct the words before anybody says them. Music and noises stay, but singing counts as a voice and is lost under the new lines.</p></form><div><div id="dublist"></div>${dubShown()}</div></div>`;
+    <p class="note small">You correct the words before anybody says them. Music and noises stay, but singing counts as a voice and is lost under the new lines.</p>
+    <div class="send"><button class="primary submit">Listen and translate</button></div></form><div><div id="dublist"></div>${dubShown()}</div></div>`;
   paintDubs(); unpack();
 }
 const dubHow=d=>d.step!==null?`<span class="live">${esc(d.step)}</span>`:d.error?`<span class="err">Stopped with an error</span>`:d.ready?`In ${esc(tongue(d.to))}`:d.lines?`${d.lines===1?"One line":d.lines+" lines"} to check`:"Not listened to yet";

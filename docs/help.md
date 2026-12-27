@@ -7,17 +7,19 @@ Each part holds at most 3000 characters: the writer gets only the parts that fit
 ## Home
 <!-- home #/ -->
 <!-- words: night overnight tonight queue batch gece sıra kuyruk toplu start begin first anasayfa ana sayfa başla nereden arama bul -->
-The first page. Every kind of thing Slate Studio makes has a room of its own, and this page leads to all of them.
+The first page. Your latest work stands first, with what each film waits for. Below it are the rooms: every kind of thing Slate Studio makes has one.
 
 1. **Choose what to make.** Each door opens a room: a film, an ad, your own clips on a timeline, a video, a picture, a logo, a poster, a 3D model, music, a voice, a video in another language, or what your own ComfyUI workflow makes. <!-- #doors -->
 2. **Or begin with a file.** Pick a picture, a video or a sound, and Slate Studio offers what can be made of it. You can also drop the file on this page. <!-- [data-act=start] -->
-3. **Go on where you stopped.** Your latest work appears here. Everything else is under Your work. <!-- #latest -->
+3. **Go on where you stopped.** Your latest work appears here, and each film says what comes next, for example “4 of 22 scenes to decide”. Everything else is under Your work. <!-- #latest -->
+
+Film, Ad and Edit always stand in the menu. “Single tools” opens the others, and the menu stays as you leave it. On a phone, “Make” at the bottom has every room, and “More” has Brands, Models and Setup.
 
 After long work, for example over night, “While you were away” says what was made, what was made again and why, and which scenes need a look. A click opens the scene. “I have read it” puts the report away.
 
 **Several films over night.** Choose “Render tonight” in the three dots of a film, or choose several under Your work. The episodes of a series go in their order. The list then stands on this page: change the order, say before which hour nothing may begin, and press “Start”. Leave the computer on: it does not go to sleep by itself meanwhile. When you use it again, the film under work stops, what is finished of it is kept, and it goes on after 10 minutes without mouse and keyboard. A film that fails does not hold up the others. After a crash or a restart the list goes on as soon as Slate Studio runs again.
 
-**Search** in the menu, or Ctrl+K on any page, finds your work, projects, the library, brands, presets, workflows, pages, settings and help. In an open film it also finds scenes. You can type a question too.
+**Search all** in the menu, or Ctrl+K on any page, finds your work, projects, the library, brands, presets, workflows, pages, settings and help. In an open film it also finds scenes. You can type a question too.
 
 ## Film
 <!-- film #/make/film -->
@@ -249,7 +251,7 @@ A workflow that you built or found for ComfyUI becomes a simple form here, and w
 2. **Make a form of it.** Slate Studio reads which settings the workflow has. The file itself is not changed. <!-- #flowadd .submit -->
 3. **Open it again.** Every workflow you bring stays in this list. <!-- #flowlist -->
 
-A workflow may use all nodes that come with ComfyUI. Add-ons (custom nodes) and nodes of paid services do not run in Slate Studio, and it has to save a picture, a video, a sound or a 3D model. A file that was saved with Save instead of Export Workflow (API) cannot be read.
+“For ComfyUI users” on this page says how to bring a model that Slate Studio does not know. A workflow may use all nodes that come with ComfyUI. Add-ons (custom nodes) and nodes of paid services do not run in Slate Studio, and it has to save a picture, a video, a sound or a 3D model. A file that was saved with Save instead of Export Workflow (API) cannot be read.
 
 ## An open workflow
 <!-- form #/make/flow -->
@@ -270,7 +272,7 @@ The licence of the model in it is yours to read before you use the result for pa
 <!-- words: delete deleted restore trash bin recover project series episode dizi bölüm favourite folder sil çöp geri getir kurtar proje klasör sırala ara bul favori yaptıklarım işlerim -->
 Everything you made, in one place.
 
-1. **Find something.** Search in the names, and in what you asked for or what a film is about. <!-- #seek -->
+1. **Find something.** This field searches only your work: in the names, and in what you asked for or what a film is about. <!-- #seek -->
 2. **Show one kind.** Films, videos, pictures, music and so on. Click something to open it. The three dots on it hold its menu: rename, download, favourite, project, delete, and for a film, a logo or a poster also “Make a copy”. <!-- #all -->
 3. **Put them in order.** Newest first, oldest first or by name. You can also show only one project or one brand. <!-- .selects -->
 
