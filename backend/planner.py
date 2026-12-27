@@ -416,13 +416,14 @@ def in_english(words):
     except Exception as e: print("in_english:", repr(e)[:200])
 
 def names_in(names, text): return [n for n in names if re.search(rf"(?<!\w){re.escape(n)}(?!\w)",text)]
-def seen_in_english(texts, names):
-    """{text: the same in English} of descriptions that pictures are drawn from. names: of the cast, which stay. What the writer did not answer, or lost a name of, is not in it."""
+def seen_in_english(texts, names, style=""):
+    """{text: the same in English} of descriptions that pictures are drawn from. names: of the cast, which stay. style: how the film looks, which tells the writer what a word means there. What the writer did not answer, or lost a name of, is not in it."""
     out={}
     for _ in range(2):
         left=[x for x in texts if x not in out]
         if not left: break
         ask=("Put these descriptions of pictures into plain English for a model that draws them. Keep every person, thing, pose, action, number and colour, name things by their usual English word, and add nothing. What is English already stays word for word. "
+             +"They are from the scenes of one film: give every word the meaning it has there"+(f". The film's style, only for you to understand them: {json.dumps(style,ensure_ascii=False)}" if style else "")+". "
              +(f"These are names of people, places and things. They stay exactly as they are written here, also when they mean something: {json.dumps(names,ensure_ascii=False)}. " if names else "")
              +f"Return a JSON object with the same keys: {json.dumps(dict(enumerate(left)),ensure_ascii=False)}")
         try: got=json.loads(re.search(r"\{.*\}",_llm_chat([{"role":"system","content":"You translate descriptions of pictures into English. Output ONLY valid JSON."},{"role":"user","content":ask}],timeout=300,as_json=True),re.S).group(0))
