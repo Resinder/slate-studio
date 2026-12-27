@@ -13,6 +13,7 @@ from web.jobs import start_job
 router=APIRouter()
 
 def run_job(j, jid, p):
+    clip=False
     src=p["src"]; draws=p["kind"]=="image" and p["topic"] and not p["refs"] or p["kind"]=="video" and not src; moves=p["kind"]=="video" and not (src and P.probe(src)[0]=="video") and not (p["lips"] and p["voicetext"].strip())
     for model,as_,on in ((p["imgmodel"],"picture",draws),(p["vidmodel"],"video",moves)):
         if on and model.startswith(rig.MARK): j["step"]="Checking your workflow"; rig.ready(model,as_,p["lora"] if as_=="picture" and rig.takes(model,p["lora"]) else "")
