@@ -85,7 +85,7 @@ function filmChecked(){
   const c=F.checked; if(!c) return "";
   const did=[tr("length, black parts and sound of the film"),c.pictures&&tr("pictures: {n} of {all}",{n:c.pictures,all:c.scenes}),c.clips&&tr("movement: {n} of {all} scenes",{n:c.clips,all:c.scenes}),c.voices&&tr("voices: {n} of {all} lines",{n:c.voices,all:c.lines}),c.words&&tr("spoken words: {n} of {all} lines",{n:c.words,all:c.lines})].filter(Boolean);
   return (c.faults.length?`<div class="note warn"><b>${tr("Something is wrong with the finished film.")}</b> ${c.faults.map(x=>esc(FILM_FAULTS[x.what](x))).join(" ")}<br><button data-act="film" data-k="checkfilm"${busy()?" disabled":""}>${tr("Put it together again")}</button></div>`:"")
-    +`<p class="dust small"><b>${tr("Checked:")}</b> ${esc(did.join(", "))}. ${c.again?tr("Made again: {n}.",{n:c.again}):tr("Nothing had to be made again.")}</p>`;
+    +`<p class="note small"><b>${tr("Checked:")}</b> ${esc(did.join(", "))}. ${c.again?tr("Made again: {n}.",{n:c.again}):tr("Nothing had to be made again.")}</p>`;
 }
 
 // ---------------- the panel ----------------
