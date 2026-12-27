@@ -223,7 +223,7 @@ const sides={
 };
 const fineDetail=(attrs,on)=>can("detail")||on?check(attrs,on,"Draw fine detail","Skin, hair and cloth are drawn again instead of only made larger. About half a minute for every second of film.")+(can("detail")?"":needs("Fine detail","SeedVR2")):needs("Drawing fine detail","SeedVR2");
 // Slate has one model for each of these, so there is nothing to choose
-const madeWith=k=>M.makes?.[k]?`<p class="note small">${tr("Made with {name}.",{name:esc(M.makes[k])})}</p>`:k==="music"&&M.makes?needs("Composing music","ACE-Step 1.5"):"";
+const madeWith=k=>M.makes?.[k]?`<p class="note small">${tr("Made with {name}.",{name:esc(M.makes[k]).replace(/^ACE Music/,`<a href="https://acemusic.ai" target="_blank" rel="noopener noreferrer">$&</a>`)})}</p>`:k==="music"&&M.makes?needs("Composing music","ACE-Step 1.5"):"";
 const effectsOn=hint=>can("effects")||F.settings.sfx?check(`data-s="sfx"`,F.settings.sfx,"Sound effects",hint)+(can("effects")?madeWith("effects"):needs("The effects","Stable Audio 3")):needs("Sound effects","Stable Audio 3");
 const brings=s=>s.state!=="new"&&!!current(s)?.sound&&!s.mute;
 // what is heard in a scene besides voices and music; a video with its own sound needs none
