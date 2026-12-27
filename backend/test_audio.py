@@ -146,6 +146,11 @@ def test_graphs():
         server.comfy_run=cuts
         try: server.talk("a.png",wav,"p",2,64,64,out); assert False
         except server.Wandered: pass
+        def jumps(at): return lambda g,timeout=0: seen.append(g) or _mk(["-f","lavfi","-i",f"testsrc=s=64x64:r=24:d={at}","-f","lavfi","-i","color=blue:s=64x64:r=24:d=1","-filter_complex","[0:v][1:v]concat,format=yuv420p"],OUT/"_t_raw.mp4")
+        server.comfy_run=jumps(2.7); n=len(seen); server.talk("a.png",short,"p",1.9,64,64,out,24,True); assert len(seen)==n+1 and abs(server.ff_dur(out)-1.9)<.05  # the clip ends at 2.6 s: a jump after that is never seen
+        server.comfy_run=jumps(2.4)
+        try: server.talk("a.png",short,"p",1.9,64,64,out,24,True); assert False
+        except server.Wandered: pass
         server.comfy_run=run
         assert server.ff_dur(server.talk("a.png",wav,"p",server.TALK_MAX+5,64,64,out,24)) and seen[-1]["lv"]["inputs"]["length"]<=(server.TALK_MAX+2)*24  # a long scene with a short line is as long as it can be
         long=_mk(["-f","lavfi","-i",f"sine=d={server.TALK_MAX+1}"],OUT/"_t_long.wav")

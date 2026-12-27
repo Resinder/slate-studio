@@ -652,8 +652,9 @@ def talk(start, wav, prompt, sec, w, h, out, fps=32, rests=False, seed=None):
                 g["cg"]=N("LTXVCropGuides",positive=["gd",0],negative=["gd",1],latent=["sp",0]); g["d"]["inputs"]["samples"]=["cg",2]
             g|={"cv":N("CreateVideo",images=smooth(g,["d",0],fps//rate),fps=float(fps)),"o":N("SaveVideo",video=["cv",0],filename_prefix="slate_talk",format="auto",codec="auto")}
             raw=comfy_run(g,timeout=1800)
-            if cut:="pts_time" in ff("-i",raw,"-vf","select='gte(scene,0.2)',showinfo","-an","-f","null","-"): continue  # somebody tiny in a wide view: it cuts to a face of its own
-            ff("-i",raw,"-an","-vf",f"trim=start_frame={skip*fps//rate}{f':end_frame={last*fps//rate}' if rests else ''},setpts=PTS-STARTPTS,"+fill(w,h),*finish.encode(False,18),out)
+            end=f"end_frame={last*fps//rate}" if rests else ""  # what comes after it is cut off: a jump back to the picture there is no fault
+            if cut:="pts_time" in ff("-i",raw,"-vf",(f"trim={end}," if end else "")+"select='gte(scene,0.2)',showinfo","-an","-f","null","-"): continue  # somebody tiny in a wide view: it cuts to a face of its own
+            ff("-i",raw,"-an","-vf",f"trim=start_frame={skip*fps//rate}{end and ':'+end},setpts=PTS-STARTPTS,"+fill(w,h),*finish.encode(False,18),out)
             if "freeze_start" not in ff("-i",out,"-vf","freezedetect=n=0.001:d=1.2","-f","null","-"): break
         if cut: raise Wandered("The speaker is too small in this picture for moving lips. Choose a closer shot, or switch the moving lips off.")
         return Path(out)
