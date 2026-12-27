@@ -112,10 +112,10 @@ _LTX_PARTS = [(_LTX,"ltx-2-19b-dev-fp8.safetensors","checkpoints",27078716018),
 _CUT = [("Comfy-Org/BiRefNet","background_removal/birefnet.safetensors","background_removal",444473596),
     ("Comfy-Org/BiRefNet","background_removal/lucida.safetensors","background_removal",884878856)]
 _FIRE = "FireRedTeam/FireRedTTS3"
-MODEL_SETS = [  # what Slate itself works with. about: the repository that describes it; files: repository, path in it, model folder, bytes
-    {"id":"picture","name":"Z-Image Turbo","job":"Draws the first picture of every scene","about":"Tongyi-MAI/Z-Image-Turbo","files":[
+MODEL_SETS = [  # what Slate itself works with. about: the repository that describes it; files: repository, path in it, model folder, bytes; credit: the words its licence asks for
+    {"id":"picture","name":"Z-Image Turbo","job":"Draws the first picture of every scene","about":"Tongyi-MAI/Z-Image-Turbo","ads":True,"licence":"Apache 2.0","files":[
         (_ZIT,"split_files/diffusion_models/z_image_turbo_bf16.safetensors","diffusion_models",12309866400),PARTS["qwen_3_4b"],PARTS["ae"]]},
-    {"id":"references","name":"FLUX.2 klein","job":"Keeps characters and places the same, and changes pictures as you ask","about":"black-forest-labs/FLUX.2-klein-4B","files":[
+    {"id":"references","name":"FLUX.2 klein","job":"Keeps characters and places the same, and changes pictures as you ask","about":"black-forest-labs/FLUX.2-klein-4B","ads":True,"licence":"Apache 2.0","files":[
         ("black-forest-labs/FLUX.2-klein-4b-fp8","flux-2-klein-4b-fp8.safetensors","diffusion_models",4070690344),PARTS["qwen_3_4b"],PARTS["flux2-vae"]]},
     {"id":"faces","name":"Face check","job":"Compares every face with the cast, and draws it again when it looks like somebody else","about":_CV,"ads":True,"licence":"MIT and Apache 2.0","files":[  # in the order faces.py loads them
         ("opencv/face_detection_yunet","face_detection_yunet_2023mar.onnx","faces",232589),
@@ -123,7 +123,7 @@ MODEL_SETS = [  # what Slate itself works with. about: the repository that descr
     {"id":"pose","name":"Pose from a photo","job":"Reads how somebody in a photo holds their body, for the people on the stage","about":"opencv/pose_estimation_mediapipe","ads":True,"licence":"Apache 2.0","files":[  # in the order posed.py loads them
         ("opencv/person_detection_mediapipe","person_detection_mediapipe_2023mar.onnx","poses",11990159),
         ("opencv/pose_estimation_mediapipe","pose_estimation_mediapipe_2023mar.onnx","poses",5557238)]},
-    {"id":"video","name":"Wan 2.2 image to video","job":"Brings the pictures to life","about":"Wan-AI/Wan2.2-I2V-A14B","files":[
+    {"id":"video","name":"Wan 2.2 image to video","job":"Brings the pictures to life","about":"Wan-AI/Wan2.2-I2V-A14B","ads":True,"licence":"Apache 2.0","files":[
         (_WAN,"split_files/diffusion_models/wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors","diffusion_models",14294742832),
         (_WAN,"split_files/diffusion_models/wan2.2_i2v_low_noise_14B_fp8_scaled.safetensors","diffusion_models",14294742832),
         (_WAN,"split_files/loras/wan2.2_i2v_lightx2v_4steps_lora_v1_high_noise.safetensors","loras",1226977424),
@@ -151,15 +151,15 @@ MODEL_SETS = [  # what Slate itself works with. about: the repository that descr
     {"id":"steady","name":"ZONOS3-Mini","job":"Speaks the calm lines of characters, and the narrator if you choose it under Voice. It does not act","about":"Zyphra/ZONOS3-Mini","ads":True,"licence":"Apache 2.0","files":[  # the same program runs it
         ("ggml-org/ZONOS3-Mini-GGUF","ZONOS3-Mini-BF16.gguf","speech",1605924288),
         ("ggml-org/ZONOS3-Mini-GGUF","mmproj-ZONOS3-Mini-F32.gguf","speech",1142502880)]},
-    {"id":"acting","name":"Drama 3","job":"Acts the lines: it sobs, pants, shouts, laughs and coughs as the scene asks. Built with Fish Audio","about":"fishaudio/drama-3","ads":True,"licence":"Fish Audio Community: free below $500,000 yearly revenue, not for a voice service you offer to others","files":[  # and this one too
+    {"id":"acting","name":"Drama 3","job":"Acts the lines: it sobs, pants, shouts, laughs and coughs as the scene asks. Built with Fish Audio","about":"fishaudio/drama-3","ads":True,"licence":"Fish Audio Community: free below $500,000 yearly revenue, not for a voice service you offer to others","credit":"Built with Fish Audio","files":[  # and this one too
         ("LattifAI/Drama-3-GGUF","drama3-2bpw-k192.gguf","speech",8646023296),
         ("LattifAI/Drama-3-GGUF","mmproj-drama3-q8_0.gguf","speech",2171976224)]},
     {"id":"natural","name":"FireRedTTS3","job":"Reads the narration and the calm lines of characters, the most natural of the voices. It copies a voice, takes longer and needs an NVIDIA card, with 8.5 GB of its memory","about":"FireRedTeam/FireRedTTS3","ads":True,"licence":"Apache 2.0","files":[  # in the folders where its makers' code looks for them
         *((_FIRE,f"{d}/{f}","natural/"+d,size) for d,f,size in (("fireredtts3_base","model.safetensors",8482608484),("fireredtts3_base","config.json",420),("redae","model.safetensors",3775160672),("redae","config.json",853),
             ("campp","campplus_voxceleb.bin",29357703),("text_tokenizer","tokenizer.json",11422654),("text_tokenizer","tokenizer_config.json",9732)))]},
-    {"id":"music","name":"ACE-Step 1.5","job":"Composes the music, with tempo, key and sung words","about":"ACE-Step/Ace-Step1.5","files":[
+    {"id":"music","name":"ACE-Step 1.5","job":"Composes the music, with tempo, key and sung words","about":"ACE-Step/Ace-Step1.5","ads":True,"licence":"MIT","files":[
         (_ACE,"checkpoints/ace_step_1.5_turbo_aio.safetensors","checkpoints",10025478736)]},
-    {"id":"effects","name":"Stable Audio 3","job":"Makes the sound effects, from what is heard in each scene","about":"stabilityai/stable-audio-3-medium","ads":True,"licence":"Stability AI Community: free below $1 million yearly revenue","files":[
+    {"id":"effects","name":"Stable Audio 3","job":"Makes the sound effects, from what is heard in each scene","about":"stabilityai/stable-audio-3-medium","ads":True,"licence":"Stability AI Community: free below $1 million yearly revenue","credit":"Powered by Stability AI","files":[
         (_SA,"checkpoints/stable_audio_3_medium.safetensors","checkpoints",9222116660),
         (_SA,"text_encoders/t5gemma_b_b_ul2.safetensors","text_encoders",1187264003)]},
     {"id":"detail","name":"SeedVR2","job":"Draws the detail of a larger picture when a film is enlarged: skin, hair, cloth","about":"ByteDance-Seed/SeedVR2-3B","ads":True,"licence":"Apache 2.0","files":[  # "old": the newer weights draw patterns on cloth and water

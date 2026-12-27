@@ -21,13 +21,15 @@ CAPTIONS = {
 }
 PLACES = ("bottom","middle","top"); CORNERS = ("","top left","top right","bottom left","bottom right")
 DEFAULTS = {"captions":"","captions_at":"bottom","captions_size":100,"captions_lang":"","accent":"#ffcb3d","title_text":"","lettering":"Elegant",
-    "logo_at":"","logo_size":16,"card":False,"card_sec":3,"card_text":"","card_color":"#101012"}
+    "logo_at":"","logo_size":16,"card":False,"card_sec":3,"card_text":"","card_color":"#101012","ai_label":""}
 TEXTS = {"small":.05,"medium":.085,"large":.15}  # words on one scene: their size, as a part of the short side
+LABEL = {"en":"Made with AI","tr":"Yapay zekâ ile yapıldı","es":"Hecho con IA","de":"Mit KI erstellt","fr":"Créé avec l’IA","it":"Creato con l’IA","pt":"Feito com IA","ru":"Создано с помощью ИИ","ja":"AIで作成","zh":"由AI生成","ar":"صُنع بالذكاء الاصطناعي","hi":"एआई से बनाया गया"}
+LABELS = ("","corner","ends"); LABEL_SEC = 4  # seconds at each end
 TITLE = (0.4,3.6)  # seconds: from, to
 
 def bound(st):
     """Bring a film's settings within bounds; ValueError for a choice that does not exist."""
-    if st["captions"] not in ("",*CAPTIONS) or st["captions_at"] not in PLACES or st["logo_at"] not in CORNERS or st["lettering"] not in LETTERING: raise ValueError("unknown choice")
+    if st["captions"] not in ("",*CAPTIONS) or st["captions_at"] not in PLACES or st["logo_at"] not in CORNERS or st["lettering"] not in LETTERING or st["ai_label"] not in LABELS: raise ValueError("unknown choice")
     if not all(re.fullmatch("#[0-9a-fA-F]{6}",st[k]) for k in ("accent","card_color")): raise ValueError("a colour is #rrggbb")
     for k,lo,hi in (("captions_size",60,160),("logo_size",5,50),("card_sec",1,10)): st[k]=max(lo,min(hi,st[k]))
     for k in ("title_text","card_text"): st[k]=st[k][:300]
@@ -40,6 +42,7 @@ def key(st, logo, written=()):
     if st["card"]: k|={x:st[x] for x in ("card_sec","card_text","card_color","lettering")}|{"logo":logo}
     if logo and st["logo_at"]: k|={x:st[x] for x in ("logo_at","logo_size")}|{"logo":logo}
     if any(w[0] for w in written): k|={"words":written,"lettering":st["lettering"]}
+    if st["ai_label"]: k|={"ai_label":st["ai_label"],"lang":st["lang"]}
     return k or None
 
 # ---------------- words in time ----------------
@@ -127,6 +130,9 @@ def script(w, h, dur, st, lang, said, logo=False, words=()):
         ink="#ffffff" if dark(st["card_color"]) else "#111111"; style("Card",font,.14,ink)
         event("Card",end,dur+1,rf"{{\an7\pos(0,0)\fad(350,0)\c{colour(st['card_color'])}&\p1}}m 0 0 l {w} 0 {w} {h} 0 {h}",5)
         if st["card_text"].strip(): event("Card",end+.25,dur+1,r"{\fad(450,0)"+(rf"\an8\pos({w/2:.0f},{h*.56:.0f})" if logo else "")+"}"+lines(st["card_text"],.13,.065),6)
+    if st["ai_label"]:  # in the corner where people look for it, or the other one when the logo is there; over the end card too
+        left=logo and st["logo_at"]=="top right"; style("Label","Barlow SemiBold",.036,"#ffffff",box=.009,align=7 if left else 9,margin=h*(SAFE["top"] if h>1.6*w else .05),side=.05)
+        for a,b in [(0,dur+1)] if st["ai_label"]=="corner" or dur<=2*LABEL_SEC else [(0,LABEL_SEC),(max(LABEL_SEC,min(end,dur-LABEL_SEC)),dur+1)]: event("Label",a,b,LABEL.get(st["lang"],LABEL["en"]),7)
     return "\n".join(["[Script Info]","ScriptType: v4.00+",f"PlayResX: {w}",f"PlayResY: {h}","WrapStyle: 0","ScaledBorderAndShadow: yes","","[V4+ Styles]",
         "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
         *styles,"","[Events]","Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",*events,""])
@@ -157,7 +163,7 @@ def finish(video, out, short, st, lang, said, logo, fps, fade, words=()):
 SAMPLE = "This is how your words look on the film."
 def sample(part, picture, out, w, h, st, lang, text, logo):
     """What a part (caption, title, card) looks like, on a picture of the film (or None)."""
-    st={**st,"captions":st["captions"] if part=="caption" else "","title_text":st["title_text"] if part=="title" else "","card":part=="card","logo_at":st["logo_at"] if part!="card" else ""}
+    st={**st,"captions":st["captions"] if part=="caption" else "","title_text":st["title_text"] if part=="title" else "","card":part=="card","logo_at":st["logo_at"] if part!="card" else "","ai_label":""}
     at,dur={"caption":(1.2,9),"title":(1.8,9),"card":(8.5,8.6)}[part]; dur=max(dur,card_sec(st)+.1); at=dur-.1 if part=="card" else at
     source=["-i",picture] if picture else ["-f","lavfi","-i",f"color=c=0x3a3d42:s={w}x{h}"]
     return draw(source,out,P.fill(w,h)+f",setpts=PTS+{at}/TB",["-frames:v","1","-q:v","3"],w,h,dur,st,lang,[(0,3,text or SAMPLE)],logo)

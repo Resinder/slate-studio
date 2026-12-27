@@ -52,6 +52,10 @@ def test_voices():
     p=voice(p["id"],{"name":"Ayşe, who agreed","said":"unknown"},recording=("v.wav",rec)); assert (p["sample"]["name"],p["look"],p["kind"])==("Ayşe, who agreed","a woman","person") and "said" not in p["sample"],p
     api("POST",f"/library/{cup['id']}/mood",{"mood":"sad","text":"x"},fail=400); assert not list(OUT.glob("lib_*"))
 
+    # somebody who came from a film by themselves is the user's own once they get a voice, a pace or a mood here: the film must not take that back (keeper.py)
+    film_s={"from":{"fid":"0"*12,"title":"x","cid":"aaaaaa"}}
+    for change in (lambda: voice(p["id"],{"file":a}),lambda: voice(p["id"],{"speed":1.1}),lambda: job(api("POST",f"/library/{p['id']}/mood",{"mood":"sad","text":"x"}))):
+        library.put(p["id"],**film_s); assert change()["from"] is None and library.get(p["id"])["from"] is None
     # in a film the pace comes with the voice, for the narrator alone and for somebody of the cast; saving it again keeps both
     v=api("POST","/film",{"synopsis":"x","settings":{"fmt":"Custom","cw":64,"ch":64}}); fid=v["fid"]; bring=lambda **b: api("POST",f"/film/{fid}/bring",{"voice":True,**b})
     v=bring(entry=e["id"]); assert v["narrator_saved"]==e["id"] and film.voice_of(film.load(fid),{"speaker":""})[2]["speed"]==.9,v

@@ -27,6 +27,16 @@ async function walk(name){
     await open("make/film"); await page.locator("textarea:visible").first().fill("A robot finds a flower."); await page.getByText("Write storyboard").first().click();
     await page.waitForURL(/film\/\w{12}/); fid=page.url().split("/").pop(); await until("three scenes",async()=>await page.locator(".card").count()===3);
   });
+  await does("tells once what is new",async()=>{
+    await page.route(U+"news",async r=>{const j=await (await r.fetch()).json(); await r.fulfill({json:{...j,new:r.request().method()==="GET"?j.all.slice(0,1):[],back:{number:"0.8",at:1790000000}}});});
+    await open(""); await page.locator("#news li").first().waitFor(); await press("[data-act=newsread]"); await until("read",async()=>await page.locator("#news section").count()===0);
+    await open("setup"); await until("what is above has come",()=>page.evaluate(()=>!!document.querySelector("#version").textContent&&!/^Looking/.test(document.querySelector("#pc").textContent)));  // else it moves away under the press
+    await press("#versions summary"); await page.locator("#versions li").first().waitFor(); await press("[data-act=goback]"); await press("#dialog button[value='']"); await page.unroute(U+"news");
+  });
+  await does("says which model Automatic takes, in a film and in a clip",async()=>{
+    await open("film/"+fid); const film=(await get("film/"+fid)).auto, button=k=>page.locator(`[data-k=b${k}] .named`).filter({visible:true}).first(); assert.equal(await button("vidmodel").innerText(),`Automatic: ${film.vidmodel.name}`);
+    await open("make/video"); await until("its name",async()=>/^Automatic: ./.test(await button("vidmodel").innerText()));
+  });
   await does("says how long a new film gets, and keeps the rarer shapes under More",async()=>{
     await open("make/film"); const n=page.locator("[data-d=scenes]"), says=()=>page.locator("#roughly").innerText(), more=page.locator("[data-k='Feed 4:5 (560×704)']"), was=await n.inputValue();
     assert.equal(await says(),"about 20 s"); await n.fill("18"); assert.equal(await says(),"about 1:30 min"); await n.fill(was);
@@ -197,10 +207,35 @@ async function walk(name){
     await page.locator("#edit details",{has:page.locator(".billwords")}).locator("summary").click(); await page.locator(".billwords").fill("a cup"); const sent=page.waitForResponse(/picture$/); await press("[data-act=billdraw]"); await page.evaluate(()=>{location.hash="#/make/video";}); await sent;
     await until("the order",()=>page.evaluate(id=>going.some(g=>g.id===id&&g.title==="Opening day")||latest?.id===id,id)); await page.unroute(/poster\/\w+\/picture$/);
   });
+  await does("shows the orders of two tabs in both, and tells of one once, in the tab that ordered it",async()=>{
+    const tabs=page.context(), other=await tabs.newPage(), ends={}, titles=p=>p.locator("#orders b,#orders .what").allInnerTexts(), listed=(p,...want)=>until("the list "+want,async()=>(await titles(p)).sort().join()===want.sort().join());
+    other.on("pageerror",e=>found(e.message)); await tabs.route("**/status/*",r=>r.fulfill({json:ends[r.request().url().split("/").pop()]||{status:"running",step:"Drawing"}}));
+    const listen=p=>p.evaluate(()=>{window.toldHere=[]; const was=arrived; arrived=g=>{toldHere.push(g.title); was(g);};}), heard=p=>p.evaluate(()=>toldHere.join()), again=async p=>{await p.reload(); await p.locator("#quick [name=topic]").waitFor(); await listen(p);};
+    const order=async(p,words)=>{await p.locator("#quick [name=topic]").fill(words); await p.locator("#quick .send .primary").click(); return until("the order "+words,()=>p.evaluate(t=>going.find(g=>g.title===t)?.id,words));};
+    try{
+      await open("make/picture"); await page.evaluate(()=>{ordersKept().forEach(endOrder); watch();}); await other.goto(U+"#/make/picture"); await again(other); const a=await order(page,"One"), b=await order(other,"Two"), c=await order(page,"Three"); await again(page); await listed(page,"One","Two","Three"); await listed(other,"One","Two","Three"); await again(other); await listed(other,"One","Two","Three");
+      ends[a]={status:"done"}; await until("the tab that ordered it tells",async()=>await heard(page)==="One"); await listed(page,"Two","Three"); await listed(other,"Two","Three");
+      delete ends[a]; await page.evaluate(id=>ordered({id,kind:"image",title:"One again"}),a); await listed(other,"One again","Two","Three"); ends[a]={status:"done"}; await until("the same id tells again",async()=>await heard(page)==="One,One again");  // a poster's job has the id of the poster
+      ends[c]={status:"error",error:"No"}; await other.locator("#orders .fail").waitFor(); await page.locator("#orders .fail button").click(); await listed(other,"Two"); await again(page); await pause(2000); await listed(page,"Two"); await listed(other,"Two"); assert.equal(await heard(other),"","told in the wrong tab");
+      await other.close(); ends[b]={status:"done"}; await until("another tab tells for one that is closed",async()=>await heard(page)==="Two"); await listed(page);
+    }finally{await tabs.unroute("**/status/*"); await other.close();}
+  });
   await does("says it when the results of a room cannot be read",async()=>{
     await page.route("**/gallery",r=>r.fulfill({status:500,body:"{}"})); await open("make/picture"); await page.locator("#result .failed").waitFor(); await page.unroute("**/gallery"); await until("the results",()=>page.locator("#result .made").isVisible());
   });
   await does("searches",async()=>{await open(""); if(look.hasTouch) await press("[aria-label^=Search],.lookup"); else await page.keyboard.press("Control+k"); await page.locator("dialog[open] input").waitFor(); await page.keyboard.type("robot"); await page.locator("dialog[open]").getByText("Robot").first().waitFor();});
+  await does("leads to every room from every page",async()=>{
+    await open("library"); const video=page.locator("#rooms a[href='#/make/video']");
+    if(look.hasTouch){for(const [v,to,n] of [["make","make/video",12],["more","setup",3]]){await press(`[data-v=${v}].onbar`); assert.equal(await page.locator("#deeds a:visible").count(),n); await press(`#deeds [href="#/${to}"]`); await page.waitForURL(U+"#/"+to); await page.locator(`[data-v=${v}].onbar[aria-current]`).waitFor();} return;}
+    assert.equal(await video.count(),0,"the tools are not folded"); await press("[data-act=foldtools]"); assert.equal(await page.evaluate(()=>document.activeElement.dataset.act),"foldtools","the button lost the keyboard"); await page.reload(); await video.click(); await page.waitForURL(/make.video/);
+    await press("[data-act=foldtools]"); assert.equal(await video.count(),1,"the open tool is not in the menu"); assert.equal(await page.locator("#rooms a[href='#/make/music']").count(),0);
+  });
+  await does("has one yellow button on a page, and misses the writer only where it writes",async()=>{
+    for(const to of ["","work","library","brands","models","make/film","make/picture","make/music","make/logo","make/poster","make/dub","make/flow"]){
+      await open(to); await page.waitForFunction(()=>H); const [yellow,said]=await page.evaluate(()=>{H.writer={state:"stopped"}; banner(); paintPenless(); return [[...document.querySelectorAll("main .primary")].filter(b=>b.checkVisibility()).length,[...document.querySelectorAll("#banner,#penless")].filter(b=>b.checkVisibility()&&/writer/.test(b.innerText)).length];});
+      assert(yellow<2,`${yellow} yellow buttons on #/${to}`); assert.equal(said,["make/film","make/poster","make/dub"].includes(to)?1:0,"the writer on #/"+to);
+    }
+  });
   await does("finds the latest work first",async()=>{
     await open(""); await page.locator("#latest .tile").first().waitFor(); const [last,doors]=await page.evaluate(()=>["#latest .tile","#doors"].map(s=>document.querySelector(s).getBoundingClientRect()));
     assert(last.top<doors.top&&last.bottom<page.viewportSize().height,"the latest work is not on the first screen");

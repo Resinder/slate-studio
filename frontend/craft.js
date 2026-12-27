@@ -61,7 +61,7 @@ const plain=w=>cap(w.replace(/ (pitch|accent)$/,"").replace(/^(american|british|
 
 const craftActs={
   choose:b=>{const k=b.dataset.v, again=()=>document.querySelector(`[data-k="c${k}"]`)?.focus(); chooser(k,b.dataset.now,v=>{
-    if(page==="quick"){Q[k]=v; b.outerHTML=choice(k,v);} else if(page==="films"){DRAFT.style=O.looks[v]||""; paintBrief();}
+    if(page==="quick"){Q[k]=v; b.outerHTML=choice(k,v); askAuto();} else if(page==="films"){DRAFT.style=O.looks[v]||""; paintBrief();}
     else if(k==="look"){if(v) change(()=>F.style=O.looks[v]);} else change(()=>scene()[k]=v); again();});},
   chosen:b=>{$("#dialog").close(); chosen(b.dataset.v);},
   hear:b=>hear(b.dataset.f),

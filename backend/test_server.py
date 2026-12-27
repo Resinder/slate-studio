@@ -142,7 +142,7 @@ def test_report():
     stored,report.M.stored=report.M.stored,lambda name: {"civitai":"k3y-of-the-user"}; home=str(Path.home())
     text=report.clean(f"{home}{os.sep}x {home.replace(os.sep,'/')}/y {home.replace(os.sep,os.sep*2)} k3y-of-the-user ?token=abcdefgh123 Authorization: Bearer qwertyuiop"); report.M.stored=stored
     assert not any(s in text for s in (home,home.replace(os.sep,"/"),"k3y","abcdefgh","qwerty")) and text.startswith("~"), text
-    text=report.text(("a"*40,"git"),[{"kind":"film","what":"film","step":"Animating","error":"no luck"}]); assert "aaaaaaa git" in text and "Failed: film film at “Animating”: no luck" in text and "new" in text, text
+    text=report.text(("0.9","a"*40,"git"),[{"kind":"film","what":"film","step":"Animating","error":"no luck"}]); assert "Slate Studio 0.9 aaaaaaa git" in text and "Failed: film film at “Animating”: no luck" in text and "new" in text, text
     # a page hears of long jobs that ended a moment ago, and of no others
     now=time.time(); job=lambda **k: {"status":"done","error":None,"at":now-60,"ended":now,"kind":"video",**k}; JOBS=jobs.JOBS; real=dict(JOBS); JOBS.clear()
     for k,j in dict(a=job(),b=job(at=now-5),c=job(at=now-900,ended=now-700),d=job(status="cancelled"),e=job(kind=None),f=job(status="error"),g={"status":"running","at":now-60}).items(): JOBS[k.rjust(12,"0")]=j

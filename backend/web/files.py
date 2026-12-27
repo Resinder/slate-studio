@@ -1,9 +1,9 @@
 """Slate Studio — HTTP: everything that was made: the files, the list, deleting and bringing back."""
-import json, os, re, shutil, uuid
-import brands, dub, film, flow, library, presets, projects, series, stars, trash
+import json, os, re, shutil, struct, uuid
+import brands, copies, dub, film, flow, library, made, origin, presets, projects, series, stars, trash
 import pipeline as P
 from config import OUTDIR, mtime, read_note
-from fastapi import APIRouter, Body, HTTPException, Query
+from fastapi import APIRouter, Body, File, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse, Response
 from web.common import KINDS, Answer, about, from_library, inside, let_go
 from web.jobs import running
@@ -15,6 +15,16 @@ router=APIRouter()
 @router.get("/outputs/{name}")
 def out(name:str):
     f=inside(OUTDIR,name); return FileResponse(f) if f else Answer({"error":"not found"},status_code=404)
+
+@router.post("/outputs/{name}/still")
+def still_of(name:str, file:UploadFile=File(...)):
+    """A picture that the page took out of a video here, with what the video says about who made it."""
+    f=inside(OUTDIR,name)
+    if not f: raise HTTPException(404,"This is not there any more.")
+    data=file.file.read(60_000_000)
+    if data[:3]!=b"\xff\xd8\xff": raise HTTPException(400,"This is not a picture.")
+    try: return Response(origin.picture(data,origin.source(origin.who(f))),media_type="image/jpeg")
+    except (IndexError,ValueError,struct.error): raise HTTPException(400,"This is not a picture.")
 
 @router.get("/wave/{name}")
 def wave(name:str, n:int=Query(90,ge=8,le=1500), c:str=Query("ffcb3d",pattern="^[0-9a-f]{6}$")):
@@ -57,6 +67,11 @@ def name_item(id:str, title:str=Body(...,embed=True)):
             film.put(note,json.dumps({"kind":about(made)["kind"],**d,"title":title,"named":True}).encode())
     elif not whole: raise HTTPException(404,"This is not there any more.")
     return {"title":title}
+@router.get("/item/{id}/made")
+def item_made(id:str):
+    """What made a result, see film_made; with the seed of each. items is null when it was made before that was kept."""
+    if not re.fullmatch("[0-9a-f]{12}",id) or not (OUTDIR/f"{id}.json").is_file(): raise HTTPException(404,"This is not there any more.")
+    by=made.of(id); return {"items":by and sorted(made.told(by),key=lambda e: made.JOBS.index(e["job"])) if by is not None else None}
 @router.post("/item/{id}/copy")
 def copy_item(id:str):
     """A second logo or poster with everything it is made of, to change without touching the first. Films have /film/{fid}/copy."""
@@ -105,6 +120,7 @@ def delete_item(id:str):
     if not re.fullmatch("[0-9a-f]{12}",id): raise HTTPException(400,"bad id")
     if running(id): raise HTTPException(409,"Stop the render first.")
     def take():
+        copies.let_go()
         with film.lock, dub.lock: return trash.put(id)
     return let_go(take)
 @router.get("/deleted")

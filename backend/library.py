@@ -114,7 +114,7 @@ def twin(d, name, e):
     e={**e,"id":uuid.uuid4().hex[:12],"name":e["name"][:55]+" copy","at":time.time()}; to=d.with_name(e["id"]); shutil.copytree(d,to,ignore=shutil.ignore_patterns(name,"*.tmp"))
     (to/name).write_text(json.dumps(e),encoding="utf-8"); return e
 def copy(eid):
-    with lock: return twin(folder(eid),"entry.json",get(eid))
+    with lock: return twin(folder(eid),"entry.json",{**get(eid),"from":None})  # the user made this one
 
 def small(eid, name):
     """The picture as the lists need it, made once. The picture itself when that fails."""
@@ -159,7 +159,9 @@ def dress(ctx, c, e, again=True):
 def air_to_film(ctx, c, e):
     """The sound of a place, copied when it is another one than the film has. None: it is quiet."""
     s=e["sample"]; f=s and folder(e["id"])/s["wav"]; was=c["sample"] or {}
-    if not (s and was.get("of")==f.name and (film.OUTDIR/was["wav"]).is_file()): c["sample"]=s and {**s,"of":f.name,"wav":film.keep_picture(ctx,"air",f)}
+    if not (s and was.get("of")==f.name and (film.OUTDIR/was["wav"]).is_file()): 
+        c["sample"]=s and {**{k:v for k,v in s.items() if k!="credits"},"of":f.name,"wav":film.keep_picture(ctx,"air",f)}
+        if s and s.get("credits"): film.keep_credit(ctx,c["sample"]["wav"],s["credits"])
 def looks_to_film(ctx, cid):
     """The looks that somebody from the library has there now, and the sound of a place; nothing else about them changes."""
     c=film.member(ctx,cid)
@@ -210,7 +212,9 @@ def show(e):
     at=lambda name: name and f"/library/{e['id']}/{name}"
     return {**e,"image":at(e["image"]),"small":e["image"] and at(e["image"])+"?small=1","sample":e["sample"] and {**e["sample"],"wav":at(e["sample"]["wav"])},**{k:[{**x,key:at(x[key]),**({"mark":mark(x,e),"small":x[key] and at(x[key])+"?small=1"} if k=="looks" else {})} for x in e[k]] for k,(key,_) in LISTS.items()}}
 
-def voices(): return [{"id":"lib:"+e["id"],"name":e["name"]} for e in entries() if e["sample"] and not e["sample"].get("air")]
+def voices():
+    """Those of the user's own first: what came from films must not bury them."""
+    return [{"id":"lib:"+e["id"],"name":e["name"]} for e in sorted(entries(),key=lambda e: bool(e["from"])) if e["sample"] and not e["sample"].get("air")]
 
 def speaks(voice):
     """A voice id of the UI, lib:<entry>, as g_voice takes it. Anything else is Slate's own voice."""
@@ -223,26 +227,31 @@ def moody(eid, of, mood, wav, said, sec):
         if (e["sample"] or {}).get("wav")!=of: raise ValueError("The voice was changed meanwhile. Try it once more.")
         return put(eid,samples=[*(x for x in e["samples"] if x["mood"]!=mood),{"mood":mood,"name":said,"sec":sec,"wav":wav}])
 
-def from_film(ctx, cid="", name=""):
-    """Keep a cast member, or without cid the narrator's voice, for other films. Done again, it updates the same entry."""
+def speaks_as(ctx, cid): return film.narr_key(ctx,{"narration":"","speaker":cid})  # [1:3]: their language and voice in this film; without cid the narrator's
+def heard(ctx, cid):
+    """Nobody chose this voice, but it is the one people heard: the first recording of them, as a sample."""
+    return (n:=film.first_said(ctx,speaks_as(ctx,cid))) and {"wav":n["wav"],"name":f"From “{ctx['title']}”","sec":n["sec"]}
+def from_film(ctx, cid="", name="", itself=False):
+    """Keep a cast member, or without cid the narrator's voice, for other films. Done again, it updates the same entry.
+    itself: nobody pressed a button (keeper.py), so a new entry says which film it is from; what the user saves is their own."""
     if cid: c=film.member(ctx,cid); link=c
     else:
         link=None if ctx["settings"]["voice"] else ctx.get("narrator")
         c={**film.new_member(kind="voice",name=name),"sample":link,"saved":(link or {}).get("saved"),"speed":(link or {}).get("speed",1.0)}
     sample=None if c["voice"] or bool((c["sample"] or {}).get("air"))!=(c["kind"]=="place") else c["sample"]  # its kind was changed: a voice is no sound of a place
     if not cid and not sample and not ctx["settings"]["voice"] and (t:=film.teller(ctx)): sample={"wav":t["wav"],"name":f"From “{ctx['title']}”","sec":t["sec"]}
-    if c["kind"] in ("person","voice") and not sample and (n:=film.first_said(ctx,film.narr_key(ctx,{"narration":"","speaker":cid}))):
-        sample={"wav":n["wav"],"name":f"From “{ctx['title']}”","sec":n["sec"]}  # nobody chose this voice, but it is the one people heard
+    if c["kind"] in ("person","voice") and not sample: sample=heard(ctx,cid)
     if c["kind"]=="voice" and not sample: raise ValueError("The narrator has not said anything yet.")
     with lock:
         try: eid=get(c.get("saved") or "")["id"]
         except KeyError: eid=""
         img=c["image"] and film.OUTDIR/c["image"]
         if sample: sample={**{k:v for k,v in sample.items() if k not in ("saved","of","speed")},"wav":film.OUTDIR/sample["wav"]}
-        e=put(eid, img if img and img.is_file() else False, sample or (None if c["kind"]=="place" else False), name=(name.strip() or c["name"] or "Someone")[:60], **{k:c[k] for k in ("kind","look","speed","own")})
+        e=put(eid, img if img and img.is_file() else False, sample or (None if c["kind"]=="place" else False), name=(name.strip() or c["name"] or "Someone")[:60], **{k:c[k] for k in ("kind","look","speed","own")},
+            **({} if itself and eid else {"from":{"fid":ctx["fid"],"title":ctx["title"],"cid":cid} if itself else None}))
     if link: link["saved"]=e["id"]
     if cid:  # what the library has now is what this film shows
-        c["base"]=c["image"]; c.pop("left",None)
+        c["base"]=c["image"]; c.pop("left",None); c["kept"]={"pic":c["image"],"said":speaks_as(ctx,cid)[1:3] if e["sample"] else None,"wav":(e["sample"] or {}).get("wav")}
         if c["sample"] and e["sample"]: c["sample"]={**c["sample"],"of":e["sample"]["wav"]}
     return e
 
@@ -261,7 +270,7 @@ def to_film(ctx, eid, cid="", voice=False):
             return
         if not c: c=film.new_member(name=e["name"]); ctx["cast"].append(c)
         again=c.get("saved")==eid
-        c.update(kind=e["kind"],own=e["own"],look=e["look"] or ("" if e["image"] else c["look"]),name=c["name"] or e["name"],image=e["image"] and film.keep_picture(ctx,c["id"],folder(eid)/e["image"]),saved=eid)
+        c.update(kind=e["kind"],own=e["own"],look=e["look"] or ("" if e["image"] else c["look"]),name=c["name"] or e["name"],image=e["image"] and film.keep_picture(ctx,c["id"],folder(eid)/e["image"]),saved=eid); c.pop("kept",None)
         c["base"]=c["image"]  # as long as these two are the same, the film shows what the library has
         if s: c.update(sample=s,voice="",speed=e["speed"])
         if e["kind"]=="place": air_to_film(ctx,c,e)
