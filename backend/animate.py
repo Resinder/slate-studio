@@ -43,7 +43,7 @@ def missing(name, m):
     return [f for f in SET["files"] if f[2] not in models.MAIN and not (f[2]=="loras" and fast(name,m)) and not models.there(MODELS/f[2]/Path(f[1]).name)]
 
 def usable(): return [n for n,m in all_models().items() if m["high"] and m["low"] and not missing(n,m)]+[QUICK]*models.has("quick")
-RISES = ("aerial","crane up")  # tried on a card: LTX-2 climbs, Wan 2.2 stays where it is. Sideways LTX-2 loses the place, so that stays with Wan
+RISES = ("aerial","crane up")  # tried on a card: LTX-2 climbs, Wan 2.2 stays where it is. Sideways LTX-2 loses the place, so that stays with Wan. In a film Wan takes these two as well when it gets a last picture, see film.films
 def films(model, move, roomy):
     """The model for a scene with this camera move, as pick() takes it. What the user chose stays. roomy: its first picture is wide, see config.STARTS."""
     return QUICK if model in ("","auto") and move in RISES and roomy and models.has("quick") else model

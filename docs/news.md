@@ -10,6 +10,7 @@ The first number below is the version of this copy: the program shows it, and .g
 - See every picture and hear every line on one page before anything is animated.
 - Paint over a part of a picture, and only that part is drawn again or taken out.
 - Captions follow every spoken word, also on your own videos.
+- The camera arrives where it should when it goes up or down, or pulls back: Slate Studio draws the first and the last picture, and films the way between them.
 - The film page has four steps, with one main button for what comes next.
 - A newer speed-up for Wan 2.2 can be downloaded on the Models page and used in place of the usual one.
 - A larger music model, ACE-Step 1.5 XL, can be downloaded on the Models page and used in place of the usual one.
