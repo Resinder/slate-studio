@@ -63,6 +63,12 @@ def test_keeper():
     # what the user saves or changes by hand is theirs: a film asks before it changes it
     def form(**d): return send("/library",None,**d)
     mine=named("IŞIK")[0]; form(id=mine["id"],name="Mira",kind="person"); assert named("Mira")[0]["from"] is None and api("POST",f"/library/{e['id']}/copy",{})["from"] is None
+    # so are the looks of a person and the sound of a place that the user gives by hand
+    l=new({"name":"Lale","look":"a girl"},{"name":"Liman","kind":"place","look":"a harbour"}); l=run(l,"cast"); [la],[li]=named("Lale"),named("Liman"); assert la["from"] and li["from"]
+    done=lambda r: next(s for _ in range(600) if (s:=api("GET",f"/status/{r['job_id']}"))["status"]!="running" or time.sleep(.05)); done(api("POST",f"/library/{la['id']}/looks",{"words":"a red coat"})); done(api("POST",f"/library/{li['id']}/ambience",{"words":"gulls"}))
+    [la],[li]=named("Lale"),named("Liman"); assert la["looks"] and la["from"] is None and li["sample"] and li["from"] is None,(la,li); before=raw(la); l=run(l,"cast",l["cast"][0]["id"]); assert raw(la)==before and len(asked(l)["changed"])==1
+    # nothing new: no other film is read for it
+    seen=[]; real,keeper.elsewhere=keeper.elsewhere,lambda *a: seen.append(1) or real(*a); o=run(new({"name":"Oğuz","look":"a man"}),"cast"); o=run(o,"stills"); assert not seen; run(o,"cast",o["cast"][0]["id"]); assert seen; keeper.elsewhere=real
     z=new({"name":"Bo","look":"a boy"}); z=run(z,"cast"); assert named("Bo")[0]["from"]; api("POST",f"/film/{z['fid']}/keep",{"member":z["cast"][0]["id"]}); [bo]=named("Bo"); assert bo["from"] is None; before=raw(bo)
     z=run(z,"cast",z["cast"][0]["id"]); assert raw(bo)==before and asked(z)["changed"]
     # an entry in the library without a picture is not filled without a question either

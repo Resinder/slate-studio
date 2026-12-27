@@ -29,11 +29,12 @@ def update(ctx, c, e):
     """The film's picture, with the words it was drawn from, goes to the entry. Looks that were drawn from the one before stay and say so (library.mark)."""
     e=library.put(e["id"],film.OUTDIR/c["image"],look=c["look"] or e["look"],own=c["own"]); c["base"]=c["image"]; c.pop("left",None); c["kept"]={**(c.get("kept") or {}),"pic":c["image"]}
 def voice(ctx, c, e):
-    """The voice that was made up for them, when the entry has none, or still the one that this film gave it and they speak differently now."""
-    k=c.get("kept") or {}; now=library.speaks_as(ctx,c["id"])[1:3]
-    if c["kind"]!="person" or e["sample"] and not (k.get("said") and k["said"]!=now and k.get("wav")==e["sample"]["wav"]): return False
-    if not (s:=library.heard(ctx,c["id"])): return False
-    e=library.put(e["id"],sample={**s,"wav":film.OUTDIR/s["wav"]},speed=c["speed"]); c["kept"]={**k,"said":now,"wav":e["sample"]["wav"]}; return True
+    """The voice that was made up for them, when the entry has none, or still the one that this film gave it and they speak differently now; else None."""
+    k=c.get("kept") or {}
+    if c["kind"]!="person" or e["sample"] and not (k.get("said") and k["said"]!=library.speaks_as(ctx,c["id"])[1:3] and k.get("wav")==e["sample"]["wav"]): return None
+    return library.heard(ctx,c["id"])
+def speak(ctx, c, e, s):
+    e=library.put(e["id"],sample={**s,"wav":film.OUTDIR/s["wav"]},speed=c["speed"]); c["kept"]={**(c.get("kept") or {}),"said":library.speaks_as(ctx,c["id"])[1:3],"wav":e["sample"]["wav"]}
 
 def namesakes(ctx, c, every):
     """Entries of the same name and kind, when nobody has said yet whether they are the same one. The one that this film made of them is no question."""
@@ -45,10 +46,12 @@ def look_after(ctx, c, every):
     if c.get("saved"):
         try: e=library.get(c["saved"])
         except KeyError: return False  # the user deleted it: it stays deleted
-        if not (e["from"] and ours(ctx,c,e)): return False
-        new=pending(c,e)
+        if not made(ctx,c,e): return False
+        new,said=pending(c,e),voice(ctx,c,e)
+        if not (new or said) or elsewhere(ctx,c): return False  # elsewhere last: it reads every film
         if new: update(ctx,c,e)
-        return voice(ctx,c,library.get(e["id"])) or new
+        if said: speak(ctx,c,e,said)
+        return True
     if not c["name"].strip() or not (there(c) and not c["own"] or c["kind"]=="person" and library.heard(ctx,c["id"])): return False  # who has no name cannot be found again
     if e:=next((e for e in every if made(ctx,c,e)),None):  # the film could not note it: a full disk, a crash
         c["saved"]=e["id"]
