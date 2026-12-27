@@ -2007,7 +2007,7 @@ def mix(j, ctx):
         j["step"]="Checking the film"
         try:
             lips=[(s["id"],x["late"]) for s,t in zip(ctx["scenes"],takes) if (x:=lips_match(j,ctx,s,t)) and x["late"] is not None]; plain=addon_plain(ctx)
-            ctx["checked"]={**examined(ctx,takes,secs,final.name),"clear":clear.get("looked",0),"lowered":clear.get("lowered",0),"covered":clear.get("covered",[]),"lips":len(lips),"late":[{"scene":s,"sec":x} for s,x in lips if abs(x)>=proof.OFF_LIPS],"addon":plain is not None}
+            ctx["checked"]={**examined(ctx,takes,secs,final.name),"clear":clear.get("looked",0),"spoken":len(at),"lowered":clear.get("lowered",0),"covered":clear.get("covered",[]),"lips":len(lips),"late":[{"scene":s,"sec":x} for s,x in lips if abs(x)>=proof.OFF_LIPS],"addon":plain is not None}
         except Exception as e: print("checking the film:",repr(e)[:300])  # the film is there, only nobody looked at it
     old=[ctx.get("file"),*(x["file"] for x in ctx.get("exports",[]))]; ctx["file"]=final.name; ctx["exports"]=[]; ctx["said"]=said; ctx["spoke"]=spoke; ctx["words"]=words; ctx["built"]=signature(ctx); ctx["credited"]=made.rows(uses(ctx)); save(ctx)
     for f in tmp+[OUTDIR/x for x in old if x]:

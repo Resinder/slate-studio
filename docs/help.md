@@ -443,7 +443,7 @@ It also listens to every line it speaks. Is it silent, cut off or noisy, does it
 
 When the film is put together, Slate Studio looks at it once more: is it as long as planned, is a part black, does the sound end early or distort? The panel of the film says what was looked at and how much was made again; what was not looked at is not counted. Your own videos and photos are left alone.
 
-Music or effects that cover a line are made quieter under it. If that is not enough, the scene says so. The scene also says when lips and voice are clearly apart. A style add-on is tried once with your picture model, with and without it; when both pictures look alike, Style says so.
+Music or effects that cover a line are made quieter under it. If that is not enough, the scene says so. The scene also says when lips and voice are clearly apart. A style add-on is tried once with your picture model, with and without it; when both pictures look alike, the panel of the film and Look say so.
 
 ## Position, pose and movement of people
 <!-- stage #/make/film -->
