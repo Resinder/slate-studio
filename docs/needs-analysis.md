@@ -145,7 +145,17 @@ outputs may not be shown there (V.4), and whoever offers a product with it must 
 | tilt up, from a wide picture | does not happen | goes to the sky and comes back |
 
 So Automatic gives aerial and crane up to LTX-2 when it is installed and the picture is wide, and everything else to Wan. When the scene names no shot, the first picture is drawn wide for these
-moves. For crane down the scene says that the camera hardly goes down. What may help is a first and a last picture for such moves. `tools/compare_motion.py moves` tries it again.
+moves. Words alone do not cure the others, so with Automatic these moves get a first and a last picture, and the model films the way between them (`config.ENDS`, `film.lands`):
+
+| Camera move | First picture | Last picture, drawn from the first by FLUX.2 klein |
+|---|---|---|
+| crane down | from high above, when the shot is wide or open | low, just over the ground |
+| zoom out | as the scene says | much wider, the subject small |
+| tilt up | as the scene says | mostly the sky (or the ceiling) above the same place |
+| aerial, crane up, when Wan films them | as the scene says | from high above, the subject tiny |
+
+The checker looks at the last picture: is the camera there, is it the same place, are they the same people? When two do not fit, the scene is filmed without one. What Wan makes of these pairs is not measured yet:
+`tools/compare_motion.py moves` films each move without and with its last picture. Without FLUX.2 klein the scene still says that the camera hardly goes down.
 
 **5. Two of the three engines could go, and are gone (December 2026).** SwarmUI only passed work on to ComfyUI, and of
 VoiceStudio only the speech model was used. ComfyUI is worth keeping. The reasons and the steps are in #60 and in [architecture.md](architecture.md).

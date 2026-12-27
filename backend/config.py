@@ -237,6 +237,11 @@ TALK_MOVES = {
 # moves that go up or down need room: a wide first picture, and its angle where the move has one of its own. From a medium shot LTX-2 climbs and comes back to the face;
 # "sinks from above" in the words for the video sent the camera up
 STARTS = {"aerial":"","crane up":"","crane down":"seen from high above, looking down at the subject and the wide ground around it"}
+# where the camera is when such a move is over: from words alone Wan hardly makes it, so with Automatic it gets a last picture, drawn from the first one with these words, see film.lands()
+ENDS = {"crane down":"The camera has sunk to the ground: it now stands low, just over the ground, and looks straight ahead. The subject is seen from its own height with the horizon behind it, nothing is seen from above any more",
+    "zoom out":"The camera is now much farther away: the subject is small, and the wide place around it fills the picture",
+    "tilt up":"The camera stands at the same spot and now points up: the sky above the same place, or the ceiling of the same room, fills most of the picture, only the tops of what stands there are left along the bottom edge, the ground is out of the picture",
+    **dict.fromkeys(("aerial","crane up"),"The camera is now high up in the air and looks down: the subject is tiny far below, the whole place around it is seen from above")}
 WIDE = ("wide","extreme wide")
 SHOTS = {"extreme wide":"extreme wide shot, the subject is tiny in a vast place", "wide":"wide shot, the whole subject and its surroundings", "full":"full-length shot from some distance, the whole subject from the hair to the shoes, with room above the head and below the feet",
     "medium":"medium shot, the subject from the waist up", "close-up":"close-up, the face or object fills the frame", "extreme close-up":"extreme close-up of one detail",

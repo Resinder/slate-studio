@@ -467,7 +467,7 @@ A scene keeps only this, for up to four people or things, at its beginning (`sta
 FLUX.2 klein gets the mannequins as image 1 and the pictures of the cast after it, and replaces one by the other. ControlNet models for
 Z-Image follow a pose more exactly, but do not know the cast's faces, and klein left the lines of a skeleton in the picture.
 
-**The end.** Wan gets the first and the last picture and films the way between them. With one person the last picture is drawn like the first. With several, klein mixed them up, so
+**The end.** Wan gets the first and the last picture and films the way between them. A camera move that Wan does not make from words alone gets a last picture too, when the user said nothing about the end (`film.lands`, `film.landing`). With one person the last picture is drawn like the first. With several, klein mixed them up, so
 `film.one_by_one` lets it empty the place first, draws everybody who moves alone in it, matches the colours, and puts every part of the picture together from the drawing
 of the nearest person; who stays comes from the first picture. A clip in several pieces is told about the end only in its last one,
 else it happens twice.
