@@ -704,7 +704,7 @@ def comfy_i2v(start_name, prompt, frames, w=640, h=640, fps=32, end=None, model=
     model: one of animate.usable(). LTX-2 has a graph of its own. A Wan model with the speed-up built in cannot do that first quarter without it."""
     own=animate.pick(model); seed=random.randint(1,2**31) if seed is None else seed
     if own==animate.QUICK: return quick_i2v(start_name,prompt,frames,w,h,fps,end,seed)
-    only("wan")
+    only("wan"); fast=choice.loras("video")
     g={"clip":{"class_type":"CLIPLoader","inputs":{"clip_name":"umt5_xxl_fp8_e4m3fn_scaled.safetensors","type":"wan","device":"default"}},
        "vae":{"class_type":"VAELoader","inputs":{"vae_name":"wan_2.1_vae.safetensors"}},
        "pos":{"class_type":"CLIPTextEncode","inputs":{"clip":["clip",0],"text":prompt}},
@@ -712,8 +712,8 @@ def comfy_i2v(start_name, prompt, frames, w=640, h=640, fps=32, end=None, model=
        "img":{"class_type":"LoadImage","inputs":{"image":start_name}},
        "mhi":{"class_type":"UNETLoader","inputs":{"unet_name":"wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors","weight_dtype":"default"}},
        "mlo":{"class_type":"UNETLoader","inputs":{"unet_name":"wan2.2_i2v_low_noise_14B_fp8_scaled.safetensors","weight_dtype":"default"}},
-       "lhi":{"class_type":"LoraLoaderModelOnly","inputs":{"model":["mhi",0],"lora_name":"wan2.2_i2v_lightx2v_4steps_lora_v1_high_noise.safetensors","strength_model":1.0}},
-       "llo":{"class_type":"LoraLoaderModelOnly","inputs":{"model":["mlo",0],"lora_name":"wan2.2_i2v_lightx2v_4steps_lora_v1_low_noise.safetensors","strength_model":1.0}},
+       "lhi":{"class_type":"LoraLoaderModelOnly","inputs":{"model":["mhi",0],"lora_name":fast[0],"strength_model":1.0}},
+       "llo":{"class_type":"LoraLoaderModelOnly","inputs":{"model":["mlo",0],"lora_name":fast[1],"strength_model":1.0}},
        "shi":{"class_type":"ModelSamplingSD3","inputs":{"model":["lhi",0],"shift":5.0}},
        "slo":{"class_type":"ModelSamplingSD3","inputs":{"model":["llo",0],"shift":5.0}},
        "i2v":{"class_type":"WanImageToVideo","inputs":{"positive":["pos",0],"negative":["neg",0],"vae":["vae",0],"width":int(w),"height":int(h),"length":int(frames),"batch_size":1,"start_image":["small",0]}},

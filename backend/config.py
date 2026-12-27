@@ -106,6 +106,11 @@ SMOOTH = "film_net_fp16.safetensors"  # draws the pictures between two frames
 _WAN_PARTS = [(_WAN,"split_files/text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors","text_encoders",6735906897),
     (_WAN,"split_files/vae/wan_2.1_vae.safetensors","vae",253815318),
     ("Comfy-Org/frame_interpolation",f"frame_interpolation/{SMOOTH}","frame_interpolation",68882302)]
+_WAN_I2V = [(_WAN,"split_files/diffusion_models/wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors","diffusion_models",14294742832),
+    (_WAN,"split_files/diffusion_models/wan2.2_i2v_low_noise_14B_fp8_scaled.safetensors","diffusion_models",14294742832),
+    (_WAN,"split_files/loras/wan2.2_i2v_lightx2v_4steps_lora_v1_high_noise.safetensors","loras",1226977424),
+    (_WAN,"split_files/loras/wan2.2_i2v_lightx2v_4steps_lora_v1_low_noise.safetensors","loras",1226977424),
+    *_WAN_PARTS]
 _LTX_PARTS = [(_LTX,"ltx-2-19b-dev-fp8.safetensors","checkpoints",27078716018),
     (_LTX,"ltx-2-19b-distilled-lora-384.safetensors","loras",7674558424),
     ("Comfy-Org/ltx-2","split_files/text_encoders/gemma_3_12B_it_fp4_mixed.safetensors","text_encoders",9447702218)]
@@ -125,11 +130,11 @@ MODEL_SETS = [  # what Slate itself works with. about: the repository that descr
         ("opencv/person_detection_mediapipe","person_detection_mediapipe_2023mar.onnx","poses",11990159),
         ("opencv/pose_estimation_mediapipe","pose_estimation_mediapipe_2023mar.onnx","poses",5557238)]},
     {"id":"video","name":"Wan 2.2 image to video","job":"Brings the pictures to life","about":"Wan-AI/Wan2.2-I2V-A14B","ads":True,"licence":"Apache 2.0","files":[
-        (_WAN,"split_files/diffusion_models/wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors","diffusion_models",14294742832),
-        (_WAN,"split_files/diffusion_models/wan2.2_i2v_low_noise_14B_fp8_scaled.safetensors","diffusion_models",14294742832),
-        (_WAN,"split_files/loras/wan2.2_i2v_lightx2v_4steps_lora_v1_high_noise.safetensors","loras",1226977424),
-        (_WAN,"split_files/loras/wan2.2_i2v_lightx2v_4steps_lora_v1_low_noise.safetensors","loras",1226977424),
-        *_WAN_PARTS]},
+        *_WAN_I2V]},
+    {"id":"video_1022","instead":"video","name":"Wan 2.2, speed-up 1022","job":"Brings the pictures to life with a newer speed-up for Wan 2.2","about":"Wan-AI/Wan2.2-I2V-A14B","ads":True,"licence":"Apache 2.0","files":[  # its own two add-ons first, high and low: choice.loras
+        ("lightx2v/Wan2.2-Distill-Loras","wan2.2_i2v_A14b_high_noise_lora_rank64_lightx2v_4step_1022.safetensors","loras",634645944),  # its 41 diff_m tensors are not known to ComfyUI, which leaves them out
+        ("lightx2v/Wan2.2-Distill-Loras","wan2.2_i2v_A14b_low_noise_lora_rank64_lightx2v_4step_1022.safetensors","loras",739472104),
+        *_WAN_I2V]},
     {"id":"quick","name":"LTX-2 video","job":"Brings pictures to life in less than half the time, sharp in HD too. It strays more from the picture than Wan 2.2","about":_LTX,"ads":True,"licence":"LTX-2 Community: free below $10 million yearly revenue","files":[
         (_LTX,"ltx-2-spatial-upscaler-x2-1.0.safetensors","latent_upscale_models",995765578),*_LTX_PARTS]},
     {"id":"change","name":"Bernini-R","job":"Changes a video as you say: its look, its light, or who is in it. The movement stays","about":"ByteDance/Bernini-R","ads":True,"licence":"Apache 2.0","files":[

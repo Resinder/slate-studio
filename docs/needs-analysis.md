@@ -64,6 +64,7 @@ the material to someone else. From that follows what matters most, in this order
 | Model | Used for | Licence | Commercial use |
 |---|---|---|---|
 | Wan 2.2 I2V 14B | video | Apache-2.0 | yes |
+| lightx2v speed-up 1022 for Wan 2.2 | video, for those who choose it | Apache-2.0 | yes |
 | Z-Image Turbo | pictures | Apache-2.0 | yes |
 | FLUX.2 klein 4B | the cast, changing pictures | Apache-2.0 | yes |
 | ACE-Step 1.5 (or v1) | music | MIT (v1: Apache-2.0) | yes |

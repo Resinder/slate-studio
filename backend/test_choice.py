@@ -33,6 +33,13 @@ if __name__=="__main__":
     api("POST","/models/instead",{"id":"music_xl","on":False}); assert choice.used("music")=="music" and not config.SETTINGS["instead"] and "nothing to choose" in refused("music",True) and "nothing to choose" in refused("gone",True)
     # the switch for one start is stronger than the settings, both ways
     choice.SAID="music_xl"; assert choice.used("music")=="music_xl" and "SLATE_INSTEAD" in refused("music_xl",True); config.SETTINGS["instead"]=["music_xl"]; choice.SAID="0"; assert choice.used("music")=="music"; choice.SAID=None; config.SETTINGS["instead"]=[]
+    # Wan: only the two speed-ups change, high stays with high; it needs Slate's Wan, and a model with the speed-up built in gets none
+    def filmed():
+        seen=[]; P.animate.pick=lambda model: None; real,P.filmed=P.filmed,lambda g,*a: seen.append(g); P.release=lambda *a: None; P.comfy_i2v("a.png","p",33,64,64,24,seed=5); P.filmed=real; g=seen[0]
+        with made.noting() as by: made.graph(g,"a/x.mp4")
+        return [(g[k]["inputs"]["lora_name"],g[k]["inputs"]["model"]) for k in ("lhi","llo")],[(e["name"],e["addons"]) for e in made.got(by)],{k:n for k,n in g.items() if k not in ("lhi","llo")}
+    have|={"video","video_1022"}; loras,who,rest=filmed(); assert loras==[("wan2.2_i2v_lightx2v_4steps_lora_v1_high_noise.safetensors",["mhi",0]),("wan2.2_i2v_lightx2v_4steps_lora_v1_low_noise.safetensors",["mlo",0])] and who==[("Wan 2.2 image to video",[])],(loras,who)
+    choice.SAID="music_xl,video_1022"; loras,who,same=filmed(); assert [x.split("_noise")[0][-4:].strip("_") for x,_ in loras]==["high","low"] and all("1022" in x for x,_ in loras) and [m for _,m in loras]==[["mhi",0],["mlo",0]] and who==[("Wan 2.2, speed-up 1022",[])] and same==rest,(loras,who); choice.SAID=None
     # nobody is told to get one that stands in: "Download what is missing" and the first film leave it out
     for x in api("GET","/models/installed")["sets"]:
         if x["instead"]: assert not x["advised"] and not x["needed"] and not x["first"] and "already" in x["why"],x
@@ -40,4 +47,6 @@ if __name__=="__main__":
     sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"tools")); import compare_sets as c
     ran=[]; out=t.TMP/"x.flac"; out.write_bytes(b"x"); c.P.g_music=lambda seconds,seed,**k: ran.append((choice.used("music"),seed)) or out
     c.main("music",t.TMP/"compared",3); assert {*ran}=={("music",3),("music_xl",3)} and len([*(t.TMP/"compared").iterdir()])==2*len(c.MUSIC); choice.SAID=None
+    ran.clear(); c.P.ff=lambda *a: ran.append("both"); c.P.picture=lambda *a,**k: out; c.P.to_input=lambda f,tag: ran.append("start") or "in.png"; c.draw.usable=lambda: ["z"]; c.P.comfy_i2v=lambda start,words,frames,w,h,fps,seed: ran.append((choice.used("video"),seed,words)) or out
+    c.main("video",t.TMP/"clips",3); clips=[x for x in ran if isinstance(x,tuple)]; n=len(c.SCENES); assert ran.count("start")==ran.count("both")==n and [(s,w) for _,s,w in clips[:n]]==[(s,w) for _,s,w in clips[n:]] and [x[0] for x in clips]==["video"]*n+["video_1022"]*n; choice.SAID=None
     print("ok: who does the work, the switch, the credits, the comparison")
