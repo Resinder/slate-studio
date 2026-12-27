@@ -63,7 +63,7 @@ function showFile(el){ // what a drop zone holds
 }
 const songFields=d=>`<div class="pair">${field("Tempo (BPM)",`<input type="number" name="tempo" data-auto="1" min="40" max="220" placeholder="Automatic">`)}${field("Time",`<select name="beat">${beats("4")}</select>`)}</div>${field("Key: major sounds bright, minor sad",`<select name="key">${keys("")}</select>`)}`
   +field("Lyrics",`<textarea name="lyrics" placeholder="Leave empty for music without singing."></textarea>`)+field("They sing in",`<select name="lyrics_lang">${langs(d.lang)}</select>`);
-const speechFields=d=>`${can("speech")?"":needs("Speech","VoxCPM2")}${field("Voice from your library",`<select name="voice">${voices("")}</select>`)}<div class="tools"><button type="button" data-act="ownvoice">${icon("voice")}Use your own voice</button></div>
+const speechFields=d=>`${can("speech")?"":needs("Speech","VoxCPM2")}${field("Voice from your library",`<select name="voice">${voices("")}</select>`)}<div class="tools"><button type="button" data-act="ownvoice">${icon("voice")}Use your own voice</button><button type="button" data-act="voiceroom">${icon("mix")}${tr("Make a voice")}</button></div>
   <div class="designed"><div class="pair">${["gender","age","pitch","accent"].map(k=>field({gender:"Gender",age:"Age",pitch:"Tone",accent:"Accent, for English"}[k],`<select name="v_${k}">${opt("","Any","")}${O.voice_design[k].map(w=>opt(w,plain(w),"")).join("")}</select>`)).join("")}</div>
   ${field("Or describe the voice in your own words",`<input type="text" name="v_own" maxlength="200" placeholder="An old sailor, tired and hoarse">`)}</div>
   ${field("How it is said",`<input type="text" name="how" maxlength="120" placeholder="Normally, or: tired but relieved">`)}<div class="manners"></div>
