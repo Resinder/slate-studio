@@ -22,7 +22,7 @@ FINISH=f'"finish":"the grade that goes over the whole finished film and suits th
 LOOK=STYLE+","+FINISH+","+CAST
 MANNER='"manner":"how a narrator tells this story, for a voice actor, English, 2 to 6 words, such as warm storyteller or dry documentary, whatever suits THIS one"'
 _one=lambda table: ", ".join(k for k in table)
-SCENE=('"visual":"what the camera sees in THIS scene, English, present tense. Begin with the place, the time of day and the weather, and say them again in every scene, because each picture is drawn on its own; then who is there and one clear action. When only hands or a part of somebody are seen, say whose, with age and sex: the wrinkled hands of an old woman. Every object that the action touches, holds, opens or turns is seen from the first picture on, so name it here and say where it is: the old man stands at the large iron crank. Do NOT repeat the style or the looks, they are added automatically",'
+SCENE=('"visual":"what the camera sees in THIS scene, English, present tense. Begin with the place, the time of day and the weather, and say them again in every scene, because each picture is drawn on its own; then who is there and one clear action. When only hands or a part of somebody are seen, say whose, with age and sex: the wrinkled hands of an old woman. Every object that the action touches, holds, opens or turns is seen from the first picture on, so name it here and say where it is: the old man stands at the large iron crank. Do NOT repeat the style or the looks, they are added automatically. No logo, label, sign, slogan or written words, unless the user asks for them: the picture model draws garbled letters, and the film puts its logo and title over the picture itself",'
        '"action":"what MOVES from the first second of this scene to its last, for a video model that already sees the picture: who does what and how fast, then hair, cloth, water, smoke or light. English, 15-45 words, one action only, nothing that is done and undone. When somebody holds or uses a thing, say how it is at the start and at the end: the closed diary stays closed, or the closed box is open at the end. Say who by what is seen, with age and sex, such as the old man, never by name. No place, looks, style or camera",'
        '"cast":["names from the cast above that are visible in this scene; whatever is named here must have an entry with a look above"],'
        '"blocking":"where each one is in the frame and which way they face, under 15 words",'
@@ -108,6 +108,16 @@ def normalize_scene(s):
         "continues":str(s.get("continues","")).lower()=="true","reworded":reworded(s.get("reworded"))}
 
 KINDS = ("person","place","object")
+# Writing in a picture, in words of the writer or the user. The picture models draw letters that nobody can read.
+LETTERED = re.compile(r"\b(?:logo\w*|slogans?|slogan[ıiuüaedln]\w*|taglines?|captions?|lettering|letters?|inscriptions?|signs?|signboards?|labels?|texts?|written|writing|headlines?|newspapers?|posters?|tabela\w*|levha\w*|etiket\w*|afiş\w*|yazı|yazı(?:lar|s[ıi]|lı|yla)\w*|marka ad\w*)\b",re.I)
+_MARK = r"(?:logo(?!n)\w*|slogans?|slogan[ıiuüaedln]\w*|taglines?|captions?|lettering|brand names?|marka ad\w*|texts?(?! messages?\b))"; _ONE = r"(?:(?:the|a|an|its|their|his|her|our|bir)\s+)?"
+def unlettered(text, brand=""):
+    """What a scene shows, without the logo, slogan or caption the writer put into it: "the cup and logo" is the cup. brand: a name that is not to stand on a thing either."""
+    new=re.sub(rf"\b{_ONE}(?:brand\s+)?{_MARK}\s+(?:and|ve)\s+","",text,flags=re.I)
+    new=re.sub(rf"\s*(?:,\s*)?\b(?:and|with|showing|bearing|carrying|ve)\s+{_ONE}(?:[\w'’-]+\s+){{0,2}}?{_MARK}\b(?:\s+on\s+(?:it|them|top))?","",new,flags=re.I)
+    if re.search(rf"\b{_MARK}\b",new,re.I): new=" ".join(x for x in re.split(r"(?<=[.!?;,])\s+",new) if not re.search(rf"\b{_MARK}\b",x,re.I)).rstrip(" ,;") or re.sub(rf"\b{_ONE}(?:brand\s+)?{_MARK}\s*","",new,flags=re.I)
+    if brand: new=re.sub(rf"(?<!\w){re.escape(brand)}(?:['’]s)?\s+(?=[a-zçğıöşü])","",new)
+    return new.strip() or text
 def normalize_plan(plan):
     """Check and complete what the writer made: {title, lang, style, cast, scenes}, or None when there is no scene in it.
     Scenes name the cast members they show by id. Someone without a look is only a name in the scene's text."""

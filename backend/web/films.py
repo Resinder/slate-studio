@@ -135,6 +135,9 @@ def new_film(synopsis, mode, cta, scenes, settings, style, blank=False, seen=(),
         else: plan=planner.plan_ad(asked,n,ln,cta,talk,seen=seen,known=told) if mode=="ad" else planner.plan_film(asked,n,ln,talk,seen=seen,known=told)
         if plan: planner.who_wears(plan,known,own,{e["name"]:next((l["name"] or l["words"] for l in e["looks"] if l["id"]==looks.get(e["id"])),"") for e in known if e["kind"]=="person"} if series else {})
         if not plan: raise HTTPException(502,"The writer (Ollama) did not answer with a storyboard. Check that Ollama is running, or start with a blank storyboard.")
+        if not planner.LETTERED.search(own):  # nobody asked for writing in the pictures
+            mark=(b or {}).get("name") or ""; mark="" if any(planner.known_as(mark) in planner.known_as(c["name"]) for c in plan["cast"]) else mark
+            for s in plan["scenes"]: s.update({k:planner.unlettered(s[k],mark) for k in ("visual","action") if s.get(k)})
     if lang not in LANG_NAMES: lang=plan.get("lang") or "en"
     settings={"lyrics_lang":lang,**settings,"lang":lang}
     if style.strip(): plan["style"]=style.strip()[:4000]
