@@ -22,7 +22,6 @@ async function walk(name){
   const open=async to=>{at=to; await page.goto("about:blank"); await page.goto(U+"#/"+to); await page.locator("h1:visible,h2:visible,#title:visible").first().waitFor();};
   const does=async(what,fn)=>{try{await fn(); console.log(" ",name,what);}catch(e){found(`${what}: ${e.message.split("\n")[0]}`);}};
 
-  await does("fails on purpose (taken out again before the merge)",async()=>{assert(false,"100% on purpose");});
   let fid="";
   await does("writes a storyboard",async()=>{
     await open("make/film"); await page.locator("textarea:visible").first().fill("A robot finds a flower."); await page.getByText("Write storyboard").first().click();
