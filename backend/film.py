@@ -658,8 +658,11 @@ def glides(s):
     """Can the camera make this move while somebody speaks? One that begins closer would jump when the scene goes on from the last picture."""
     return s["motion"] in TALK_MOVES and not (s["continues"] and TALK_MOVES[s["motion"]][0][0]>1)
 def tail(ctx, s): return "" if motion.action(s) and wording(s,"action",motion.action(s)) and not quick(ctx,s) else motion.TAIL
+def rests(s):
+    """Does a clip in which somebody speaks end as it began? Not when the user says how it ends, or says in other words what happens in it."""
+    return not (s["ending"].strip(" .,") or s["stage_end"] or "spoken" in s.get("reworded",{}))
 def spoken(ctx, s, log=None):
-    """The words for a clip in which somebody speaks: only the people. Somebody alone goes without a name: a "Lighthouse Keeper" made the camera look for a lighthouse."""
+    """The words for a clip in which somebody speaks: only the people. More words, about the face or the light, made LTX-2 cut to a close-up of its own. Somebody alone goes without a name: a "Lighthouse Keeper" made the camera look for a lighthouse."""
     who=dressed(s,speaker(ctx,s)); how=acted(ctx,s); all_=people(ctx,s); look=who["look"].rstrip(" ."); names=[c["name"]+(f": {c['look'].rstrip(' .')}" if c["look"] else "") for c in all_]
     return wording(s,"spoken",(f"{len(all_)} people stay together in the picture. {'. '.join(names)}. {who['name']} speaks" if len(all_)>1 else f"{look}. This person speaks" if look else "The person speaks")+(f" ({how})" if how else "")+(
         ", the lips clearly forming "+("the words: "+json.dumps(s["narration"],ensure_ascii=False) if s["narration"] else "every word"))+(f". In the end: {s['ending'].rstrip(' .,')}" if s["ending"].strip(" .,") else ""),log)
@@ -1523,7 +1526,7 @@ def new_take(j, ctx, i, chain=True, meet=True):
     if said:
         step("the lips follow the voice"); line=spoken(ctx,s); t0=time.time()
         try:
-            with made.noting() as by: clip=_retry(lambda: P.talk(start, wav, line, s["seconds"], w, h, OUTDIR/f"{name}.mp4", fps))
+            with made.noting() as by: clip=_retry(lambda: P.talk(start, wav, line, s["seconds"], w, h, OUTDIR/f"{name}.mp4", fps, rests(s)))
             times.learn("lips",w*h,(time.time()-t0)/P.ff_dur(clip))
             if glides(s): P.glide(clip,s["motion"])
         except P.Wandered: pass  # nobody sees lips that small: they speak in a clip like any other
