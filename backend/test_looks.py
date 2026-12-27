@@ -73,6 +73,7 @@ def test_unsorted():
     e=library.get(eid); assert e["look"]==text and e["facts"]=={}
     # one from before keeps its words until it is drawn again
     assert told(0)==before; go(lid=e["looks"][0]["id"]); assert "eldiven" not in told(0) and sorts==[1],told(0)
+    looks.keep(eid,e["looks"][1]["id"],sorted=False); assert told(1)==text+". Now different: grey T-shirt"; go(lid=e["looks"][1]["id"]); assert "eldiven" not in told(1) and "grey T-shirt" in told(1),told(1)  # drawn with a writer, before looks were sorted
     # another text: the fields of the old one do not count, and are made anew with the next look
     library.put(eid,look="a tall man in a blue coat"); assert told(1)=="a tall man in a blue coat. Now different: grey T-shirt"; go(ideas=["Ill"]); assert sorts==[1,1] and "eldiven" in told(3)
     planner._llm_chat=chat

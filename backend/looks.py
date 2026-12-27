@@ -146,6 +146,7 @@ def checked(eid, lid="", ideas=(), after=""):
 def make(j, eid, ideas=(), words="", name="", lid="", after=""):
     """Draw a look and keep it -> the entry. lid: this look again, from what is different in it, unless ideas or words say it anew. after: see checked()."""
     old=one(library.get(eid),lid) if lid else {}; after=after or old.get("after",""); e=checked(eid,lid,ideas,after); new,how=old.get("changes"),old.get("how","")
+    if new and new=={"state":old["words"][:200]}: new=None  # kept without the writer: it reads them now
     turn=new["view"].startswith(OTHER) if new and "view" in new and not ideas and not words else "The other side" in ideas
     e=usual(j,e); known=library.usual(e); here=sight(j,e,turn) if e["kind"]=="place" else {}
     if ideas or words or not new: j["step"]="Reading what is different"; new,how=changes({**e,"facts":known},ideas,words if ideas or words else old.get("words",""),here.get("inside"))
