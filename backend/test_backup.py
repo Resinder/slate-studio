@@ -36,7 +36,7 @@ def with_json(raw, change, more=()):
     return out.getvalue()
 
 def test_backup():
-    here,there=TMP/"data",TMP/"other"; config.DATA=here; assert backup.kept()=={k:[] for k in ("library","brands","presets","names","flows","series")} and backup.unpack(io.BytesIO(saved()))["library"]==[0,0]
+    here,there=TMP/"data",TMP/"other"; config.DATA=here; assert backup.kept()=={k:[] for k in ("library","brands","fonts","presets","names","flows","series")} and backup.unpack(io.BytesIO(saved()))["library"]==[0,0]
     ada,cup,b=fill(); (here/"keys.json").write_text('{"civitai":"secret"}'); was=tree(); raw=saved(); assert b"secret" not in raw and tree()==was
     assert kept.backup_counts()=={"library":2,"brands":2,"presets":1,"names":2,"flows":1,"series":0}
 
