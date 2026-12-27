@@ -285,8 +285,9 @@ def film_job(fid, c, write):
     """One job from the storyboard, which write(j) gives, to the finished film and its versions."""
     def work(j):
         ctx=write(j); P.check_stop(); film.begin(ctx,"film",None,["render",{"what":"film","scene":"","text":"","who":[]}])
-        with keeper.after(fid), night.kept(j,fid): film.render(j,ctx)
-        if to:=list(dict.fromkeys(c.platforms)): film.begin(ctx,"export",None,["export",{"to":to,"look":c.frame}]); export.make(j,ctx,to,c.frame)
+        with keeper.after(fid):  # around the versions too: they save the film as this job has it
+            with night.kept(j,fid): film.render(j,ctx)
+            if to:=list(dict.fromkeys(c.platforms)): film.begin(ctx,"export",None,["export",{"to":to,"look":c.frame}]); export.make(j,ctx,to,c.frame)
     def failed(msg):
         with film.lock:
             if ctx:=film.load(fid): ctx["error"]=msg; film.save(ctx)

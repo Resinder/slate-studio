@@ -18,9 +18,8 @@ def elsewhere(ctx, c):
         except FileNotFoundError: return False
         except OSError: return True
     return any(x is not c and x.get("saved")==eid for x in ctx["cast"]) or any(names(p) for p in (*config.DATA.glob("*.json"),*film.OUTDIR.glob("*.job.json")) if p.name!=me)
-def ours(ctx, c, e):
-    """May the film change the entry without a question?"""
-    f=e["from"] or {}; return (f.get("fid"),f.get("cid"))==(ctx["fid"],c["id"]) and not elsewhere(ctx,c)
+def made(ctx, c, e): f=e["from"] or {}; return (f.get("fid"),f.get("cid"))==(ctx["fid"],c["id"])
+def ours(ctx, c, e): return made(ctx,c,e) and not elsewhere(ctx,c)  # the film may change it without a question
 def pending(c, e):
     """The film has a new picture of them, and the library still the one from before, or none. When both have changed, library.newer says so."""
     if not there(c) or e["kind"]!=c["kind"] or c["image"]==c.get("base"): return False
@@ -37,9 +36,9 @@ def voice(ctx, c, e):
     e=library.put(e["id"],sample={**s,"wav":film.OUTDIR/s["wav"]},speed=c["speed"]); c["kept"]={**k,"said":now,"wav":e["sample"]["wav"]}; return True
 
 def namesakes(ctx, c, every):
-    """Entries of the same name and kind, when nobody has said yet whether they are the same one."""
+    """Entries of the same name and kind, when nobody has said yet whether they are the same one. The one that this film made of them is no question."""
     name=known_as(c["name"]); used={x.get("saved") for x in ctx["cast"]}
-    return [] if not name or c.get("saved") or c.get("another")==name else [e for e in every if e["kind"]==c["kind"] and known_as(e["name"])==name and e["id"] not in used]
+    return [] if not name or c.get("saved") or c.get("another")==name else [e for e in every if e["kind"]==c["kind"] and known_as(e["name"])==name and e["id"] not in used and not made(ctx,c,e)]
 
 def look_after(ctx, c, every):
     """One cast member. Returns whether the film has to be saved."""
@@ -51,7 +50,7 @@ def look_after(ctx, c, every):
         if new: update(ctx,c,e)
         return voice(ctx,c,library.get(e["id"])) or new
     if not c["name"].strip() or not (there(c) and not c["own"] or c["kind"]=="person" and library.heard(ctx,c["id"])): return False  # who has no name cannot be found again
-    if e:=next((e for e in every if ((e["from"] or {}).get("fid"),(e["from"] or {}).get("cid"))==(ctx["fid"],c["id"])),None):  # the film could not note it: a full disk, a crash
+    if e:=next((e for e in every if made(ctx,c,e)),None):  # the film could not note it: a full disk, a crash
         c["saved"]=e["id"]
         if elsewhere(ctx,c): return True
     elif namesakes(ctx,c,every): return False

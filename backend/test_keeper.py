@@ -78,7 +78,7 @@ def test_keeper():
     try: f=run(f,"cast")
     finally: shutil.copy=copy
     assert not named("Gül") and (OUT/who(f,"Gül")["image"]).is_file() and not f["error"]; f=run(f,"stills"); assert len(named("Gül"))==1
-    ctx=film.load(f["fid"]); g=ctx["cast"][0]; [g.pop(k,None) for k in ("saved","base","kept")]; film.save(ctx); f=run(f,"stills"); assert len(named("Gül"))==1 and who(f,"Gül")["saved"]==named("Gül")[0]["id"]
+    ctx=film.load(f["fid"]); g=ctx["cast"][0]; [g.pop(k,None) for k in ("saved","base","kept")]; film.save(ctx); assert asked(f)["who"]==[]; f=run(f,"stills"); assert len(named("Gül"))==1 and who(f,"Gül")["saved"]==named("Gül")[0]["id"]
     # stopped or failed half-way: who is drawn by then is kept
     g=new({"name":"Naz","look":"a girl"},{"name":"Oya","look":"TINY"}); klein=P.klein; P.klein=lambda prompt,*k,**m: (_ for _ in ()).throw(RuntimeError("no")) if "TINY" in prompt else klein(prompt,*k,**m)
     api("POST",f"/film/{g['fid']}/render",{"what":"cast"}); assert wait(g["fid"],ok=False)["error"]; P.klein=klein; assert named("Naz") and not named("Oya")
