@@ -13,6 +13,9 @@ WITH_FILES = {"library":library, "brands":brands}
 def kept():
     """All of it, or a ValueError in words when a list cannot be read: a backup without it would look whole."""
     return {**{k:m.entries() for k,m in WITH_FILES.items()},"presets":presets.read(),"names":spoken.names(),"flows":[flow.get(f["id"]) for f in flow.entries()],"series":series.whole()}
+def only(some):
+    """What pack needs for these entries of the library alone. Which film they came from means nothing on another computer."""
+    return {**{k:[] for k in (*WITH_FILES,"presets","names","flows","series")},"library":[{**e,"from":None} for e in some]}
 def files(e): return [n for n in (e.get("image"),e.get("logo"),*((e.get(k) or {}).get("wav") for k in ("sample","voice") if not isinstance(e.get(k),str)),*library.extras(e)) if n]
 
 def themes(all): return [s["theme"]["wav"] for s in all if s["theme"]]
@@ -43,14 +46,14 @@ def number(x, low, high): return max(low,min(high,float(x)))
 def base(e):
     if not re.fullmatch("[0-9a-f]{12}",e["id"]): raise ValueError(e["id"])
     return {"id":e["id"],"name":" ".join(words(e["name"],60).split()) or "Untitled","at":number(e["at"],0,time.time())}
-def sound(s, there): return {"wav":s["wav"],"name":words(s.get("name") or "",200),"sec":number(s.get("sec") or 0,0,1e5),**({"air":True} if s.get("air") is True else {})} if s and there(s["wav"]) else None
+def sound(s, there): return {"wav":s["wav"],"name":words(s.get("name") or "",200),"sec":number(s.get("sec") or 0,0,1e5),**({"air":True} if s.get("air") is True else {}),**({"said":words(s["said"],500)} if s.get("said") else {})} if s and there(s["wav"]) else None
 
 def an_entry(e, there):
     e={**film.new_member(),**e}  # an older one knows less
     if e["kind"] not in library.KINDS: raise ValueError(e["kind"])
     lists={k:[{**library.one(k,x,e["kind"]),key:x[key] if there(x.get(key)) else None} for x in e.get(k) or []][:most] for k,(key,most) in library.LISTS.items()}
     lists={k:[x for x in v if k=="looks" or x[library.LISTS[k][0]]] for k,v in lists.items()}; f=e.get("from")  # a look without its picture still has its words
-    return {**film.new_member(),**lists,"sight":library.sight(e.get("sight")),"facts":library.facts(e.get("facts") or {},e["kind"]),"said":words(e.get("said") or "",1000) or None,"tags":library.tags(e.get("tags") or []),"liked":e.get("liked") is True,
+    return {**film.new_member(),**lists,"sight":library.sight(e.get("sight")),"asks":library.asks(e.get("asks") or {}),"facts":library.facts(e.get("facts") or {},e["kind"]),"said":words(e.get("said") or "",1000) or None,"tags":library.tags(e.get("tags") or []),"liked":e.get("liked") is True,
             "from":{"fid":f["fid"],"title":words(f["title"],200),"cid":f["cid"] if re.fullmatch("[0-9a-f]{6}",f.get("cid") or "") else ""} if f and re.fullmatch("[0-9a-f]{12}",f["fid"]) else None,**base(e),"kind":e["kind"],"look":words(e["look"],1000),"about":words(e.get("about") or "",2000),"image":e["image"] if there(e["image"]) else None,"own":bool(e["own"]),
             "sample":sound(e["sample"],there),"speed":number(e["speed"],.5,1.5),"face":None if e.get("face") is None else bool(e["face"])}
 def a_brand(b, there):

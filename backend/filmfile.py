@@ -10,7 +10,7 @@ ENDS = "mp4|webm|wav|flac|mp3|png|jpe?g|webp"  # nothing that a browser would ru
 LEFT = ("laid_by","removed","removed_sounds","removed_cast","error","failed","began","export","exports","root")  # what only undo and the last job need, and what the film is a version of
 # What people and the writer wrote. The page escapes these; nothing else can hold a sign that means something in a page or in a path.
 WORDS = {"title","style","synopsis","cta","name","own","look","text","visual","narration","how","action","acted","blocking","ending","sound","music_mood","changed","depicts","issues","title_text","card_text",
-         "lyrics","musicstyle","music","fmt","imgmodel","vidmodel","lora","auto_model","built","key","endkey","tags","of","said","words","translated","english","line","about","what","looks","noted","clash","by","manner","made"}
+         "lyrics","musicstyle","music","fmt","imgmodel","vidmodel","lora","auto_model","built","key","endkey","tags","of","said","words","translated","english","skies","line","about","what","looks","noted","clash","by","manner","made"}
 BY = ("credits","credited")  # what made it, see made.py: beside the film in the file, because an older Slate Studio refuses what it does not know in the film itself
 SAFE = re.compile(r"(?![A-Za-z]:)[^<>\"'`&/\\]*")
 class Problem(ValueError):
@@ -124,6 +124,7 @@ def unpack(src):
             try: c.get("saved") and library.get(c["saved"])
             except KeyError: del c["saved"]; c.pop("base",None)  # another computer's library: here they are new
             if "looks" in c: c["looks"]=[{"id":l["id"],"file":l["file"],**{k:str(l.get(k) or "")[:n] for k,n in (("name",60),("look",1000),("how",120),("of",40))}} for l in c["looks"][:40] if re.fullmatch("[0-9a-f]{6}",l["id"]) and re.fullmatch(own(new),l["file"])]
+        if "speed" in (n:=ctx.get("narrator") or {}): n["speed"]=max(.5,min(1.5,float(n["speed"])))
         ctx.update(credits={k:made.checked(v) for k,v in (d.get("credits") or {}).items() if re.fullmatch(r"\w{1,60}",k)},credited=made.checked(d.get("credited") or []))
         film.edit(ctx,{k:ctx[k] for k in ("title","style","synopsis","settings","cast","scenes","sounds") if k in ctx})  # the same bounds as for what the page sends
         if "heard" in ctx: ctx["heard"]=captions.checked(ctx["heard"])

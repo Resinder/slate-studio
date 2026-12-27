@@ -72,7 +72,7 @@ Under Voice, “Use my voice” sounds most natural. Or say how the film is told
 
 “Try other openings”, in the step Story, suggests three other first scenes. Each one you choose becomes a film of its own beside this one, and only its first scene is made new. Show them to different people, and keep the one they stay for.
 
-The cast holds people, places and things that come back. Slate Studio draws each one once and builds the scenes from that picture, so they stay the same. This needs the model FLUX.2 klein.
+The cast holds people, places and things that come back. Slate Studio draws each one once and builds the scenes from that picture, so they stay the same; the time of day and the weather are those of the scene. This needs the model FLUX.2 klein.
 
 “Do they look the same?”, in the step Story under Cast, shows every person, thing and place that is seen in several scenes, side by side, and says where one looks different: another coat, another colour, a boy instead of a girl. Slate Studio checks this after each render. “Make scene 4 match” puts the right look into the cast and marks the scene; update the film to make it again. What comes from the library has “match the library” there: its picture counts. If the difference is meant, open the scene and press “It is fine like this”.
 
@@ -210,13 +210,29 @@ A song or a background for a film, from 5 to 240 seconds.
 A text, spoken in a voice you describe or keep in your library.
 
 1. **Write what should be said.** <!-- [name=topic] -->
-2. **Choose who says it.** Take a voice from your library, or describe one: “a tired old sailor, hoarse”. “Use your own voice” records yours, or takes a recording. <!-- [name=voice] -->
+2. **Choose who says it.** Take a voice from your library, or describe one: “a tired old sailor, hoarse”. “Make a voice” opens the voice studio; “Use your own voice” records yours, or takes a recording. <!-- [name=voice] -->
 3. **Say how.** Whispering, excited, afraid: a few words are enough. <!-- [name=how] -->
 4. **Make it.** Listen, and make another version if it is not right yet. <!-- .send -->
 
 To copy a voice from a recording, add it to the Library first. Use only voices you have permission for.
 
 Is a name read wrongly? Open “How names are said” and write it the way it sounds, for example Slate as “Sleyt” for a Turkish voice. The list counts for every film, voice and dub. Subtitles keep the name as you wrote it.
+
+## Voice studio
+<!-- voicestudio #/voice/new -->
+<!-- words: compare candidates timbre husky warm accent pitch age pace mood whisper sad shout narrator character customize ses tonu tınısı stüdyo karakter sesi anlatıcı özelleştir kalın ince yaş aksan karşılaştır fısılda bağır -->
+The page where a voice is made, compared, changed and kept. It opens from the library, from Voice and Cast in a film, from Sound in a scene, and from the Voice room.
+
+1. **Write what they say.** Every voice says the same words, so that you can compare. Two or three sentences are best; in a film you can take one of its lines. <!-- #voiceform -->
+2. **Say how it sounds.** Woman or man, age, deep or high, energy, warm or husky, mood, or your own words in any language. What you leave at “Any” is left to chance. <!-- #traits -->
+3. **Make 4 voices.** Each time you get four other people. Listen and choose one, or ask for more. <!-- [data-act=fourvoices] -->
+4. **Or copy a real voice.** Record 10 to 30 seconds, or choose a recording, and say whose voice it is. Use only your own, or one whose owner agreed. <!-- #ownvoice -->
+
+To change one thing, choose a voice, move a slider and press “Change”. The person stays, and you hear before and after. Another sex or accent is another person: make new voices for that. The pace is heard at once.
+
+“Keep this voice” puts it into your library: with the person it belongs to, or under a name of its own. Opened from a film, it is used there too. Other films keep their copy and offer the new one under Cast.
+
+Below a kept voice you hear it sad, whispering, shouting and in other moods. In a film, each line says under Sound how it is spoken. Slate Studio chooses the voice engine by itself; Details names it.
 
 ## Dubbing
 <!-- dub #/make/dub -->
@@ -286,11 +302,11 @@ What you delete can be brought back for 30 days: press Undo at once, or open “
 
 ## Library
 <!-- library #/library -->
-<!-- words: character person people place room night rain light side view back ambience clothes hair older ill look reuse series karakter kişi insan mekan yer oda gece yağmur ışık arka taraf ortam sesi eşya kıyafet elbise saç yaşlı hasta görünüm kütüphane tekrar kullan dizi -->
+<!-- words: import export folder several video aktar klasör toplu taşı character person people place room night rain light side view back ambience clothes hair older ill look reuse series karakter kişi insan mekan yer oda gece yağmur ışık arka taraf ortam sesi eşya kıyafet elbise saç yaşlı hasta görünüm kütüphane tekrar kullan dizi -->
 People, places, things and voices to use again, in any film.
 
-1. **Add someone or something.** A photo and a description; for a voice, a recording. You can record up to 29 seconds here. <!-- [data-act=entry] -->
-2. **Use it again.** Open an entry to change it. “Sort this into fields” lets you change only the hair. “Another look” draws the same person with short hair, in a coat, ill or older; a place at night, in the rain or from the other side; the back of a thing. Each scene says which, under Picture. Tags help to find it. Choose “From your library” when you start a film or an ad. In an open film, choose “Add from the library” under Cast. The three dots rename, copy, delete or mark it, or choose several. <!-- #kept -->
+1. **Add someone or something.** A photo and a description; for a voice, a recording. You can record up to 29 seconds here. “Make up a voice” and “Change the voice” open the voice studio. From a video Slate Studio takes the face, and the voice too. For many at once, drop the files or a folder on this page: each picture becomes an entry, and a recording with the same name is its voice. <!-- [data-act=entry] -->
+2. **Use it again.** Open an entry to change it. “Sort this into fields” lets you change only the hair. “Another look” draws the same person with short hair, in a coat, ill or older; a place at night, in the rain or from the other side; the back of a thing. Each scene says which, under Picture. Tags help to find it. Choose “From your library” when you start a film or an ad. In an open film, choose “Add from the library” under Cast. The three dots rename, copy, delete or mark it, or choose several. “Save as a file” takes one or all that you chose to another computer: drop the file on any page there. <!-- #kept -->
 
 **From your films.** Everybody and everything a film draws comes here by itself, with the voice that was made up for them. They stand apart from your own, and each says which film it is from. Save a change, or mark one as a favourite, and it is your own. When the library has the name already, the film asks under Cast: “Is this your Ayşe?” Say yes and it takes the one from the library; say no and both are kept. A new picture in the film also goes to the library, but the film asks first when the entry is your own or something else uses it. Deleting a film keeps its people here, and deleting them here keeps the film. “Keep the cast of my films here”, below the list, turns this off.
 

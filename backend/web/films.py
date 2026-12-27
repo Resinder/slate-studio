@@ -10,7 +10,7 @@ from config import LANG_NAMES, MAX_PICTURES, MAX_SCENES, OUTDIR, PLATFORMS
 from fastapi import APIRouter, Form, Body, File, UploadFile, HTTPException
 from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel, Field
-from web.common import from_library, no_room, receive
+from web.common import from_library, no_room, receive, tried
 from web.jobs import GPU, full, running, start_job
 from web.quick import NO_CHANGE, NO_DETAIL, can_animate
 
@@ -135,6 +135,9 @@ def new_film(synopsis, mode, cta, scenes, settings, style, blank=False, seen=(),
         else: plan=planner.plan_ad(asked,n,ln,cta,talk,seen=seen,known=told) if mode=="ad" else planner.plan_film(asked,n,ln,talk,seen=seen,known=told)
         if plan: planner.who_wears(plan,known,own,{e["name"]:next((l["name"] or l["words"] for l in e["looks"] if l["id"]==looks.get(e["id"])),"") for e in known if e["kind"]=="person"} if series else {})
         if not plan: raise HTTPException(502,"The writer (Ollama) did not answer with a storyboard. Check that Ollama is running, or start with a blank storyboard.")
+        if not planner.LETTERED.search(own):  # nobody asked for writing in the pictures
+            mark=(b or {}).get("name") or ""; mark="" if any(planner.known_as(mark) in planner.known_as(c["name"]) for c in plan["cast"]) else mark
+            for s in plan["scenes"]: s.update({k:planner.unlettered(s[k],mark) for k in ("visual","action") if s.get(k)})
     if lang not in LANG_NAMES: lang=plan.get("lang") or "en"
     settings={"lyrics_lang":lang,**settings,"lang":lang}
     if style.strip(): plan["style"]=style.strip()[:4000]
@@ -580,8 +583,7 @@ def film_translate_subtitles(fid:str, langs:list[str]=Body(...,embed=True)):
 @router.post("/film/{fid}/voice")
 def film_voice(fid:str, file:str=Body(...), member:str=Body("")):
     """Give the narrator, or a cast member, a voice that was tried out (see /voice/try)."""
-    src=OUTDIR/file
-    if not re.fullmatch(r"try_[0-9a-f]{12}\.wav",file) or not src.is_file(): raise HTTPException(404,"This voice is not there any more. Try it out once more.")
+    src=tried(file)
     with film.lock:
         idle(fid); ctx=get_film(fid); was=film.snapshot(ctx); dst=OUTDIR/f"{fid}_{uuid.uuid4().hex[:6]}_voice.wav"; shutil.copy(src,dst)
         try: film.attach(ctx,"voice",member,{"wav":dst.name,"name":"Designed voice","sec":P.ff_dur(dst)})

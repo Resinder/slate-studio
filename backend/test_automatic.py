@@ -81,9 +81,9 @@ def speaker(words, voice="", how=""):
     try: quick.run_job({},"0"*12,dict(kind="voice",topic=words,src=None,refs=[],imgmodel="auto",vidmodel="auto",lora="",lips=False,voicetext="",speech=quick.speech(voice,"",1,"",0,how)))
     except Seen: return film.models.titled({"voice":"speech"}.get(CALLED[0],CALLED[0]))
     finally: P._say=real
-ours=quick.library.speaks; quick.library.speaks=lambda v: {"like":config.OUTDIR/"ada.png"} if v else {}
+ours=quick.library.speaks; quick.library.speaks=lambda v: {"like":config.OUTDIR/"ada.png",**({"words":"I said this."} if v=="lib:said" else {})} if v else {}
 CALM="It was a quiet morning."
-for have,words,voice,how,name in (((),CALM,"","","VoxCPM2"),(("steady",),CALM,"","","ZONOS3-Mini"),(("natural","steady"),CALM,"","","FireRedTTS3"),(("natural","steady"),CALM,"lib:a","","ZONOS3-Mini"),
+for have,words,voice,how,name in (((),CALM,"","","VoxCPM2"),(("steady",),CALM,"","","ZONOS3-Mini"),(("natural","steady"),CALM,"","","FireRedTTS3"),(("natural","steady"),CALM,"lib:a","","ZONOS3-Mini"),(("natural","steady"),CALM,"lib:said","","FireRedTTS3"),
     (("steady","acting"),CALM,"lib:a","gently","Drama 3"),(("steady",),CALM,"","gently","VoxCPM2"),(("steady",),"Oda 12","","","VoxCPM2"),(("natural","steady"),"Kapı açıldı.","","","FireRedTTS3")):
     HAVE.difference_update({"natural","steady","acting"}); HAVE.update(have)
     for kind in ("voice","video"): told=spoken(kind,words,voice,how); assert told=={"name":name,"why":"","lacks":""} and speaker(words,voice,how)==name,(have,words,voice,how,told,speaker(words,voice,how))

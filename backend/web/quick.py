@@ -8,7 +8,7 @@ import pipeline as P
 from config import *
 from fastapi import APIRouter, Form, Body, File, UploadFile, HTTPException
 from pydantic import BaseModel
-from web.common import receive, swept
+from web.common import receive, swept, tried
 from web.jobs import start_job
 
 router=APIRouter()
@@ -77,7 +77,7 @@ def run_job(j, jid, p):
 def speech(voice, instruct, speed, effect, seed, how):
     """The voice settings of a request, as g_voice takes them. instruct: a description of a voice; a chosen voice needs none. how: the way it speaks."""
     if effect not in ("",*VOICE_EFFECTS): raise HTTPException(400,"unknown effect")
-    try: who=library.speaks(voice)
+    try: who={"like":tried(voice)} if voice.startswith("try_") else library.speaks(voice)
     except KeyError: raise HTTPException(404,"This voice is not in your library any more.")
     return {**who,"instruct":"" if voice else instruct.strip()[:300],"speed":0 if speed==1 else max(0.5,min(1.5,speed)),"effect_preset":effect,"seed":seed,**({"how":how} if (how:=how.strip()[:120]) else {})}
 
@@ -104,7 +104,7 @@ def automatic(c:Clip):
     return out
 def will_say(c):
     """The engine that g_voice asks for these words, as run_job calls it."""
-    said=speech(c.voice,"",1,"",0,c.how); like=said.get("like"); lang=P.language(c.voicetext); me=P.engine_for(P.aloud(c.voicetext,lang),like,said.get("how",""),lang)
+    said=speech(c.voice,"",1,"",0,c.how); like=said.get("like"); lang=P.language(c.voicetext); me=P.engine_for(P.aloud(c.voicetext,lang),like,said.get("how",""),lang,said.get("words",""))
     return {"name":M.titled({"voice":"speech"}.get(me,me)),"why":"","lacks":"" if M.has("speech") or me!="voice" and like else M.titled("speech")}  # without a voice to copy, VoxCPM2 makes one up first
 def roomy(shot, src): return shot in WIDE or not shot and not src  # is its first picture wide, see animate.films
 @router.post("/generate")
@@ -161,12 +161,16 @@ def generate(kind:str=Form("video"),topic:str=Form(""),motion:str=Form("static")
     return start_job(jid, lambda j: run_job(j,jid,p), done=clean, kind=kind, title=film.called(topic or p["name"]))
 
 @router.post("/voice/try")
-def voice_try(text:str=Body(...), voice:str=Body(""), instruct:str=Body(""), how:str=Body(""), speed:float=Body(1.0), effect:str=Body(""), seed:int=Body(0), steady:bool=Body(True)):
-    """Say something in a voice, to hear it before it is used. steady: ZONOS3-Mini may say it; False for a narrator, whom VoxCPM2 reads."""
+def voice_try(text:str=Body(...), voice:str=Body(""), instruct:str=Body(""), how:str=Body(""), speed:float=Body(1.0), effect:str=Body(""), seed:int=Body(0), steady:bool=Body(True), own:str=Body(""), change:bool=Body(False)):
+    """Say something in a voice, to hear it before it is used. steady: ZONOS3-Mini may say it; False for a narrator, whom VoxCPM2 reads. voice: lib:<entry>, or the result of an earlier try.
+    own: more words for instruct, in any language. change: the chosen voice stays the same person and becomes what these words say."""
     if not text.strip(): raise HTTPException(400,"Write something to say.")
-    said=speech(voice,instruct,speed,effect,seed,how); jid=uuid.uuid4().hex[:12]
+    said=speech(voice,instruct,speed,effect,seed,how); jid=uuid.uuid4().hex[:12]; own=own.strip()[:200]
+    if change and not said.get("like"): raise HTTPException(400,"Choose first which voice to change.")
+    if change: said.pop("words",None); said.update(instruct=instruct.strip()[:300],acted_only=True)  # only VoxCPM2 follows a description and copies a voice at once
     def work(j):
-        j["step"]="Speaking"; old=sorted(OUTDIR.glob("try_*.wav"),key=mtime)[:-9]
+        if own and (change or not voice): said["instruct"]=", ".join(x for x in (said["instruct"],P.in_english(own)) if x)  # alone: beside English words, words without accents would pass for English
+        j["step"]="Speaking"; old=sorted(OUTDIR.glob("try_*.wav"),key=mtime)[:-23]
         out=P.g_voice(text[:500],**said,steady=steady)
         dst=OUTDIR/f"try_{jid}.wav"; os.replace(out,dst)
         for f in old: film.discard(f.name)

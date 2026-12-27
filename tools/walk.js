@@ -186,6 +186,10 @@ async function walk(name){
     const words=`Something for ${name}`; await open("make/"+room); await page.locator("#quick textarea:visible").first().fill(words); await page.evaluate(()=>document.querySelector("#quick").requestSubmit());
     await until("the result",()=>page.evaluate(([w,t])=>{const m=document.querySelector(".made"); return m?.innerText.includes(w)&&!!(m.querySelector(t)||document.querySelector(t));},[words,made]),40);
   });
+  await does("makes four voices, changes one and keeps it",async()=>{
+    await open("voice/new"); await press("[data-act=fourvoices]"); await until("four voices",()=>page.evaluate(()=>!V.busy&&V.tries.length===4),40); if(!look.hasTouch){await page.focus("[data-act=fourvoices]"); await page.keyboard.press("Enter"); await until("four more",()=>page.evaluate(()=>!V.busy&&V.tries.length===8),40); assert.equal(await page.evaluate(()=>document.activeElement.dataset.act),"fourvoices","the keyboard lost its place");} await press("[data-act=pickvoicetry]"); await press("[data-act=trait][data-v='husky timbre']");
+    await press("[data-act=changevoice]"); await until("before and after",()=>page.evaluate(()=>!V.busy&&!!V.tries.at(-1).was)); await page.locator("#keepvoice [data-v=name]").fill("Voice of "+name); await press("#keepvoice .primary"); await until("it is kept",()=>page.evaluate(n=>!V.busy&&kept.some(e=>e.name===n&&e.asks.timbre==="husky timbre"),"Voice of "+name));
+  });
   await does("paints over a part of a picture and has only that drawn anew",async()=>{
     await open("make/picture"); await press("[data-act=paintmade]"); await page.locator("#painting canvas[data-ready]").waitFor(); const box=await page.locator("#painting canvas").boundingBox(), x=box.x+box.width*.4, y=box.y+box.height*.5, was=page.url();
     if(look.hasTouch) await page.touchscreen.tap(x,y); else{await page.mouse.move(x,y); await page.mouse.down(); await page.mouse.move(x+40,y+10,{steps:4}); await page.mouse.up();}
@@ -240,7 +244,7 @@ async function walk(name){
     const name="Lighthouse night, open on Saturday"; await open("make/poster"); await page.evaluate(t=>{going=[{id:"x",kind:"poster",title:t,step:"Waiting for the current job to finish"}]; paintOrders();},name);
     const cut=await page.locator("#orders .what").evaluate(e=>e.scrollWidth-e.clientWidth); await page.evaluate(()=>{going=[]; paintOrders();}); assert(cut<=0,`the name is cut by ${cut} pixels`);
   });
-  for(const to of ["",...ROOMS,"work","library","brands","models","setup","film/"+fid]) await does("opens "+(to||"home"),async()=>{
+  for(const to of ["",...ROOMS,"work","library","voice/new","brands","models","setup","film/"+fid]) await does("opens "+(to||"home"),async()=>{
     await open(to); await pause(700); const out=await page.evaluate(wide); assert(!out.length,"wider than the screen: "+out);
   });
   if(!look.hasTouch) for(const [width,height] of [[960,480],[1024,768]]) await does(`shows the film in a window of ${width}×${height}`,async()=>{
@@ -255,6 +259,14 @@ async function walk(name){
     for(let n=0;n<4;n++){await page.keyboard.press("Escape"); await pause(150); assert(await isOpen(),`gone at Escape ${n+1}`);}
     await page.evaluate(()=>history.back()); await pause(600); assert(await isOpen()&&page.url().endsWith("#/library"),"gone at Back");
     await press("#dialog [data-act=leavenow]"); await until("it closes",async()=>!await isOpen());
+  });
+  await does("takes many files into the library at once, and what fails stays with the reason",async()=>{
+    await open("library"); await page.evaluate(async()=>{
+      const c=document.createElement("canvas"); c.width=c.height=64; c.getContext("2d").fillRect(0,0,64,64); const png=await new Promise(r=>c.toBlob(r,"image/png")), t=new DataTransfer();
+      for(const [name,data] of [["walk_one.png",png],["walk two.png",png],["broken.png","no"]]) t.items.add(new File([data],name,{type:"image/png"})); document.querySelector("#kept").dispatchEvent(new DragEvent("drop",{dataTransfer:t,bubbles:true,cancelable:true}));});
+    assert.deepEqual(await page.locator("#intake [data-of=name]").evaluateAll(l=>l.map(i=>i.value)),["Walk one","Walk two","Broken"]); await press("[data-act=intakeall][data-v=place]"); await press("#intake .primary");
+    await says("#intake .bad",/no picture/); await says("#kept",/Walk one[^]*Walk two|Walk two[^]*Walk one/); assert.equal(await page.locator("#intake li").count(),1); await press("#dialog .shead button");
+    for(const e of (await get("library")).items) if(e.name.startsWith("Walk ")) await fetch(U+"library/"+e.id,{method:"DELETE"});
   });
   await does("says it when a page cannot be read or takes long",async()=>{
     await fails("setup"); await open("setup"); await says("#pc",/500/); await page.unroute(U+"setup"); await says("#pc",/^(?!.*500)/);

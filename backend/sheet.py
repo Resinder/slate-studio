@@ -58,7 +58,7 @@ def make(j, ctx):
     """Whatever the page still lacks: the lines, the pictures, those that are made again, and what the checker says about each."""
     j["eta"]=time.time()+show(ctx)["making"]; again=redone(ctx); film.workflows_ready(j,ctx,"stills",None)
     film.narrations(j,ctx,ctx["scenes"]); film.stills(j,ctx,undrawn(ctx),vet=True)
-    film.to_english(j,ctx,[x for s,text in again if not text for x in film.drawn_words(ctx,s,models.has("references"))])
+    film.to_english(j,ctx,[x for s,text in again if not text for x in film.drawn_words(ctx,s,models.has("references"))]); film.skies(j,ctx,[s for s,text in again if not text])
     for s,text in again:  # the old picture stays until there is a new one, also when this is stopped
         P.check_stop(); j["scene"]=s["id"]
         if text: film.retouch(j,ctx,s,text)
