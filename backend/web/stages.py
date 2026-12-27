@@ -11,7 +11,7 @@ router=APIRouter()
 @router.post("/stage")
 def stage_preview(scene:dict=Body(...), w:int=Body(832), h:int=Body(480), moment:int|None=Body(None)):
     """How the scene's camera sees its stage at the beginning and at the end. moment: the number of a key moment, which is drawn instead of them. Nothing is saved."""
-    s=planner.normalize_scene(scene); s["continues"]=scene.get("continues") is True; w,h=(max(64,min(4096,x)) for x in (w,h)); s["moments"]=moments.filled(s); out={k:s[k] for k in ("stage","stage_end","moments")}
+    s=planner.normalize_scene(scene); s["continues"]=scene.get("continues") is True; w,h=(max(64,min(4096,x)) for x in (w,h)); s["moments"]=moments.filled(s); out={"stage":s["stage"],"stage_end":s["stage_end"]}
     if moment is not None and 0<=moment<len(s["moments"]) and stage.start(s): return {**out,"moment":moment_seen(s,moment,w,h)}
     for k,there in (("start",stage.start(s)),("end",s["stage_end"])):
         if there: out[k]=stage_seen(*stage.preview(s,w,h,k=="end"))
