@@ -10,7 +10,7 @@ from config import LANG_NAMES, MAX_PICTURES, MAX_SCENES, OUTDIR, PLATFORMS
 from fastapi import APIRouter, Form, Body, File, UploadFile, HTTPException
 from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel, Field
-from web.common import from_library, no_room, receive
+from web.common import from_library, no_room, receive, tried
 from web.jobs import GPU, full, running, start_job
 from web.quick import NO_CHANGE, NO_DETAIL, can_animate
 
@@ -564,8 +564,7 @@ def film_translate_subtitles(fid:str, langs:list[str]=Body(...,embed=True)):
 @router.post("/film/{fid}/voice")
 def film_voice(fid:str, file:str=Body(...), member:str=Body("")):
     """Give the narrator, or a cast member, a voice that was tried out (see /voice/try)."""
-    src=OUTDIR/file
-    if not re.fullmatch(r"try_[0-9a-f]{12}\.wav",file) or not src.is_file(): raise HTTPException(404,"This voice is not there any more. Try it out once more.")
+    src=tried(file)
     with film.lock:
         idle(fid); ctx=get_film(fid); was=film.snapshot(ctx); dst=OUTDIR/f"{fid}_{uuid.uuid4().hex[:6]}_voice.wav"; shutil.copy(src,dst)
         try: film.attach(ctx,"voice",member,{"wav":dst.name,"name":"Designed voice","sec":P.ff_dur(dst)})

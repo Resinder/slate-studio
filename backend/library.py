@@ -13,7 +13,7 @@ import config, faces, film, planner, trash
 KINDS = (*planner.KINDS,"voice")
 FACTS = {"person":("who","age","face","eyes","skin","height","build","hair","marks","clothes","rest"), "place":("what","building","colours","light","around","rest"),
          "object":("what","material","colour","shape","size","marks","rest")}  # who, what: a noun, which the picture model needs first. rest: what fits nowhere else
-MORE = {"facts":{},"said":None,"looks":[],"pictures":[],"samples":[],"tags":[],"liked":False,"from":None,"sight":None}  # what an older entry does not have. said: the look that the facts make; sight: what the writer saw in the picture of a place
+MORE = {"facts":{},"said":None,"looks":[],"pictures":[],"samples":[],"tags":[],"liked":False,"from":None,"sight":None,"asks":{}}  # what an older entry does not have. said: the look that the facts make; sight: what the writer saw in the picture of a place; asks: how the voice was described when it was made
 LISTS = {"looks":("file",40),"pictures":("file",20),"samples":("wav",12)}  # where the name of their file is, and how many there can be
 ROLES = ("","face","front","side","back","body")
 SMALL = 400  # pixels
@@ -38,6 +38,7 @@ def one(what, x, kind):
             "alike":None if alike is None else max(-1,min(1,float(alike))),"agreed":x.get("agreed") is True,"still":x.get("still") is True,
             "after":x["after"] if re.fullmatch("[0-9a-f]{6}",x.get("after") or "") else "","made":x.get("made") is True}  # after: the side of a place it is the light of; made: a side that nobody has seen
 def sight(x): return x and {"of":text(x["of"],40),"inside":x["inside"] is True,**{k:text(x.get(k) or "",n) for k,n in (("light",60),("far",60),("seen",200),("opposite",160))}}
+def asks(given): return {**{k:given[k] for k,words in config.VOICE_DESIGN.items() if given.get(k) in words},**({"own":own} if (own:=text(given.get("own") or "",200)) else {})}
 def extras(e): return [x[key] for k,(key,_) in LISTS.items() for x in e.get(k) or [] if x.get(key)]
 
 def folder(eid):
@@ -90,7 +91,9 @@ def put(eid="", image=None, sample=None, **more):
                 fresh.append({**one(k,x,more.get("kind",e["kind"])),key:keep(f,at="more/") if isinstance(f,Path) else f or None})
             more[k]=fresh
         if image is not None: e["image"]=keep(image,e["image"]) if image else None
-        if sample is not None: e["sample"]={**sample,"wav":keep(sample["wav"])} if sample else None
+        if sample is not None:
+            was=(e["sample"] or {}).get("wav"); e["sample"]={**sample,"wav":keep(sample["wav"],was)} if sample else None
+            if (e["sample"] or {}).get("wav")!=was: more={"samples":[],"asks":{},**more}  # the moods and the description belong to the voice from before
         e.update(more,at=time.time())
         e["face"]=faces.known(d/e["image"]) is not None if e["image"] and e["kind"]=="person" and faces.ready() else None
         config.put(d/"entry.json",json.dumps(e).encode())
@@ -212,14 +215,20 @@ def voices(): return [{"id":"lib:"+e["id"],"name":e["name"]} for e in entries() 
 def speaks(voice):
     """A voice id of the UI, lib:<entry>, as g_voice takes it. Anything else is Slate's own voice."""
     if not voice.startswith("lib:"): return {}
-    e=get(voice[4:]); return {"like":folder(e["id"])/e["sample"]["wav"]} if e["sample"] and not e["sample"].get("air") else {}
+    e=get(voice[4:]); s=e["sample"]; return {"like":folder(e["id"])/s["wav"],**({"words":s["said"]} if s.get("said") else {})} if s and not s.get("air") else {}
+def moody(eid, of, mood, wav, said, sec):
+    """Keep this voice in a mood, in the place of the one from before. of: the recording it was copied from."""
+    with lock:
+        e=get(eid)
+        if (e["sample"] or {}).get("wav")!=of: raise ValueError("The voice was changed meanwhile. Try it once more.")
+        return put(eid,samples=[*(x for x in e["samples"] if x["mood"]!=mood),{"mood":mood,"name":said,"sec":sec,"wav":wav}])
 
 def from_film(ctx, cid="", name=""):
     """Keep a cast member, or without cid the narrator's voice, for other films. Done again, it updates the same entry."""
     if cid: c=film.member(ctx,cid); link=c
     else:
         link=None if ctx["settings"]["voice"] else ctx.get("narrator")
-        c={**film.new_member(kind="voice",name=name),"sample":link,"saved":(link or {}).get("saved")}
+        c={**film.new_member(kind="voice",name=name),"sample":link,"saved":(link or {}).get("saved"),"speed":(link or {}).get("speed",1.0)}
     sample=None if c["voice"] or bool((c["sample"] or {}).get("air"))!=(c["kind"]=="place") else c["sample"]  # its kind was changed: a voice is no sound of a place
     if not cid and not sample and not ctx["settings"]["voice"] and (t:=film.teller(ctx)): sample={"wav":t["wav"],"name":f"From “{ctx['title']}”","sec":t["sec"]}
     if c["kind"] in ("person","voice") and not sample and (n:=film.first_said(ctx,film.narr_key(ctx,{"narration":"","speaker":cid}))):
@@ -229,7 +238,7 @@ def from_film(ctx, cid="", name=""):
         try: eid=get(c.get("saved") or "")["id"]
         except KeyError: eid=""
         img=c["image"] and film.OUTDIR/c["image"]
-        if sample: sample={**{k:v for k,v in sample.items() if k not in ("saved","of")},"wav":film.OUTDIR/sample["wav"]}
+        if sample: sample={**{k:v for k,v in sample.items() if k not in ("saved","of","speed")},"wav":film.OUTDIR/sample["wav"]}
         e=put(eid, img if img and img.is_file() else False, sample or (None if c["kind"]=="place" else False), name=(name.strip() or c["name"] or "Someone")[:60], **{k:c[k] for k in ("kind","look","speed","own")})
     if link: link["saved"]=e["id"]
     if cid:  # what the library has now is what this film shows
@@ -246,7 +255,10 @@ def to_film(ctx, eid, cid="", voice=False):
         c=film.member(ctx,cid) if cid else None
         if s: was=s["wav"]; s={**s,"name":e["name"],"wav":film.keep_picture(ctx,"voice",folder(eid)/was)}
         if s and (not voice or c and c.get("saved")==eid): s["of"]=was  # the copy may grow old. A voice from another entry is a choice, and on the narrator "of" says that a brand brought it
-        if voice: film.attach(ctx,"voice",cid,s if c else {**s,"saved":eid}); return
+        if voice:  # the pace belongs to the voice
+            film.attach(ctx,"voice",cid,s if c else {**s,"saved":eid,"speed":e["speed"]})
+            if c: c["speed"]=e["speed"]
+            return
         if not c: c=film.new_member(name=e["name"]); ctx["cast"].append(c)
         again=c.get("saved")==eid
         c.update(kind=e["kind"],own=e["own"],look=e["look"] or ("" if e["image"] else c["look"]),name=c["name"] or e["name"],image=e["image"] and film.keep_picture(ctx,c["id"],folder(eid)/e["image"]),saved=eid)

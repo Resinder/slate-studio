@@ -258,6 +258,8 @@ LOOKS = {  # they only fill in the film's look, which the user can go on writing
     "Comic book":"comic book art, bold ink lines, halftone dots", "Pixel art":"detailed 16-bit pixel art"}
 TRANSITIONS = {"dissolve":"fade", "through black":"fadeblack", "through white":"fadewhite", "blur":"hblur", "smooth":"smoothleft", "wipe":"wipeleft", "slide":"slideleft", "push up":"slideup", "circle":"circleopen", "zoom":"zoomin", "pixels":"pixelize"}  # -> ffmpeg's xfade; none is a cut
 VOICE_DESIGN = {"gender":["female","male"], "age":["child","teenager","young adult","middle-aged","elderly"], "pitch":["very low pitch","low pitch","moderate pitch","high pitch","very high pitch"], "style":["whisper"],
+    "timbre":["warm timbre","clear timbre","husky timbre","breathy timbre","velvety timbre","nasal timbre","rough timbre"], "energy":["very calm, low energy","calm","lively","very lively, high energy"],
+    "mood":["friendly tone","serious tone","cheerful tone","gentle tone","confident tone","mysterious tone"],
     "accent":[f"{a} accent" for a in ("american","british","australian","canadian","indian","chinese","japanese","korean","portuguese","russian")]}  # suggestions: the voice model reads any description
 VOICE_HOW = {  # how a line is said: the word people and the writer use -> what the voice model is told, each tried out by measuring how far the voice moves
     "body":{"ill":"sick with a bad cold, hoarse and congested, weak and slow, coughing","eating":"mumbling with food in the mouth, chewing, muffled and unclear",
