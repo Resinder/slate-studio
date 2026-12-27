@@ -483,8 +483,8 @@ In an upright film, “Buttons of the apps” shows about where TikTok, Reels an
 Words on one scene are set in the scene itself, under Text.
 
 ## Your own fonts
-<!-- fonts -->
-<!-- words: font typeface lettering google fonts ttf otf zip turkish letters licence yazı tipi font ekle harf lisans -->
+<!-- fonts #/brands -->
+<!-- words: font typeface lettering google fonts ttf otf zip letters weight licence yazı tipi font harf kalınlık lisans -->
 Wherever a font is chosen (a poster, a logo, a brand, the title and end card, the words on a scene, the captions) your own fonts come first, and “Add a font” brings more. Give it TTF or OTF files, several at once, or the ZIP that Google Fonts gives. You can also drop TTF and OTF files on a page. The fonts stay on your computer. Check that the licence of a font covers what you use it for.
 
 A font with several weights is one tile; choose it, and the weights appear below. Of a file that holds many weights in one, only its usual weight is used: for the others, add the ZIP. The three dots rename a font or delete it.
@@ -534,7 +534,7 @@ Open a finished film and press Export. Download the film as it is, or make versi
 
 Under Subtitles you get what is said as a file (SRT) for YouTube or a player. Choose more languages and the writer translates it; the film itself stays as it is.
 
-“Title, text and tags”, under For the post, has the writer write what stands beside the film on YouTube, TikTok or Instagram, in the language of the film; change it and copy it. “Cover picture” takes a picture out of the film: stop where it looks best, then save it, or make a poster with words of it. The text and the cover stay with the film. “Poster” makes one for you: choose a scene, and it gets the words from your script and the logo, lettering and brand of the film; the poster opens in the Poster room, where you can change it. Slate Studio does not upload anything for you.
+“Title, text and tags”, under For the post, has the writer write what stands beside the film on YouTube, TikTok or Instagram, in the language of the film; change it and copy it. “Cover picture” takes a picture out of the film: stop where it looks best, then save it, or make a poster with words of it. The text and the cover stay with the film. “Poster” makes one for you: choose a scene, and it gets the words from your script and the logo, font and brand of the film; the poster opens in the Poster room, where you can change it. Slate Studio does not upload anything for you.
 
 “Everything in one zip” is for a client or your archive: the film, its versions for the platforms, the subtitles, the text for the post, the cover and the posters, in folders. Shorter versions, other openings and languages of the film can go in too, each in its own folder. A version with changes must be updated first.
 
