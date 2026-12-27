@@ -113,6 +113,7 @@ def test_pages():
         try: filmfile.unpack(forged(lambda k,d: (bad if k.startswith("fonts/") else k,d))); assert 0,bad
         except Problem: pass
     config.DATA=TMP/"third"; got=backup.unpack(io.BytesIO(kept)); assert got["fonts"]==[3,0] and got["brands"]==[1,0] and T.called(n)=="Kahve Evi" and T.file(n).read_bytes()==font and T.here(brands.get(b["id"])["font"])==n; assert backup.unpack(io.BytesIO(kept))["fonts"]==[0,3]
+    T.file(q).unlink(); less=b"".join(backup.pack(backup.kept())); config.DATA=TMP/"fifth"; got=backup.unpack(io.BytesIO(less)); assert got["fonts"]==[2,0] and got["brands"]==[1,0] and T.here(n)==n and T.missing(q),"a font whose file is gone does not keep the rest from coming back"
     config.DATA=TMP/"fourth"; z2=zipfile.ZipFile(io.BytesIO(kept)); out=io.BytesIO()
     with zipfile.ZipFile(out,"w") as w:
         for i in z2.namelist(): w.writestr(i,b"\0\1\0\0 no" if i.startswith("fonts/") else z2.read(i))

@@ -79,6 +79,7 @@ def read(z):
     for k,clean in (("library",an_entry),("brands",a_brand),("fonts",a_font)):
         new[k]=[clean(e,lambda n,at=f"{k}/{e['id']}/": isinstance(n,str) and bool(re.fullmatch(rf"(more/)?[0-9a-f]{{8}}\.({filmfile.ENDS}|ttf|otf)",n)) and at+n in has) for e in d.get(k) or []]
     new.update(presets=[a_preset(p) for p in d["presets"]],flows=[a_flow(f) for f in d["flows"]]); new={k:list({e["id"]:e for e in v}.values()) for k,v in new.items()}
+    new["fonts"]=[e for e in new["fonts"] if e["faces"]]  # its files were gone when the backup was made: the rest still comes back
     new["names"]=[{k:words(n[k],120) for k in ("write","say","lang")} for n in d["names"]]
     new["series"]=list({s["name"]:s for s in (a_series(s,lambda n: f"series/{n}" in has) for s in d.get("series") or [])}.values())  # an older backup has none
     json.dumps(new,ensure_ascii=False,allow_nan=False).encode(); return new  # what could not be written or sent later
