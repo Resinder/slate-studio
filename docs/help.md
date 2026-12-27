@@ -349,7 +349,7 @@ Models are the files that draw, film, speak and compose. They stay on your disk 
 1. **Get what suits your computer.** This button downloads the models that fit your graphics card. <!-- #rig -->
 2. **See what is there, and what else fits.** Installed shows the models you have, and newer versions of them. Find more shows what is popular on Civitai and Hugging Face, fits your card and works with Slate Studio. Search, sort, or hide what you have. <!-- .tabs -->
 3. **Files that need an account.** Civitai gives most files only to people with a free account. Make a key there and paste it here once: everything that waits for it starts. Your accounts are under Setup. <!-- #unlock -->
-4. **Free up space.** Choose what you do not need and delete it. Files that another model needs stay. <!-- [data-act=freeup] -->
+4. **Free up space.** Choose what you do not need and delete it. Files that another model needs stay. Before anything goes, you see how many files and gigabytes it is, and which films and presets use them. <!-- [data-act=freeup] -->
 
 Slate Studio picks the version and file of a model that suit your card. “Paid on Civitai” means that its maker sells it there. “Not for ads”: its licence does not allow paid work. A video model you add must be a Wan 2.2 model that starts from a picture (I2V-A14B): two files, high and low, and Slate Studio downloads both. Choose it in a film under Look, or in the video room. LTX-2 video stands there too once installed: less than half the time, less true to the picture.
 
@@ -358,6 +358,8 @@ For some work there is a second model set, for example ACE-Step 1.5 XL or ACE Mu
 Newer versions are looked for once a day, or when you press “Look for newer versions now”. They come beside the old ones. The recommended sets get theirs with an update of Slate Studio.
 
 A file that is longer or shorter than it should be is damaged, and gives broken pictures. Slate Studio does not use it: it stands at the top of Installed, where you download it again or delete it.
+
+Deleted models are gone for good. They do not go to “Recently deleted”: the files are so large that keeping them would free no space. “Deleted lately” at the end of Installed shows the names and dates of the last ones, with a link where Slate Studio knows the page they came from, so that you can download them again.
 
 Some models fit your card, and Slate Studio still cannot use them. They stand together at the end of Installed, and each group says why. Where it can work, “Use it through a workflow” leads to the page Workflow, which says how. Find more does not list them: it shows only what Slate Studio can use, and says how many results it left out. Paste the web address of a model there to see why it is not listed.
 
