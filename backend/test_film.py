@@ -4,7 +4,7 @@ from pathlib import Path
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import config, scratch
 TMP=scratch.folder(); config.DATA=TMP/"data"; config.OUTDIR=TMP/"out"; config.COMFY_IN=TMP/"in"; config.COMFY_OUT=TMP/"back"; config.OUTDIR.mkdir(); config.COMFY_IN.mkdir()  # before the imports below copy them
-import cv2, numpy as np, engines, faces, film, library, models, pipeline as P, planner, posed, projects, reviewer, server, stills, trash, uvicorn
+import cv2, numpy as np, engines, faces, film, library, made, models, pipeline as P, planner, posed, projects, reviewer, server, stills, trash, uvicorn
 from web import quick as web_quick
 with socket.socket() as free: free.bind(("127.0.0.1",0)); PORT=free.getsockname()[1]  # several copies may be tested at once
 OUT=config.OUTDIR; CALLS=[]; SCORES=[]; LIKE=[]; MUSIC=[]; ASKED=[]; HAVE=set(); HOLD=threading.Event(); HOLD.set()
@@ -13,28 +13,28 @@ REAL=P.comfy_i2v,P.g_music  # what fake_engines() takes the place of
 def fake_engines():
     n=iter(range(10**6)); hue=lambda: f"hue=h={next(n)*47%360}"
     def image(prompt,model,w,h,tag,*lora):
-        w,h=stills.size(w,h); P.check_stop(); CALLS.append("image"); f=config.COMFY_IN/f"{tag}_{next(n)}.png"
+        w,h=stills.size(w,h); P.check_stop(); CALLS.append("image"); made.note("picture",7); f=config.COMFY_IN/f"{tag}_{next(n)}.png"
         P.ff("-f","lavfi","-i",f"testsrc=s={w}x{h}:d=1","-vf",hue(),"-frames:v","1",f); return f.name
     def klein(prompt,refs,w,h,part=None):
-        P.check_stop(); CALLS.append("klein"); ASKED.append((prompt,[Path(r).name for r in refs])); f=TMP/f"klein{next(n)}.png"
+        P.check_stop(); CALLS.append("klein"); made.note("references",7); ASKED.append((prompt,[Path(r).name for r in refs])); f=TMP/f"klein{next(n)}.png"
         P.ff("-f","lavfi","-i",f"testsrc=s={w}x{h}:d=1","-vf",hue(),"-frames:v","1",f); return f
     def talk(start,wav,prompt,sec,w,h,out,fps=32):
         if "TINY" in prompt: raise P.Wandered("too small")
-        CALLS.append(("talk",start)); ASKED.append((prompt,Path(wav).name)); d=max(sec,P.ff_dur(wav)+0.7)
+        CALLS.append(("talk",start)); made.note("lips",7); ASKED.append((prompt,Path(wav).name)); d=max(sec,P.ff_dur(wav)+0.7)
         P.ff("-loop","1","-i",config.COMFY_IN/start,"-vf",f"scale={w}:{h},setsar=1","-r",fps,"-t",d,"-pix_fmt","yuv420p",out); return Path(out)
     def clip(start,prompt,frames,w,h,fps=32,end=None,model="auto"):
         while not HOLD.is_set(): P.check_stop(); time.sleep(0.02)
-        P.check_stop(); CALLS.append(("clip",start)); ASKED.append((prompt,end)); up,nth=config.FPS[fps]; f=TMP/f"clip{next(n)}.mp4"
+        P.check_stop(); CALLS.append(("clip",start)); made.note("video",7); ASKED.append((prompt,end)); up,nth=config.FPS[fps]; f=TMP/f"clip{next(n)}.mp4"
         P.ff("-loop","1","-i",config.COMFY_IN/start,"-vf",f"scale={w}:{h},setsar=1","-r",fps,"-frames:v",str(frames*up//nth),"-pix_fmt","yuv420p",f); return f
     def tone(kind,sec):
-        CALLS.append(kind); f=OUT/f"voice_{next(n)}.wav" if kind=="voice" else TMP/f"{kind}{next(n)}.wav"
+        CALLS.append(kind); made.note({"voice":"speech","music":"music","sfx":"effects"}[kind],7); f=OUT/f"voice_{next(n)}.wav" if kind=="voice" else TMP/f"{kind}{next(n)}.wav"
         P.ff("-f","lavfi","-i",f"sine=frequency={300+next(n)}:duration={sec}",f); return f
-    def change(src,words,out,fps,refs=(),status=None): CALLS.append("change"); ASKED.append((words,[Path(r).name for r in refs])); P.ff("-i",src,"-vf","negate",out); return out
+    def change(src,words,out,fps,refs=(),status=None): CALLS.append("change"); made.note("change",7); ASKED.append((words,[Path(r).name for r in refs])); P.ff("-i",src,"-vf","negate",out); return out
     def follow(start,lead,words,sec,w,h,out,fps):
-        CALLS.append(("follow",Path(lead).name)); ASKED.append((words,sec)); P.ff("-loop","1","-i",config.COMFY_IN/start,"-vf",f"scale={w}:{h},setsar=1","-r",fps,"-t",sec,"-pix_fmt","yuv420p",out); return Path(out)
+        CALLS.append(("follow",Path(lead).name)); made.note("follow",7); ASKED.append((words,sec)); P.ff("-loop","1","-i",config.COMFY_IN/start,"-vf",f"scale={w}:{h},setsar=1","-r",fps,"-t",sec,"-pix_fmt","yuv420p",out); return Path(out)
     P.follow=follow; P.change=change; P.release=lambda engine: None; reviewer.unload=lambda: None  # the real engines may be running
     models.has=lambda sid: sid in HAVE or sid=="effects"; P.klein=klein; P.talk=talk
-    P.detail=lambda src,out,fps,status=None: CALLS.append("large") or P.upscale_video(src,out,P.LARGE) or out; P.first_frame=image; P.comfy_i2v=clip; P.image_models=lambda lora="":["m"]
+    P.detail=lambda src,out,fps,status=None: CALLS.append("large") or made.note("detail",7) or P.upscale_video(src,out,P.LARGE) or out; P.first_frame=image; P.comfy_i2v=clip; P.image_models=lambda lora="":["m"]
     def say(text,like=None,plain=None,lang="",**more):
         ASKED.append((text,more)); LIKE.append(like and like.name); f=tone("voice",len(text)/15)
         if plain: shutil.copy(f,plain)
@@ -617,7 +617,7 @@ def test_same():
         # already in the cast: nothing is drawn, it is only made again
         answer[0]=thing("same","same","other"); v=run(v,"same"); v=run(v,"alike",a,"the robot"); assert len(v["cast"])==1 and states(v)==["ok","ok","stale"] and not CALLS, (CALLS,states(v))
         # the picture in the library counts: a film that has another one takes it, and every scene that shows it is made again
-        answer[0]=thing("other","same","other"); v=run(v); render={"what":"alike","text":"the robot"}; api("POST",f"/film/{fid}/render",render,fail=404); ctx=film.load(fid); library.from_film(ctx,m["id"]); film.save(ctx)
+        answer[0]=thing("other","same","other"); v=run(v); render={"what":"alike","text":"the robot"}; ctx=film.load(fid); library.delete(ctx["cast"][0]["saved"]); api("POST",f"/film/{fid}/render",render,fail=404); library.from_film(ctx,m["id"]); film.save(ctx)  # it was kept there by itself
         api("POST",f"/film/{fid}/render",render); v=wait(fid); assert states(v)==["stale","ok","stale"] and v["cast"][0]["base"]==v["cast"][0]["image"], states(v)
         answer[0]=thing("same","same","other"); v=run(v); (OUT/v["cast"][0]["image"]).write_bytes(b"retouched"); api("POST",f"/film/{fid}/render",render); v=wait(fid); assert states(v)==["stale"]*3 and (OUT/v["cast"][0]["image"]).read_bytes()!=b"retouched", states(v)
         v=run(v); v=run(v,"alike",a,"the robot"); assert states(v)==["ok","ok","stale"], states(v)

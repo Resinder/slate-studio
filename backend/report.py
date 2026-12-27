@@ -58,7 +58,7 @@ def clean(text):
 
 def text(version, failed):
     gb=lambda b: f"{b/2**30:.1f} GB"; hw=M.hardware(); ram=psutil.virtual_memory(); w=setup.writer(); card=setup.card()
-    out=[f"Slate Studio {version[0][:7] or 'of an unknown version'} {version[1]}".strip(),f"{platform.platform()}, Python {platform.python_version()}",
+    out=[" ".join(filter(None,("Slate Studio",version[0],version[1][:7] or "of an unknown version",version[2]))),f"{platform.platform()}, Python {platform.python_version()}",
          f"Graphics card: {hw['gpu'] or 'not known'}, {gb(hw['vram'])}"+(f", driver for CUDA {card[0]}" if card else ""),
          f"Memory: {gb(ram.available)} of {gb(ram.total)} free. Disk: {gb(setup.disk(OUTDIR))} free for films, {gb(setup.disk(MODELS))} for models"]
     out+=[f"{e['name']}: {e['state']}" for e in engines.states().values()]

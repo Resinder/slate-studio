@@ -60,6 +60,10 @@ def auto():
     """The name of what pick() takes when nobody chose."""
     return "Wan 2.2" if models.has("video") or not (own:=usable()) else titles()[own[0]]
 
+def named(move, roomy):
+    """The name of what animates a clip with this camera move when nobody chose, or "" when no video model is here."""
+    return "LTX-2" if films("auto",move,roomy)==QUICK else auto() if models.has("video") or usable() else ""
+
 def pick(model="auto"):
     """The files to animate with: {high, low, fast}, QUICK, or None for Slate's own Wan. auto: that one, or without it a model of the user, or LTX-2."""
     if model in ("","auto"):
