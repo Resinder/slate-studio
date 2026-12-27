@@ -282,6 +282,13 @@ async function walk(name){
     await open("work"); await press("#all [data-act=tilemenu]"); await press("#deeds [data-act=remove]"); await says("#toast",/deleted/); await until("the focus is on the page",held);
     await press("#toast [data-act=undelete]"); await says("#toast",/back/); await until("the focus is on the page again",held);
   });
+  await does("renames and deletes a preset by its three dots, in the dialog",async()=>{
+    const preset=async n=>(await get("presets")).items.some(p=>p.name===n), dots=n=>press(`#dialog .tile:has-text("${n}") [data-act=keptmenu]`);
+    await fetch(U+"presets",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({fid,name:"Walk one"})}); await open("make/film"); await press("[data-act=presets]"); await dots("Walk one"); await page.keyboard.press("Escape"); assert(await isOpen(),"Escape closed more than the menu");
+    await dots("Walk one"); await press("#deeds [data-act=namepreset]"); await page.locator("#dialog input[type=text]").fill("Walk two"); await page.keyboard.press("Enter"); await until("renamed",()=>preset("Walk two"));
+    await dots("Walk two"); await press("#deeds [data-act=droppreset]"); await until("deleted",async()=>!await preset("Walk two")); await press("#dialog [aria-label=Close]");
+    await open("work"); await press("#all [data-act=tilemenu]"); assert(await page.locator("#deeds [data-act=remove]").isVisible(),"the menu did not come back to the page"); await page.keyboard.press("Escape");
+  });
   await does("shows the part of the help that the search found",async()=>{
     await open(""); await press("[data-act=lookup]"); await page.locator("#hunt").fill("qqqq"); await says("#hitcount",/^0 /); await page.locator("#hunt").fill("exporting"); await press("#hits [role=option]:has-text('Exporting')"); await says("#guidereply",/Export/); await press("#helpme");
   });
