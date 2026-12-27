@@ -199,10 +199,12 @@ things do, print on it is garbled. A flat drawing stays flat. This needs the mod
 <!-- words: song lyrics tempo background instrument müzi şarkı beste söz enstrüman melodi -->
 A song or a background for a film, from 5 to 240 seconds.
 
-1. **Say what it should sound like.** A style, instruments, a mood. <!-- [name=topic] -->
+1. **Say what it should sound like.** A style, instruments, a mood, in any language. One clear idea sounds best. <!-- [name=topic] -->
 2. **Set the length.** Tempo, key and time are optional. <!-- [name=musicseconds] -->
 3. **Add lyrics if someone should sing.** Leave them empty for music without singing. <!-- [name=lyrics] -->
 4. **Make it.** Order several versions and compare them. <!-- .send -->
+
+The writer turns your words into a description for the composer, with a tempo, a key and an order of sections. What you set yourself always counts. Below the music, “What the composer is told” shows it; “Change these words” puts it into the form, where it is then used as it is. Without the writer, Slate Studio sorts your words out by simple rules.
 
 ## Voice
 <!-- voice #/make/voice -->
@@ -506,7 +508,7 @@ M mutes a channel and S lets you hear only that one. Both are for listening and 
 ## Music and sound effects in a film
 <!-- score #/make/film -->
 <!-- words: soundtrack effect volume loud quiet noise mute müzi efekt ses düzey gürültü kıs sustur fon -->
-Under Music, Slate Studio composes music that fits the scenes, or you upload your own. For sound effects, open a scene, choose Sound and say what is heard. When a scene continues the shot before it, its sound goes on too, and “Another version” changes it in all of these scenes. A place from the library can have a sound that runs on under all its scenes. At a cut to another place the sound changes with the picture. Set how loud voices, music and effects are under Finish.
+Under Music, Slate Studio composes music that fits the scenes, or you upload your own. When the mood changes from scene to scene, the music follows in that order with one theme, and it leaves room for the voices. “What the composer is told” shows the words it was made from; you can change them there. For sound effects, open a scene, choose Sound and say what is heard. When a scene continues the shot before it, its sound goes on too, and “Another version” changes it in all of these scenes. A place from the library can have a sound that runs on under all its scenes. At a cut to another place the sound changes with the picture. Set how loud voices, music and effects are under Finish.
 
 ## Exporting and downloading
 <!-- export #/work -->

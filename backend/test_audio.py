@@ -171,7 +171,7 @@ def test_graphs():
         for tries,left,name in (([1,9,9],2,"2"),([5,1,9],1,"1"),([6,4,5],0,"1")): gaps[:]=tries; f=server.g_music("calm piano",10); assert len(gaps)==left and f.name==f"_t_tune{name}_cut.flac",(f,gaps)
         assert server.pause(_mk(["-f","lavfi","-i","sine=d=8,apad=pad_dur=2"],OUT/"_t_tune.flac"))==4  # silent at the end
         for f in OUT.glob("_t_tune*"): f.unlink()
-        assert server.guess_tempo("techno, 140 bpm")==140 and server.guess_tempo("calm piano")<80 and server.guess_key("dark tense")=="A minor"
+        seen.clear(); server.comfy_run=lambda g: seen.append(g) or _mk(["-f","lavfi","-i","sine=d=20"],OUT/"_t_tune.flac"); server.g_music("calm piano",5,ends=True,course="[Intro]"); server.g_music("calm piano",5,ends=True,course="[Intro]",lyrics="la"); assert [g["te"]["inputs"]["lyrics"] for g in seen]==["[Intro]","la"]
     finally: server.comfy_run,server.to_input,server.release,server.models.has=real
     for f in ("_t_say.wav","_t_raw.mp4","_t_raw_n.mp4","_t_talk.mp4"): (OUT/f).unlink()
 
