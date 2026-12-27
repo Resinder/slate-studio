@@ -5,7 +5,7 @@
 Run it with the Python that runs Slate. The code is that of this copy; ComfyUI, the models and the speech programs are those of the Slate Studio that is installed: the one that runs, or --slate.
 They are only read. The trial has a folder, data and ports of its own, and the models are links in it. It does not begin while another Slate has a job, and stops when one gets a job.
 It ends what it started, and nothing else. The film stays. Exit code: 0 passed, 1 failed, 2 not tried or stopped."""
-import argparse, http.client, json, os, re, runpy, shutil, subprocess, sys, threading, time, urllib.error, urllib.request, uuid
+import argparse, http.client, json, os, re, runpy, shutil, socket, subprocess, sys, threading, time, urllib.error, urllib.request, uuid
 from pathlib import Path
 import psutil
 
@@ -29,6 +29,9 @@ def listeners():
     """{port: process id} of what listens on this computer; None on macOS, which tells only about our own programs."""
     try: return {c.laddr.port:c.pid for c in psutil.net_connections("tcp") if c.status==psutil.CONN_LISTEN}
     except psutil.AccessDenied: return None
+def taken(port):
+    """Asked at the port itself: that works on macOS too."""
+    with socket.socket() as s: s.settimeout(1); return s.connect_ex(("127.0.0.1",port))==0
 def asked(): return int(p) if (p:=os.environ.get("SLATE_PORT","").strip()).isdigit() else 7860
 def others():
     """The ports at which another Slate may answer."""
@@ -106,7 +109,7 @@ class Studio:
     def __init__(self, home, theirs, settings):
         self.url=f"http://127.0.0.1:{PORT}"; self.card=self.card_before=self.of=self.ram=0; self.steps={}; self.looked=0; self.until=time.time()+LONGEST; self.home=home
         for p in (PORT,*range(ENGINES,ENGINES+5)):
-            if p in (listeners() or ()): raise Stop(f"Port {p} is taken. Another trial may be running.")
+            if taken(p): raise Stop(f"Port {p} is taken. Another trial may be running.")
         (home/"data").mkdir(exist_ok=True); (home/"data"/"settings.json").write_text(json.dumps({**settings,"models":str(home/"models")}),encoding="utf-8")
         known=theirs/"data"/"models.json"  # what is known about the models, else Slate reads them all again
         if known.is_file(): shutil.copyfile(known,home/"data"/"models.json")

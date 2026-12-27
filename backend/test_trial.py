@@ -59,7 +59,7 @@ def test_server():
     try:
         s.ready(); d=trial.ask(s.url+"/setup"); assert Path(d["home"])==home and Path(d["models"])==home/"models" and Path(d["comfyui"])==app,d
         tree=s.tree(); assert len(tree)>1 and trial.ask(f"http://127.0.0.1:{trial.ENGINES}/system_stats")=={}
-        assert "is taken" in stopped(trial.Studio,home,theirs,settings) or trial.listeners() is None
+        assert "is taken" in stopped(trial.Studio,home,theirs,settings)
         trial.others,jobs,trial.jobs=lambda: [1],trial.jobs,lambda p: [{"id":"x"}] if p==1 else jobs(p); s.looked=0; assert "has a job" in stopped(s.tick)  # another Slate gets a job meanwhile
         trial.jobs=jobs
     finally: s.end(); trial.others=was
