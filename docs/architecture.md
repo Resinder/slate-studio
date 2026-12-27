@@ -487,6 +487,7 @@ Somebody who says only a few words gets a voice that is less like theirs. The so
 
 ## Frontend
 - `app.js`: the pages `#/` and `#/film/<id>`, saving, undo.
+- `board.js`: the four steps of a film (`stepNow`: story, board, shoot, edit; none is locked and nothing about them is stored), the one yellow button (`nextHtml`), and the storyboard.
 - `timeline.js`: the timeline: its tools, the time scale, dragging, pulling edges, splitting, copying, keys and dropped files. Mouse, pen, finger and keyboard. On a phone three tools stand in front and the others are a list (`moreTools`).
   A transition starts at the cut and never changes how long the film is: under it the clip before goes on with what is trimmed off
   its end, picture and sound (`concat_clips`, `film.tracks`). Sliding a clip over the one before trims that one by as much (`overlap`, `blend`).
@@ -516,7 +517,7 @@ Somebody who says only a few words gets a voice that is less like theirs. The so
 - `mentions.js`: whom the words of a scene name, also with Turkish endings: they are put into the scene while somebody types. `off` in a scene holds those the user took off.
 - `gets.js`: what the models are told about a scene, part by part.
 - `stage.js`: placing people: what the camera sees, a plan from above to drag them on, and the poses. The server draws and calculates (`POST /stage`, `/stage/pull`, `/stage/photo`).
-- `sheet.js`: Check, the third view of a film: every scene large, to say fine, new picture or change before it is animated. What was said stands beside the film (`film.beside`, `POST /film/{fid}/sheet`) with a hash of the picture and the words, and counts only as long as they are the same.
+- `sheet.js`: the storyboard with large cards: every scene, to say fine, new picture or change before it is animated. What was said stands beside the film (`film.beside`, `POST /film/{fid}/sheet`) with a hash of the picture and the words, and counts only as long as they are the same.
   The checker's words about a picture are the scene's `vet`. A picture that is fine is not drawn again when its clip is weak (`j["fine"]`).
 - `night.js`: “While you were away” on the first page. **night.py** leaves a note in `DATA/night.json` after each long render of a film (`kept`, around the work) and makes a report of them from 20 minutes on; what needs a look is asked of the film as it is now.
 - **tonight.py**, **web/nights.py**: the films for the night. The list is `DATA/tonight.json`; one thread (`work`, started by the server only) takes the next film and orders it through `film_render`, like a click, so everything a render checks
