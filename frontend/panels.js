@@ -9,13 +9,16 @@ const sidesOf=s=>joint(s)?[["move",s.photo?"Photo":"Clip"],["sound","Sound"],["t
 const sideOf=s=>sidesOf(s).some(([v])=>v===side)?side:"move";
 const REMIX=[[0,"Not at all"],[.3,"A little"],[.5,"Clearly"],[.7,"A lot"]];
 const STRENGTH=[[.4,"Light"],[.6,"Soft"],[.8,"Normal"],[1,"Strong"],[1.2,"Very strong"]];
-const BEATS=[["4","4/4, most songs"],["3","3/4, a waltz"],["2","2/4, a march"],["6","6/8, rocking"]];
+const BEATS=[["4","Automatic"],["3","3/4, a waltz"],["2","2/4, a march"],["6","6/8, rocking"]];
 const GENRES=["orchestral film score","solo piano","ambient pads","acoustic guitar folk","lo-fi hip hop","synthwave","jazz trio","epic trailer drums","electronic house","indie rock","string quartet","oud and ney"];
 const can=k=>M.can[k]!==false;       // until the engines answer, nothing is ruled out
 // one of the user's sounds: its name and Remove, or the button that adds it
 const mine=(use,name,label,more="")=>name?`<div class="mine">${icon({music:"music",logo:"picture"}[use]||"voice")}<span title="${esc(name)}">${esc(name)}</span>${more}<button type="button" class="quiet" data-act="unuse" data-use="${use}">Remove</button></div>`:`<button type="button" class="mine" data-act="upload" data-use="${use}">${icon("upload")}${label}</button>`;
 const slide=(attrs,label,v,min,max,step,unit)=>{const id="f"+(++uid);return `<div class="slide"><label for="${id}">${label}</label><output for="${id}">${v}${unit}</output><input type="range" id="${id}" ${attrs} min="${min}" max="${max}" step="${step}" value="${v}" data-unit="${unit}"></div>`;};
 const needs=(what,model)=>`<p class="note small">${what} needs ${model}. <a href="#/models">Get it on the Models page</a></p>`;
+// what the composer was told, see tune.py: the user can take these words over and change them
+const toldFacts=t=>`${t.tempo} BPM, ${t.key}, ${t.beat}/${t.beat==="6"?8:4}`;
+const briefField=(ctl,own)=>field(tr("The exact words for the composer, in English"),ctl)+`<p class="dust small">${own?tr("These words are used as they are, instead of the description above."):tr("Leave this empty and Slate Studio writes them from your description.")}</p>`;
 const beats=cur=>BEATS.map(([v,n])=>opt(v,n,cur)).join("");
 const keys=cur=>opt("","Automatic",cur)+O.keys.map(k=>opt(k,k,cur)).join("");
 const genres=cur=>`<div class="chips" role="group" aria-label="Styles of music">${GENRES.map(g=>`<button type="button" class="chip" data-act="genre" data-v="${g}" aria-pressed="${cur.includes(g)}">${cap(g)}</button>`).join("")}</div>`;
@@ -64,7 +67,7 @@ function castPanel(){
     +(F.mode==="edit"?"":looksPart());
 }
 function musicPanel(){
-  const st=F.settings, song=F.song, ai=!song||st.remix;
+  const st=F.settings, song=F.song, ai=!song||st.remix, heard=F.tunes.find(t=>t.used)?.told;
   if(!st.music) return check(`data-s="music"`,false,"Music");
   return check(`data-s="music"`,true,"Music")+mine("music",song,"Use my own music")
     +(song?field("AI may change it",`<select data-s="remix">${REMIX.map(([v,n])=>`<option value="${v}"${v===(st.remix||0)?" selected":""}>${n}</option>`).join("")}</select>`):"")
@@ -72,7 +75,10 @@ function musicPanel(){
       +`<div class="pair">${field("Tempo (BPM)",`<input type="number" data-s="tempo" data-auto="1" min="40" max="220" value="${st.tempo||""}" placeholder="Automatic">`)}${field("Time",`<select data-s="beat">${beats(st.beat)}</select>`)}</div>`
       +field("Key: major sounds bright, minor sad",`<select data-s="key">${keys(st.key)}</select>`)
       +field("Lyrics",`<textarea data-s="lyrics" maxlength="4000" placeholder="Leave empty for music without singing.&#10;[verse]&#10;…&#10;[chorus]&#10;…">${esc(st.lyrics)}</textarea>`)+field("They sing in",`<select data-s="lyrics_lang">${langs(st.lyrics_lang)}</select>`)
-      +`<button type="button" class="full" data-act="score">${icon("spark")}${F.tunes.length?"Compose another version":"Compose it now"}</button>`+madeWith("music"))
+      +`<button type="button" class="full" data-act="score">${icon("spark")}${F.tunes.length?"Compose another version":"Compose it now"}</button>`+madeWith("music")
+      +(st.musicbrief||heard?`<h3>${tr("What the composer is told")}</h3>`:"")
+      +(st.musicbrief?briefField(`<textarea data-s="musicbrief" maxlength="1000" rows="6">${esc(st.musicbrief)}</textarea>`,true)+`<button type="button" class="quiet" data-act="briefauto">${icon("undo")}${tr("Let Slate Studio write it again")}</button>`
+        :heard?`<p class="small">${esc(heard.caption)}</p><p class="dust small">${esc(toldFacts(heard))}</p><button type="button" class="quiet" data-act="briefown">${icon("pen")}${tr("Change these words")}</button>`:""))
     +(F.tunes.length?`<h3>Versions</h3>${ai?"":`<p class="dust small" style="margin-bottom:10px">Your own music plays in the film. Take it out to use one of these.</p>`}<ul class="tries">${F.tunes.map((t,n)=>`<li>${listen(t.wav)}<span>Version ${n+1}, ${clock(t.sec)}</span>${!ai?"":t.used?`<span class="good small">In the film</span>`:`<button type="button" data-act="tune" data-v="${esc(t.wav)}">Use</button>`}</li>`).join("")}</ul>`:"");
 }
 // a picture of the film with the text on it, drawn by the server from what it has saved; samples() loads it
@@ -272,5 +278,6 @@ const panelActs={
   speak:()=>change(()=>F.settings.narrate=true), record:()=>render("voice",sel), noise:()=>render("sound",sel), ending:()=>render("end",sel), fits:()=>{change(()=>{const s=scene(); delete s.acted; s.fits=true;}); $("#fields [data-f=action]").focus();}, unlead:()=>change(()=>{const s=scene(); s.follow=null; s.unlead=true;}), unend:()=>change(()=>{const s=scene(); s.end_own=false; s.end=null; s.unend=true;}),
   caption:b=>change(()=>F.settings.captions=b.dataset.v), lettering:b=>change(()=>F.settings.lettering=b.dataset.v),
   score:()=>render("score"), tune:b=>change(()=>{F.tune=b.dataset.v; F.tunes.forEach(t=>t.used=t.wav===F.tune);}),
+  briefown:()=>{change(()=>F.settings.musicbrief=F.tunes.find(t=>t.used).told.caption); $("[data-s=musicbrief]")?.focus();}, briefauto:()=>change(()=>F.settings.musicbrief=""),
   genre:b=>{if(page==="quick"){const t=$("#quick [name=topic]"); Q.topic=t.value=withGenre(t.value,b.dataset.v); b.setAttribute("aria-pressed",t.value.includes(b.dataset.v));} else change(()=>F.settings.musicstyle=withGenre(F.settings.musicstyle,b.dataset.v));},
 };

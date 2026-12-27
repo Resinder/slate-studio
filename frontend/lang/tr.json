@@ -580,5 +580,11 @@
 "Put it together again": "Yeniden birleştir",
 "Checked:": "Kontrol edildi:",
 "Made again: {n}.": "Yeniden yapılan: {n}.",
-"Nothing had to be made again.": "Hiçbir şeyi yeniden yapmak gerekmedi."
+"Nothing had to be made again.": "Hiçbir şeyi yeniden yapmak gerekmedi.",
+"The exact words for the composer, in English": "Besteciye giden sözler, İngilizce",
+"These words are used as they are, instead of the description above.": "Yukarıdaki tarifin yerine bu sözler olduğu gibi kullanılır.",
+"Leave this empty and Slate Studio writes them from your description.": "Boş bırakırsan Slate Studio bunları senin tarifinden yazar.",
+"What the composer is told": "Besteciye ne söyleniyor",
+"Let Slate Studio write it again": "Yeniden Slate Studio yazsın",
+"Change these words": "Bu sözleri değiştir"
 }
