@@ -45,7 +45,7 @@ def moves(to, seed, sec):
         last=None
         if move in ENDS:
             t0=time.monotonic(); pic=film.arriving(c,s,COMFY_IN/starts[high],ENDS[move]); last=P.to_input(pic,f"compare_{name}_last"); shutil.copy(COMFY_IN/starts[high],to/f"{name}_first.png"); shutil.copy(pic,to/f"{name}_last.png"); took=time.monotonic()-t0
-            P.release("comfy"); print(f"{name+'_last.png':28}{took:6.1f} s  the checker: {reviewer.arrived(str(COMFY_IN/starts[high]),str(pic),ENDS[move]) or 'it fits'}",flush=True)
+            P.release("comfy"); print(f"{name+'_last.png':28}{took:6.1f} s  the checker: {reviewer.arrived(str(COMFY_IN/starts[high]),str(pic),move) or 'it fits'}",flush=True)
         for model,title,end in (("auto","wan",None),(animate.QUICK,"ltx-2",None),*[("auto","wan_last",last)]*bool(last)):
             c["settings"]["vidmodel"]=model; ltx=model==animate.QUICK; words=film.prompt(c,s) if ltx else motion.words(MOTION_EN[move],motion.action(s))
             t0=time.monotonic(); made=P.comfy_i2v(starts[high],words+motion.tail(s,ltx),frames,W,H,FPS,end,model=model,seed=seed); f=to/f"{name}_{title}.mp4"; shutil.copy(made,f); pair.append(f)

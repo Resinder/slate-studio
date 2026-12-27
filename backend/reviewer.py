@@ -2,6 +2,7 @@
 Local Ollama by default, changeable with SLATE_VLM_*."""
 import os, re, json, base64, urllib.request
 import planner
+from config import ENDS, FAR, SEEN_FROM
 
 VLM_BASE  = os.getenv("SLATE_VLM_BASE", "http://127.0.0.1:11434")  # Ollama native API
 VLM_MODEL = os.getenv("SLATE_VLM_MODEL", "gemma4:12b")
@@ -70,7 +71,7 @@ def notes(pic, more=False):
 what: one or two words. looks: only what does not change with light, angle, distance or pose: for a person sex, age, hair colour, length and style, beard, glasses, skin, each piece of clothing with its colour; for the others shape, material, colours, number of parts and marks. At most 30 words, only what can really be seen.
 height: how much of the height of the picture it takes, in percent. clear: false when it is too small, dark, blurred or turned away to tell its look.""",
         _form(things=_list(6,kind={"type":"string","enum":["person","animal","object","place"]},what=_T,looks=_T,height={"type":"integer"},clear={"type":"boolean"})),[pic],more)
-    try: return got and [{"kind":x["kind"],"what":x["what"].strip()[:60],"looks":x["looks"].strip()[:300],"clear":bool(x["clear"] and (x["kind"]=="place" or x["height"]>=(30 if x["kind"]=="person" else 20)))} for x in got["things"][:6] if x["looks"].strip()]
+    try: return got and [{"kind":x["kind"],"what":x["what"].strip()[:60],"looks":x["looks"].strip()[:300],"height":x["height"],"clear":bool(x["clear"] and (x["kind"]=="place" or x["height"]>=(30 if x["kind"]=="person" else 20)))} for x in got["things"][:6] if x["looks"].strip()]
     except (KeyError,TypeError,AttributeError): return None
 
 # Colours that turn into each other in warm light, in shadow or in other words share a word here; only colours that share none are a difference.
@@ -198,18 +199,28 @@ there: whether it can be seen, also in part or small. near: true when it is in f
         if not more: unload()
     return ". ".join(out)
 
-def arrived(first, last, goal, more=False):
-    """What is wrong with the last picture of a scene, which was drawn from its first one for a camera move, in words, or "" (also when nobody answers). goal: where the camera should be in it, see config.ENDS."""
+def arrived(first, last, move, more=False):
+    """What is wrong with the last picture of a scene, which was drawn from its first one for a camera move, in words, or "" (also when nobody answers). move: one of config.ENDS.
+    The model answers small questions and the code weighs them: asked for a verdict it refused good pictures, and called people somebody else who were too small to be told, see docs/needs-analysis.md."""
     try:
-        view=_ask(f"""Where the camera of this picture should be: {goal}.
-fits: whether the picture is seen from there; false when the camera is clearly somewhere else.""",_form(fits={"type":"boolean"}),[last],True)
-        seen=[notes(p,True) for p in (first,last)]; line=lambda n: "; ".join(f"{x['kind']}, {x['what']}: {x['looks']}"+("" if x["clear"] else " (NOT CLEAR)") for x in n) or "nothing"
-        got=None if None in seen else _ask(f"""Two pictures of one short clip of a film, its start and its end, and what somebody who saw each picture alone noted down. Between them only the camera moved: {goal}. So people and things may be small, seen from another side or out of the picture at the end, and more of the place may be seen.
+        seen=[notes(p,True) for p in (first,last)]; odd=[]
+        if None in seen: return ""
+        before,after=([x for x in n if x["kind"]=="person" and x["clear"]] for n in seen); tall=[max((x["height"] for x in n if x["kind"]=="person"),default=0) for n in seen]
+        if move in SEEN_FROM:
+            view=_ask("""Where does the camera of this picture stand, and where does it point?
+high above: from the air, a roof or a crane, the ground lies below like a map or a plain. eye level: it stands on the ground and looks straight ahead. low: it is near the ground and looks straight ahead. looking up: it points up, the sky or the ceiling fills most of the picture.""",
+                _form(camera={"type":"string","enum":["high above","eye level","low","looking up"]}),[last],True)
+            if isinstance(view,dict) and view.get("camera") not in (None,*SEEN_FROM[move]): odd.append("The camera is not where it should arrive")
+        elif tall[0] and tall[1]>.7*tall[0]: odd.append("The camera is not where it should arrive")
+        if move not in FAR and before and not after: odd.append("Nobody is left of the people")
+        line=lambda n: "; ".join(f"{x['kind']}, {x['what']}: {x['looks']}" for x in n if x["clear"]) or "nothing"
+        who=bool(before and after) and move not in FAR
+        got=_ask(f"""Two pictures of one short clip of a film, its start and its end, and what somebody who saw each picture alone noted down. Between them only the camera moved: {ENDS[move]}. So things may be small, seen from another side or out of the picture at the end, and more of the place may be seen.
 Start: {line(seen[0])}
 End: {line(seen[1])}
 place: false only when the end cannot be the same place at the same time of day.
-people: false only when a person at the end cannot be one from the start, by sex, age, hair or clothes, or when there are clearly more people close to the camera. True when nobody is seen, or when a note is NOT CLEAR.""",_form(place={"type":"boolean"},people={"type":"boolean"}),more=True)
-        return ". ".join(words for x,k,words in ((view,"fits","The camera is not where it should arrive"),(got,"place","It is another place"),(got,"people","It is somebody else")) if isinstance(x,dict) and x.get(k) is False)
+people: false only when a person at the end cannot be one from the start, by sex, age, hair or clothes. Other words for the same are no difference (grey, silver; middle-aged, elderly), and neither is the colour of the skin, which changes with the light.""",_form(place={"type":"boolean"},**({"people":{"type":"boolean"}} if who else {})),more=True)
+        return ". ".join(odd+[words for k,words in (("place","It is another place"),("people","It is somebody else")) if isinstance(got,dict) and got.get(k) is False])
     finally:
         if not more: unload()
 

@@ -553,10 +553,12 @@ def end_with_take(s):
     """Another take is in the film now: a last picture that was only drawn for the camera's move is the one of that take."""
     if not ends_told(s): s["end"]=(s["takes"][s["take"]].get("ending") or [None])[-1]
 def lands(ctx, s):
-    """Where the camera has to be at the end of the scene, for a move that needs a last picture to arrive (config.ENDS), or "". Only with Automatic, and when the user did not decide the end or the camera in another way.
-    What LTX-2 films goes up without one. The next scene may go on from here: it begins with this clip's last frame, and when it stays as it is, arrives() goes before this."""
+    """Where the camera has to be at the end of the scene, for a move that needs a last picture to arrive (config.ENDS), or "". Where LTX-2 is the only one here, it goes up without one."""
+    return "" if s["motion"] in P.animate.RISES and quick(ctx,s) else may_land(ctx,s)
+def may_land(ctx, s):
+    """The same, whoever films it. Only with Automatic, and when the user did not decide the end or the camera in another way. The next scene may go on from here: it begins with this clip's last frame, and when it stays as it is, arrives() goes before this."""
     if mover(ctx,s) not in ("","auto") or s["photo"] or s["end_own"] or s["stage_end"] or "camera" in s.get("reworded",{}) or s["motion"] not in ENDS or not models.has("references"): return ""
-    return "" if own_take(s) or led(s) or mouth(ctx,s) or s["motion"] in P.animate.RISES and quick(ctx,s) else ENDS[s["motion"]]
+    return "" if own_take(s) or led(s) or mouth(ctx,s) else ENDS[s["motion"]]
 def ends_anew(s):
     """The user said how the scene ends after the take in the film was made: that goes before the next scene."""
     t=s["takes"][s["take"]] if s["take"] is not None else None
@@ -744,7 +746,10 @@ def lines(ctx):
     return 0 if n<=min(frame_size(ctx)) else P.LARGE if finer(ctx) else n if any((t:=take(ctx,s)) and original(t) for s in ctx["scenes"]) else 0
 def redraws(ctx, t): return finer(ctx) and not (original(t) and t.get("lines",0)>=.9*P.LARGE)  # an original that is large enough has the real detail
 def large(ctx, t): return OUTDIR/f'{Path(t["clip"]).stem}_{"large" if redraws(ctx,t) else lines(ctx)}.mp4'  # made once, so a changed film draws only what is new
-def films(ctx, s): return P.animate.films(mover(ctx,s),s["motion"],s["shot"] in WIDE or not s["shot"] and not s["own"] and not s["continues"])
+def films(ctx, s):
+    """The model that animates the scene. With a last picture Wan rises too, and keeps the place, which LTX-2 loses.
+    shortcut: when the checker refuses that picture twice, Wan films without it and hardly climbs; give the scene to LTX-2 then, once that is seen to happen often."""
+    return mover(ctx,s) if models.has("video") and may_land(ctx,s) else P.animate.films(mover(ctx,s),s["motion"],s["shot"] in WIDE or not s["shot"] and not s["own"] and not s["continues"])
 def quick(ctx, s):
     """Is it LTX-2 that animates this scene? Also when nobody chose and it is the only one, see animate.pick."""
     m=films(ctx,s); return m==P.animate.QUICK or m in ("","auto") and not models.has("video") and P.animate.usable()[:1]==[P.animate.QUICK]
@@ -1503,7 +1508,7 @@ def landing(j, ctx, s, start, goal, new):
     if done and not mine: to_english(j,ctx,[(s["ending"],"")]); done=nameless(ctx,english(ctx,done) or done)
     for _ in range(2):
         P.check_stop(); j["step"]="Drawing the last image"; pic=pictured(ctx,s["id"],lambda: arriving(ctx,s,start,goal,f" Now: {done}." if done else "")); odd=""
-        if not new and st["qc_check"] and st["autofix"]: P.check_stop(); j["step"]="Checking the last picture"; P.release("comfy"); odd=reviewer.arrived(str(start),str(OUTDIR/pic),goal)
+        if not new and st["qc_check"] and st["autofix"]: P.check_stop(); j["step"]="Checking the last picture"; P.release("comfy"); odd=reviewer.arrived(str(start),str(OUTDIR/pic),s["motion"])
         if not odd: s["end"]=pic; s["endkey"]=key; save(ctx); return OUTDIR/pic
         print("last picture:",odd); discard(pic)
 
