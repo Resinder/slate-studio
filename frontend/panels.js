@@ -98,7 +98,9 @@ function textPanel(){
       :mine("logo","","Add a logo")+`<button type="button" class="mine" data-act="ourlogo">${icon("logo")}Take one you made here</button><p class="dust small">A PNG with a transparent background looks best.</p>`)
     +`<h3>End card</h3>`+check(`data-s="card"`,st.card,"End with a card",F.mode==="ad"?"What people should do now, with your logo.":"Closing words, with your logo.")
     +(st.card?field("First line large, the others small",`<textarea data-s="card_text" maxlength="300" placeholder="${F.mode==="ad"?"Try it today&#10;yourshop.com":"The end"}">${esc(st.card_text)}</textarea>`)+shown("card")
-      +slide(`data-s="card_sec"`,"Seconds",st.card_sec,1,10,1," s")+tint("Background","card_color"):"");
+      +slide(`data-s="card_sec"`,"Seconds",st.card_sec,1,10,1," s")+tint("Background","card_color"):"")
+    +`<h3>${tr("Made with AI")}</h3>`+field(tr("Say it in the picture"),`<select data-s="ai_label">${opt("",tr("No"),st.ai_label)}${opt("corner",tr("All the time"),st.ai_label)}${opt("ends",tr("At the beginning and the end"),st.ai_label)}</select>`)
+    +`<p class="dust small">${tr("Small, in a corner, in the language of the film. Every file also says it to programs, whatever you choose here.")}</p>`;
 }
 const filmPanels={
   look:()=>{const st=F.settings, format=`<span class="lab">Format</span>${shapes(st.fmt,true)}<div class="field"></div>`

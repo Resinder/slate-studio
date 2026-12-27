@@ -51,7 +51,7 @@ def test_object():
     def make(src,glb): seen.append(cv2.imdecode(np.fromfile(src,np.uint8),cv2.IMREAD_UNCHANGED).shape[2]); glb.write_bytes(b"glTF"+b"\0"*20)
     front=[(-20,15)]; dressed=[]; looked=[]; turns=[]
     solid.make=make; solid.dress=lambda src,glb,clean,step: (step("Finding the front"),dressed.append(clean),front[0])[2]; solid.look=lambda glb,view,yaw: (looked.append(yaw),view.write_bytes(cup(True)))
-    solid.turn=lambda glb,out,sec,w,h,ground,yaw,step: (turns.append((glb.name,sec,(w,h),ground.shape,ground[0,0].tolist(),yaw)),out.write_bytes(b"video"))
+    solid.turn=lambda glb,out,sec,w,h,ground,yaw,step: (turns.append((glb.name,sec,(w,h),ground.shape,ground[0,0].tolist(),yaw)),P.ff("-f","lavfi","-i","color=s=64x64:d=0.2",out))
     threading.Thread(target=lambda: uvicorn.run(server.app,host="127.0.0.1",port=PORT,log_level="error"),daemon=True).start()
     for _ in range(50):
         try: assert api("GET","/models")["can"]["solid"] is True; break

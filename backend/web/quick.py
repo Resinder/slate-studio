@@ -1,7 +1,7 @@
 """Slate Studio — HTTP: a video, picture, song, sound or voice from one form."""
 import os, json, shutil, uuid
 from pathlib import Path
-import animate, draw, film, library, made, planner, rig
+import animate, draw, film, library, made, origin, planner, rig
 import models as M
 import motion as moving
 import pipeline as P
@@ -68,8 +68,10 @@ def run_job(j, jid, p):
         if short and not (p["detail"] and short==P.LARGE): j["step"]=f"Upscaling to {p['upscale']}"; P.upscale_video(mixed,dst,short)
         else: shutil.copy(mixed,dst)
         for f in tmp: rid(f)
+    who=set().union(*map(origin.who,[src]*bool(src)+p["refs"]))
+    if not (p["kind"]=="image" and not p["topic"] or p["kind"]=="video" and clip and not (p["restyle"] or voice or music or p["sfx"] or p["detail"])): who.add("ai")  # else the user's own, only cut out, cut to size or enlarged
     given=[e for f,job in [(src,{"music":"music","image":"pictures"}.get(p["kind"]) or ("video" if clip else "pictures")),*((f,"pictures") for f in p["refs"])] if f for e in made.given(f,job)]
-    P.check_stop(); (OUTDIR/f"{jid}.json").write_text(json.dumps({"title":(p["topic"] or p["name"])[:200],"kind":p["kind"],"asked":p["asked"],"credits":made.got(made.here(),a if p["kind"] in ("music","image") else "",*given),**({"take":p["take"]} if p["take"] else {})}),encoding="utf-8")
+    P.check_stop(); origin.put(dst,origin.source(who),origin.named()); (OUTDIR/f"{jid}.json").write_text(json.dumps({"title":(p["topic"] or p["name"])[:200],"kind":p["kind"],"asked":p["asked"],"credits":made.got(made.here(),a if p["kind"] in ("music","image") else "",*given),**({"take":p["take"]} if p["take"] else {})}),encoding="utf-8")
     os.replace(dst,kept:=OUTDIR/f"{jid}{dst.suffix}"); return kept.name  # last and at once: a list never shows half a file, and none stays after a failure
 
 def speech(voice, instruct, speed, effect, seed, how):
