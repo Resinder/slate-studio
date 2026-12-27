@@ -5,6 +5,7 @@ The first number below is the version of this copy: the program shows it, and .g
 
 ## 0.9
 
+- New films are made in 1080p, with fine detail and sound effects when their models are there. Quality offers a quick look, good or best, and says how long each takes on your computer.
 - This is the first version with a number. Setup shows it, tells what is new after an update, and can go back to the version before.
 - Render several films through the night, and read in the morning what was made and what needs a look.
 - See every picture and hear every line on one page before anything is animated.

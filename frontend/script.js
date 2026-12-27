@@ -27,7 +27,7 @@ function scriptCuts(){
 }
 function scriptRead(){ // after a pause in typing
   clearTimeout(scriptTimer); if(!scriptOn()) return; if(!DRAFT.synopsis.trim()) return put($("#cuts"),""); if(SC.text===DRAFT.synopsis) return;
-  scriptTimer=setTimeout(async()=>{const text=DRAFT.synopsis, now={text,got:null,error:""}; try{now.got=await api("/script",{text});}catch(e){now.error=e.message;} if(DRAFT.synopsis===text){SC=now; if(now.got?.parts){const {title,parts}=now.got; keepLong({title,parts:parts.map(p=>({...p,made:LONG?.parts.some(o=>o.made&&o.text===p.text)}))});} put($("#cuts"),scriptCuts());}},SC.text?400:0);
+  scriptTimer=setTimeout(async()=>{const text=DRAFT.synopsis, now={text,got:null,error:""}; try{now.got=await api("/script",{text});}catch(e){now.error=e.message;} if(DRAFT.synopsis===text){SC=now; if(now.got?.parts){const {title,parts}=now.got; keepLong({title,parts:parts.map(p=>({...p,made:LONG?.parts.some(o=>o.made&&o.text===p.text)}))});} put($("#cuts"),scriptCuts()); askQuality();}},SC.text?400:0);
 }
 async function scriptTake(file){
   if(!file||writing) return; const fd=new FormData(); fd.set("file",file);

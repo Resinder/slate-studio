@@ -543,5 +543,20 @@
 "Change this voice": "Bu sesi değiştir",
 "Make a voice": "Bir ses yap",
 "Give this person a voice": "Bu kişiye bir ses ver",
-"Make up a voice": "Yeni bir ses üret"
+"Make up a voice": "Yeni bir ses üret",
+"As in the preset": "Hazır ayardaki gibi",
+"Quick look": "Hızlı bakış",
+"Good": "İyi",
+"Best": "En iyi",
+"Quality": "Kalite",
+"Needs 32 GB of memory": "32 GB bellek ister",
+"Needs a graphics card with 16 GB": "16 GB’lık bir ekran kartı ister",
+"animated in HD": "HD olarak canlandırılır",
+"finished in {size}": "{size} olarak biter",
+"not enlarged": "büyütülmez",
+"skin, hair and cloth drawn finely": "ten, saç ve kumaş ince çizilir",
+"with sound effects": "ses efektleri var",
+"without sound effects": "ses efektleri yok",
+"To see whether the story works.": "Hikâyenin işleyip işlemediğini görmek için.",
+"The time is a guess: this was not measured on this computer yet.": "Süre bir tahmin: bu, bu bilgisayarda daha ölçülmedi."
 }

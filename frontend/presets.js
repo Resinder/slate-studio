@@ -15,7 +15,7 @@ async function presetDialog(){
   sift("presets"); if(!d.open) d.showModal(); d.querySelector("[aria-pressed=true]")?.focus();
 }
 // the brief shows most of a preset; without one everything goes back to the usual
-function brief(p){const {lang,dialogue}=DRAFT.settings; Object.assign(DRAFT,{preset:p?.id||"",style:p?.style||"",settings:{lang,dialogue:!!dialogue,...p?.settings,voice:p?.voice||""}});}
+function brief(p){const {lang,dialogue}=DRAFT.settings; Object.assign(DRAFT,{preset:p?.id||"",quality:p?"":"good",style:p?.style||"",settings:{lang,dialogue:!!dialogue,...p?.settings,voice:p?.voice||""}});}
 function usePreset(id){
   const p=presets.find(p=>p.id===id); if($("#dialog").open) $("#dialog").close();
   if(page==="films"){brief(p); paintBrief(); return $("[data-act=presets]").focus();}

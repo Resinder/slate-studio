@@ -149,7 +149,7 @@ const field=(label,ctl)=>{const id="f"+(++uid);return `<div class="field"><label
 const check=(attrs,on,label,hint="")=>`<label class="check"><input type="checkbox" ${attrs}${on?" checked":""}><span>${label}${hint?`<small>${hint}</small>`:""}</span></label>`;
 
 // ================= films page =================
-const DRAFT={mode:"film",synopsis:"",exact:false,cta:"",brand:"",cast:[],each:false,scenes:4,preset:"",style:"",settings:{lang:""},series:"",episode:0,looks:{}};
+const DRAFT={mode:"film",synopsis:"",exact:false,cta:"",brand:"",cast:[],each:false,scenes:4,quality:"good",preset:"",style:"",settings:{lang:""},series:"",episode:0,looks:{}};
 // What was typed about a new film is still there after the page is loaded again, in this tab.
 try{Object.assign(DRAFT,JSON.parse(sessionStorage.getItem("slate.brief")));}catch{}  // a browser may refuse
 window.addEventListener("pagehide",()=>{const {synopsis,cta,exact}=DRAFT; try{sessionStorage.setItem("slate.brief",JSON.stringify({synopsis,cta,exact}));}catch{}});
@@ -179,10 +179,11 @@ function paintBrief(){
       ${ad?`<input type="text" aria-label="Call to action" data-d="cta" placeholder="Call to action: Order yours today" value="${esc(DRAFT.cta)}">`:""}
       <div class="setup">${choice("look",lookOf(DRAFT.style)).replace("Automatic",DRAFT.style?"From your preset":"Automatic")}${shapes(s.fmt,false,front,`<button type="button" data-act="briefmore" data-k="briefmore" aria-expanded="${briefMore}" aria-controls="extras" title="Other shapes, and pictures per second">${icon("more")}More</button>`)}</div>
       <div id="extras"${briefMore?"":" hidden"}>${shapes(s.fmt,false,O.formats.filter(f=>!front.includes(f)))}${pill("Pictures per second","motion",`<select data-d="fps">${O.fps.map(f=>opt(f.fps,f.fps+" fps",s.fps)).join("")}</select>`)}</div>
+      <fieldset class="quality" id="quality">${qualityRow()}</fieldset>
       <div class="bar">${exact?"":pill("Scenes","scenes",`<input type="number" min="1" max="${O.max_scenes}" ${pics.length?`value="${pics.length}" disabled title="One scene for each file"`:`value="${DRAFT.scenes}" data-d="scenes"`} aria-describedby="roughly"><small id="roughly">${roughly()}</small>`)}${pill("Language","globe",`<select data-d="lang">${opt("","As you write",s.lang)}${langs(s.lang)}</select>`)}${pill("Voice","voice",`<select data-d="voice">${voices(s.voice)}</select>`)}${brandList().length?pill("Brand","look",`<select data-d="brand">${brandOptions(DRAFT.brand)}</select>`):""}${exact?"":`<label class="pill toggle" title="The writer gives lines to the people in the film"><input type="checkbox" data-d="dialogue"${s.dialogue?" checked":""}>${icon("lips")}People talk</label>`}</div>
       <div class="go">${exact?`<button type="button" class="quiet" data-act="openscript"${off}>Open a file</button>`:pics.length?"":`<button type="button" class="quiet" data-act="blank"${off}>${tr("Start blank")}</button>`}<button class="primary"${off}>${icon("spark")}${writing===true?"Writing the storyboard…":writing||(eachAd()?`Write ${products().length} ads`:"Write storyboard")}</button>${pen?`<button type="button" class="stop" data-act="penstop">Stop</button>`:""}</div></div><p id="uses" class="dust small" role="status">${usesNow()}</p>
     ${writing?`<p class="examples dust small">${pen?`<span id="penstep">${esc(penStep)}</span><br>`:""}${pics.length?"Slate Studio looks at every file first, then it writes. If something is rendering, it waits for that.":"The writer loads first, so this can take a minute, and longer without a fast graphics card. You can go on elsewhere meanwhile."}</p>`:exact||DRAFT.synopsis||pics.length||DRAFT.series?"":`<div class="examples">${longNext()}${EXAMPLES[DRAFT.mode].map(e=>`<button type="button" data-act="example">${icon("spark")}<span>${esc(e)}</span></button>`).join("")}</div>`}`;
-  paintPenless(); scriptRead(); askAuto();
+  paintPenless(); scriptRead(); askAuto(); askQuality();
 }
 // above the words, where a phone shows it too: words need the writer. The banner leaves it to this line on these pages
 function paintPenless(){

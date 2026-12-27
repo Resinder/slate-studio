@@ -2,7 +2,7 @@
 import json, re, shutil, uuid
 from urllib.parse import quote
 import cv2
-import brands, captions, dub, enhance, export, faces, film, filmfile, made, improve, keeper, library, origin, planner, projects, review, reviewer, screenplay, scriptfile, series as serial, stars, stretch, titles, webpage, writer
+import brands, captions, dub, enhance, export, faces, film, filmfile, made, improve, keeper, library, origin, planner, projects, quality as grades, review, reviewer, screenplay, scriptfile, series as serial, stars, stretch, titles, webpage, writer
 import models as M
 import night, sheet
 import pipeline as P
@@ -52,9 +52,9 @@ def films():
     return {"items":out}
 
 @router.post("/film")
-def film_create(synopsis:str=Body(""), mode:str=Body("film"), cta:str=Body(""), scenes:int=Body(4), settings:dict=Body({}), style:str=Body(""), blank:bool=Body(False), brand:str=Body(""), cast:list[str]=Body([]), exact:bool=Body(False), later:bool=Body(False), series:str=Body(""), looks:dict[str,str]=Body({})):
-    """Start a film project: the AI writes the storyboard from the synopsis, or it starts with one empty scene. style: the look, when the user chose one. brand: the id of the brand it is for. cast: ids of the library, who and what it is about; when something is written about them there, the synopsis may be empty. exact: the synopsis is a finished script; it decides the scenes, and its words stay as they are. later: answer at once with a job whose result is the film's id; a slow computer writes longer than a browser waits."""
-    known=chosen(cast)
+def film_create(synopsis:str=Body(""), mode:str=Body("film"), cta:str=Body(""), scenes:int=Body(4), settings:dict=Body({}), style:str=Body(""), blank:bool=Body(False), brand:str=Body(""), cast:list[str]=Body([]), exact:bool=Body(False), later:bool=Body(False), series:str=Body(""), looks:dict[str,str]=Body({}), quality:str=Body("")):
+    """Start a film project: the AI writes the storyboard from the synopsis, or it starts with one empty scene. style: the look, when the user chose one. brand: the id of the brand it is for. cast: ids of the library, who and what it is about; when something is written about them there, the synopsis may be empty. exact: the synopsis is a finished script; it decides the scenes, and its words stay as they are. later: answer at once with a job whose result is the film's id; a slow computer writes longer than a browser waits. quality: see quality.py; "": the settings as they are."""
+    known=chosen(cast); settings=graded(quality,settings,mode)
     if not (blank or synopsis.strip() or not exact and any(e["about"] for e in known)): raise HTTPException(400,"Describe the film first.")
     write=lambda fid="": new_film(synopsis,mode,cta,scenes,settings,style,blank,fid=fid,brand=brand,known=known,exact=exact and not blank,series=series,looks=looks)
     if series: from_library(serial.get,series)
@@ -95,6 +95,17 @@ def page_read(url:str=Body(...,embed=True)):
     """What a page on the internet says about a product: name, brand, about, price, and its pictures as data addresses. Nothing is kept."""
     try: return webpage.read(url)
     except ValueError as e: raise HTTPException(400,str(e))
+
+def graded(quality, settings, mode):
+    if quality not in ("",*grades.KINDS): raise HTTPException(400,"unknown quality")
+    if not quality or mode=="edit": return settings
+    try: return grades.settings(quality,settings)
+    except (ValueError,TypeError,KeyError) as e: raise HTTPException(400,f"bad settings: {e}")
+@router.post("/quality")
+def quality_told(settings:dict=Body({}), mode:str=Body("film"), seconds:list[float]=Body([])):
+    """What each quality of a new film brings, and how long it takes on this computer: see quality.told. seconds: how long each scene gets."""
+    try: return {"items":grades.told({k:v for k,v in settings.items() if type(v)==type(film.DEFAULTS.get(k))},mode,seconds[:200])}
+    except (ValueError,TypeError,KeyError) as e: raise HTTPException(400,f"bad settings: {e}")
 
 CHOSEN_MAX = 8  # as many as one scene can show
 def chosen(ids):
@@ -154,11 +165,12 @@ def new_film(synopsis, mode, cta, scenes, settings, style, blank=False, seen=(),
     return ctx
 
 @router.post("/film/pictures")
-def film_pictures(refs:list[UploadFile]=File(...), synopsis:str=Form(""), mode:str=Form("film"), cta:str=Form(""), settings:str=Form("{}"), style:str=Form(""), brand:str=Form(""), cast:list[str]=Form([]), series:str=Form(""), looks:str=Form("{}")):
+def film_pictures(refs:list[UploadFile]=File(...), synopsis:str=Form(""), mode:str=Form("film"), cta:str=Form(""), settings:str=Form("{}"), style:str=Form(""), brand:str=Form(""), cast:list[str]=Form([]), series:str=Form(""), looks:str=Form("{}"), quality:str=Form("")):
     """Start a film from the user's own pictures and videos: a job that writes one scene for each, in this order. A video is its scene as it is. The synopsis may be empty. The result is the film's id."""
     try: settings,looks=json.loads(settings),json.loads(looks)
     except ValueError: settings=None
     if not (isinstance(settings,dict) and isinstance(looks,dict)): raise HTTPException(400,"bad settings")
+    settings=graded(quality,settings,mode)
     if len(refs)>MAX_PICTURES: raise HTTPException(400,f"Use at most {MAX_PICTURES} pictures and videos.")
     if brand: from_library(brands.get,brand)
     if series: from_library(serial.get,series)
