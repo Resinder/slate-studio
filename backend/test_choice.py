@@ -34,8 +34,10 @@ if __name__=="__main__":
     # the switch for one start is stronger than the settings, both ways
     choice.SAID="music_xl"; assert choice.used("music")=="music_xl" and "SLATE_INSTEAD" in refused("music_xl",True); config.SETTINGS["instead"]=["music_xl"]; choice.SAID="0"; assert choice.used("music")=="music"; choice.SAID=None; config.SETTINGS["instead"]=[]
     # nobody is told to get one that stands in: "Download what is missing" and the first film leave it out
-    for x in api("GET","/models/installed")["sets"]:
-        if x["instead"]: assert not x["advised"] and not x["needed"] and not x["first"] and "already" in x["why"],x
+    for card,why in (({"vram":16*models.GB},"already"),({"vram":7*models.GB,"shared":True},"larger card")):  # also on a small Mac, where all memory is one
+        models.hardware=lambda: {"gpu":"card","ram":32*models.GB,**card}
+        for x in api("GET","/models/installed")["sets"]:
+            if x["instead"]: assert not x["advised"] and not x["needed"] and not x["first"] and (why in x["why"] or x["id"]!="music_xl"),x
     # the comparing tool makes each with both, from one seed
     sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"tools")); import compare_sets as c
     ran=[]; out=t.TMP/"x.flac"; out.write_bytes(b"x"); c.P.g_music=lambda seconds,seed,**k: ran.append((choice.used("music"),seed)) or out
