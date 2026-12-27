@@ -6,6 +6,7 @@ import cv2, numpy as np
 import models, stage
 from config import MODELS, MODEL_SETS
 
+TALL = .3  # of the picture's height: the arms of smaller people cannot be counted
 MAYBE, SURE = .3, .5  # the finder may guess; what the reader is not sure of is no person, or a joint outside the picture
 lock = threading.Lock()  # a net works for one at a time
 
@@ -29,6 +30,16 @@ def look(im, mid, far):
     out={o.size:o.ravel() for o in run(nets()[1],cv2.cvtColor(part,cv2.COLOR_BGR2RGB)[None].astype(np.float32)/255)}
     marks=out[195].reshape(39,5); P=out[117].reshape(39,3)[:33]*(1,-1,-1); P[:,:2]=P[:,:2]@np.array([[c,-s],[s,c]])
     return out[1][0],P,marks[:33,4]>math.log(SURE/(1-SURE)),marks[33:35,:2]@M[:,:2].T+M[:,2]
+
+def each(im):
+    """The people in a picture, each cut out with room for raised arms, the largest first, at most three. Those too small to count their arms are left out."""
+    out=[]; h,w=im.shape[:2]
+    with lock:
+        for mid,far in people(im)[:3]:
+            r=np.linalg.norm(far-mid)*1.4
+            if 2*r<TALL*h or look(im,mid,far)[0]<SURE: continue
+            x,y=(int(max(0,v-r)) for v in mid); out.append(im[y:int(min(h,mid[1]+r)),x:int(min(w,mid[0]+r))])
+    return out
 
 def read(im):
     """{pose, limbs, turn} of the largest person: every limb that is in the picture, the pose of the list that is closest, and the turn to the camera. None without anybody.

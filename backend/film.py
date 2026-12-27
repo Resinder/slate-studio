@@ -5,7 +5,7 @@ import copy, hashlib, json, os, re, shutil, threading, time, uuid
 from pathlib import Path
 import cv2
 import numpy as np
-import captions, faces, finish, grade, models, motion, moved, planner, props, reviewer, rig, stage, titles
+import captions, faces, finish, grade, models, motion, moved, planner, posed, props, reviewer, rig, stage, titles
 import stills as sizes  # stills() here gives scenes their first picture
 import pipeline as P
 from config import *
@@ -1064,6 +1064,21 @@ def look(j, ctx, s, name, step, more=False, still=False):
     goes="" if still else stage.moves(s,names(ctx))
     return reviewer.verify_scene(str(OUTDIR/name), describe(ctx,s,still)+(f". During the scene: {goes}. The picture may show any moment before, during or after that" if goes else ""), " ".join(x["narration"] for x in turns(s)), more)
 
+def alone(ctx, s, name):
+    """Each person of a picture cut out, for counting their arms; the whole picture when nothing here can find people and one is in the scene."""
+    try:
+        im=faces.read(OUTDIR/name)
+        return [] if im is None else posed.each(im) if models.has("pose") else [im] if len(people(ctx,s))==1 else []
+    except Exception as e: print("alone:", repr(e)[:200]); return []  # a check that cannot be made never costs the picture
+def armed(ctx, s, parts, more):
+    """What reviewer.arms says about these pictures; nothing of them stays on the disk."""
+    files=[OUTDIR/f"{ctx['fid']}_{s['id']}_{uuid.uuid4().hex[:6]}_alone.png" for _ in parts]
+    try:
+        for f,im in zip(files,parts): f.write_bytes(cv2.imencode(".png",im)[1].tobytes())
+        return reviewer.arms([str(f) for f in files],more)
+    finally:
+        for f in files: rid(f)
+
 def vetted(s, q, again):
     """Keep what the checker says about the scene's picture. again: it took the place of a weaker one, and first says what was wrong with that."""
     was=s.get("vet") if again else None; s["vet"]=q and {"image":s["image"],**q,**({"first":was.get("first") or {k:was[k] for k in ("match","issues")}} if was else {})}
@@ -1082,9 +1097,10 @@ def stills(j, ctx, scenes, vet=False):
             try: pics=[draw(j,ctx,s) for s in new]
             except Exception as e: print("redraw:", repr(e)[:300]); return  # the first pictures are still there
         for s,name in zip(new,pics):
-            act=motion.action(s); q=look(j,ctx,s,name,"Checking the picture before animating it",more=bool(act) or s is not new[-1],still=True); m=q["match"] if q else -1 if n else 100
-            if q and act and (gone:=reviewer.missing(str(OUTDIR/name),act,s is not new[-1])):  # the video model would move the camera to bring them in
+            act=motion.action(s); last=s is new[-1]; who=alone(ctx,s,name); q=look(j,ctx,s,name,"Checking the picture before animating it",more=bool(act or who) or not last,still=True); m=q["match"] if q else -1 if n else 100
+            if q and act and (gone:=reviewer.missing(str(OUTDIR/name),act,bool(who) or not last)):  # the video model would move the camera to bring them in
                 s["needs"]={"of":act,"words":", ".join(gone)}; m=q["match"]=max(0,min(m,st["qc_threshold"]-1)); q["issues"]=f"Not in the picture: {', '.join(gone)}"
+            if q and (odd:=who and armed(ctx,s,who,not last)): m=q["match"]=max(0,min(m,st["qc_threshold"]-1)); q["issues"]=". ".join(x for x in (q["issues"].rstrip(" ."),odd) if x and x.lower()!="none")[:200]
             drop=name
             if not n or m>score[s["id"]]: drop=s["image"]; s["image"]=name; score[s["id"]]=m; vetted(s,q,n); save(ctx)
             if drop!=s["image"]: discard(drop)  # the page may be showing it

@@ -160,6 +160,22 @@ there: true when it can be seen, also in part, small, in the dark or as somethin
     try: seen={x["name"] for x in got["things"] if x["there"]}; return [x for x in things if x not in seen]
     except (KeyError,TypeError,AttributeError): return []
 
+def arms(pics, more=False):
+    """What is wrong with the arms in these pictures, one person in the middle of each, in words, or "". Only more than two count: an arm that is hidden is fine.
+    Two questions have to agree, because the model miscounts. more: see verify_scene."""
+    try:
+        for p in pics:
+            got=_ask("""Look at the one person in the middle of this picture. List every arm of this person that can be seen, each one once, going from one side of the picture to the other.
+An arm whose hand is hidden counts, and so does a hand whose arm is hidden. An arm that is wholly hidden is not listed.
+whose: "this person", or "somebody else" when the arm belongs to another person, a statue, a picture or a reflection. does: where it is and what its hand does, in at most eight words.""",_form(arms=_list(6,does=_T,whose={"type":"string","enum":["this person","somebody else"]})),[p],True)
+            if not got or sum(x["whose"]=="this person" for x in got["arms"])<3: continue
+            sure=_ask("""How many arms and how many hands of the one person in the middle of this picture can be seen? Follow each arm from the shoulder. Do not count those of other people, statues, pictures or reflections.""",_form(arms={"type":"integer"},hands={"type":"integer"}),[p],True)
+            if sure and (n:=max(sure["arms"],sure["hands"]))>2: return f"A person with {n} arms or hands"
+    except (KeyError,TypeError,AttributeError): pass
+    finally:
+        if not more: unload()  # the next thing is an animation, which needs the whole card
+    return ""
+
 def happens(pics, action, moves, more=False):
     """What is wrong with what happens between these pictures, the start, the middle and the end of a clip, in words, or "". moves: the camera moves, so more of the place comes into view or leaves it."""
     seen=[notes(p,True) for p in pics]

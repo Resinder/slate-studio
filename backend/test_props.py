@@ -2,7 +2,7 @@
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import config, scratch; TMP=scratch.folder(); config.DATA=TMP/"data"; config.OUTDIR=TMP/"out"; config.COMFY_IN=TMP/"in"; config.OUTDIR.mkdir(); config.COMFY_IN.mkdir()
-import film, planner, props, reviewer, pipeline as P
+import numpy as np, film, planner, props, reviewer, pipeline as P
 
 n=lambda state="closed",colour="red",seen=True,clear=True: {"seen":seen,"clear":clear,"state":state,"colour":colour}
 def told(*notes, words="She holds the diary"): return props.changed("diary",notes,words)
@@ -73,6 +73,7 @@ c,s=camera_scene("static"); c["settings"]["autofix"]=False; WAY[:]=[[("out",.5),
 assert s["reworded"]["camera"]=={"text":"The camera pulls back, then it moves closer.","of":config.MOTION_EN["dolly out"]} and not s["stale"] and not film.strays(c,s) and "then it moves closer" in film.prompt(c,s)
 
 # the first picture: what the action touches and it does not show is drawn into it, before anything is animated
+COUNTED=[]; ARMS=[]; reviewer.arms=lambda pics,more=False: COUNTED.append((pics,more)) or (ARMS.pop(0) if ARMS else "")
 LOOKED=[]; MISS=[]; reviewer.missing=lambda pic,action,more=False: LOOKED.append(action) or (MISS.pop(0) if MISS else [])
 DRAWN=[]; film.draw=lambda j,c,s: DRAWN.append(film.prompt(c,s,still=True)) or (config.OUTDIR/f"p{len(DRAWN)}.png").write_bytes(b"x") and f"p{len(DRAWN)}.png"; film.to_english=lambda *a: None
 def picture_scene(): c,s=scene_of("person"); s.update(image=None,action="She turns the iron crank"); DRAWN.clear(); return c,s
@@ -81,6 +82,18 @@ assert "In the picture as well" not in film.prompt(c,s) and "iron crank" not in 
 c,s=picture_scene(); film.stills({},c,[s],vet=True); assert len(DRAWN)==1
 c,s=picture_scene(); MISS[:]=[["iron crank"]]*2; film.stills({},c,[s],vet=True); assert len(DRAWN)==2 and s["image"]=="p1.png"
 
+# somebody with a third arm is drawn again, at most as often as the film says, and the best picture stays; without anybody in it nobody counts
+COUNTED.clear(); BLANK=np.zeros((9,9,3),np.uint8); has,each,cut=film.models.has,film.posed.each,film.faces.read; film.faces.read=lambda p: BLANK
+c,s=picture_scene(); ARMS[:]=["A person with 3 arms or hands"]; film.stills({},c,[s],vet=True); assert s["image"]=="p2.png" and s["vet"]["first"]["issues"]=="A person with 3 arms or hands" and [m for _,m in COUNTED]==[False]*2 and len(COUNTED[0][0])==1,(s,COUNTED)
+c,s=picture_scene(); ARMS[:]=["A person with 3 arms or hands"]*2; film.stills({},c,[s],vet=True); assert len(DRAWN)==2 and s["image"]=="p1.png" and (config.OUTDIR/"p1.png").is_file()
+COUNTED.clear(); c,s=scene_of(); s.update(image=None); film.stills({},c,[s],vet=True); assert not COUNTED
+film.models.has=lambda i: i=="pose"; film.posed.each=lambda im: [BLANK]*2  # each person alone, and nothing of it stays on the disk
+c,s=picture_scene(); film.stills({},c,[s],vet=True); assert len(COUNTED[0][0])==2 and all(p.endswith("_alone.png") for p in COUNTED[0][0]) and not list(config.OUTDIR.glob("*_alone.png")),COUNTED
+def broken(im): raise OSError("no model")
+COUNTED.clear(); film.posed.each=broken; c,s=picture_scene(); film.stills({},c,[s],vet=True); assert s["image"]=="p1.png" and not COUNTED
+film.models.has,film.posed.each,film.faces.read=has,each,cut
+
+assert "what each hand does" in planner.SCENE
 assert "from the first picture on" in planner.SCENE
 assert all(w in planner.SCENE for w in ("one action","stays closed","age and sex"))
 print("ok: notes, changes, the second try, the writer's rules")
