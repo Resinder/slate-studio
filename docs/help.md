@@ -173,6 +173,8 @@ Posters and pictures for social media: words, picture and layout as one design i
 
 Under the open poster, “Add a picture to swipe to” makes a post of any poster. Each picture has its own words, layout and, if you like, its own photo or drawing; colours, font and logo are shared. Earlier and Later change the order.
 
+**The same design again.** “Another like this”, under the open poster or in its three dots, makes the next one of a series: say what it is for, and the writer fills the same fields. Layout, colours, font, logo and the number of pictures stay. A new picture is drawn, or you bring your own; in a post, all pictures then show yours. Without the writer the fields are empty and wait for you. The first poster stays as it is. When you choose a brand in the form, “Your look” offers the last poster of this brand, or the newest one you marked as a favourite.
+
 When you have replaced or painted over a picture, “Bring back the picture before” gets the old one again. Press it once more to return to the new one.
 
 Downloads are a PNG for each size, a PDF for printing, or everything as a zip. In the zip of a post to swipe through, the square, portrait and story sizes are folders with the pictures in their order. LinkedIn takes such a post as one PDF: “PDF for LinkedIn”.
@@ -291,7 +293,7 @@ The licence of the model in it is yours to read before you use the result for pa
 Everything you made, in one place.
 
 1. **Find something.** This field searches only your work: in the names, and in what you asked for or what a film is about. <!-- #seek -->
-2. **Show one kind.** Films, videos, pictures, music and so on. Click something to open it. The three dots on it hold its menu: rename, download, favourite, project, delete, and for a film, a logo or a poster also “Make a copy”. <!-- #all -->
+2. **Show one kind.** Films, videos, pictures, music and so on. Click something to open it. The three dots on it hold its menu: rename, download, favourite, project, delete, and for a film, a logo or a poster also “Make a copy”; a poster has “Another like this” too. <!-- #all -->
 3. **Put them in order.** Newest first, oldest first or by name. You can also show only one project or one brand. <!-- .selects -->
 
 A project keeps together what belongs together, like the film, poster and music of one client. Put things in from their three dots. Open the project here to rename it, download it, or “Make something for it”: until you press Stop, all you make goes in.
@@ -481,6 +483,7 @@ In an upright film, “Buttons of the apps” shows about where TikTok, Reels an
 Words on one scene are set in the scene itself, under Text.
 
 ## Your own fonts
+<!-- fonts -->
 <!-- words: font typeface lettering google fonts ttf otf zip turkish letters licence yazı tipi font ekle harf lisans -->
 Wherever a font is chosen (a poster, a logo, a brand, the title and end card, the words on a scene, the captions) your own fonts come first, and “Add a font” brings more. Give it TTF or OTF files, several at once, or the ZIP that Google Fonts gives. You can also drop TTF and OTF files on a page. The fonts stay on your computer. Check that the licence of a font covers what you use it for.
 

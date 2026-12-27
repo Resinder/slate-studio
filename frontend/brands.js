@@ -19,7 +19,7 @@ async function brandsPage(id=""){
 function paintBrands(){
   const all=inTurn(M.brands,ORDERS,"brands"), uses=b=>{const n=work.filter(x=>x.brand===b.id).length; return n?`<p class="dust small">Used in ${n===1?"1 work":n+" works"}</p>`:"";};
   put($("#brands"),`<div class="mhead"><h1>${tr("Brands")}</h1><div class="btnrow">${binButton()}<button type="button" data-act="brandsite" aria-haspopup="dialog">${icon("globe")}From your website</button><button type="button" class="${all.length?"primary":""}" data-act="brandnew">${icon("plus")}New brand</button></div></div>
-    <p class="dust lead">Your logo, colours, lettering, line, voice and music in one place. Choose the brand when you start an ad, a film or a poster, and all of them match.</p>`
+    <p class="dust lead">Your logo, colours, font, line, voice and music in one place. Choose the brand when you start an ad, a film or a poster, and all of them match.</p>`
     +(all.length?`${all.length>1?`<div class="fitshead"><span class="dust small">${all.length} brands</span><span class="selects">${siftBox("brands",all.length,"your brands",".grid>.tile")}${orderPick("brands",ORDERS)}</span></div>`:""}<div class="grid">${all.map(b=>`<article class="tile"><a href="#/brands/${b.id}"><span class="pic"><img src="${brandPic(b,"card",640)}" alt="" loading="lazy"></span><h2>${esc(b.name)}</h2>${swatch(b)}${uses(b)}</a>${keptDots("brands",b)}</article>`).join("")}</div>`
       :`<div class="empty">${icon("look")}<h2>No brand yet</h2><p>Start with a name, or let Slate Studio read the name and the logo from your website. It takes the colours from the logo.</p><button type="button" class="primary" data-act="brandnew">${icon("plus")}Make the first one</button></div>`)); sift("brands");
 }
@@ -54,7 +54,7 @@ function brandRows(){ // what depends on the logo, the colours and the name
   const b=kit, same=p=>["ground","ink","accent"].every(k=>p[k]===b[k]);
   put($("#brandlook"),`<span class="lab">Colours</span>${b.palettes.length?`<div class="chips hues" role="group" aria-label="Colours that go with the logo">${b.palettes.map((p,i)=>`<button type="button" data-act="brandhues" data-n="${i}" data-k="rh${i}" aria-pressed="${same(p)}" aria-label="Set ${i+1}" style="background:${esc(p.ground)};color:${esc(p.ink)}"><b>Aa</b><i style="background:${esc(p.accent)}"></i></button>`).join("")}</div>`:""}
     <div class="spots">${[["ground","Ground"],["ink","Words"],["accent","Accent"]].map(([k,n])=>`<label><input type="color" data-r="${k}" data-k="rc${k}" value="${esc(b[k])}">${n}</label>`).join("")}</div>${b.readable?"":`<p class="note warn">The words are hard to read on this ground. Make one of the two lighter or darker.</p>`}
-    ${fontPick("brandfont",b.font,b.name)}${b.lacks?`<p class="note warn">This lettering does not have all the letters of your name or line. Choose another one, or those words are left out.</p>`:""}`);
+    ${fontPick("brandfont",b.font,b.name)}${b.lacks?`<p class="note warn">This font does not have all the letters of your name or line. Choose another one, or those words are left out.</p>`:""}`);
 }
 function tellBrand(){document.querySelectorAll("[data-sees]").forEach(i=>{i.src=brandPic(kit,i.dataset.sees,i.dataset.sees==="card"?960:640);});}
 function brandSet(change){Object.assign(kit,change); Object.assign(kitNext,change); clearTimeout(kitTimer); kitTimer=setTimeout(brandSave,400);}

@@ -14,5 +14,6 @@ The first number below is the version of this copy: the program shows it, and .g
 - A newer speed-up for Wan 2.2 can be downloaded on the Models page and used in place of the usual one.
 - A larger music model, ACE-Step 1.5 XL, can be downloaded on the Models page and used in place of the usual one.
 - The newest music model of the same makers, ACE Music V1 Flash, can be downloaded there too. It needs ComfyUI 0.49 or newer.
+- Make another poster or post in the same design: new words and a new picture, and everything else stays. A brand offers its last one as “Your look”.
 - Slate Studio begins to speak Turkish: choose the language at the top of Setup.
 - Add your own fonts (TTF, OTF, or the ZIP from Google Fonts) and use them on posters, logos, brands and in films. Captions have a choice of font too.
