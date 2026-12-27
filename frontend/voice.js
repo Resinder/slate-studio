@@ -45,7 +45,7 @@ function paintStudio(){
   const back=V.fid?["#/film/"+V.fid,esc(V.film)||tr("Back to the film")]:V.room?["#/make/"+V.room,tr("Back to the room")]:["#/library",tr("Library")], e=voiceEntry(), who=V.who||e?.name;
   app.innerHTML=`<div class="page"><a class="btn quiet back" href="${back[0]}">${icon("left")}${back[1]}</a><div class="mhead"><h1 id="voicehead">${who?tr("The voice of {name}",{name:esc(who)}):V.fid?tr("The narrator’s voice"):tr("A new voice")}</h1></div>
     <p class="dust lead">${tr("Say how somebody sounds, compare four voices with the same words, and keep one. It stays the voice of this person in every film.")}</p>
-    <div class="studio"><section id="voiceform" aria-label="${tr("How it sounds")}">
+    <div class="voicing"><section id="voiceform" aria-label="${tr("How it sounds")}">
       ${field(tr("What they say, to compare"),`<textarea data-v="say" rows="3" maxlength="500">${esc(V.text)}</textarea>`)}${V.lines.length?field(tr("Or a line from the film"),`<select data-v="line">${opt("",tr("Choose a line"),"")}${V.lines.map(l=>opt(l,l.length>70?l.slice(0,70)+"…":l,"")).join("")}</select>`):""}
       <div id="traits"></div>
       ${field(tr("Or in your own words"),`<input type="text" data-v="own" maxlength="200" value="${esc(V.asks.own||"")}" placeholder="${tr("An old sailor, tired and hoarse")}">`)}
@@ -63,13 +63,13 @@ function paintOwn(){
 }
 function voiceCard(t){
   const on=t.n===V.pick;
-  return `<li class="${on?"on":""}"><b>${esc(t.title)}</b><p class="dust small">${esc(t.about)||tr("Any voice")}</p>${t.was?`<div class="btnrow">${listen(t.was,tr("Hear it before"))}<span class="small">${tr("Before")}</span>${listen(t.file,tr("Hear it after"))}<span class="small">${tr("After")}</span></div>`:`<div class="btnrow">${listen(t.file,tr("Hear {name}",{name:esc(t.title)}))}</div>`}
+  return `<li class="${on?"on":""}"><b>${esc(t.title)}</b><p class="dust small">${esc(t.about)||tr("Any voice")}</p>${t.was?`<div class="btnrow"><span class="small">${listen(t.was,tr("Hear it before"))}${tr("Before")}</span><span class="small">${listen(t.file,tr("Hear it after"))}${tr("After")}</span></div>`:`<div class="btnrow">${listen(t.file,tr("Hear {name}",{name:esc(t.title)}))}</div>`}
     <button type="button" data-act="pickvoicetry" data-n="${t.n}" data-k="p${t.n}" aria-pressed="${on}">${on?icon("check")+tr("Chosen"):tr("Choose")}</button></li>`;
 }
 function paintVoices(){ // apart from the form: somebody may be typing there when a voice arrives
   const e=voiceEntry(), t=voicePick(), base=voiceBase(), off=V.busy?" disabled":"", mute=!can("speech"), differs=base?voiceDiffers(base):[], paced=e?.sample&&!t&&Math.abs(V.pace-e.speed)>.001, needsName=!e&&!V.member;
   const now=e?.sample?`<section><h2>${tr("The voice now")}</h2><div class="mine">${listen(e.sample.wav,tr("Hear the voice"))}<span>${esc(described(e.asks)||e.sample.name)}</span><button type="button" class="quiet" data-act="voicesay" data-k="voicesay"${off||(mute?" disabled":"")}>${V.busy==="say"?tr("Speaking…"):tr("Hear my sentence")}</button></div>${V.said?`<div class="mine">${listen(V.said,tr("Hear my sentence"))}<span>${tr("Your sentence in this voice")}</span></div>`:""}${paced?`<button type="button" class="primary" data-act="voicepace" data-k="voicepace"${off}>${tr("Keep this pace")}</button>`:""}</section>`:"";
-  const make=`<section><h2>${tr("Make and compare")}</h2>${mute?needs("Speech","VoxCPM2"):""}<div class="btnrow"><button type="button" class="${t?"":"primary"}" data-act="fourvoices" data-k="four"${off||(mute?" disabled":"")}>${icon("spark")}${V.busy==="make"?tr("Speaking, {n} to go…",{n:V.left}):V.tries.some(x=>x.made)?tr("4 more voices"):tr("Make 4 voices")}</button>
+  const make=`<section><h2>${tr("Make and compare")}</h2>${mute?needs("Speech","VoxCPM2"):""}<div class="btnrow"><button type="button" class="${t||paced?"":"primary"}" data-act="fourvoices" data-k="four"${off||(mute?" disabled":"")}>${icon("spark")}${V.busy==="make"?tr("Speaking, {n} to go…",{n:V.left}):V.tries.some(x=>x.made)?tr("4 more voices"):tr("Make 4 voices")}</button>
     ${base?`<button type="button" data-act="changevoice" data-k="change"${off||(mute||!differs.length?" disabled":"")}>${icon("mix")}${V.busy==="change"?tr("Changing it…"):t?tr("Change {name}",{name:esc(t.title)}):tr("Change the voice")}</button>`:""}</div>
     <p class="dust small" role="status">${base?differs.length?tr("“Change” keeps the person and makes: {what}. “Make 4 voices” gives new people.",{what:esc(differs.map(k=>k==="own"?V.asks.own.trim():voiceWord(V.asks[k])).join(", "))}):tr("To change only one thing, move a slider and press “Change”. You then hear before and after."):t?tr("Keep your recording first. Then you can change it."):tr("The same words give a different voice every time. Listen, choose one, or ask for more.")}</p>
     ${V.tries.length?`<ul class="voicecards" aria-label="${tr("Voices to compare")}">${V.tries.map(voiceCard).join("")}</ul>`:""}</section>`;
@@ -91,13 +91,13 @@ function voiceArrives(mine,t){
   while(mine.tries.length>VOICES_KEPT){const i=mine.tries.findIndex(y=>y.n!==mine.pick); const [old]=mine.tries.splice(i,1); if(old.file.startsWith("blob:")) URL.revokeObjectURL(old.file);} return x;  // the server keeps the last 24
 }
 const speakable=()=>V.text.trim().length>=25||(toast(tr("Write a longer sentence: a voice is copied from it, and one word has no melody.")),$("#voiceform textarea").focus(),false);
-const fourVoices=()=>speakable()&&voiceWork("make",async mine=>{
-  const asks={...mine.asks}, text=mine.text.trim(), about=described(asks); mine.left=VOICES_AT_ONCE;
+const fourVoices=()=>speakable()&&!V.busy&&(V.left=VOICES_AT_ONCE,voiceWork("make",async mine=>{
+  const asks={...mine.asks}, text=mine.text.trim(), about=described(asks);
   while(mine.left&&(mine.left===VOICES_AT_ONCE||studioHere(mine))){
     const file=await jobDone(await api("/voice/try",{text,instruct:asVoice(TRAITS.map(k=>asks[k]).filter(Boolean)),own:asks.own||"",steady:!mine.fid||!!mine.member})), first=mine.left===VOICES_AT_ONCE; mine.left--;
     voiceArrives(mine,{file,asks,about,text,made:true}); if(studioHere(mine)){paintVoices(); if(first&&!playing) hear(file);}
   }
-});
+}));
 const changeVoice=()=>speakable()&&voiceWork("change",async mine=>{ // always from the voice it began with: a copy of a copy drifts away
   const base=voiceBase(), root=base.root||base, words=voiceDiffers(root), text=mine.text.trim(), asks={...root.asks,...Object.fromEntries(words.map(k=>[k,mine.asks[k]]))};
   const file=await jobDone(await api("/voice/try",{text,voice:root.file,change:true,instruct:asVoice(words.filter(k=>k!=="own").map(k=>mine.asks[k])),own:words.includes("own")?mine.asks.own:""}));
@@ -107,7 +107,7 @@ const keepVoice=()=>voiceWork("keep",async mine=>{
   const t=voicePick(), f=new FormData(); let id=mine.entry;
   if(!id&&mine.member){const v=await api(`/film/${mine.fid}/keep`,{member:mine.member}); id=v.cast.find(c=>c.id===mine.member).saved;}  // the person goes there with the voice
   if(!id) f.append("called",mine.name); f.append("speed",mine.pace); f.append("asks",JSON.stringify(t.asks));
-  if(t.rec){f.append("recording",t.rec,t.called); f.append("name",mine.whose==="me"?tr("My own voice"):tr("{name}, with permission",{name:mine.by.trim()}));} else{f.append("file",t.file); f.append("said",t.text); f.append("name",described(t.asks));}
+  if(t.rec){f.append("recording",t.rec,t.called); f.append("name",mine.whose==="me"?tr("My own voice"):tr("{name}, with permission",{name:mine.by.trim()}));} else{f.append("file",t.file); f.append("said",t.text); f.append("name",described(t.asks)||tr("Made in the voice studio"));}
   const e=await api(`/library/${id||"new"}/voice`,f); mine.entry=e.id; if(t.rec) mine.asks={}; await loadKept(); mine.pick=0; mine.said=""; for(const x of mine.tries) if(x.root?.file.startsWith("lib:")){delete x.root; delete x.was;}  // that was the voice from before
   if(studioHere(mine)){if(playing) hear(playing); mine.key=voiceUrl().slice(8); history.replaceState(history.state,"",voiceUrl()); if(t.rec) paintStudio();}
   await voiceToFilm(mine,e); if(studioHere(mine)) $("#voicehead").textContent=tr("The voice of {name}",{name:mine.who||e.name});

@@ -187,7 +187,7 @@ async function walk(name){
     await until("the result",()=>page.evaluate(([w,t])=>{const m=document.querySelector(".made"); return m?.innerText.includes(w)&&!!(m.querySelector(t)||document.querySelector(t));},[words,made]),40);
   });
   await does("makes four voices, changes one and keeps it",async()=>{
-    await open("voice/new"); await press("[data-act=fourvoices]"); await until("four voices",()=>page.evaluate(()=>!V.busy&&V.tries.length===4),40); if(!look.hasTouch){await page.focus("[data-act=fourvoices]"); await page.keyboard.press("Enter"); await until("four more",()=>page.evaluate(()=>!V.busy&&V.tries.length===8),40); assert.equal(await page.evaluate(()=>document.activeElement.dataset.act),"fourvoices","the keyboard lost its place");} await press("[data-act=pickvoicetry]"); await press("[data-act=trait][data-v='husky timbre']");
+    await open("voice/new"); assert.match(await page.evaluate(()=>{const b=()=>document.querySelector("[data-act=fourvoices]"); b().click(); return b().textContent;}),/4 to go/); await until("four voices",()=>page.evaluate(()=>!V.busy&&V.tries.length===4),40); if(!look.hasTouch){await page.focus("[data-act=fourvoices]"); await page.keyboard.press("Enter"); await until("four more",()=>page.evaluate(()=>!V.busy&&V.tries.length===8),40); assert.equal(await page.evaluate(()=>document.activeElement.dataset.act),"fourvoices","the keyboard lost its place");} await press("[data-act=pickvoicetry]"); await press("[data-act=trait][data-v='husky timbre']");
     await press("[data-act=changevoice]"); await until("before and after",()=>page.evaluate(()=>!V.busy&&!!V.tries.at(-1).was)); await page.locator("#keepvoice [data-v=name]").fill("Voice of "+name); await press("#keepvoice .primary"); await until("it is kept",()=>page.evaluate(n=>!V.busy&&kept.some(e=>e.name===n&&e.asks.timbre==="husky timbre"),"Voice of "+name));
   });
   await does("paints over a part of a picture and has only that drawn anew",async()=>{
@@ -246,6 +246,7 @@ async function walk(name){
   });
   for(const to of ["",...ROOMS,"work","library","voice/new","brands","models","setup","film/"+fid]) await does("opens "+(to||"home"),async()=>{
     await open(to); await pause(700); const out=await page.evaluate(wide); assert(!out.length,"wider than the screen: "+out);
+    if(!look.hasTouch) assert(await page.evaluate(()=>new Set([...document.querySelectorAll("#rooms a")].map(a=>a.getBoundingClientRect().left)).size<2),"the menu's entries do not stand under each other");
   });
   if(!look.hasTouch) for(const [width,height] of [[960,480],[1024,768]]) await does(`shows the film in a window of ${width}×${height}`,async()=>{
     await page.setViewportSize({width,height}); await page.locator("#view").waitFor(); await pause(300); const out=await page.evaluate(wide); assert(!out.length,"wider than the screen: "+out);
