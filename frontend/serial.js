@@ -87,7 +87,7 @@ function whoNote(x,c){  // somebody of this name is in the library: nothing is p
 }
 const changedNote=(x,c)=>`<div class="note warn asked" role="status"><b>${tr("{name} has a new picture here.",{name:esc(nameless(c))})}</b> ${tr("The library keeps the one from before, because it is your own or others use it too.")}
     <ul><li>${peek(c.image,c.kind)}<span class="small">${tr("In this film")}</span></li><li>${peek(x.image,c.kind)}<span class="small">${tr("In the library")}</span></li></ul>
-    <button type="button" data-act="keptsay" data-id="${x.id}" data-v="update" data-k="up${x.id}">${tr("Add to the library")}</button><button type="button" class="quiet" data-act="keptsay" data-id="${x.id}" data-v="apart" data-k="apart${x.id}">${tr("Only in this film")}</button></div>`;
+    <button type="button" data-act="keptsay" data-id="${x.id}" data-v="update" data-k="up${x.id}">${tr("Update in the library")}</button><button type="button" class="quiet" data-act="keptsay" data-id="${x.id}" data-v="apart" data-k="apart${x.id}">${tr("Only in this film")}</button></div>`;
 async function keptSay(id,say,entry){ // entry: they are this one of the library
   const {fid}=F, name=nameless(F.cast.find(c=>c.id===id));
   try{await settle(); const v=await api(`/film/${fid}/${entry?"bring":"kept"}`,entry?{entry,member:id}:{member:id,say}); if(F?.fid!==fid) return; NEWER.key="";
