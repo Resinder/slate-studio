@@ -14,7 +14,7 @@ backend/    (one short group per line: add a file to its group, so that two bran
             webpage.py, screenplay.py, scriptfile.py
             projects.py, series.py, presets.py, stars.py, trash.py
             filmfile.py, backup.py, report.py
-            models.py, suits.py, room.py, finds.py
+            models.py, suits.py, room.py, finds.py, made.py
             setup.py, place.py, awake.py, fresh.py
             help.py, flow.py
             server.py, api.py, phones.py, mcp.py, words.py
@@ -34,7 +34,7 @@ frontend/   (plain JavaScript, no build step)
             writer.js, script.js, tell.js
             presets.js, serial.js, flow.js
             sheet.js, export.js, review.js, post.js, filmfile.js, parcel.js
-            models.js, freeing.js, finds.js
+            models.js, freeing.js, finds.js, made.js
             setup.js, accounts.js, place.js, backup.js
             phone.js, connect.js, help.js
             fonts/, examples/, viewer/ (model-viewer)
@@ -181,6 +181,10 @@ docs/       roadmap, needs analysis and design docs; help.md, which the program 
   gives up when less than half of them were heard, so that `titles.timed` guesses. Rests are taken out with `enhance.hear` (`mend`). For the user's own videos (`/render` `hear`) the words come from it too: `heard` of
   the film, by the sound as it was brought, so every clip cut from it, slowed down or improved shares them. `GET` and `POST /film/{fid}/heard/{scene}` read and correct them.
   shortcut: measured with one English voice, not yet with other languages or songs; look at those, and at two people at once, when somebody complains.
+- **made.py**: what made each result. `pipeline.comfy_run` reads every graph that has run, `_say` names the voice, and whoever opens `made.noting()` around the work gets the entries (model, file, licence, add-ons, seed).
+  A film keeps them for each of its files (`ctx["credits"]`, keyed by the file's name without the film's id), so a changed setting does not change them; `film.mix` lays down the list of the finished film (`credited`). A result
+  keeps them in its note. An upload that is byte for byte one of Slate's results is recognised, else it is the user's own. What was made before is `lost`: nothing is guessed. A new generator that goes round `comfy_run` and `_say` calls `made.note()` itself.
+  `GET /film/{fid}/made`, `/item/{id}/made`, `made.js` in the pages. In a `.slate` file the entries stand beside the film and are read with `made.checked`.
 - **flow.py**: the user's own ComfyUI workflows, one `data/flows/<id>.json` each. `fields()` makes the form from ComfyUI's own description of every node
   (`/object_info`): inputs that come from another node are left out, and words, files, models and sizes stand first (`main`). `fill()` puts the values in, checked
   against that description, with a new seed and output names of our own (`slate_flow…`, so `engines.tidy` finds them). Each file of a run becomes a work of its own;

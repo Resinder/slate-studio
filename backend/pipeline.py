@@ -6,7 +6,7 @@ import cv2, psutil
 import numpy as np
 from pathlib import Path
 from config import *
-import animate, draw, engines, finish, grade, models, motion, planner, remote, spoken, stills
+import animate, draw, engines, finish, grade, made, models, motion, planner, remote, spoken, stills
 from draw import N
 
 # ---- HTTP helpers ----
@@ -78,7 +78,7 @@ def comfy_run(graph, timeout=1200, every=False):
     check_stop(); release("voice"); LOW.clear(); remote.far() or YIELDS.set(); fell=False  # far: its memory is not the one that runs out here
     try:
         while True:
-            try: return run_graph(graph,timeout,every)
+            try: got=run_graph(graph,timeout,every); made.graph(graph,(got[0] if got else "") if every else got); return got
             except engines.Fell as e:
                 if fell: raise
                 fell=True; print("once more:",e); continue
@@ -371,7 +371,7 @@ def _say(said, letters, like, seed, out, me="voice", lang="", text="", words="")
         fits=letters/30<=sec<=most; wrong=stray(out,text) if text else 0; now=height(read_wav(out)) if own else 0; off=abs(12*math.log2(now/own)) if now else 0; off=off if off>3 else 0; tries.append((not fits,off,wrong,abs(sec-letters/14),n,out.read_bytes()))
         if fits and not off and not wrong: break
     if not tries: out.unlink(); raise RuntimeError("The speech engine only gave silence for this line. Try again, or describe the voice in other words.")
-    out.write_bytes(min(tries)[-1])
+    best=min(tries); out.write_bytes(best[-1]); made.note(next(i for i,e in remote.SPEAKERS.items() if e==me),seed+best[4])
 
 # ---- ffmpeg helpers ----
 FULL="No space left on device"
