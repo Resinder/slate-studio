@@ -22,6 +22,10 @@ async function writePost(){
   thinking=null; if(page==="film") paint(); if(!got) return; if(F?.fid===fid) F.post=got;
   if(page==="film"&&F.fid===fid&&!$("#dialog").open){post={...got}; postOf=fid; postDialog();} else toast(`The text for “${title}” is written. You find it under Export.`,...(page==="film"&&F.fid===fid?["showpost","Show"]:[]));
 }
+const postAsks=()=>{
+  const has=F?.fid===postOf?F.holds:[], what=has.length>1?tr("This film has people who look real and a voice that was copied from a recording."):has[0]==="people"?tr("This film has people who look real."):has.length?tr("This film has a voice that was copied from a recording."):"";
+  return tr("YouTube, TikTok and Instagram want to know when a video that looks real was made with AI. There is a switch for it where you upload.")+(what?` <b>${what}</b>`:"")+" "+tr("A label in the picture is under Text, “Made with AI”.");
+};
 function postDialog(){
   const d=$("#dialog"), p=post;
   const row=(k,name,ctl)=>`<div class="copied">${field(name,ctl)}<button type="button" class="quiet" data-act="copypost" data-v="${k}" aria-label="Copy: ${name}">${icon("copy")}Copy</button></div>`;
@@ -30,7 +34,7 @@ function postDialog(){
   d.innerHTML=`<div class="shead"><h2>For the post</h2><form method="dialog"><button class="icon quiet" aria-label="Close">${icon("x")}</button></form></div>
     <p class="dust">Written from your script. Change what you like and copy it to the place where you upload the film.</p>
     ${row("title","Title",`<input type="text" name="title" maxlength="100" value="${esc(p.title)}">`)}${row("words","Text",`<textarea name="words" rows="6" maxlength="2000">${esc(p.words)}</textarea>`)}${row("tags","Tags",`<input type="text" name="tags" maxlength="300" value="${esc(p.tags)}">`)}
-    <p class="note small">YouTube, TikTok and Instagram want to know when a video that looks real was made with AI. There is a switch for it where you upload.</p>
+    <p class="note small">${postAsks()}</p>
     <div class="end"><button type="button" class="quiet" data-act="writepost">Write it again</button><button type="button" class="primary" data-act="copypost" data-v="">${icon("copy")}Copy all</button></div>`;
   d.showModal();
 }
@@ -55,10 +59,14 @@ async function filmPoster(b){
   try{await settle(); const {job_id:id}=await api(`/film/${fid}/poster`,{scene:b.dataset.id,anew}); going.push({id,kind:"poster",title}); watch(); gather(id); if(d.open) await closed(); go("#/make/poster");}
   catch(e){oops(e); d.querySelectorAll("[data-act=posterof]").forEach(x=>x.disabled=false);}
 }
-const coverTake=()=>new Promise((ok,no)=>{
+const coverShot=()=>new Promise((ok,no)=>{
   const v=$("#dialog video"), c=document.createElement("canvas"); if(v.readyState<2) return no(new Error("The video is still loading. Try again in a moment."));
   v.pause(); c.width=v.videoWidth; c.height=v.videoHeight; c.getContext("2d").drawImage(v,0,0); c.toBlob(b=>ok(new File([b],saveAs({title:coverOf.title,file:".jpg"}),{type:"image/jpeg"})),"image/jpeg",.93);
 });
+async function coverTake(){  // the picture says who made it, as the video does
+  const f=await coverShot(), fd=new FormData(); fd.set("file",f); const r=await fetch(`${new URL($("#dialog video").src).pathname}/still`,{method:"POST",body:fd});
+  if(!r.ok) throw new Error((await r.json()).detail); return new File([await r.blob()],f.name,{type:f.type});
+}
 const postActs={
   filmposter:async()=>{await closed(); billDialog();}, posterof:filmPoster,
   writepost:writePost, showpost:async()=>{post={...F.post}; postOf=F.fid; if($("#dialog").open) await closed(); postDialog();},

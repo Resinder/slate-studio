@@ -8,7 +8,7 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import StreamingResponse
 from web.common import KINDS, about
 from web.films import get_film, show
-from web.logos import read_logo
+from web.logos import made as drawn, read_logo
 from web.posters import poster_of, read_poster
 
 router=APIRouter()
@@ -96,7 +96,7 @@ def works(ids:str):
         out=filmfile.Out()
         with zipfile.ZipFile(out,"w") as z:
             for i,kind,name,f in todo:
-                if kind=="logo": files=logo.files(read_logo(i)["logo"])
+                if kind=="logo": note=read_logo(i); files=logo.files(note["logo"],drawn(note))
                 elif kind=="poster": d=read_poster(i)["poster"]; files=poster.files([poster_of(i,poster.page(d,k)) for k in range(len(d["pages"])+1)])
                 else: yield from filmfile.pour(z,out,f,name+f.suffix); continue
                 for n,data in files: z.writestr(f"{name}/{n}",data); yield out.take()

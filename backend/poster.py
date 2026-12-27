@@ -7,7 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 from functools import lru_cache
 from pathlib import Path
 import cv2, numpy as np
-import logo
+import logo, origin
 from titles import LETTERING
 
 SIZES = {  # name, width, height, what lies over it in the apps: parts of the height at the top and at the bottom
@@ -242,7 +242,8 @@ def page(d, n):
     """The design of one picture of a post, 0: the first."""
     return {**d,**d["pages"][n-1]} if n else d
 
-def jpg(img): return cv2.imencode(".jpg",img,[cv2.IMWRITE_JPEG_QUALITY,95])[1].tobytes()
+def signed(d, data): return origin.picture(data,*d.get("origin",("",())))  # origin: who made its picture, as origin.py takes it; beside the design, not kept with it
+def jpg(d, img, q=95): return signed(d,cv2.imencode(".jpg",img,[cv2.IMWRITE_JPEG_QUALITY,q])[1].tobytes())
 def pdf(size, pics):
     """Pictures of one size, as `jpg` gives them, each as a page: what a print shop takes, and what LinkedIn swipes through."""
     W,H=SIZES[size][1:3]; w,h=PAPER[size]; show=f"q {w} 0 0 {h} 0 0 cm /I Do Q".encode(); stream=lambda head,b: b"<<"+head.encode()+b"/Length %d>>stream\n"%len(b)+b+b"\nendstream"
@@ -261,7 +262,7 @@ def kit(pages):
 def files(pages):
     """Every size, one after the other: (name, bytes). pages: (design, pic, cut) of each picture; when there are several, the sizes to swipe through have a folder with all of them."""
     many=len(pages)>1; papers={k:[] for k in PAPER if many or k=="print"}
-    def one(job): k,n=job; img=draw(pages[n][0],k,*pages[n][1:]); return logo.coded(img) if not n or k in SWIPED else None,jpg(img) if k in papers else None
+    def one(job): k,n=job; img=draw(pages[n][0],k,*pages[n][1:]); return signed(pages[n][0],logo.coded(img)) if not n or k in SWIPED else None,jpg(pages[n][0],img) if k in papers else None
     jobs=[(k,n) for k in SIZES for n in range(len(pages)) if not n or k in SWIPED or k in papers]
     with ThreadPoolExecutor(3) as pool:
         for (k,n),(png,leaf) in zip(jobs,pool.map(one,jobs)):

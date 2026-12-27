@@ -1,7 +1,7 @@
 """Slate Studio — HTTP: logos."""
 import json, re, uuid, threading
 from urllib.parse import quote
-import film, logo, planner, titles
+import film, logo, origin, planner, titles
 import models as M
 import pipeline as P
 from config import OUTDIR
@@ -15,9 +15,13 @@ router=APIRouter()
 
 # A logo is <id>.png and <id>.svg; the note beside them holds its shapes and its layout, so it can be changed as long as it is there.
 logo_lock=threading.Lock()
+def made(note):
+    """(who drew the mark of a logo, the models), as origin.py takes it. A logo of letters alone is nobody's drawing."""
+    asked=note.get("asked") or {}; drew=not (asked.get("files") and asked.get("keep")) and (asked.get("files") or asked.get("topic"))
+    return ("",()) if not note["logo"]["mark"] else note.get("origin") or (origin.source({"ai"} if drew else {"own"}),())  # before 2026-12-27 it was not written down
 def keep_logo(jid, l, note):
     """Draw a logo again and write its files, the note last: what cannot be drawn (ValueError) changes nothing."""
-    pic,line=logo.coded(logo.png(l)),logo.svg(l); film.put(OUTDIR/f"{jid}.svg",line.encode()); film.put(OUTDIR/f"{jid}.png",pic)
+    of=made({**note,"logo":l}); pic,line=origin.picture(logo.coded(logo.png(l)),*of),origin.drawing(logo.svg(l),*of); film.put(OUTDIR/f"{jid}.svg",line.encode()); film.put(OUTDIR/f"{jid}.png",pic)
     film.put(OUTDIR/f"{jid}.json",json.dumps({**note,"title":note["title"] if note.get("named") else (l["name"] or note["asked"].get("topic") or "Logo")[:200],"kind":"logo","logo":l}).encode())
 def read_logo(id):
     note=note_of(id)
@@ -45,15 +49,16 @@ def logo_new(topic:str=Form(""),name:str=Form(""),tagline:str=Form(""),mark:str=
         if not (src and keep) and (src or topic.strip()):
             j["step"]="Drawing the mark"; pic=P.klein(words,[pic] if pic else [],logo.SIDE,logo.SIDE) if M.has("references") else P.picture(words,planner.pick_model(words,P.image_models("")),logo.SIDE,logo.SIDE)
         j["step"]="Turning it into clean shapes" if pic else "Setting the letters"
-        l=logo.new(pic and cv2.imdecode(np.fromfile(pic,np.uint8),cv2.IMREAD_UNCHANGED),colours,name,tagline,font,layout); keep_logo(jid,l,{"asked":asked}); return f"{jid}.png"
+        l=logo.new(pic and cv2.imdecode(np.fromfile(pic,np.uint8),cv2.IMREAD_UNCHANGED),colours,name,tagline,font,layout); drew=pic and not (src and keep)
+        keep_logo(jid,l,{"asked":asked,"origin":[origin.source((origin.who(src) if src else set())|({"ai"} if drew else set())),origin.named()]}); return f"{jid}.png"
     def clean():
         for f in OUTDIR.glob(f"{jid}_*"): f.unlink(missing_ok=True)
     return start_job(jid,work,done=clean,kind="logo",title=film.called(name.strip() or topic.strip()))
 
 @router.get("/logo/{id}.zip")
 def logo_kit(id:str):
-    note=read_logo(id); l=note["logo"]; name=re.sub(r"[^\w -]+","",note["title"])[:80].strip() or "Logo"
-    return Response(logo.kit(l),media_type="application/zip",headers={"Content-Disposition":f"attachment; filename*=UTF-8''{quote(name)}.zip"})
+    note=read_logo(id); name=re.sub(r"[^\w -]+","",note["title"])[:80].strip() or "Logo"
+    return Response(logo.kit(note["logo"],made(note)),media_type="application/zip",headers={"Content-Disposition":f"attachment; filename*=UTF-8''{quote(name)}.zip"})
 @router.get("/logo/{id}")
 def logo_show(id:str): return show_logo(id,read_logo(id)["logo"])
 @router.post("/logo/{id}")
@@ -67,9 +72,9 @@ def logo_change(id:str, change:dict=Body(...)):
 @router.get("/logo/{id}/{on}.{ext}")
 def logo_file(id:str, on:str, ext:str):
     """on: colour, black or white on a clear ground; paper: in the middle of a white square (png)."""
-    l=read_logo(id)["logo"]
-    if ext=="svg" and on in logo.ON: return Response(logo.svg(l,on),media_type="image/svg+xml")
-    if ext=="png" and on in (*logo.ON,"paper"): return Response(logo.coded(logo.paper(l) if on=="paper" else logo.png(l,on=on)),media_type="image/png")
+    note=read_logo(id); l=note["logo"]
+    if ext=="svg" and on in logo.ON: return Response(origin.drawing(logo.svg(l,on),*made(note)),media_type="image/svg+xml")
+    if ext=="png" and on in (*logo.ON,"paper"): return Response(origin.picture(logo.coded(logo.paper(l) if on=="paper" else logo.png(l,on=on)),*made(note)),media_type="image/png")
     raise HTTPException(404,"There is no such file.")
 @router.get("/lettering/{font}.svg")
 def lettering(font:str, text:str=""):

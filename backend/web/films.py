@@ -2,7 +2,7 @@
 import json, re, shutil, uuid
 from urllib.parse import quote
 import cv2
-import brands, captions, dub, enhance, export, faces, film, filmfile, improve, library, planner, projects, review, reviewer, screenplay, scriptfile, series as serial, stars, stretch, titles, webpage, writer
+import brands, captions, dub, enhance, export, faces, film, filmfile, improve, library, origin, planner, projects, review, reviewer, screenplay, scriptfile, series as serial, stars, stretch, titles, webpage, writer
 import models as M
 import night, sheet
 import pipeline as P
@@ -419,13 +419,14 @@ def film_post(fid:str, post:dict|None=Body(None,embed=True)):
 def film_cover(fid:str, file:UploadFile=File(...)):
     """The picture that people see before they press play. The page takes it out of the film, so that it is the one the user stopped at."""
     get_film(fid); raw=receive(file,fid)
+    who=origin.source(origin.who(raw))
     try: im=faces.read(raw)
     except Exception: im=None  # nothing in it
     finally: raw.unlink(missing_ok=True)
     if im is None: raise HTTPException(400,"This is not a picture.")
     with film.lock:
         get_film(fid); old=film.beside(fid).get("cover"); f=OUTDIR/f"{fid}_cover{uuid.uuid4().hex[:8]}.jpg"
-        film.put(f,cv2.imencode(".jpg",im,[cv2.IMWRITE_JPEG_QUALITY,95])[1].tobytes()); film.beside(fid,cover=f.name)
+        film.put(f,origin.picture(cv2.imencode(".jpg",im,[cv2.IMWRITE_JPEG_QUALITY,95])[1].tobytes(),who)); film.beside(fid,cover=f.name)
         if old: film.discard(old)
     return {"cover":f.name}
 
