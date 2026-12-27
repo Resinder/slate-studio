@@ -534,10 +534,6 @@ def skies(j, ctx, scenes):
     P.check_stop(); j["step"]="Reading the time of day and the weather"; P.release("voice"); P.release("comfy")
     got={k:x for k,x in zip(new,planner.skies(list(new.values()))) if x}
     if got: ctx.setdefault("skies",{}).update(got); save(ctx)
-SKY = "Only the time of day and the weather of image 1 change. {}. The same people, faces, clothes, poses, buildings and things in the same places, the same camera, framing and style"
-def new_sky(ctx, s):
-    """The words that give the finished picture the time and the weather of its scene, or "" when the place looks like that already. Said beside the picture of the place they lose against it."""
-    a=sky(ctx,s); return SKY.format(a["sky"]) if a.get("sky") and not a["fits"] else ""
 def names(ctx): return {c["id"]:c["name"] for c in ctx["cast"] if c["name"]}
 def where(ctx, s):
     """Where everyone is: what the stage shows, or else the user's words. Never both, they could disagree."""
@@ -691,7 +687,7 @@ def estimate(ctx):
         t=take(ctx,s); new=to_render(ctx,s)
         if new: sec+=cost(ctx,s)
         if finer(ctx) and (new or not t or redraws(ctx,t) and not large(ctx,t).is_file()): w,h=P.larger(*frame_size(ctx)); sec+=(t["sec"] if t and not new else s["seconds"])*st["fps"]*w*h/1e6*P.DETAIL_RATE
-        if new and not s["image"] and not (i and s["continues"]): sec+=still*(1+bool(new_sky(ctx,s)))+(6+2*bool(motion.action(s)))*(st["qc_check"] and st["autofix"])
+        if new and not s["image"] and not (i and s["continues"]): sec+=still+(6+2*bool(motion.action(s)))*(st["qc_check"] and st["autofix"])
         if st["narrate"] and not recording(s): had=[n["key"] for n in recorded(s)]; sec+=11*sum(narr_key(ctx,x) not in had for x in turns(s))
         if st["qc_check"] and (new and s["visual"] and not s["photo"] or unchecked(ctx,s)): sec+=17+6*bool(handled(ctx,s))  # the picture 7, the camera 1, what happens 9: measured with gemma4:12b on an RTX 5070 Ti
         if st["sfx"] and i in mute: sec+=2+8*(i==mute[0])  # the first one loads the model
@@ -1160,7 +1156,7 @@ def tells(ctx, i):
     elif s["own"]: out["picture"]={"none":"own"}
     else:
         staged,placed,here=shown(ctx,s); drawn_from=here is not None
-        put("picture",lambda log: prompt(ctx,s,still=True,log=log),(figures(ctx,s,here,2) if staged else "")+presented(here,placed,2 if staged else 1) if drawn_from else "",new_sky(ctx,s) if drawn_from else P.FINE)
+        put("picture",lambda log: prompt(ctx,s,still=True,log=log),(figures(ctx,s,here,2) if staged else "")+presented(here,placed,2 if staged else 1) if drawn_from else "","" if drawn_from else P.FINE)
         out["picture"]["later"]=any(english(ctx,x) is None for x in drawn_words(ctx,s))  # the writer puts them into English before it is drawn
     if s["photo"]: out["movement"]={"none":"photo"}
     elif mouth(ctx,s): put("movement",lambda log: spoken(ctx,s,log))
@@ -1180,11 +1176,7 @@ def draw(j, ctx, s):
         people={c["id"]:OUTDIR/c["image"] for c in here if c["kind"]=="person"} if faces.ready() else {}
         for c in here if s["shot"] not in ("extreme wide","wide","full") else []:  # there a close-up makes the person appear twice
             if len(refs)<5 and c["id"] in people and c["id"] not in turned and (up:=faces.close_up(people[c["id"]])): refs.append(up); who+=f"Image {len(refs)} shows the face of {c['name']} up close. "
-        def once():
-            pic=drawn(lambda w,h: P.klein(who+prompt(ctx,s,still=True),refs,w,h),*frame_size(ctx))
-            if words:=new_sky(ctx,s): P.check_stop(); j["step"]="Changing the time of day and the weather"; pic=drawn(lambda w,h: P.klein(words+".",[pic],w,h),*frame_size(ctx))
-            return pic
-        try: pic,like=faces.likest(once,people)
+        try: pic,like=faces.likest(lambda: drawn(lambda w,h: P.klein(who+prompt(ctx,s,still=True),refs,w,h),*frame_size(ctx)),people)
         finally: plan and rid(plan)
         img=keep_picture(ctx,s["id"],pic); s["likeness"]={"image":img,"who":like}; return img
     st=ctx["settings"]; mdl=drawer(ctx,s); lora=addon(ctx,s)

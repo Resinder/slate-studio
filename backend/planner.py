@@ -432,26 +432,30 @@ def seen_in_english(texts, names):
             if isinstance(y:=got.get(str(i)),str) and (y:=" ".join(y.split()).strip(" .,")) and all(n in y for n in names_in(names,x)): out[x]=y[:4000]
     return out
 
+def without(text, words):
+    """The text without these words of it. The writer only names them: asked for the whole text again it also left out a boat and the cupboards."""
+    left=text
+    for w in words if isinstance(words,list) else []:
+        if isinstance(w,str) and w.strip(" .,"): left=re.sub(r"(?<!\w)"+re.escape(w.strip(" .,"))+r"(?!\w)","",left,flags=re.I)
+    return re.sub(r"\s*,(?:\s*,)*",",",re.sub(r"\s+"," ",left)).strip(" .,") or text
 def skies(scenes):
     """The time of day and the weather of scenes that play in a place whose picture may show others. scenes: [(what is seen, the light, {id: how the place looks})] ->
-    for each {sky: what the scene asks for, as it is to be seen, "" when it leaves that open, fits: the place looks like that already, plain: {id: the place without its own time and weather}}, or None without an answer."""
+    for each {sky: what the scene asks for, as it is to be seen, "" when it leaves that open, plain: {id: the place without the time and weather that are not the scene's}}, or None without an answer."""
     out=[]
     for n in range(0,len(scenes),10):
         some=scenes[n:n+10]; told={str(i):{"scene":seen,**({"light":light} if light else {}),"places":list(places.values())} for i,(seen,light,places) in enumerate(some,1)}
         ask=("These are scenes of a film, and how the places in them look on their pictures:\n"+json.dumps(told,ensure_ascii=False)+"\n\nThe time of day and the weather of the scene count, not those of the picture of the place. For EVERY scene answer:\n"
              'sky: the time of day and the weather that the words of the scene ask for, in English, as somebody sees them: the sky, the light and what falls or lies there, in 15 to 35 words, such as "It is late at night: the whole sky is black, without any glow at the horizon. Dense snow is falling, with big flakes everywhere, and lies on the ground and the roofs". '
              "Only what the scene says; when it names neither a time of day nor weather, an empty text. In a room, say what is seen through its windows and what light is in the room; no rain or snow falls in a room.\n"
-             "fits: true when the places look like that already, with the same time of day and the same weather, or when sky is empty.\n"
-             "places: the texts of the places again, in the same order and word for word, only without the words for the time of day, the light of that time and the weather.\n"
-             'Answer with JSON: {"scenes":{"1":{"sky":"","fits":false,"places":[""]}}}')
+             "cut: for each place, in the same order, a list of the words in its text that show another time of day or other weather than the scene, copied letter for letter, such as [\"at dawn\",\"pink sky\"]. Never a word for a building, a room, furniture or a thing. An empty list when nothing disagrees.\n"
+             'Answer with JSON: {"scenes":{"1":{"sky":"","cut":[[""]]}}}')
         try: got=json.loads(re.search(r"\{.*\}",_llm_chat([{"role":"system","content":"You watch over the continuity of a film: time of day and weather. Output ONLY valid JSON."},{"role":"user","content":ask}],timeout=300,as_json=True),re.S).group(0))["scenes"]
         except Exception as e: print("skies:", repr(e)[:200]); got={}
         for i,(_,_,places) in enumerate(some,1):
             x=got.get(str(i)) if isinstance(got,dict) else None
             if not (isinstance(x,dict) and isinstance(x.get("sky"),str)): out.append(None); continue
-            bag=lambda text: set(re.findall(r"\w+",text.casefold())); said=x.get("places") if isinstance(x.get("places"),list) else []
-            plain={k:" ".join(new.split()).strip(" .,") if isinstance(new,str) and new.strip(" .,") and bag(new)<=bag(old) else old for (k,old),new in zip(places.items(),[*said,*[None]*len(places)])}  # words may go, none may come
-            out.append({"sky":" ".join(x["sky"].split()).strip(" .,")[:400],"fits":x.get("fits") is True,"plain":plain})
+            sky=" ".join(x["sky"].split()).strip(" .,")[:400]; cut=x.get("cut") if sky and isinstance(x.get("cut"),list) else []
+            out.append({"sky":sky,"plain":{k:without(old,words) for (k,old),words in zip(places.items(),[*cut,*[None]*len(places)])}})
     return out
 
 def voice_for(name, look, line):
