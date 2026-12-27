@@ -1,7 +1,7 @@
 """Slate Studio — HTTP: what several pages need: files that come in, files that are there, and errors in words."""
 import http.client, json, re, shutil, time, uuid, urllib.error
 from urllib.parse import urlsplit
-import film, library, origin
+import film, library, made, origin
 import models as M
 import pipeline as P
 from config import OUTDIR, read_note, rid
@@ -27,7 +27,7 @@ def picture_in(file, jid, tag):
     """An uploaded picture, upright, as a file of the job."""
     raw=receive(file,jid)
     try:
-        if P.probe(raw)[0]=="image": pic=P.own_photo(raw,OUTDIR/f"{jid}_{tag}.png",clear=tag in ("logo","thing")); made=origin.source(origin.who(raw)); return origin.put(pic,made) if made else pic
+        if P.probe(raw)[0]=="image": made.CAME[f"{jid}_{tag}.png"]=made.given(raw,"pictures"); pic=P.own_photo(raw,OUTDIR/f"{jid}_{tag}.png",clear=tag in ("logo","thing")); src=origin.source(origin.who(raw)); return origin.put(pic,src) if src else pic
     except RuntimeError as e: no_room(e)
     finally: raw.unlink(missing_ok=True)
     raise HTTPException(400,"This file is not a picture Slate Studio can read.")

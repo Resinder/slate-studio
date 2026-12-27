@@ -1,7 +1,7 @@
 """Slate Studio — HTTP: 3D models."""
 import os, json, re, uuid
 from pathlib import Path
-import film, origin, planner, projects, solid
+import film, made, origin, planner, projects, solid
 import models as M
 import pipeline as P
 from config import OUTDIR
@@ -36,7 +36,7 @@ def object_new(topic:str=Form(""),keep:bool=Form(True),label:bool=Form(False),fi
             src=P.klein(words+(". The object is the one from image 1" if mine else ""),[pic] if mine else [],1024,1024) if M.has("references") else P.picture(words,planner.pick_model(words,P.image_models("")),1024,1024)
         if not (keep and stands(src)): j["step"]="Cutting it out"; src=P.cutout(src,OUTDIR/f"{jid}_cut.png")
         j["step"]="Making it solid"; glb,view=OUTDIR/f"{jid}_made.glb",OUTDIR/f"{jid}_made.png"; solid.make(src,glb); seen=solid.dress(src,glb,label,lambda s: j.update(step=s)); yaw=-25 if seen and seen[0]<0 else 25; solid.look(glb,view,yaw); P.check_stop()
-        os.replace(view,OUTDIR/f"{jid}.view.png"); film.put(OUTDIR/f"{jid}.json",json.dumps({"title":title[:200],"kind":"object","yaw":yaw,"asked":asked}).encode()); os.replace(glb,OUTDIR/f"{jid}.glb"); return f"{jid}.glb"
+        os.replace(view,OUTDIR/f"{jid}.view.png"); film.put(OUTDIR/f"{jid}.json",json.dumps({"title":title[:200],"kind":"object","yaw":yaw,"asked":asked,"credits":made.got(made.here(),"",*(made.given(pic,"pictures") if pic else ()))}).encode()); os.replace(glb,OUTDIR/f"{jid}.glb"); return f"{jid}.glb"
     return start_job(jid,work,done=lambda: swept(jid),kind="object",title=film.called(title))
 
 @router.post("/object/{id}/turn")
@@ -49,6 +49,6 @@ def object_turn(id:str, shape:str=Form("16:9"), seconds:int=Form(6), ground:str=
     def work(j):
         if pic: P.ff("-i",pic,"-vf",P.fill(w,h),"-frames:v","1",back:=OUTDIR/f"{jid}_back.png"); behind=cv2.imdecode(np.fromfile(back,np.uint8),cv2.IMREAD_COLOR)
         else: behind=np.full((h,w,3),[int(ground[i:i+2],16) for i in (5,3,1)],np.uint8)
-        made=OUTDIR/f"{jid}_made.mp4"; solid.turn(glb,made,seconds,w,h,behind,yaw,lambda s: j.update(step=s)); P.check_stop(); origin.put(made,origin.source({"ai"}|(origin.who(pic) if pic else set())),["TRELLIS.2"])
-        film.put(OUTDIR/f"{jid}.json",json.dumps({"title":note["title"],"kind":"video"}).encode()); os.replace(made,OUTDIR/f"{jid}.mp4"); return f"{jid}.mp4"
+        clip=OUTDIR/f"{jid}_made.mp4"; solid.turn(glb,clip,seconds,w,h,behind,yaw,lambda s: j.update(step=s)); P.check_stop(); origin.put(clip,origin.source({"ai"}|(origin.who(pic) if pic else set())),["TRELLIS.2"])
+        film.put(OUTDIR/f"{jid}.json",json.dumps({"title":note["title"],"kind":"video","credits":[*(made.of(id) or [made.lost("object")]),*(made.given(pic,"pictures") if pic else ())]}).encode()); os.replace(clip,OUTDIR/f"{jid}.mp4"); return f"{jid}.mp4"
     projects.follow(id,jid); return start_job(jid,work,done=lambda: swept(jid),kind="video",title=film.called(note["title"]))

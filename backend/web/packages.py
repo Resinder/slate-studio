@@ -8,7 +8,7 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import StreamingResponse
 from web.common import KINDS, about
 from web.films import get_film, show
-from web.logos import made as drawn, read_logo
+from web.logos import marked as drawn, read_logo
 from web.posters import poster_of, read_poster
 
 router=APIRouter()

@@ -1,6 +1,6 @@
 """Slate Studio — HTTP: paint over a part of a picture and have only that drawn anew. The result is a picture to look at first; the page then puts it where the old one was."""
 import json, re, shutil, uuid
-import film, origin, paint, projects
+import film, made, origin, paint, projects
 import models as M
 import pipeline as P
 from config import OUTDIR, mtime
@@ -30,15 +30,15 @@ def paint_over(mask:UploadFile=File(...), words:str=Form(""), name:str=Form(""),
         said=words.strip()[:1000]
         if said: j["step"]="Reading your words"; said=P.in_english(said)
         j["step"]="Drawing the part"; new=paint.over(im,m,said,OUTDIR/jid); P.check_stop()
-        old=sorted(OUTDIR.glob("paint_*.png"),key=mtime)[:-9]; film.put(OUTDIR/f"paint_{jid}.png",origin.picture(cv2.imencode(".png",new)[1].tobytes(),origin.source(who|{"ai"}),origin.named()))
-        for f in old: film.discard(f.name)
+        old=sorted(OUTDIR.glob("paint_*.png"),key=mtime)[:-9]; film.put(OUTDIR/f"paint_{jid}.png",origin.picture(cv2.imencode(".png",new)[1].tobytes(),origin.source(who|{"ai"}),origin.named())); film.put(OUTDIR/f"paint_{jid}.json",json.dumps({"credits":made.got(made.here())}).encode())
+        for f in old: film.discard(f.name); film.discard(f.stem+".json")
         return f"paint_{jid}.png"
     return start_job(jid,work,done=lambda: swept(jid))
 
 @router.post("/paint/keep")
 def paint_keep(file:str=Body(...), title:str=Body(""), of:str=Body("")):
     """Keep a result as a picture of its own. of: the id of the one it was made from; the new one goes into the same project."""
-    f=painted(file); id=uuid.uuid4().hex[:12]; film.put(OUTDIR/f"{id}.json",json.dumps({"title":" ".join(title.split())[:120] or "Painted over","named":True,"kind":"image"}).encode())
+    f=painted(file); id=uuid.uuid4().hex[:12]; was=made.of(of) if re.fullmatch("[0-9a-f]{12}",of) else [made.own("pictures")]; by=made.got((),"",*(was or [made.lost("pictures")]),*(made.of(f.stem) or ())); film.put(OUTDIR/f"{id}.json",json.dumps({"title":" ".join(title.split())[:120] or "Painted over","named":True,"kind":"image","credits":by}).encode())
     shutil.copy(f,part:=OUTDIR/f"{id}_made.png"); part.replace(OUTDIR/f"{id}.png")
     if of: projects.follow(of,id)
     return {"id":id}
@@ -50,7 +50,7 @@ def film_painted(fid:str, scene:str=Body(...), file:str=Body(...), of:str=Body(.
         idle(fid); ctx=get_film(fid); f=painted(file); s=next((s for s in ctx["scenes"] if s["id"]==scene),None); x=s or next((c for c in ctx["cast"] if c["id"]==scene),None)
         if not x: raise HTTPException(404,"This scene does not exist any more.")
         if x["image"]!=of: raise HTTPException(409,"There is another picture here by now. Paint over that one.")
-        was=film.snapshot(ctx); x["image"]=film.keep_picture(ctx,scene,f)
+        was=film.snapshot(ctx); by=made.got((),"",*film.drawn_by(ctx,x,of),*(made.of(f.stem) or [made.lost("pictures")])); x["image"]=film.keep_picture(ctx,scene,f); film.keep_credit(ctx,x["image"],by)
         if s:
             if of in (s.get("shape") or {}): s["shape"]={x["image"]:s["shape"][of]}
             film.image_changed(s)

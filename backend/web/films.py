@@ -2,7 +2,7 @@
 import json, re, shutil, uuid
 from urllib.parse import quote
 import cv2
-import brands, captions, dub, enhance, export, faces, film, filmfile, improve, library, origin, planner, projects, review, reviewer, screenplay, scriptfile, series as serial, stars, stretch, titles, webpage, writer
+import brands, captions, dub, enhance, export, faces, film, filmfile, made, improve, keeper, library, origin, planner, projects, review, reviewer, screenplay, scriptfile, series as serial, stars, stretch, titles, webpage, writer
 import models as M
 import night, sheet
 import pipeline as P
@@ -38,7 +38,7 @@ def film_job(ctx, work, again, **extra):
     def done(): film.ended(ctx["fid"]); ctx.pop("began",None)  # also in the one that the answer to the page is made from
     ctx["error"]=None; film.begin(ctx,extra["what"],extra.get("scene"),again)
     def kept(j):
-        with night.kept(j,ctx["fid"]): return work(j)
+        with keeper.after(ctx["fid"]), night.kept(j,ctx["fid"]): return work(j)
     try: start_job(ctx["fid"], kept, failed, done, kind="film", **extra)
     except HTTPException: done(); raise
 
@@ -47,7 +47,7 @@ def films():
     fav=stars.all_(); of=projects.all_(); out=[]
     with M.once():
         for c in film.all_films():
-            try: out.append({**film.card(c, running(c["fid"])),"starred":c["fid"] in fav,"project":of.get(c["fid"],"")})
+            try: out.append({**film.card(c, running(c["fid"])),"undecided":sheet.undecided(c),"starred":c["fid"] in fav,"project":of.get(c["fid"],"")})
             except Exception as e: print("film without a card:",c["fid"],repr(e)[:200])  # one film that is broken must not hide the others
     return {"items":out}
 
@@ -140,7 +140,7 @@ def new_film(synopsis, mode, cta, scenes, settings, style, blank=False, seen=(),
     if style.strip(): plan["style"]=style.strip()[:4000]
     try: ctx=film.create(synopsis.strip(), mode, cta, {**settings,"voice":""} if ours else settings, plan)
     except (ValueError,TypeError) as e: raise HTTPException(400,f"bad settings: {e}")
-    ctx["fid"]=fid or ctx["fid"]
+    ctx["fid"]=fid or ctx["fid"]; film.keep_credit(ctx,"writer",[made.own("writer") if blank else made.writer()])
     if ours: from_library(library.to_film,ctx,voice[4:],voice=True)
     for e in known: from_library(library.to_film,ctx,e["id"],next((c["id"] for c in ctx["cast"] if planner.known_as(c["name"])==planner.known_as(e["name"])),""))
     for s,p in zip(ctx["scenes"],plan["scenes"]): s["wears"]=film.fitting(ctx,{**s,"wears":p.get("wears")})  # only now they have their looks
@@ -168,8 +168,8 @@ def film_pictures(refs:list[UploadFile]=File(...), synopsis:str=Form(""), mode:s
         try:
             if P.probe(raw)[0]=="video":
                 sec=max(.04,P.ff_dur(raw,seen=True)); looks=[P.frame_at(raw,sec*k,raw.with_name(f"{raw.name}{i}.png")) for i,k in enumerate((0,.5,.9))]
-                if looks:=[f for f in looks if f.is_file()]: pics.append((raw,sec,looks))
-            else: pics.append((None,0,[OUTDIR/film.prepare({"fid":fid},"end",raw,file.filename)["image"]])); raw.unlink()  # end: pictures only
+                if looks:=[f for f in looks if f.is_file()]: pics.append((raw,sec,looks,None))
+            else: new=film.prepare({"fid":fid},"end",raw,file.filename); pics.append((None,0,[OUTDIR/new["image"]],new["credits"])); raw.unlink()  # end: pictures only
         except (ValueError,RuntimeError,OSError) as e:
             print("pictures:",e)
             if full(e): clean(); no_room(e)
@@ -178,7 +178,7 @@ def film_pictures(refs:list[UploadFile]=File(...), synopsis:str=Form(""), mode:s
     def work(j):
         P.release("comfy"); seen=[]
         try:
-            for n,(_,sec,looks) in enumerate(pics,1):
+            for n,(_,sec,looks,_) in enumerate(pics,1):
                 j["step"]=f"Looking at {'video' if sec else 'picture'} {n} of {len(pics)}"; P.check_stop()
                 try: seen.append((reviewer.describe(looks if sec else looks[0],"scene",True),sec))
                 except OSError as e: print("describe:",e); raise RuntimeError("The scene checker (Ollama) did not answer. Check that it is running.")
@@ -186,9 +186,9 @@ def film_pictures(refs:list[UploadFile]=File(...), synopsis:str=Form(""), mode:s
             try: ctx=new_film(synopsis.strip(),mode,cta,len(pics),settings,style,seen=seen,fid=fid,brand=brand,known=known,series=series,looks=looks)
             except HTTPException as e: raise RuntimeError(e.detail)
         finally: reviewer.unload()
-        for n,(s,(raw,_,looks)) in enumerate(zip(ctx["scenes"],pics),1):
+        for n,(s,(raw,_,looks,by)) in enumerate(zip(ctx["scenes"],pics),1):
             if raw: P.check_stop(); j["step"]=f"Preparing video {n}"; new=film.prepare(ctx,"picture",raw,""); [f.unlink() for f in looks]
-            else: new={"image":looks[0].name}
+            else: new={"image":looks[0].name,"credits":by}
             film.attach(ctx,"picture",s["id"],new)
         P.check_stop(); film.save(ctx); joined(series,fid); return fid
     return start_job(fid,work,done=clean,title="A new storyboard",what="write")
@@ -201,6 +201,7 @@ def film_open(file:UploadFile=File(...)):
 
 CHANGED="The film changed while it was copied. Try again."
 
+def wrote(ctx): film.keep_credit(ctx,"writer",made.got((),"",*(film.credit(ctx,"writer") or [made.lost("writer")]),made.writer()))
 def whole(ctx):
     if not ctx["scenes"] or not all(film.take(ctx,s) for s in ctx["scenes"]): raise HTTPException(400,"Render the film first.")
 def abroad(j, ctx, lang, new=""):
@@ -225,6 +226,7 @@ def film_copy(fid:str, lang:str=Body(""), opening:dict=Body({}), shorter:dict=Bo
         try: film.shorten(ctx,shorter)
         except (ValueError,TypeError,AttributeError,KeyError) as e: raise HTTPException(400,f"bad version: {e}")
     if lang==ctx["settings"]["lang"]: lang=""
+    if opening or shorter or lang: wrote(ctx)
     if lang: return start_job(uuid.uuid4().hex[:12],lambda j: {"fid":abroad(j,ctx,lang),"recordings":sum(bool(film.recording(s)) for s in ctx["scenes"])})
     try: return show(get_film(filmfile.copy(ctx,name.strip()[:40])))
     except filmfile.Problem as e: raise HTTPException(400,str(e))
@@ -236,11 +238,21 @@ def film_file(fid:str):
     idle(fid); ctx=get_film(fid)
     return StreamingResponse(filmfile.pack(ctx),media_type="application/octet-stream",headers={"Content-Disposition":f"attachment; filename*=UTF-8''{quote(re.sub(r'[^\w -]+','',ctx['title'])[:60].strip() or 'Film')}.slate"})
 
+@router.post("/automatic/film")
+def automatic_film(settings:dict=Body(...), cast:bool=Body(False)):
+    """What works on a film that is not written yet: {writer, imgmodel, people: the picture model once somebody comes back in it, vidmodel, voice}. cast: somebody is chosen already."""
+    ctx=lambda cast: {"settings":{**film.DEFAULTS,**{k:v for k,v in settings.items() if v and type(v)==type(film.DEFAULTS.get(k))}},"cast":cast,"scenes":[]}; s=film.new_scene(""); some=ctx([film.new_member(kind="person")]); draws=[film.will_draw(c,s) for c in (some if cast else ctx([]),some)]
+    return {"writer":planner.LLM_MODEL,"imgmodel":draws[0],"people":draws[1],"vidmodel":film.will_animate(some,s),"voice":film.automatic(ctx([]))[0]["voice"]}
+
 @router.get("/film/{fid}")
 def film_get(fid:str):
     j=running(fid)  # before the film is read: a job that ends in between would show the film from before its last step
     return film.view(get_film(fid), j)
 
+@router.get("/film/{fid}/made")
+def film_made(fid:str):
+    """What made the film: [{job, name, by, licence, url, ads, warn, credit, addons, scenes}], or with own or lost instead of a name. The finished file's, as it was when that was mixed."""
+    return {"items":made.told(film.made_with(get_film(fid)))}
 @router.get("/film/{fid}/told/{sid}")
 def film_told(fid:str, sid:str):
     """What the picture model and the video model are told about a scene, in parts. A part can be said differently with the scene's `reworded`."""
@@ -252,10 +264,13 @@ def film_told(fid:str, sid:str):
 def film_edit(fid:str, edit:dict=Body(...)):
     with film.lock:
         idle(fid); ctx=get_film(fid); now=film.mark(ctx)
-        try: film.edit(ctx, edit)
+        try:
+            film.edit(ctx, edit); voices=film.chosen_voices(ctx,edit)
+            if (new:=OFFERED.get(fid)) and any(s[k] in new for s in ctx["scenes"] for k in WRITTEN): wrote(ctx); OFFERED.pop(fid)
         except (ValueError,TypeError,AttributeError,StopIteration) as e: raise HTTPException(400,f"bad edit: {e}")
         # an edit brings all scenes: one from a page that was open since before would undo what another window or a phone changed. The same edit sent twice, because the answer got lost, changes nothing
-        if edit.get("rev",now)!=now and film.mark(ctx)!=now: raise HTTPException(409,"This film was changed in another window or on another device. Here is the newest version.")
+        if edit.get("rev",now)!=now and (voices or film.mark(ctx)!=now): raise HTTPException(409,"This film was changed in another window or on another device. Here is the newest version.")
+        for s,parts in voices: film.put_voice(ctx,s,film.together(ctx,s,parts))  # only now: this writes and deletes files
         film.save(ctx)
     return show(ctx)
 
@@ -372,13 +387,14 @@ def changed(fid, id, fn):
         fn(r["notes"],n); film.beside(fid,review=r)
     return {"review":r}
 
+WRITTEN=("visual","narration","action"); OFFERED={}  # {film: what the writer offered for it last}: the writer is named once some of it is in the film. shortcut: gone after a restart
 @router.post("/film/{fid}/rewrite")
 def film_rewrite(fid:str, wish:str=Body(""), scene:str=Body(""), add:bool=Body(False)):
     """The writer changes a scene, adds one after it, or goes through the whole script (no scene). The film stays as it is: the UI gets what would be different."""
     idle(fid); ctx=get_film(fid); wish=wish.strip()[:1000]
     if not (wish or add): raise HTTPException(400,"Say what should change.")
     if (scene or add) and not any(s["id"]==scene for s in ctx["scenes"]): raise HTTPException(404,"This scene does not exist any more.")
-    def work(j): j["step"]="Writing"; P.release("comfy"); return {"scenes":writer.rewrite(ctx,wish,scene,add)}
+    def work(j): j["step"]="Writing"; P.release("comfy"); got=writer.rewrite(ctx,wish,scene,add); OFFERED[fid]={v for x in got for k in WRITTEN if (v:=(x.get("set") or {}).get(k))}; return {"scenes":got}
     return start_job(uuid.uuid4().hex[:12],work)
 
 @router.post("/film/{fid}/openings")
@@ -580,6 +596,13 @@ def film_keep(fid:str, member:str=Body(""), name:str=Body("")):
         idle(fid); ctx=get_film(fid); from_library(library.from_film,ctx,member,name); film.save(ctx)
     return show(ctx)
 
+@router.post("/film/{fid}/kept")
+def film_kept(fid:str, member:str=Body(...), say:str=Body(...)):
+    """What the user answers to keeper.asks. "Yes, this is them" is /bring."""
+    with film.lock:
+        idle(fid); ctx=get_film(fid); was=film.snapshot(ctx); from_library(keeper.answer,ctx,member,say); film.save(ctx)
+    return shown(ctx,was)
+
 @router.post("/film/{fid}/bring")
 def film_bring(fid:str, entry:str=Body(...), member:str=Body(""), voice:bool=Body(False)):
     """Put someone or something from the library in the film; see library.to_film."""
@@ -596,8 +619,8 @@ def film_looks(fid:str, member:str=Body(...,embed=True)):
 
 @router.get("/film/{fid}/newer")
 def film_newer(fid:str):
-    """Who of the cast is newer in the library; see library.all_newer. Nothing changes by itself."""
-    return {"items":library.all_newer(get_film(fid))}
+    """items: who of the cast is newer in the library, see library.all_newer. who, changed: what the film asks about the library, see keeper.asks. Nothing changes by itself."""
+    ctx=get_film(fid); return {"items":library.all_newer(ctx),**keeper.asks(ctx)}
 @router.post("/film/{fid}/newer")
 def film_take_newer(fid:str, member:str=Body(...), take:bool=Body(...)):
     """Take over what is newer in the library, or leave the film as it is; then it is not said again until the library changes once more."""
