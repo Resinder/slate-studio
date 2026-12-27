@@ -82,16 +82,24 @@ for a_,b_ in ((20,33),(2,30),(30,64),(41,42)):
 
 # in a film: the first take whole, the next one only where it changed, the third whole again because something else is different, and a scene without the model is told in words
 CALLS=[]; film.models.has=lambda sid: sid=="follow"; film.times.learn=lambda *x: None
-P.follow=lambda start,lead,words,sec,w,h,out,fps,masks=None,kept=None: CALLS.append((words,kept and kept[1:])) or shutil.copy(old,out)
+real=P.follow; P.follow=lambda start,lead,words,sec,w,h,out,fps,masks=None,kept=None: CALLS.append((words,kept and kept[1:])) or shutil.copy(old,out)
 s={**film.new_scene("bbbbbb"),**scene(blow(1),blow(2.5),motion="static"),"image":"i.png"}; c={"fid":"0"*12,"style":"ink","cast":[],"mode":"film","settings":{**film.DEFAULTS},"scenes":[s]}
 def drawn(s,w,h,rate,out,sec,check): files=[out.with_name(f"{out.name}_{k}.avi") for k in ("lead","masks")]; [f.touch() for f in files]; return files
 M.film=drawn
-def dance(name):
-    clip_,more=film.dance(c,s,lambda x: None,"s.png",s["image"],4,name,64,64,24); s["takes"].append({"clip":os.path.basename(clip_),"size":film.frame_size(c),**more}); s["take"]=len(s["takes"])-1; return CALLS[-1]
+def dance(name, sec=4):
+    clip_,more=film.dance(c,s,lambda x: None,"s.png",s["image"],sec,name,64,64,24); s["takes"].append({"clip":os.path.basename(clip_),"size":film.frame_size(c),**more}); s["take"]=len(s["takes"])-1; return CALLS[-1]
 assert film.danced(s) and film.filmed(c,s)[0]=="SCAIL-2" and film.timed(c,s)=="scail-2" and not film.end_picture.__defaults__[0]
 said,kept=dance("t0"); assert kept is None and "straight left jab" in said and "ink" in said,said
 s["moments"]=b["moments"]; assert dance("t1")[1]==part and s["takes"][1]["part"]==part
 assert dance("t2")[1] is None  # the same once more: the user wants another take
+# a change that lasts to the end of the scene goes to the end of the clip, also when the narration is longer: the old clip has them standing elsewhere there
+ENDS=[]; joined,P.rejoined=P.rejoined,lambda old,new,a,b,*r: ENDS.append(b)
+late=scene(blow(1),blow(3.6))["moments"]
+for sec,last in ((4,65),(6,97)):
+    s["moments"]=a["moments"]; dance(f"u{sec}",sec); s["moments"]=late; got=dance(f"v{sec}",sec)[1]; assert got and got[0]>0 and got[1]==last,(sec,got)
+    real("s.png",lead,"x",sec,64,64,TMP/"end.mp4",24,masks,(old,*got)); assert ENDS.pop() is None,(sec,got)
+s["moments"]=a["moments"]; dance("u",6); s["moments"]=b["moments"]; assert dance("v",6)[1]==part; real("s.png",lead,"x",6,64,64,TMP/"end.mp4",24,masks,(old,*part)); assert ENDS.pop()  # one that ends before that still goes over into the old clip
+P.rejoined=joined
 s["visual"]="a street"; s["moments"]=a["moments"]; assert dance("t3")[1] is None and not list(config.OUTDIR.glob("*_stage_*"))
 film.models.has=lambda sid: False; assert not film.danced(s) and "straight left jab" in film.prompt(c,s)
 parts=film.tells(c,0)["movement"]["parts"]; assert any("jab" in x["text"] for x in parts if x["part"]=="moves")

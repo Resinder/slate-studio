@@ -1537,6 +1537,7 @@ def dance(ctx, s, step, start, image, sec, name, w, h, fps):
     rate=base_rate(fps); base=[prompt(ctx,s,still=True),image,[w,h],fps,round(sec,2),s["motion"],moments.VERSION]; now={"moved":{k:copy.deepcopy(s[k]) for k in ("stage","stage_end","moments","seconds","shot","angle","lens","motion","speaker")},"by":base}
     t=take(ctx,s); had=(t or {}).get("danced"); part=None
     if had and image and s["motion"]=="static" and had["by"]==base and (OUTDIR/t["clip"]).is_file(): part=moments.changed(had["moved"],s,rate,w,h)
+    if part and part[1]>=moments.frames(s,rate): part=(part[0],moments.frames({"seconds":sec},rate))  # to the end of the clip, which a long narration makes longer than the scene: they stay where the change leaves them, not where the old clip has them
     step("drawing the mannequins"); W,H=P.follow_size(w,h); lead=masks=None; t0=time.time()
     try:
         lead,masks=moments.film(s,W//2,H//2,rate,OUTDIR/f"{name}_stage",sec,P.check_stop)
