@@ -131,6 +131,6 @@ assert saw==[True,False,False] and sum(x!="release" for x in LOG)==3 and a["vet"
 saw.clear(); c={**cafe(ad(visual="A shop with a neon sign")),"auto_model":"m"}; film.stills({},c,c["scenes"],vet=True); assert not saw
 c={**cafe(ad(reworded=own(visual=("A shop with a neon sign","x")))),"auto_model":"m"}; film.stills({},c,c["scenes"],vet=True); assert not saw  # asked for with the pen
 reviewer.letters=was[1]
-for answer,want in (({"there":True,"read":" OPEN  now "},"OPEN now"),({"there":True,"read":""},"unreadable letters"),({"there":False,"read":"x"},""),(None,""),({"there":True},"")): reviewer._ask=lambda *a,**k: answer; assert reviewer.letters("x.png")==want
+for answer,want in (({"there":True,"where":"front","read":" OPEN  now "},"OPEN now"),({"there":True,"where":"front","read":""},"unreadable letters"),({"there":True,"where":"background","read":"CAFE"},""),({"there":False,"where":"front","read":"x"},""),(None,""),({"there":True,"where":"front"},""),({"there":True,"read":"x"},"")): reviewer._ask=lambda *a,**k: answer; assert reviewer.letters("x.png")==want
 reviewer.verify_scene,_,reviewer._ask=was
 print("what the models are told self-check OK")
