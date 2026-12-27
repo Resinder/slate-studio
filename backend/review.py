@@ -3,7 +3,7 @@ The page (review.html) holds the film, needs no server and no account, and gives
 hand: read() also understands an e-mail with times in it. Notes hang on a scene, so they stay in place when the film gets longer or shorter."""
 import base64, datetime, html, json, re, uuid
 from pathlib import Path
-import film
+import film, origin
 import pipeline as P
 from config import FRONTEND, OUTDIR
 
@@ -15,7 +15,7 @@ def page(j, ctx, tmp):
     """The film as one .html file. What was sent is remembered: an answer is about the film as it was then."""
     src=OUTDIR/ctx["file"]; sec=P.ff_dur(src); w,h=P.ff_size(src); by=min(1,720/min(w,h)); w,h=(max(2,round(x*by/2)*2) for x in (w,h)); j["step"]="Making a small copy of the film"
     most=int(max(200,min(4000,MEGABYTES*8000/sec-128)))  # kbit/s. shortcut: 200 is the least that can be watched, so films over 50 minutes get bigger than MEGABYTES
-    P.ff("-i",src,"-vf",f"scale={w}:{h}:flags=lanczos,setsar=1","-c:v","libx264","-pix_fmt","yuv420p","-preset","fast","-crf",25,"-maxrate",f"{most}k","-bufsize",f"{2*most}k","-c:a","aac","-b:a","128k","-movflags","+faststart",tmp/"small.mp4")
+    P.ff("-i",src,"-vf",f"scale={w}:{h}:flags=lanczos,setsar=1","-c:v","libx264","-pix_fmt","yuv420p","-preset","fast","-crf",25,"-maxrate",f"{most}k","-bufsize",f"{2*most}k","-c:a","aac","-b:a","128k","-movflags","+faststart",tmp/"small.mp4"); origin.put(tmp/"small.mp4",*film.marked(ctx))
     P.check_stop(); j["step"]="Writing the page"; spans=[[k,round(a,3),round(b,3)] for k,(a,b) in film.spans(ctx).items()]
     with film.lock:
         r=of(ctx["fid"]); no=max((x["no"] for x in r["sent"]),default=0)+1; r["sent"]=[*r["sent"],{"no":no,"film":ctx["file"],"sec":round(sec,3),"spans":spans}][-SENT_MAX:]; film.beside(ctx["fid"],review=r)

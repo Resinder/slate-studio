@@ -63,12 +63,13 @@ function showFile(el){ // what a drop zone holds
 }
 const songFields=d=>`<div class="pair">${field("Tempo (BPM)",`<input type="number" name="tempo" data-auto="1" min="40" max="220" placeholder="Automatic">`)}${field("Time",`<select name="beat">${beats("4")}</select>`)}</div>${field("Key: major sounds bright, minor sad",`<select name="key">${keys("")}</select>`)}`
   +field("Lyrics",`<textarea name="lyrics" placeholder="Leave empty for music without singing."></textarea>`)+field("They sing in",`<select name="lyrics_lang">${langs(d.lang)}</select>`);
-const speechFields=d=>`${can("speech")?"":needs("Speech","VoxCPM2")}${field("Voice from your library",`<select name="voice">${voices("")}</select>`)}<div class="tools"><button type="button" data-act="ownvoice">${icon("voice")}Use your own voice</button></div>
+const speechFields=d=>`${can("speech")?"":needs("Speech","VoxCPM2")}${field("Voice from your library",`<select name="voice">${voices("")}</select>`)}<div class="tools"><button type="button" data-act="ownvoice">${icon("voice")}Use your own voice</button><button type="button" data-act="voiceroom">${icon("mix")}${tr("Make a voice")}</button></div>
   <div class="designed"><div class="pair">${["gender","age","pitch","accent"].map(k=>field({gender:"Gender",age:"Age",pitch:"Tone",accent:"Accent, for English"}[k],`<select name="v_${k}">${opt("","Any","")}${O.voice_design[k].map(w=>opt(w,plain(w),"")).join("")}</select>`)).join("")}</div>
   ${field("Or describe the voice in your own words",`<input type="text" name="v_own" maxlength="200" placeholder="An old sailor, tired and hoarse">`)}</div>
   ${field("How it is said",`<input type="text" name="how" maxlength="120" placeholder="Normally, or: tired but relieved">`)}<div class="manners"></div>
   <div class="pair">${field("Sound of the recording",`<select name="effect">${opt("","Clean","")}${O.voice_effects.map(e=>opt(e,cap(e),"")).join("")}</select>`)}${slide(`name="speed"`,"Pace",1,.5,1.5,.05,"×")}</div><div class="tools">${namesButton()}</div>`;
 const voiceArrived=e=>{const el=$("#quick [name=voice]"); if(el&&e.sample) el.innerHTML=voices("lib:"+e.id);};  // kept while a room is open: the room uses it
+const howMany=()=>pill(tr("How many"),"copy",`<select name="count">${[1,2,3,4].map(n=>opt(n,n,1)).join("")}</select>`);
 function paintQuick(){
   const k=Q.kind, d=O.defaults, [ask,hint]=QUICK[k], r=roomOf(k);
   const crafts=list=>`<div class="choices4">${list.map(c=>choice(c,Q[c]||(c==="motion"?"static":""))).join("")}</div>`, change=field("How much AI may change it",`<select name="change">${REMIX.slice(1).map(([v,n])=>opt(v,n,.5)).join("")}</select>`);
@@ -83,7 +84,7 @@ function paintQuick(){
         +`<div class="pair">${field("Seconds",`<input type="number" name="seconds" min="1" max="60" value="5">`)}${field("Pictures per second",`<select name="fps">${O.fps.map(f=>opt(f.fps,f.fps+(f.fps===d.fps?", cinema":""),d.fps)).join("")}</select>`)}</div>`
         +`<div class="field"><span class="lab">Format</span><input type="hidden" name="fmt" value="${esc(d.fmt)}">${shapes(d.fmt)}</div>${field("Enlarge to",`<select name="upscale">${O.upscales.map(u=>opt(u,u==="None"?"Original size":u,"")).join("")}</select>`)}<div id="fine">${fineDetail(`name="detail"`,false)}</div>`+pictures+animator(`name="vidmodel"`,"auto")
         +`<details><summary>Voice</summary>${field("What is said",`<textarea name="voicetext" placeholder="The video gets longer when the words need it."></textarea>`)}${can("lips")?check(`name="lips"`,false,"The person in my picture says it","The lips move with the words. Start from a picture with a clear face."):needs("A talking picture","LTX-2")}${speechFields(d)}</details>
-        <details><summary>Music and effects</summary>${can("effects")?check(`name="sfx"`,false,"Sound effects"):needs("Sound effects","Stable Audio 3")}${check(`name="music"`,false,"Music")}${field("What it should sound like",`<input type="text" name="musicstyle" placeholder="From the description">`)}${songFields(d)}</details>`,
+        <details><summary>Music and effects</summary>${can("effects")?check(`name="sfx"`,false,"Sound effects")+madeWith("effects"):needs("Sound effects","Stable Audio 3")}${check(`name="music"`,false,"Music")}${madeWith("music")}${field("What it should sound like",`<input type="text" name="musicstyle" placeholder="From the description">`)}${songFields(d)}</details>`,
       image:()=>crafts(["look","shot","angle","light","lens"])
         +(can("references")?`<div class="field"><span class="lab">Put these in the picture (optional, up to 4)</span>${drop("refs","People, products, places: drop or paste them, or click",ACCEPT.image," multiple")}</div><p class="note small">Say in your words who is who: “the woman from image 1 holds the bottle from image 2”.</p>`:needs("Putting your own people and products in a picture","FLUX.2 klein"))
         +`<div class="field"><span class="lab">Or redraw a picture (optional)</span>${drop("file","A picture: drop or paste it, or click",ACCEPT.image)}</div><div class="ifown tools">${paintButton("paintmine","","Paint over a part of it")}</div>`+change
@@ -109,12 +110,12 @@ function paintQuick(){
         +(can("references")?check(`name="label"`,false,"It has a label or print","For bottles, boxes and cans: the sides that the picture does not show come out clean, without garbled letters. This also takes off wear and grain."):"")
         +`<p class="note small">Best is one object, seen as a whole and a little from the side. That side looks as in the picture, print and all; the others are made up. A flat drawing stays flat.</p>`,
       music:()=>genres(Q.topic)+field("Seconds",`<input type="number" name="musicseconds" min="5" max="240" value="30">`)+songFields(d)
-        +`<div class="field"><span class="lab">Start from a song (optional)</span>${drop("file","A song: drop or paste it, or click",ACCEPT.music)}</div>`+change,
+        +`<div class="field"><span class="lab">Start from a song (optional)</span>${drop("file","A song: drop or paste it, or click",ACCEPT.music)}</div>`+change+madeWith("music"),
       voice:()=>speechFields(d),
-    })[k]()+`<div class="send"><label class="pill" title="How many">${icon("copy")}<select name="count" aria-label="How many">${[1,2,3,4].map(n=>opt(n,n+"×",1)).join("")}</select></label><button class="primary">Make ${{image:"the picture",voice:"the voice",music:"the music",logo:"the logo",poster:"the poster",object:"the 3D model"}[k]||"the video"}</button></div>`;
+    })[k]()+`<div class="send">${howMany()}<button class="primary">Make ${{image:"the picture",voice:"the voice",music:"the music",logo:"the logo",poster:"the poster",object:"the 3D model"}[k]||"the video"}</button></div>`;
 }
 async function order(fd){
-  const kind=fd.get("kind"), {job_id:id}=await api({logo:"/logo",poster:"/poster",object:"/object"}[kind]||"/generate",fd); going.push({id,kind,title:(fd.get("name")||fd.get("head")||fd.get("topic")||fd.get("file")?.name||"").slice(0,80)}); watch(); gather(id);
+  const kind=fd.get("kind"), {job_id:id}=await api({logo:"/logo",poster:"/poster",object:"/object"}[kind]||"/generate",fd); ordered({id,kind,title:(fd.get("name")||fd.get("head")||fd.get("topic")||fd.get("file")?.name||"").slice(0,80)}); gather(id);
 }
 async function quickGo(form){
   const fd=new FormData(form), size=fd.get("size"), count=+fd.get("count")||1, kind=Q.kind; fd.delete("count"); fd.set("kind",kind); for(const k of ["file","logo"]) if(!fd.get(k)?.size) fd.delete(k);
@@ -135,25 +136,40 @@ async function quickGo(form){
   if(innerWidth<=900) $("#orders").scrollIntoView({block:"center"});
 }
 
-// ---- orders that are not finished: {id,kind,title,step,error}; they outlive a reload ----
-let going=[], qTimer=0, latest=null; try{const l=JSON.parse(localStorage.getItem("slate.quick")); if(Array.isArray(l)) going=l;}catch{}
+// ---- orders that are not finished: {id,kind,title,key,tab,step,error}; they outlive a reload ----
+// Each has its own entry in the browser, for all tabs: in one list a tab would write over what another one just added. A poster's id can be ordered again, the key is always new.
+const ORDER="slate.quick.", newKey=()=>Date.now().toString(36)+Math.random().toString(36).slice(2);
+const keepOrder=({step,over,...g})=>{try{localStorage.setItem(g.key,JSON.stringify(g));}catch{}};  // a browser may refuse
+const ordersKept=()=>{try{return Object.keys(localStorage).filter(k=>k.startsWith(ORDER)).sort().flatMap(k=>{try{return [JSON.parse(localStorage.getItem(k))].filter(Boolean);}catch{return [];}});}catch{return [];}};
+let going=ordersKept(), qTimer=0, latest=null, tabKey=newKey(); try{tabKey=sessionStorage.getItem("slate.tab")||tabKey; sessionStorage.setItem("slate.tab",tabKey);}catch{}  // the same after a reload
+function endOrder(g){const here=localStorage.getItem(g.key)!==null; localStorage.removeItem(g.key); return here;}  // false: another tab was first
+function ordered(g){ordersKept().filter(x=>x.id===g.id).forEach(endOrder); keepOrder({...g,key:ORDER+newKey(),tab:tabKey}); watch();}
+function readOrders(){
+  const was=going; going=ordersKept().map(g=>Object.assign(was.find(x=>x.key===g.key)||{},g)); paintOrders();
+  if(was.some(g=>!going.includes(g))){if(page==="quick"||page==="flow") paintLibrary(); else if(page==="home"||page==="work") paintWork();}
+}
+function orderDone(g){ // the tab that ordered it tells; another one wakes it, and tells itself when that tab is closed or asleep
+  if(g.tab!==tabKey){if(!g.over){g.over=Date.now(); try{localStorage.setItem("slate.wake",g.key);}catch{}} if(Date.now()-g.over<5000) return;}
+  if(endOrder(g)) arrived(g);
+}
+function orderFailed(g,error){g.error=error; if(g.tab===tabKey&&localStorage.getItem(g.key)!==null) keepOrder(g);}
 async function watch(){
-  localStorage.setItem("slate.quick",JSON.stringify(going)); paintOrders();
+  readOrders();
   for(const g of going.filter(g=>!g.error)){
     let j; try{j=await api("/status/"+g.id);}catch{continue;}
-    if(j.status==="running") g.step=j.step; else if(j.status==="error") g.error=j.error||"The engine stopped.";
+    if(j.status==="running") g.step=j.step; else if(j.status==="error") orderFailed(g,j.error||"The engine stopped.");
     else if(j.status==="unknown"){ // Slate was started again since then
       let all; try{all=(await api("/gallery")).items;}catch{continue;}
-      if(!all.some(x=>x.id===g.id)) g.error="Slate Studio was started again before this was made. Order it again."; else if(going.includes(g)){going=going.filter(x=>x!==g); arrived(g);}
+      if(all.some(x=>x.id===g.id)) orderDone(g); else orderFailed(g,"Slate Studio was started again before this was made. Order it again.");
     }
-    else if(going.includes(g)){going=going.filter(x=>x!==g); if(j.status==="done") arrived(g);}
+    else if(j.status==="done") orderDone(g); else endOrder(g);
   }
-  localStorage.setItem("slate.quick",JSON.stringify(going)); paintOrders();
-  clearTimeout(qTimer); if(going.some(g=>!g.error)) qTimer=setTimeout(watch,1500);
+  readOrders(); clearTimeout(qTimer); if(going.some(g=>!g.error)) qTimer=setTimeout(watch,1500);
 }
+window.addEventListener("storage",e=>{if(e.key?.startsWith(ORDER)||e.key==="slate.wake") watch();});  // another tab ordered, ended or saw the end of one
 function arrived(g){
-  const r=roomOf(g.kind); latest=g; if(page==="quick"||page==="flow") paintLibrary(); else if(page==="home"||page==="work") paintWork();
-  if(page==="quick"&&Q.kind===g.kind&&!onShow||page==="flow"&&flow?.id===g.flow&&!flowShown) aloud("Ready."); else toast(`${r.name} is ready.`,"showlatest","Show");
+  const r=roomOf(g.kind); latest=g;
+  if(page==="quick"&&Q.kind===g.kind&&!onShow||page==="flow"&&flow?.id===g.flow&&!flowShown) aloud("Ready."); else toast(tr("{name} is ready.",{name:r.name}),"showlatest","Show");
 }
 const paintOrders=()=>put($("#orders"),going.map((g,i)=>g.error?`<div class="fail" role="alert"><span><b>${esc(g.title)}</b> ${esc(g.error)}</span><button type="button" class="quiet icon" data-act="qdrop" data-id="${g.id}" aria-label="Close">${icon("x")}</button></div>`
   :`<div class="now"><span class="live">${roomOf(g.kind).name}</span><span class="what">${esc(g.title)}</span><span class="dust small">${esc(g.step||"Waiting for its turn")}</span>${i?"":tellButton()}<button type="button" class="stop" data-act="qstop" data-id="${g.id}" data-k="q${g.id}">Stop</button></div>`).join(""));
@@ -172,7 +188,7 @@ const penButton=(x,name="")=>`<button type="button" class="quiet${name?"":" icon
 const moreActs=x=>`${usesOf([x.kind]).length?`<button type="button" popovertarget="deeds" data-act="usemenu" data-id="${x.id}" data-k="usemenu" aria-haspopup="menu">${icon("spark")}Go on with it</button>`:""}${x.asked?`<button type="button" class="quiet" data-act="reuse" data-id="${x.id}" title="Put its words and settings back into the form">${icon("undo")}Reuse settings</button>`:""}
       ${x.kind==="logo"||x.kind==="poster"?penButton(x,"Rename"):""}<button type="button" class="quiet" data-act="remove" data-id="${x.id}" data-title="${esc(x.title.slice(0,60))}">${icon("trash")}Delete</button>`;
 const madeFigure=x=>{const u=url(x.file); return `<figure class="made">${x.type==="video"?`<video src="${u}" controls loop playsinline aria-label="${esc(x.title)}"></video>`:x.type==="image"?`<img${x.clear} src="${u}" alt="${esc(x.title)}">`:x.type==="model"?solidHtml(x):`<div class="sounding">${x.media}</div><audio src="${u}" controls aria-label="${esc(x.title)}"></audio>`}
-      <figcaption><div class="flowname"><h2>${esc(x.title)}</h2>${penButton(x)}</div>${x.asked?.topic&&!x.title.startsWith(x.asked.topic.trim())?`<p class="dust small asked">${esc(x.asked.topic)}</p>`:""}<div class="btnrow"><a class="btn primary" href="${u}" download="${esc(saveAs(x))}">${icon("download")}Download</a>${x.type==="model"?`<button type="button" data-act="solidsave" data-id="${x.id}" title="A PNG without a background, from the side you see">${icon("picture")}Save this view</button><button type="button" data-act="solidturn" data-id="${x.id}" aria-haspopup="dialog">${icon("motion")}Turntable video</button>`:""}${x.kind==="image"&&!x.clear?paintButton("paintmade",`data-id="${x.id}"`):""}${moreActs(x)}</div></figcaption></figure>`;};
+      <figcaption><div class="flowname"><h2>${esc(x.title)}</h2>${penButton(x)}</div>${x.asked?.topic&&!x.title.startsWith(x.asked.topic.trim())?`<p class="dust small asked">${esc(x.asked.topic)}</p>`:""}<div class="btnrow"><a class="btn" href="${u}" download="${esc(saveAs(x))}">${icon("download")}Download</a>${x.type==="model"?`<button type="button" data-act="solidsave" data-id="${x.id}" title="A PNG without a background, from the side you see">${icon("picture")}Save this view</button><button type="button" data-act="solidturn" data-id="${x.id}" aria-haspopup="dialog">${icon("motion")}Turntable video</button>`:""}${x.kind==="image"&&!x.clear?paintButton("paintmade",`data-id="${x.id}"`):""}${moreActs(x)}</div>${madeLine(x)}</figcaption></figure>`;};
 const putMade=(list,x)=>put($("#library"),list.length>1?`<div class="shelf"><h2>Made here</h2><span class="dust small">${list.length}</span></div>${tilesOf(list,y=>workTile(y,"",y.id===x.id))}`:"");
 function paintResult(){
   const r=roomOf(Q.kind), list=library.filter(x=>x.kind===Q.kind).map(clipWork), x=list.find(x=>x.id===onShow)||list[0], own=x&&(x.kind==="logo"||x.kind==="poster");  // these stay open for changes: logo.js, poster.js
@@ -187,7 +203,7 @@ const quickActs={
   ownvoice:()=>{openEntry(); E.kind="voice"; paintEntry(); $("#dialog [data-l=name]").focus();},
   idea:b=>{Q.topic=$("#quick [name=topic]").value=b.textContent.trim(); $("#quick [name=topic]").focus();},
   nofile:b=>{const el=b.previousElementSibling; el.value=""; showFile(el); el.focus();},
-  qstop:b=>stopJob(b.dataset.id).then(watch).catch(oops), qdrop:b=>{going=going.filter(g=>g.id!==b.dataset.id); watch();},
+  qstop:b=>stopJob(b.dataset.id).then(watch).catch(oops), qdrop:b=>{const g=going.find(g=>g.id===b.dataset.id); if(g) endOrder(g); watch();},
   showlatest:()=>go(`#/make/${roomOf(latest.kind).id}/${latest.id}`),
   reuse:b=>{const x=library.find(x=>x.id===b.dataset.id), a=x.asked||{topic:x.title};
     if(a.flow){if(page!=="flow") return go("#/make/flow/"+x.id); flowFill(a.values); $("#flowform").scrollIntoView({block:"start"}); return toast(a.files?"The form is filled in. Choose your own files again.":"The form is filled in. Change what you like.");}
