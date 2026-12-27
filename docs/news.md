@@ -20,5 +20,6 @@ The first number below is the version of this copy: the program shows it, and .g
 - Posters come in more sizes, also in one of your own in pixels or mm, and the PDF for a print shop can have 3 mm bleed and cut marks.
 - Dub a video, or copy a film, into several languages at once. Slate Studio listens only once, and when you correct an original line it offers to translate it again in the others.
 - Slate Studio begins to speak Turkish: choose the language at the top of Setup.
+- Before models are deleted, you see how many files it is and which films and presets use them. The Models page lists what you deleted lately.
 - Add your own fonts (TTF, OTF, or the ZIP from Google Fonts) and use them on posters, logos, brands and in films. Captions have a choice of font too.
 - A brand holds more: up to four logos, wide and square, for light and dark grounds, and the one that fits is taken by itself. It also has room for five more colours and a second font for the smaller words, and Undo takes back every change.
