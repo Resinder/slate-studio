@@ -20,7 +20,7 @@ function paintFilmsAt(j){
       :`Films, pictures, music and everything else you made are in <span class="path">${esc(v.at)}</span>${v.size?` and take ${gb(v.size)}`:""}. If that disk gets full, move them to another one: Slate Studio copies them, checks for changes and starts again. The old copy stays until you delete it.`}</p>
     <form id="filmsto">${field(v.away?"Another folder":"Move them to",`<input type="text" name="folder" required maxlength="240" spellcheck="false" autocomplete="off" placeholder="${esc(to(S.disks.find(d=>d.free>v.size+1e9)||S.disks[0]||{path:"D:\\"}))}">`)}
     <div class="drives" role="group" aria-label="Choose a disk">${S.disks.map(d=>`<button type="button" data-act="filmsdisk" data-v="${esc(to(d))}"${d.free<v.size+1e9?` disabled title="Not enough space for ${gb(v.size)}"`:""}>${esc(d.path)} ${gb(d.free)} free</button>`).join("")}${v.own?"":`<button type="button" data-act="filmsdisk" data-v="${esc(v.base)}">The folder of Slate Studio</button>`}</div>
-    <button>${v.away?"Use this folder":"Move my films"}</button></form>`);
+    <button>${v.away?"Use this folder":"Move your films"}</button></form>`);
 }
 async function followFilms(id){
   followFilms.since=Date.now(); followFilms.from=0; let first=true;

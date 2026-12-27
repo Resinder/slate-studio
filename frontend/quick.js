@@ -31,7 +31,7 @@ function pickShape(form,v){
 const PICTURES=[["1024x1024","Square"],["896x1120","Post 4:5"],["832x1216","Portrait 2:3"],["1216x832","Photo 3:2"],["1280x720","Wide 16:9"],["720x1280","Tall 9:16"],["1536x640","Banner 21:9"]];
 const picks=o=>Object.fromEntries(Object.keys(CHOICES).filter(k=>o[k]).map(k=>[k,o[k]]));
 const typedIn=()=>({...Object.fromEntries([...new FormData($("#quick"))].filter(([,v])=>typeof v==="string")),...waits,...picks(Q)});
-function openRoom(kind,v=LEFT[kind]||{}){for(const k in CHOICES) delete Q[k]; Object.assign(Q,{kind,topic:v.topic||"",...picks(v)}); paintQuick(); fillForm(v);}
+function openRoom(kind,v=LEFT[kind]||{}){for(const k in CHOICES) delete Q[k]; Object.assign(Q,{kind,topic:v.topic||"",...picks(v)}); paintQuick(); fillForm(v); const own=$("#quick [name=musicbrief]"); if(own?.value) own.closest(".brief").open=true;}
 function fillForm(v){
   const form=$("#quick"), usual=el=>el.type==="checkbox"?el.defaultChecked:el.tagName==="SELECT"?([...el.options].find(o=>o.defaultSelected)||el.options[0])?.value:el.defaultValue;
   for(const el of form.elements){
@@ -40,7 +40,7 @@ function fillForm(v){
     if(el.type==="range") el.previousElementSibling.textContent=x+el.dataset.unit;
   }
   waits=M.image_titles?{}:Object.fromEntries(Object.entries(v).filter(([k,x])=>{const el=form.elements[k]; return !(k in CHOICES)&&(!el||el.tagName==="SELECT"&&el.value!==String(x));}));
-  formManners(form); paintBrushes();
+  formManners(form); paintBrushes(); paintLook();
   form.querySelectorAll("details").forEach(d=>{d.open=[...d.querySelectorAll("[name]")].some(el=>el.type!=="file"&&(el.type==="checkbox"?el.checked:el.value)!==usual(el));});
 }
 function refreshForm(){ // the models are known now, and some choices need one
@@ -62,8 +62,9 @@ function showFile(el){ // what a drop zone holds
   if(el.name==="file"&&el.form.id==="quick") fitShape(el.form);
 }
 const songFields=d=>`<div class="pair">${field("Tempo (BPM)",`<input type="number" name="tempo" data-auto="1" min="40" max="220" placeholder="Automatic">`)}${field("Time",`<select name="beat">${beats("4")}</select>`)}</div>${field("Key: major sounds bright, minor sad",`<select name="key">${keys("")}</select>`)}`
-  +field("Lyrics",`<textarea name="lyrics" placeholder="Leave empty for music without singing."></textarea>`)+field("They sing in",`<select name="lyrics_lang">${langs(d.lang)}</select>`);
-const speechFields=d=>`${can("speech")?"":needs("Speech","VoxCPM2")}${field("Voice from your library",`<select name="voice">${voices("")}</select>`)}<div class="speaks" role="status"></div><div class="tools"><button type="button" data-act="ownvoice">${icon("voice")}Use your own voice</button><button type="button" data-act="voiceroom">${icon("mix")}${tr("Make a voice")}</button></div>
+  +field("Lyrics",`<textarea name="lyrics" placeholder="Leave empty for music without singing."></textarea>`)+field("They sing in",`<select name="lyrics_lang">${langs(d.lang)}</select>`)
+  +`<details class="brief"><summary>${tr("What the composer is told")}</summary>${briefField(`<textarea name="musicbrief" maxlength="1000" rows="5"></textarea>`,false)}</details>`;
+const speechFields=d=>`${can("speech")?"":needs("Speech","VoxCPM2")}${field("Voice from your library",`<select name="voice">${voices("")}</select>`)}<div class="speaks" role="status"></div><div class="tools"><button type="button" data-act="ownvoice">${icon("voice")}Use your own voice</button><button type="button" data-act="voiceroom">${icon("mix")}${tr("Voice studio")}</button></div>
   <div class="designed"><div class="pair">${["gender","age","pitch","accent"].map(k=>field({gender:"Gender",age:"Age",pitch:"Tone",accent:"Accent, for English"}[k],`<select name="v_${k}">${opt("","Any","")}${O.voice_design[k].map(w=>opt(w,plain(w),"")).join("")}</select>`)).join("")}</div>
   ${field("Or describe the voice in your own words",`<input type="text" name="v_own" maxlength="200" placeholder="An old sailor, tired and hoarse">`)}</div>
   ${field("How it is said",`<input type="text" name="how" maxlength="120" placeholder="Normally, or: tired but relieved">`)}<div class="manners"></div>
@@ -80,10 +81,10 @@ function paintQuick(){
     +({
       video:()=>crafts(["look","shot","angle","light","lens","motion"])
         +`<div class="field"><span class="lab">Start from your own (optional)</span>${drop("file","A picture or video: drop or paste it, or click",ACCEPT.picture)}</div><p class="note small">A picture is animated. A video stays as it is and gets the voice, music and effects you choose below.</p>`
-        +`<details><summary>Change my video</summary>${can("change")?check(`name="restyle"`,false,"Change it as I described above","For example: “make it night”, or “replace the man with the woman from image 1”. The movement stays.")+`<div class="field"><span class="lab">Put these in the video (optional, up to 4)</span>${drop("refs","People, products, places: drop or paste them, or click",ACCEPT.image," multiple")}</div>`:needs("Changing a video","Bernini-R")}</details>`
+        +`<details><summary>Change your video</summary>${can("change")?check(`name="restyle"`,false,"Change it as I described above","For example: “make it night”, or “replace the man with the woman from image 1”. The movement stays.")+`<div class="field"><span class="lab">Put these in the video (optional, up to 4)</span>${drop("refs","People, products, places: drop or paste them, or click",ACCEPT.image," multiple")}</div>`:needs("Changing a video","Bernini-R")}</details>`
         +`<div class="pair">${field("Seconds",`<input type="number" name="seconds" min="1" max="60" value="5">`)}${field("Pictures per second",`<select name="fps">${O.fps.map(f=>opt(f.fps,f.fps+(f.fps===d.fps?", cinema":""),d.fps)).join("")}</select>`)}</div>`
         +`<div class="field"><span class="lab">Format</span><input type="hidden" name="fmt" value="${esc(d.fmt)}">${shapes(d.fmt)}</div>${field("Enlarge to",`<select name="upscale">${O.upscales.map(u=>opt(u,u==="None"?"Original size":u,"")).join("")}</select>`)}<div id="fine">${fineDetail(`name="detail"`,false)}</div>`+pictures+animator(`name="vidmodel"`,"auto")
-        +`<details><summary>Voice</summary>${field("What is said",`<textarea name="voicetext" placeholder="The video gets longer when the words need it."></textarea>`)}${can("lips")?check(`name="lips"`,false,"The person in my picture says it","The lips move with the words. Start from a picture with a clear face."):needs("A talking picture","LTX-2")}${speechFields(d)}</details>
+        +`<details><summary>Voice</summary>${field("What is said",`<textarea name="voicetext" placeholder="The video gets longer when the words need it."></textarea>`)}${can("lips")?check(`name="lips"`,false,"The person in your picture says it","The lips move with the words. Start from a picture with a clear face."):needs("A talking picture","LTX-2")}${speechFields(d)}</details>
         <details><summary>Music and effects</summary>${can("effects")?check(`name="sfx"`,false,"Sound effects")+madeWith("effects"):needs("Sound effects","Stable Audio 3")}${check(`name="music"`,false,"Music")}${madeWith("music")}${field("What it should sound like",`<input type="text" name="musicstyle" placeholder="From the description">`)}${songFields(d)}</details>`,
       image:()=>crafts(["look","shot","angle","light","lens"])
         +(can("references")?`<div class="field"><span class="lab">Put these in the picture (optional, up to 4)</span>${drop("refs","People, products, places: drop or paste them, or click",ACCEPT.image," multiple")}</div><p class="note small">Say in your words who is who: “the woman from image 1 holds the bottle from image 2”.</p>`:needs("Putting your own people and products in a picture","FLUX.2 klein"))
@@ -95,13 +96,12 @@ function paintQuick(){
         +`<div class="field"><span class="lab">Start from your own (optional)</span>${drop("file","A sketch or a logo you have: drop or paste it, or click",ACCEPT.image)}</div>`
         +`<div class="ifown">`+field("What to do with it",`<select name="keep">${can("references")?opt("false","Draw it again as a clean mark",""):""}${opt("true","Keep it as it is, as sharp shapes","")}</select>`)+(can("references")?"":needs("Drawing your sketch again","FLUX.2 klein"))+`</div>`
         +`<p class="note small">You choose lettering, layout and exact colours when you see it.</p>`,
-      poster:()=>`<p class="note small">The writer makes the words of it, in your language. You can change everything when you see it.</p>
+      poster:()=>(brandList().length?field("Brand",`<select name="brand">${brandOptions("")}</select>`)+`<div id="yourlook"></div>`:"")+`<p class="note small">The writer makes the words of it, in your language. You can change everything when you see it.</p>
         ${field("Pictures in the post",`<select name="pages">${Array.from({length:10},(_,i)=>opt(i+1,i?`${i+1}, to swipe through`:"One",1)).join("")}</select><p class="dust small">With more than one, the first is the cover and the writer spreads what you say over the others.</p>`)}
         <details><summary>Write the words yourself</summary>${BILLWORDS.map(([w,n,most])=>field(n,`<input type="text" name="${w}" maxlength="${most}">`)).join("")}</details>
         <div class="field"><span class="lab">Your picture (optional)</span>${drop("file","A product, a person, a place: drop or paste it, or click",ACCEPT.image)}</div>`
         +`<div class="ifown">`+field("What to do with it",`<select name="keep">${opt("true","Use it as it is","")}${can("references")?opt("false","Put what it shows into a new picture",""):""}</select>`)+(can("references")?"":needs("Putting it into a new picture","FLUX.2 klein"))+`</div>`
         +field("What the picture shows",`<input type="text" name="picture" maxlength="300" placeholder="Automatic">`)
-        +(brandList().length?field("Brand",`<select name="brand">${brandOptions("")}</select>`):"")
         +`<div class="pair">${field("Layout",`<select name="style">${Object.entries(O.poster_styles).filter(([s])=>s!=="cut"||can("cutout")).map(([s,n])=>opt(s,n,"photo")).join("")}</select>`)}${field("Lettering",`<select name="font">${opts(O.lettering,"Heavy")}</select>`)}</div>`
         +`<div class="field"><span class="lab">Your logo (optional)</span>${drop("logo","A logo: drop or paste it, or click",ACCEPT.image)}<button type="button" class="quiet" data-act="ourlogo" data-to="form">${icon("logo")}Take one you made here</button></div>`,
       object:()=>(can("solid")?"":needs("A 3D model","TRELLIS.2"))
@@ -185,16 +185,17 @@ const IDEAS={video:["A red fox crossing a frozen lake at dawn, low sun, breath i
   voice:["Welcome back. Tonight we walk along the old harbour.","Fresh bread, every morning from five. Come in while it is warm.","Nobody had opened that door for forty years. Until today."]};
 async function paintLibrary(){clearTimeout(pollTimer); try{library=(await api("/gallery")).items;}catch(e){if(page==="quick"&&!$("#result").firstChild&&!$("#edit").firstChild) failed($("#result"),e); if(page==="quick"||page==="flow") pollTimer=setTimeout(paintLibrary,4000); return;} if(page==="quick") paintResult(); else if(page==="flow") flowResult();}
 const penButton=(x,name="")=>`<button type="button" class="quiet${name?"":" icon"}" data-act="rename" data-id="${x.id}" data-title="${esc(x.title)}" title="Rename" aria-label="Rename ${esc(x.title.slice(0,60))}">${icon("pen")}${name}</button>`;
-const moreActs=x=>`${usesOf([x.kind]).length?`<button type="button" popovertarget="deeds" data-act="usemenu" data-id="${x.id}" data-k="usemenu" aria-haspopup="menu">${icon("spark")}Go on with it</button>`:""}${x.asked?`<button type="button" class="quiet" data-act="reuse" data-id="${x.id}" title="Put its words and settings back into the form">${icon("undo")}Reuse settings</button>`:""}
+const moreActs=x=>`${x.kind==="poster"?`<button type="button" data-act="likethis" data-id="${x.id}" aria-haspopup="dialog">${icon("poster")}${tr("Another like this")}</button>`:""}${usesOf([x.kind]).length?`<button type="button" popovertarget="deeds" data-act="usemenu" data-id="${x.id}" data-k="usemenu" aria-haspopup="menu">${icon("spark")}Go on with it</button>`:""}${x.asked?`<button type="button" class="quiet" data-act="reuse" data-id="${x.id}" title="Put its words and settings back into the form">${icon("undo")}Reuse settings</button>`:""}
       ${x.kind==="logo"||x.kind==="poster"?penButton(x,"Rename"):""}<button type="button" class="quiet" data-act="remove" data-id="${x.id}" data-title="${esc(x.title.slice(0,60))}">${icon("trash")}Delete</button>`;
 const madeFigure=x=>{const u=url(x.file); return `<figure class="made">${x.type==="video"?`<video src="${u}" controls loop playsinline aria-label="${esc(x.title)}"></video>`:x.type==="image"?`<img${x.clear} src="${u}" alt="${esc(x.title)}">`:x.type==="model"?solidHtml(x):`<div class="sounding">${x.media}</div><audio src="${u}" controls aria-label="${esc(x.title)}"></audio>`}
-      <figcaption><div class="flowname"><h2>${esc(x.title)}</h2>${penButton(x)}</div>${x.asked?.topic&&!x.title.startsWith(x.asked.topic.trim())?`<p class="dust small asked">${esc(x.asked.topic)}</p>`:""}<div class="btnrow"><a class="btn" href="${u}" download="${esc(saveAs(x))}">${icon("download")}Download</a>${x.type==="model"?`<button type="button" data-act="solidsave" data-id="${x.id}" title="A PNG without a background, from the side you see">${icon("picture")}Save this view</button><button type="button" data-act="solidturn" data-id="${x.id}" aria-haspopup="dialog">${icon("motion")}Turntable video</button>`:""}${x.kind==="image"&&!x.clear?paintButton("paintmade",`data-id="${x.id}"`):""}${moreActs(x)}</div>${madeLine(x)}</figcaption></figure>`;};
-const putMade=(list,x)=>put($("#library"),list.length>1?`<div class="shelf"><h2>Made here</h2><span class="dust small">${list.length}</span></div>${tilesOf(list,y=>workTile(y,"",y.id===x.id))}`:"");
+      <figcaption><div class="flowname"><h2>${esc(x.title)}</h2>${penButton(x)}</div>${x.asked?.topic&&!x.title.startsWith(x.asked.topic.trim())?`<p class="dust small asked">${esc(x.asked.topic)}</p>`:""}${x.told?`<details class="brief"><summary>${tr("What the composer is told")}</summary><p class="small">${esc(x.told.caption)}</p><p class="dust small">${esc(toldFacts(x.told))}</p><button type="button" class="quiet" data-act="rebrief" data-id="${x.id}">${icon("pen")}${tr("Change these words")}</button></details>`:""}<div class="btnrow"><a class="btn" href="${u}" download="${esc(saveAs(x))}">${icon("download")}Download</a>${x.type==="model"?`<button type="button" data-act="solidsave" data-id="${x.id}" title="A PNG without a background, from the side you see">${icon("picture")}Save this view</button><button type="button" data-act="solidturn" data-id="${x.id}" aria-haspopup="dialog">${icon("motion")}Turntable video</button>`:""}${x.kind==="image"&&!x.clear?paintButton("paintmade",`data-id="${x.id}"`):""}${moreActs(x)}</div>${madeLine(x)}</figcaption></figure>`;};
+const YOURS={video:"Your videos",image:"Your pictures",logo:"Your logos",poster:"Your posters",object:"Your 3D models",music:"Your music",voice:"Your voices"};
+const putMade=(list,x,title)=>put($("#library"),list.length>1?`<div class="shelf"><h2>${title}</h2><span class="dust small">${list.length}</span></div>${tilesOf(list,y=>workTile(y,"",y.id===x.id))}`:"");
 function paintResult(){
   const r=roomOf(Q.kind), list=library.filter(x=>x.kind===Q.kind).map(clipWork), x=list.find(x=>x.id===onShow)||list[0], own=x&&(x.kind==="logo"||x.kind==="poster");  // these stay open for changes: logo.js, poster.js
   put($("#result"),!x?`<div class="empty">${icon(r.pic)}<h2>${r.line}</h2><p>Describe it on the left, or begin with one of these.</p><div class="examples">${IDEAS[Q.kind].map(e=>`<button type="button" data-act="idea">${icon("spark")}<span>${esc(e)}</span></button>`).join("")}</div></div>`:own?""
     :madeFigure(x)); showLogo(x?.kind==="logo"?x:null); showPoster(x?.kind==="poster"?x:null);
-  putMade(list,x);
+  putMade(list,x,YOURS[Q.kind]); paintLook();
 }
 // the drawn sound shows where it is, and a click on it goes there; the player below it does the same for the keyboard
 document.addEventListener("timeupdate",e=>{const w=e.target.previousElementSibling; if(w?.matches(".sounding")) w.style.setProperty("--at",e.target.currentTime/(e.target.duration||1));},true);
@@ -205,6 +206,7 @@ const quickActs={
   nofile:b=>{const el=b.previousElementSibling; el.value=""; showFile(el); el.focus();},
   qstop:b=>stopJob(b.dataset.id).then(watch).catch(oops), qdrop:b=>{const g=going.find(g=>g.id===b.dataset.id); if(g) endOrder(g); watch();},
   showlatest:()=>go(`#/make/${roomOf(latest.kind).id}/${latest.id}`),
+  rebrief:b=>{quickActs.reuse(b); const t=$("#quick [name=musicbrief]"); t.value=library.find(x=>x.id===b.dataset.id).told.caption; t.closest("details").open=true; t.focus();},
   reuse:b=>{const x=library.find(x=>x.id===b.dataset.id), a=x.asked||{topic:x.title};
     if(a.flow){if(page!=="flow") return go("#/make/flow/"+x.id); flowFill(a.values); $("#flowform").scrollIntoView({block:"start"}); return toast(a.files?"The form is filled in. Choose your own files again.":"The form is filled in. Change what you like.");}
     openRoom(x.kind,{...a,v_own:a.instruct||"",...(a.cw&&{size:`${a.cw}x${a.ch}`})});

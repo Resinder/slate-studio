@@ -83,6 +83,14 @@ def test_poster():
         got,left,text=ask(4,answer(3),"unused"); assert got["pages"]==[{"head":"A reason","text":"It is so.","call":""}]*3 and left and "4 pictures" in text and "other 3" in text,got
         assert len(ask(4,answer(2),answer(5))[0]["pages"])==3 and len(ask(4,"no",answer(2))[0]["pages"])==2 and ask(4,answer(0),answer(0))[0] is None
         assert ask(3,json.dumps({"head":"a","picture":"b","pages":"none"}),json.dumps({"head":"a","picture":"b","pages":["x",{},page]}))[0]["pages"]==[{"head":"A reason","text":"It is so.","call":""}]
+        # for a design that is there: only what it has room for, each picture by its place
+        asked=[]; said=json.dumps({"head":"no room","text":"Fresh today.","call":"no","small":"no","picture":"a cup","pages":[{"head":"One","text":"no","picture":"a spoon"},{"head":"no","call":"Come"}]}); planner._llm_chat=lambda m,**k: asked.append(m[1]["content"]) or said
+        got=planner.poster("a cup",pages=3,has=[["text"],["head","picture"],["call"]]); assert len(asked)==1 and got=={"head":"","text":"Fresh today.","call":"","small":"","picture":"a cup","pages":[{"head":"One","text":"","call":"","picture":"a spoon"},{"head":"","text":"","call":"Come","picture":""}]},got
+        assert "picture 1: text; picture 2: head, picture; picture 3: call" in asked[0],asked[0]
+        said=json.dumps({"head":"only a headline","picture":"a cup"}); taken=True
+        try: planner.poster("a cup",has=[["text"]])
+        except RuntimeError: taken=False
+        assert not taken,"an answer without the one field that is there"
     finally: planner._llm_chat=old
 
 def test_sorted_out():
@@ -102,7 +110,9 @@ def test_ask():
     def answer(r, timeout): sent.append((r.full_url,json.loads(r.data))); return say(first,last) if "11434" in r.full_url else say({"choices":[{"message":{"content":"b"}}]})
     planner.urllib.request.urlopen=answer
     try:
-        assert planner._llm_chat([],as_json=True)=="a b"; planner.LLM_BASE="https://example.com/v1"; assert planner._llm_chat([],as_json=True)=="b"
+        assert planner._llm_chat([],as_json=True)=="a b"; planner.LLM_BASE="https://example.com/v1"; assert planner._llm_chat([],as_json=True)=="b"; planner.unload(); assert len(sent)==2  # nothing to unload there
+        # with more questions to come it stays loaded, until unload()
+        planner.LLM_BASE=base; planner._llm_chat([],more=True); planner.unload(); (_,kept),(url,gone)=sent[2:]; del sent[2:]; assert kept["keep_alive"]==60 and url.endswith(":11434/api/generate") and gone=={"model":planner.LLM_MODEL,"keep_alive":0},(kept,url,gone)
         # what breaks off is no answer
         for lines,why in (((first,{"error":"out of memory"}),"out of memory"),((first,),"in the middle")):
             planner.urllib.request.urlopen=lambda r,timeout: say(*lines)

@@ -33,6 +33,20 @@ if __name__=="__main__":
     api("POST","/models/instead",{"id":"music_xl","on":False}); assert choice.used("music")=="music" and not config.SETTINGS["instead"] and "nothing to choose" in refused("music",True) and "nothing to choose" in refused("gone",True)
     # the switch for one start is stronger than the settings, both ways
     choice.SAID="music_xl"; assert choice.used("music")=="music_xl" and "SLATE_INSTEAD" in refused("music_xl",True); config.SETTINGS["instead"]=["music_xl"]; choice.SAID="0"; assert choice.used("music")=="music"; choice.SAID=None; config.SETTINGS["instead"]=[]
+    # ACE Music V1 Flash has a graph of its own. It takes the place of the other that stands in, and what the user set stands in its plan
+    have.add("music_flash"); P.engines.ready=lambda *a: None; asked=[]; P.jget=lambda url,*a: asked.append(url) or {"TextEncodeAceMusicFlash":{}}
+    api("POST","/models/instead",{"id":"music_xl","on":True}); api("POST","/models/instead",{"id":"music_flash","on":True}); assert config.SETTINGS["instead"]==["music_flash"] and choice.used("music")=="music_flash"
+    g,who=composed(seed=5,tempo=90,key="Bb minor",beat="6",course="[Intro]"); te=g["te"]["inputs"]; plan=te["plan_mode.plan"].split("\n")
+    assert who==["ACE Music V1 Flash"]==[P.composer()] and asked[0].endswith("/object_info/TextEncodeAceMusicFlash") and te["caption"]=="calm piano. Instrumental." and te["lyrics"]=="" and te["duration"]==15,(who,te)
+    assert plan==["bpm: 90",'caption: "calm piano. Instrumental."',"duration: 15","keyscale: B♭ minor",'language: "unknown"',"timesignature: 6/8"] and g["la"]["inputs"]["seconds"]==["te",1] and g["te"]["inputs"]["seed"]==g["ks"]["inputs"]["seed"]==5,plan
+    te=composed(lyrics="la "*1300,language="no",ends=True)[0]["te"]["inputs"]; assert te["duration"]==7 and 'language: "no"' in te["plan_mode.plan"] and "Instrumental" not in te["caption"] and len(te["caption"]+te["lyrics"])<=4096
+    with made.noting() as by: made.graph(g,"a/x.flac")
+    e=made.got(by)[0]; assert e["url"]=="https://acemusic.ai" and "acemusic.ai" in e["credit"] and made.told([e])[0]["warn"]=="limit",e
+    g,who=composed(song="a.wav"); assert g["ck"]["inputs"]["ckpt_name"].startswith("ace_step_1.5") and who==["ACE-Step 1.5"],who  # a song of the user's is changed by the usual one
+    P.jget=lambda *a: {}
+    try: composed(); assert 0
+    except RuntimeError as e: assert "needs ComfyUI 0.49" in str(e)
+    api("POST","/models/instead",{"id":"music_flash","on":False}); assert not config.SETTINGS["instead"]; have.discard("music_flash")
     # Wan: only the two speed-ups change, high stays with high; it needs Slate's Wan, and a model with the speed-up built in gets none
     def filmed():
         seen=[]; P.animate.pick=lambda model: None; real,P.filmed=P.filmed,lambda g,*a: seen.append(g); P.release=lambda *a: None; P.comfy_i2v("a.png","p",33,64,64,24,seed=5); P.filmed=real; g=seen[0]
@@ -44,7 +58,7 @@ if __name__=="__main__":
     for card,why in (({"vram":16*models.GB},"already"),({"vram":7*models.GB,"shared":True},"larger card")):  # also on a small Mac, where all memory is one
         models.hardware=lambda: {"gpu":"card","ram":32*models.GB,**card}
         for x in api("GET","/models/installed")["sets"]:
-            if x["instead"]: assert not x["advised"] and not x["needed"] and not x["first"] and (why in x["why"] or x["id"]!="music_xl"),x
+            if x["instead"]: assert not x["advised"] and not x["needed"] and not x["first"] and (why in x["why"] or not x["id"].startswith("music_")),x
     # the comparing tool makes each with both, from one seed
     sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"tools")); import compare_sets as c
     ran=[]; out=t.TMP/"x.flac"; out.write_bytes(b"x"); c.P.g_music=lambda seconds,seed,**k: ran.append((choice.used("music"),seed)) or out

@@ -13,7 +13,7 @@ import config, faces, film, planner, trash
 KINDS = (*planner.KINDS,"voice")
 FACTS = {"person":("who","age","face","eyes","skin","height","build","hair","marks","clothes","rest"), "place":("what","building","colours","light","around","rest"),
          "object":("what","material","colour","shape","size","marks","rest")}  # who, what: a noun, which the picture model needs first. rest: what fits nowhere else
-MORE = {"facts":{},"said":None,"looks":[],"pictures":[],"samples":[],"tags":[],"liked":False,"from":None,"sight":None,"asks":{}}  # what an older entry does not have. said: the look that the facts make; sight: what the writer saw in the picture of a place; asks: how the voice was described when it was made
+MORE = {"facts":{},"said":None,"looks":[],"pictures":[],"samples":[],"tags":[],"liked":False,"from":None,"sight":None,"sorted":None,"asks":{}}  # what an older entry does not have. said: the look that the facts make; sorted: a look without facts in fields, for the words of its looks; sight: what the writer saw in the picture of a place; asks: how the voice was described when it was made
 LISTS = {"looks":("file",40),"pictures":("file",20),"samples":("wav",12)}  # where the name of their file is, and how many there can be
 ROLES = ("","face","front","side","back","body")
 SMALL = 400  # pixels
@@ -36,8 +36,12 @@ def one(what, x, kind):
     alike=x.get("alike")  # to the base picture; of: the base picture it was drawn from, so that a newer one can be told
     return {**e,"name":text(x["name"],60),"words":text(x.get("words") or "",500),"changes":facts(x.get("changes") or {},kind,"state","view"),"how":text(x.get("how") or "",120),"of":text(x.get("of") or "",40),
             "alike":None if alike is None else max(-1,min(1,float(alike))),"agreed":x.get("agreed") is True,"still":x.get("still") is True,
-            "after":x["after"] if re.fullmatch("[0-9a-f]{6}",x.get("after") or "") else "","made":x.get("made") is True}  # after: the side of a place it is the light of; made: a side that nobody has seen
+            "after":x["after"] if re.fullmatch("[0-9a-f]{6}",x.get("after") or "") else "","made":x.get("made") is True,"sorted":x.get("sorted") is True}  # sorted: drawn since the entry has its look in fields; after: the side of a place it is the light of; made: a side that nobody has seen
 def sight(x): return x and {"of":text(x["of"],40),"inside":x["inside"] is True,**{k:text(x.get(k) or "",n) for k,n in (("light",60),("far",60),("seen",200),("opposite",160))}}
+def in_fields(x, kind): return x and {"of":x["of"][:1000],"facts":facts(x["facts"],kind)}
+def usual(e):
+    """The look in fields: the facts, or what the writer made of the look (looks.usual) as long as it is the same text. {}: nobody has sorted it."""
+    x=e["sorted"] or {}; return e["facts"] or (x["facts"] if x.get("of")==e["look"][:1000] else {})
 def asks(given): return {**{k:given[k] for k,words in config.VOICE_DESIGN.items() if given.get(k) in words},**({"own":own} if (own:=text(given.get("own") or "",200)) else {})}
 def extras(e): return [x[key] for k,(key,_) in LISTS.items() for x in e.get(k) or [] if x.get(key)]
 
@@ -79,6 +83,8 @@ def put(eid="", image=None, sample=None, **more):
             if more["facts"]: more["look"]=more["said"]=said(more["facts"])
             if len(more.get("look") or "")>1000: raise ValueError("The fields hold 1000 characters together. Make some of them shorter.")
         if "sight" in more: more["sight"]=sight(more["sight"])
+        if more.get("kind",e["kind"])!=e["kind"]: more={"sorted":None,**more}  # other fields
+        if "sorted" in more: more["sorted"]=in_fields(more["sorted"],more.get("kind",e["kind"]))
         if "tags" in more: more["tags"]=tags(more["tags"])
         here=set(extras(e))
         for k,(key,most) in LISTS.items():
@@ -140,9 +146,10 @@ def mark(look, e):
 
 def worded(e, l):
     """The person, place or thing with this look in words. What is different takes the place of the usual: with both, the picture model would draw either."""
+    facts=e["facts"] or (usual(e) if l.get("sorted") else {})  # a look from before keeps its words until it is drawn again: other words make the scenes that show it old
     side=next((x["changes"] for x in e["looks"] if l.get("after") and x["id"]==l["after"]),{})
     new={**side,**(l["changes"] or {"state":l["words"] or l["name"]})}; gone={*new,*(("hair",) if "age" in new else ()),*(("face",) if "build" in new else ()),*(("light",) if e["kind"]=="place" and "state" in new else ())}
-    return ". ".join(x for x in (said({k:v for k,v in e["facts"].items() if k not in gone}) or e["look"].rstrip(" ."),("" if e["facts"] else "Now different: ")+"; ".join(new.values())) if x)[:1000]
+    return ". ".join(x for x in (said({k:v for k,v in facts.items() if k not in gone}) if facts else e["look"].rstrip(" ."),("" if facts else "Now different: ")+"; ".join(new.values())) if x)[:1000]
 def dress(ctx, c, e, again=True):
     """Give a cast member copies of the looks its entry has. again: it came from this entry before. A copy that is there stays as long as its picture does; one that the library has no more stays while a scene shows it."""
     old={l["id"]:l for l in c.get("looks") or []}; new={}

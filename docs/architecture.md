@@ -3,7 +3,7 @@
 ## Layout
 ```
 backend/    (one short group per line: add a file to its group, so that two branches seldom meet on a line)
-            config.py, engines.py, choice.py, families.py, draw.py, stills.py, paint.py, animate.py, pipeline.py
+            config.py, engines.py, choice.py, families.py, draw.py, stills.py, paint.py, animate.py, tune.py, pipeline.py
             planner.py, props.py, pens.py, writer.py, reviewer.py
             origin.py
             film.py, times.py, sheet.py, night.py, tonight.py, motion.py, stage.py, posed.py
@@ -42,6 +42,26 @@ frontend/   (plain JavaScript, no build step)
 docs/       roadmap, needs analysis and design docs; help.md, which the program shows to its users
 ```
 
+## Where does a change go?
+Look here first, then at the module below. The largest files have parts, each under a heading `# ---- … ----`: search for the heading.
+
+| You want to change | Page | Server | Test |
+|---|---|---|---|
+| The menu, the first page, a tile and its three dots | `home.js`, `works.js`; `kept.js` for what is kept | `web/files.py` | `test_server.py` |
+| The form of a new film or ad | `app.js` “films page”, `script.js`, `cast.js`, `pictures.js` | `web/films.py`, `planner.py` | `test_planner.py`, `test_screenplay.py` |
+| The settings of a film or a scene | `panels.js` | `config.py` for the words, `film.py` “manifest” | `test_film.py` |
+| The steps, the yellow button, the storyboard | `board.js`; `sheet.js` for the check before shooting | `film.py` “what is current, what is missing”, `sheet.py` | `test_film.py`, `test_sheet.py` |
+| The timeline and what is heard in it | `timeline.js`, `channels.js`, `tones.js`, `stretch.js` | `film.py` “rendering” (`tracks`, `mix`) | `test_audio.py`, `test_cuts.py` |
+| How a picture or a clip is made | `brushes.js` for the choice of the model | `draw.py`, `stills.py`, `animate.py`, `pipeline.py` | `test_stills.py`, `test_animate.py` |
+| How a line is spoken | `voice.js` | `pipeline.py`, `natural.py`, `spoken.py` | `test_voice.py`, `test_voices.py` |
+| A room for one thing | `quick.js`; `logo.js`, `poster.js`, `solid.js`, `dub.js`, `flow.js` for their results | `web/quick.py` and the module of that name | the test of that name |
+| The library, brands, presets | `library.js`, `looks.js`, `brands.js`, `presets.js` | `web/kept.py`, `library.py`, `brands.py`, `presets.py` | the test of that name |
+| Models and downloads | `models.js`, `finds.js`, `freeing.js` | `models.py`, `finds.py`, `suits.py` | `test_models.py` |
+| Setup, copies, backups, other devices | `setup.js`, `copies.js`, `backup.js`, `phone.js`, `connect.js` | `setup.py`, `copies.py`, `backup.py`, `phones.py` | `test_setup.py`, `test_copies.py`, `test_backup.py` |
+| A word on a button | wherever it stands; the list is in `usability.md` | – | `test_words.py` |
+| How something looks | `app.css`, under the heading of its page | – | `tools/walk.js` |
+| A question, a message, an error in place of a page | `ask`, `askText`, `toast`, `failed` in `app.js` | – | `tools/walk.js` |
+
 ## Modules
 - **config.py**: service URLs, paths, limits and the vocabulary: formats, frame rates, camera moves, shots, angles, lenses,
   light, looks, transitions, voices. Each word has the text the model gets. Also how our own files are kept: `put` writes beside the old one, waits
@@ -76,6 +96,7 @@ docs/       roadmap, needs analysis and design docs; help.md, which the program 
 - **paint.py**: a part of a picture drawn anew. The model gets the part with as much again around it, at one megapixel (`around`), with noise only where it was painted (`part` in `pipeline.klein`). Of what comes back only
   the painted part is put into the picture, with an edge that gets soft inwards, so every other pixel is the same as before (`test_paint.py`). To take something out, its place is filled from its surroundings first: the model would draw again what it sees.
   `web/paint.py`: `POST /paint` makes a picture to look at (`paint_<job>.png`, the last ten stay) and changes nothing else. `/paint/keep`, `/film/{fid}/painted`, `/poster/{id}/picture` (`placed`) or a photo of the library take it.
+- **tune.py**: what the music model is told, without naming a model: one English description, tempo, key, time and the course of the piece. `brief` asks the writer (`planner.music`), checks its answer (`checked`) and works by rule when nobody answers (`by_rule`, with a small Turkish table). Moods that clash become an order in time. What the user set or wrote counts first. A film keeps it as `told` on each tune, a result in its note; `music_key` does not know of it, so older films stay up to date.
 - **pipeline.py**: the media engine. Runs graphs (`comfy_run`), pictures (`picture`), clips (`comfy_i2v`), generators
   (`g_music`, `g_sfx`, `g_voice`), pictures drawn from reference pictures, lip sync, ffmpeg helpers (`concat_clips`, `upscale_video`, `detail`, `build_track`, `master_mix`), and
   `render_one_scene`, which splits a long scene into chained clips. `probe` and the `own_*` helpers turn an uploaded
@@ -114,6 +135,16 @@ docs/       roadmap, needs analysis and design docs; help.md, which the program 
   comes closer also moves the place behind. A camera that does less than asked is no fault. `film.check` counts such a take as weak, animates it again from the same picture with
   `PLAINLY` added to the camera's words, and keeps the way in the take's `qc` (`way`; `picture` is the score without it). `film.strays` compares it with the storyboard of now, so the note goes
   when the move is changed; `filmed` in an edit writes the way into the storyboard (`named`).
+- **proof.py**: is a recording what was written, said by whom it should be? Faults (`{what, …}`) come from the sound (`sound`: silent, cut off, a long rest, noise), from how high it is
+  (`person` against the voice it copies, `unfit` against sex and age of who has none yet) and from whisper (`words`, `noise`). `film.tested` looks at the sound as soon as a line is said, while the
+  engine is loaded and before another line copies it; `film.listened` compares the words of all new lines in one go. A weak line is said again, `qc_retries` times in all, and the take with the least
+  `worth` stays. Kept with the recording: `proof: {looked, weak, unsure, again}`. `looked` names what was really checked, so nothing counts as right that nobody heard. `unsure`: whisper hears the same
+  other word in two takes, so it may not know it. Recordings without `proof` are from before and are never judged. When lips already move with a line, it is only named.
+  All lines go to whisper in one sound, so it is told to forget the text of one before the next
+  (`apart`, whisper.cpp's `-mc 0`): without that it wrote the line before once more. A whisper server (`SLATE_WHISPER`) has no such switch in its API, so there a good line may be said again without need.
+  shortcut: the sound is tuned on 39 trial recordings, the words tried on 105 (87 Turkish, 18 English): no false alarm, every wrong word, missing end and added words found; other languages are untried.
+  `picture` finds black and frozen parts of a take (kept as `flaws` on the take; `film.check` makes it again like any weak take), `whole` looks at the finished file: length, black parts,
+  sound that ends early or clips. `film.examined` keeps both, with what was really looked at and made again, as the film's `checked`.
 - **reviewer.py**: scores a frame against its description (`verify_scene`) and decides about retries (`improve`). `describe` puts a picture into words.
   `missing` names what an action touches and the first picture does not show: `film.stills` draws it again with these things (`needs`) before anything is animated, because the video model
   would move the camera to bring them in. Nobody looks for a third
@@ -139,10 +170,10 @@ docs/       roadmap, needs analysis and design docs; help.md, which the program 
 - **stage.py**: where the people of a scene are, in metres, and the camera that sees them, see [The stage](#the-stage).
 - **faces.py**: finds faces, measures how much they look like the cast (`who`), makes face close-ups as extra references and
   redraws small faces (`likest`). A picture that shows somebody of the cast twice (`doubles`) is drawn again, at most twice. Likeness does not tell a double seen from the side, so in a scene of one person whose words name nobody else (`film.alone`) every further large face counts as theirs. YuNet and SFace through OpenCV, on the processor; off when they are not installed.
-- **finds.py**: what the two sites have for this computer: popular models that fit the card and that Slate can use (`discover`), and newer versions of the installed ones (`newer`, all models of Civitai in one request: it refuses who asks one by one). `here` tells what is on this computer, so that the page can mark or hide it. The site sorts (`models.ORDERS`); the choice of every list is in `LISTED` of `works.js`, kept by the browser. Asked once a day and kept in `found.json`; again when the picture models or the card change.
+- **finds.py**: what the two sites have for this computer: popular models that fit the card and that Slate can use (`discover`; `models.search` with `unasked` leaves out what is for adults, real people and collections), and newer versions of the installed ones (`newer`, all models of Civitai in one request: it refuses who asks one by one). `here` tells what is on this computer, so that the page can mark or hide it. The site sorts (`models.ORDERS`); the choice of every list is in `LISTED` of `works.js`, kept by the browser. Asked once a day and kept in `found.json`; again when the picture models or the card change.
 - **room.py**: deleting models. Every model is a row with its files and what it needs; what goes are the files of the chosen rows that no other row needs. A file that an engine has open is let go first.
-- **suits.py**: which version of a model and which of its files suit this computer, and the reason in words. `fit` says whether a file runs on the card, `grade` how it keeps its numbers (name first, then what the site says, then the size), `rank` sorts the files of a version (full quality when it fits, else the compressed kind this card counts with), `pick` chooses among versions: free, for a base model that Slate or the user has, that fits, the newest. It reads and asks nothing, so `test_suits.py` tries it with any card.
-- **models.py**: the Models page. Knows the graphics card (the engine, `nvidia-smi`, or the system tells it), marks which model sets suit it (`advise`), finds what is installed, searches Civitai and Hugging Face, downloads (resumable, checked)
+- **suits.py**: which version of a model and which of its files suit this computer, and the reason in words. `fit` says whether a file runs on the card, `grade` how it keeps its numbers (name first, then what the site says, then the size), `rank` sorts the files of a version (full quality when it fits, else the compressed kind this card counts with), `pick` chooses among versions: free, for a base model that Slate or the user has, that fits, the newest. `recognise`, `recognise_lora` and `animates` tell from the tensors what a file is, installed or on a site; `ODD` knows the names of models for special jobs (fill, depth, edit), which never count as the model. It reads and asks nothing, so `test_suits.py` tries it with any card.
+- **models.py**: the Models page. Knows the graphics card (the engine, `nvidia-smi`, or the system tells it), marks which model sets suit it (`advise`), finds what is installed, searches Civitai and Hugging Face and lists only what Slate can use (of a file on Hugging Face `head` fetches the first bytes, which name its tensors; what Civitai says of a model is believed), downloads (resumable, checked)
   and says what fits this computer's graphics card and memory. A safetensors file says how long it must be: `whole` compares, and a damaged one counts as
   missing everywhere, because ComfyUI would load it without a word. `renew` gets it again. `MODEL_SETS` in `config.py` lists what Slate itself needs.
   A set with `instead` can do the work of another one, for who downloaded it and switched it on; **choice.py** says which of the two works (`used`). `SLATE_INSTEAD` (ids, or 0) decides it for one start,
@@ -197,7 +228,7 @@ docs/       roadmap, needs analysis and design docs; help.md, which the program 
   take with files of its own and `better: {of: {source, sound}, kinds, strength}`. It always starts from the user's file, never from a copy, and does every piece of the same recording together. No kinds: the way
   back. Sound: `sift` learns the noise where nobody speaks and takes noise, late echo and sharp S out in one pass; ffmpeg does hum, clipping and loudness; a very noisy voice goes through `dub.separate`
   when that model is there. Picture: ffmpeg, vid.stab when the build has it, SeedVR2 for detail. shortcut: the limits were set on made recordings (`test_improve.py`), not on many real ones.
-- **captions.py**: when each word is said. whisper (`dub.listen`) hears a recording of the film once (`words` in the scene's `narr`), all new ones in one go; `align` puts its times on the words that are known, and
+- **captions.py**: when each word is said. whisper (`dub.listen`) hears a recording of the film once (`words` in the scene's `narr`), all new ones in one go (`listen`, which the check of the recordings uses too); `align` puts its times on the words that are known, and
   gives up when less than half of them were heard, so that `titles.timed` guesses. Rests are taken out with `enhance.hear` (`mend`). For the user's own videos (`/render` `hear`) the words come from it too: `heard` of
   the film, by the sound as it was brought, so every clip cut from it, slowed down or improved shares them. `GET` and `POST /film/{fid}/heard/{scene}` read and correct them.
   shortcut: measured with one English voice, not yet with other languages or songs; look at those, and at two people at once, when somebody complains.
@@ -226,7 +257,7 @@ docs/       roadmap, needs analysis and design docs; help.md, which the program 
   so drawing, words, face check and stage follow by themselves; `film.acted` adds how somebody speaks who looks like that. `planner.who_wears` asks the writer after the storyboard who looks how in which scene, and offers only looks that are still the person.
 - **keeper.py**: whom a film draws or gives a voice is in the library by itself. `after` goes around every job of a film (`web/films.py`, `api.py`), also one that is stopped or fails, and
   `keep` looks at the whole cast: who has no `saved` gets an entry with `from` (`{fid, title, cid}`), found again by that when the film could not note it (a full disk). A new picture or voice goes to the entry while `from` is this
-  film and nobody else names the entry; else `asks` has the film ask, as it does for the same name and kind (`planner.known_as`). An entry that the user changes by hand loses `from` and is theirs. A deleted one is not made again:
+  film and nobody else names the entry; else `asks` has the film ask, as it does for the same name and kind (`planner.known_as`). An entry that the user changes by hand loses `from` and is theirs. A voice that is missing is the exception: the first film that gives them one puts it in any entry without asking, else the next episode would make up another; an entry that has a voice is only asked about. A deleted one is not made again:
   `saved` still names it. `kept` in a cast member is what this film put there, so that undo (`film.go_back`) does not cut the tie. Locks: `film.lock`, then `library.lock`. `keeper_off` in the settings turns it off.
 - **library.py** (what it grows into: [library.md](library.md)): people, places, things and voices for every film, one folder each in `data/library/`, shaped like cast
   members. A film gets copies (`to_film`), so the library can change without changing a film. `lib:<id>` is a voice id
@@ -384,6 +415,8 @@ memory.
   beside it, which keep their recordings. When a line's end cannot be told, `g_lines` gives None and each line is said alone; so it is with an effect on the voice, which fills the rests.
 - **Versions of a line**: a line said again keeps the recordings before it (`voices` of the scene: single lines, the last `VERSIONS` of each `narr_key`). `/render` `voice` with `text` says one line of a
   conversation again, by its number. The view offers what fits the take (`line.versions`, one list per line), and an edit with `spoken` (one file name per line) puts them into the film; no picture is made for it.
+- **Levels**: `g_voice` measures the voice alone and brings each line to -18 LUFS, plus what `LOUDER` in config.py says for how it is said (a whisper lies 10 dB under a shout). The recording that a voice is copied from stays at -18.
+  Between the lines of a scene `film.together` lays the quietest moment of the recordings (`P.between`), so the room does not stop.
 - **Rests**: `P.rests` puts the rests of a recording beside the marks in the text. `breathe` brings each to the length its mark asks for (`rest`), and leaves it alone when it is already between the shortest and the
   longest. A long rest without a mark is a reason for another take. Not for acted lines, and not for dubs, which have times of their own.
   A line with a `how` is Drama 3's when it is installed: `script()` writes the sounds of the body into it (`ACTING` in config.py), so
@@ -489,8 +522,8 @@ else it happens twice.
 **What the models are told.** `film.prompt` (and `film.spoken`, when lips move) sends every part through `film.wording`, which puts in what the user wants to say instead: `reworded` on a scene,
 `{part: {"text", "of"}}`. An empty `text` leaves the part out; `of` is what it stood in for, so the page can say when that has changed. `film.tells` runs the same functions and collects their parts for
 `GET /film/<id>/told/<scene>`, so the page (`gets.js`) cannot show anything else than what is sent. A new part needs its name in `planner.PART`, and in `film.STILL` when the picture is drawn from it.
-Pictures are drawn from English words: from others the picture model leaves out much of what is said (22 scenes measured, Turkish against English). `film.to_english` has the writer translate look, scene, pose, looks and ending in one go,
-before the first picture, and the film keeps them (`english`, `{the user's words: English}`). `film.english` finds them when the words are put together. They are not part of what makes a picture out of date, names of the cast stay, words in `reworded` go as they are,
+Pictures are drawn from English words: from others the picture model leaves out much of what is said (22 scenes measured, Turkish against English). `film.to_english` has the writer translate look, scene, pose, looks and ending in one go (one question for the scenes, one for each set of names that stays in looks; the writer stays loaded in between, and `planner.unload` takes it out at the end, also after an error or Stop),
+before the first picture, and the film keeps them (`english`, `{the user's words: English}`, a look under `name: look`). `film.english` finds them when the words are put together. They are not part of what makes a picture out of date, names of the cast stay (in a look only those of others, with a capital: `film.kept`, since a name like Shadow may be a plain word there), words in `reworded` go as they are,
 and without an answer the user's own words go. The page marks a part that is still to be translated (`later`). The video model and the scene checker get the user's words: that was not measured.
 
 **The time of day and the weather are the scene's.** The picture of a place shows a time and a weather of its own, and beside it words for another one lose: a snowy night came out as the dawn of the library's picture. So before the first picture `film.skies` asks the writer,
@@ -517,6 +550,11 @@ line. The finished video is `<id>.mp4`, a recording `.wav` or `.mp3`, a work of 
 2. The table: speaker, words, translation and time can be changed. A line without a translation keeps its original voice. `rearrange()` splits a line (the cut goes to the softest moment
    near it), joins, adds and takes out; `before` in the file is what the last of these can be undone to, until anything else changes.
 3. `make`: copies each voice from its clearest 10 to 25 seconds, says the lines that are new or changed, and puts them in their place.
+
+**Several languages.** Each is a dub of its own with its own job; `of` names the first one, and `dub.family` finds the others. `analyse` takes the lines of one that has heard the video already (`adopt`), so whichever job
+comes first listens, also when another failed or was stopped. They share the source and the voices as hard links where the disk can: replace such a file, never write into it. The lines keep their ids: `mended` is when the original words were corrected,
+`cut` marks a line that was split or joined and matches no other any more. `corrected()` finds what a dub lacks, and `make` with `follow` translates that again, never a line the user wrote (`own`) or emptied.
+A film's copy in another language notes in `echo` what each line was and what came of it; `writer.behind` compares both films with it, and a line that says something else by now was corrected by hand.
 
 A line that is too long uses the pause after it, then the writer shortens it, then it is spoken up to 35% faster; if that is not enough,
 the line says so. The user's own words are never shortened.
@@ -552,7 +590,7 @@ Somebody who says only a few words gets a voice that is less like theirs. The so
   captions come with the render. When the film is up to date, the player shows the finished file, and the play head follows it.
 - `trim.js`: the two handles under the player.
 - `panels.js`: the settings of the film (look, cast, voice, music, finish, story) and of a scene (picture, movement, sound, text).
-- `craft.js`: choosing by example, and listening.
+- `craft.js`: choosing by example, listening, and `hue`, the one field for a colour with its panel (`#hues`): brands, last used (kept in the browser), a code, the browser's picker.
 - `voice.js`: the voice studio, `#/voice/<entry or new>`, with the film and person or the room it was opened from behind it. Candidates are files of `/voice/try` until one is kept (`web/voices.py`). “Change” copies
   the voice with VoxCPM2 and a few words of direction, always from the voice it began with, because copies of copies drift. The pace is only played faster or slower here and kept as `speed`.
 - `brushes.js`: choosing the picture model and a style add-on, with an example of each. It offers only add-ons that work with the chosen model (`draw.told` says to which family each belongs); the value stays in a hidden `<select>`, so forms, films and presets read it like any field.
@@ -575,7 +613,7 @@ Somebody who says only a few words gets a voice that is less like theirs. The so
   it stopped itself; one that the user stops ends the whole list. A film counts its beginnings (`tries`), so that one that takes the computer down is left out after three. Ready films leave the list and are told by `night.py`.
 - `home.js`: `#/`, the latest work with what each film waits for (`nextOf`; `undecided` comes from `sheet.py`) and the doors to the rooms; the menu, whose single tools fold (`LISTED.tools`) and which is a bar on a phone (`barmenu`). `works.js`: `#/work`, everything that was made: filter, order, and one thing done with many (`handful`: the chosen ids, marked in place). `ROOMS` lists the kinds of work: the menu, the doors, the filters
   and the addresses `#/make/<room>` come from it. `USES` says what a file can be used for. The same list serves a result ("Make it move") and the user's own
-  file dropped on the page. `workTile()` draws one work in every list; its menu (`#deeds`, `fillActs`) stands outside the page, so that a repaint does not close it. `tilesOf()` draws a list that can be long: 60 tiles at first, more as its end comes near. A name of the user's own
+  file dropped on the page. `workTile()` draws one work in every list; its menu (`#deeds`, `fillActs`) stands outside the page, so that a repaint does not close it; for a tile in a dialog it moves into the dialog, because all else is inert then. `tilesOf()` draws a list that can be long: 60 tiles at first, more as its end comes near. A name of the user's own
   (`POST /item/{id}/name`) is marked `named` in the note; without one a result is called by the first words of the request, which stays whole in `asked.topic`. `carry()` takes the file to the room and `unpack()` puts it in that room's form; a use with `now` is ordered at once.
 - `paint.js`: the brush over a picture, a dialog of its own (`paintOver`), and the buttons that open it. A place that wants it gives the picture and `use`, which puts the result where the old one was.
 - `quick.js`: the rooms without a film, `#/make/<room>/<result>`: video, picture, music, voice. Each room keeps what was typed (`LEFT`), several orders can wait
@@ -585,6 +623,7 @@ Somebody who says only a few words gets a voice that is less like theirs. The so
 - `poster.js`: the poster room's result. `<id>.json` holds the design (words, style, colours, where the picture sits), never a finished picture; `backend/poster.py`
   lays it out anew for each size when it is asked for, so a change shows in all of them. `<id>.png` is the portrait size, for the lists. The further pictures of a post to swipe through are `pages` in the design: `poster.LEAF`
   names what each has of its own, `poster.page` puts one together with what all share. A page has a key, so its own picture (`<id>.<key>.picture.png`) follows it when the order changes.
+  `POST /poster/{id}/another` takes the design into a new poster and has only its words and pictures made anew: `planner.poster` gets `has`, the fields each picture has room for. "Your look" in the form is the newest favourite of a brand's posters, else its last one (`paintLook`).
 - `logo.js`: the logo room's result, which stays open for changes. The model draws only the mark; `backend/logo.py` traces it into shapes (vtracer) and sets the
   name in a real font (uharfbuzz), so no letter is ever drawn by a model. `<id>.json` holds the shapes and the layout; each change (`POST /logo/<id>`) writes
   `<id>.svg` and `<id>.png` again. One-colour versions leave a gap where two colours met.
@@ -616,6 +655,12 @@ wait and are sent when it returns.
 - **VoiceStudio is gone** (December 2026). Its speech model was not licensed for ads. VoxCPM2 is, and runs in one small program
   that Slate downloads (#42). ZONOS3-Mini runs in the same program (#95).
 - **Ollama could be next.** The same `llama-server` can run the writer's model.
+
+## Trying a change on the real card
+`tools/trial.py` starts this copy with a folder (`slate-trial` beside it, or `--folder`), data and ports of its own (7985, engines from 17890) and makes one film of two scenes:
+a narrator, a character whose lips move, effects and music, and with `--workflow` or `--addon` also those. ComfyUI, the models and the speech programs are those of the installed Slate Studio (the one
+that runs, or `--slate`); they are only read, and the models are links. It does not begin while another Slate has a job, and stops when one gets a job. The verdict is Slate's own: `checked` of the film, and
+what `film.check` and `proof.py` wrote at each scene. It prints the seconds of each step, the most memory used, the film's place, and `PASSED`, `FAILED` or `NOT TRIED` (exit code 0, 1, 2).
 
 ## Principle
 Planning, checking, media engine, film projects and HTTP are separate modules. A new capability extends the right one;

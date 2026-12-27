@@ -2,6 +2,9 @@
 // The dubbing room: #/make/dub starts one and lists them all; #/make/dub/<id> is one of them: its video or recording, its lines to correct, and the new one.
 let dub=null, dubNew={lines:{},names:{}}, dubSaving=Promise.resolve(), dubSoon=0, dubEnd=0;  // dubNew: typed, but not saved yet
 const dubVoice=new Audio(), tongue=k=>O.langs[k]||k, tongues=(cur,none)=>opt("",none,cur)+langs(cur);
+// several languages at once, as in a form: name="to" for each that is chosen. without: those that are there already
+const tongueChips=(label,without=[])=>`<fieldset class="tongues"><legend class="lab">${label}</legend><div class="chips">${Object.keys(O.langs).filter(k=>!without.includes(k)).map(k=>`<label class="chip"><input type="checkbox" name="to" value="${k}">${esc(tongue(k))}</label>`).join("")}</div></fieldset>`;
+const tonguesIn=el=>[...el.querySelectorAll(".tongues :checked")].map(i=>i.value), tongueList=all=>new Intl.ListFormat(SPEAKS.lang).format(all);
 const dubThing=()=>dub.sound?"recording":"video";
 const headcount=n=>`<input type="number" name="people" data-auto="1" min="1" max="20" placeholder="Find out"${n?` value="${n}"`:""}>`;
 
@@ -12,26 +15,27 @@ const dubShown=()=>`<section id="dubshown"><div class="shelf"><h2>Hear an exampl
     <p class="note small">Slate Studio made the whole sketch in English, also the voices: they belong to nobody. Then it dubbed it. Listen how both voices stay the same, and the music too.</p></section>`;
 function dubsPage(){
   page="dubs"; document.title="Dubbing · Slate Studio";
-  app.innerHTML=`<div class="page quick"><form id="dubform"><h1>Dub a video or a recording</h1>${can("dub")?"":needs("Listening","the Dubbing models")}${can("speech")?"":needs("Speaking","VoxCPM2")}
+  app.innerHTML=`<div class="page quick"><form id="dubform"><h1>${tr("Dubbing")}</h1>${can("dub")?"":needs("Listening","the Dubbing models")}${can("speech")?"":needs("Speaking","VoxCPM2")}
     <div class="field"><span class="lab">Your file</span>${drop("file","A video, a podcast, a radio spot: drop or paste it, or click",ACCEPT.sound," required")}</div>
-    ${field("New language",`<select name="to" required>${tongues("","Choose a language")}</select>`)}
+    ${tongueChips(tr("New languages"))}<p class="dust small">${tr("Choose one or several. Slate Studio listens only once, and each language becomes a dub of its own.")}</p>
     <div class="pair">${field("Spoken now",`<select name="lang">${tongues("","Find out")}</select>`)}${field("How many people speak",headcount(0))}</div>
     ${check(`name="sure" value="true" required`,false,"I may use these voices","They are copied to say the new words. Ask the people who speak.")}
     <p class="note small">You correct the words before anybody says them. Music and noises stay, but singing counts as a voice and is lost under the new lines.</p>
     <div class="send"><button class="primary submit">Listen and translate</button></div></form><div><div id="dublist"></div>${dubShown()}</div></div>`;
   paintDubs(); unpack();
 }
-const dubHow=d=>d.step!==null?`<span class="live">${esc(d.step)}</span>`:d.error?`<span class="err">Stopped with an error</span>`:d.ready?`In ${esc(tongue(d.to))}`:d.lines?`${d.lines===1?"One line":d.lines+" lines"} to check`:"Not listened to yet";
+const dubHow=d=>d.ready&&d.step===null&&!d.error?`In ${esc(tongue(d.to))}`:`${esc(tongue(d.to))}: `+(d.step!==null?`<span class="live">${esc(d.step)}</span>`:d.error?`<span class="err">Stopped with an error</span>`:d.lines?`${d.lines===1?"one line":d.lines+" lines"} to check`:"not listened to yet");
 async function paintDubs(){
   clearTimeout(pollTimer); let all; try{all=(await api("/dubs")).items;}catch(e){if(page==="dubs"){if($("#dublist .tile")) pollTimer=setTimeout(paintDubs,4000); else failed($("#dublist"),e);} return;} if(page!=="dubs") return;
   put($("#dublist"),all.length?`<div class="shelf"><h2>Your dubs</h2><span class="dust small">${all.length}</span></div>${tilesOf(all.map(dubWork))}`
-    :`<div class="empty">${icon("voice")}<h2>The same people, another language</h2><p>Slate Studio writes down who says what, translates it, and says it again in their own voices. The sounds behind them stay as they are.</p></div>`);
+    :`<div class="empty">${icon("voice")}<h2>No dubs yet</h2><p>Slate Studio writes down who says what, translates it, and says it again in their own voices. The sounds behind them stay as they are.</p></div>`);
   if(all.some(d=>d.step!==null)) pollTimer=setTimeout(paintDubs,2000);
 }
 async function dubGo(form){
   const fd=new FormData(form), b=form.querySelector(".submit"), name=b.textContent; if(!fd.get("people")) fd.delete("people");
+  if(!fd.get("to")){toast(tr("Choose a new language first.")); return form.querySelector(".tongues input").focus();}
   b.disabled=true; b.textContent="Sending the file…";  // a large file takes a while to arrive
-  try{const {id}=await api("/dub",fd); gather(id); if(page==="dubs") location.hash="#/make/dub/"+id; else toast("Your file has arrived. You find it under Dubbing.");}catch(e){oops(e); b.disabled=false; b.textContent=name;}
+  try{const {id,also}=await api("/dub",fd); [id,...also.map(x=>x.id)].forEach(gather); if(page==="dubs") location.hash="#/make/dub/"+id; else toast("Your file has arrived. You find it under Dubbing.");}catch(e){oops(e); b.disabled=false; b.textContent=name;}
 }
 
 // ---- one of them ----
@@ -40,7 +44,7 @@ async function dubPage(id){
   let d; try{d=await api("/dub/"+id);}catch(e){if(location.hash!=="#/make/dub/"+id) return; if(e.status===404){oops(e); location.hash="#/make/dub";} else{app.innerHTML=`<div class="page"></div>`; failed(app.firstChild,e,["#/make/dub","All dubs"]);} return;}
   if(location.hash!=="#/make/dub/"+id) return;
   dub=d;
-  app.innerHTML=`<div class="page quick"><div class="dubside"><div><a class="btn quiet" href="#/make/dub">${icon("left")}All dubs</a><div class="flowname" id="dubname"></div><p class="dust" id="dubwhat"></p></div>
+  app.innerHTML=`<div class="page quick"><div class="dubside"><div><a class="btn quiet" href="#/make/dub">${icon("left")}All dubs</a><div class="flowname" id="dubname"></div><p class="dust" id="dubwhat"></p><div id="dubkin"></div></div>
     <div id="dubnow"></div><div id="dubtabs"></div><${d.sound?"audio":"video"} id="dubplay" aria-label="The dubbed ${dubThing()}" controls playsinline preload="metadata"></${d.sound?"audio":"video"}><fieldset id="dubmore"></fieldset></div><fieldset id="dublines"></fieldset></div>`;
   paintDubName(); const v=$("#dubplay"); v.ontimeupdate=()=>{if(dubEnd&&v.currentTime>=dubEnd) v.pause();}; v.onpause=()=>{dubEnd=0;};
   dubShow(!!d.file); paintDub(); if(d.step!==null) pollTimer=setTimeout(dubPoll,1500);
@@ -57,21 +61,28 @@ function dubRow(l,i){
   const time=(f,label)=>`<label>${label}<input type="number" data-dub="${f}" ${k(f)} min="0" max="${dub.seconds}" step=".01" value="${l[f]}" aria-label="${label==="to"?"Ends":"Begins"} at second, line ${i+1}"></label>`;
   const shape=(what,ic,label,hint)=>`<button type="button" class="icon quiet" data-act="dubcut" data-v="${what}" ${k(what)} aria-label="${label}, line ${i+1}" title="${hint}">${icon(ic)}</button>`;
   return `<li data-id="${l.id}"><div class="dubhead"><select data-dub="who" ${k("who")} aria-label="Who says line ${i+1}">${dub.speakers.map(s=>opt(s.id,s.name,l.who)).join("")}${opt("new","Somebody else",l.who)}</select>${time("start","from")}${time("end","to")}<span class="dust">s</span><span class="small says">${dubSays(l)}</span>
-    <span class="shapers">${shape("split","split","Split","Split this line where the cursor is in the original text, or near its middle")}${i<dub.lines.length-1?shape("join","join","Join with the next","Join with the next line"):""}${shape("drop","trash","Take out","Take this line out: the original voice stays here")}</span></div>
+    <span class="shapers">${shape("split","split","Split","Split this line where the cursor is in the original text, or near its middle")}${i<dub.lines.length-1?shape("join","join","Join with the next","Join with the next line"):""}${shape("drop","x","Remove","Remove this line: the original voice stays here")}</span></div>
     <div class="pair"><div>${words("text",tongue(dub.lang),"")}${does("dubhear","play","Original")}${does("dubmake","redo","Translate again","translate")}</div>
     <div>${words("said",tongue(dub.to),"Empty: the original voice stays here.")}${l.wav?does("dubsaid","play","New voice"):""}${l.said?does("dubmake","voice",l.wav?"Say it again":"Say it","say"):""}</div></div></li>`;
 }
 function paintDub(){
-  const d=dub, busy=d.step!==null, ls=d.lines;
+  const d=dub, busy=d.step!==null, ls=d.lines, newTongues=Object.keys(O.langs).filter(k=>k!==d.to&&!d.also.some(x=>x.to===k));
   $("#dubwhat").textContent=`${d.lang?`${tongue(d.lang)} to `:"To "}${tongue(d.to)}, ${clock(d.seconds)}`; paintDubNow();
   put($("#dubmore"),!ls.length?"":`<div class="btnrow"><button type="button" data-act="dubadd" title="At the moment where the player stands">${icon("plus")}Add a line here</button>${namesButton()}</div><h2>Who speaks</h2>${d.speakers.map(s=>`<input type="text" data-dub="name" data-who="${s.id}" data-k="${s.id}" maxlength="60" aria-label="Name of ${esc(s.name)}" value="${esc(s.name)}">`).join("")}
     <details><summary>Subtitles</summary><p class="dust small">What is said, as an SRT file for YouTube or a player.</p><div class="btnrow">${[["said",d.to],["text",d.lang]].filter(([f])=>ls.some(l=>l[f])).map(([f,t])=>`<a class="btn" data-dubsubs="${f}" href="/dub/${d.id}/subtitles.srt?of=${f}" download="${esc(`${d.title} (${tongue(t)}).srt`)}">${icon("download")}${esc(tongue(t))}</a>`).join("")}</div></details>
-    <details><summary>Another language</summary>${field("New language",`<select name="to">${langs(d.to)}</select>`)}<button type="button" data-act="dubturn">Translate all lines again</button></details>
+    <details><summary>${tr("More languages")}</summary>${newTongues.length?`${tongueChips(tr("New languages"),[d.to,...d.also.map(x=>x.to)])}<p class="dust small">${tr("Each becomes a dub of its own, from the lines you see here. This one stays as it is.")}</p><button type="button" data-act="dubmore">${icon("globe")}${tr("Add these languages")}</button>`:""}<button type="button" class="quiet" data-act="dubturn">Translate all lines again</button></details>
     <details><summary>Heard wrong?</summary><div class="pair">${field("Spoken now",`<select name="lang">${tongues(d.lang,"Find out")}</select>`)}${field("How many people speak",headcount(d.people))}</div><button type="button" data-act="dublisten">Listen again from the beginning</button></details>${d.file?madeLine(d):""}`);
   put($("#dublines"),ls.length?`<ol>${ls.map(dubRow).join("")}</ol>`:busy?`<div class="empty">${icon("voice")}<h2>Slate Studio is listening</h2><p>The lines appear here. You can close this page meanwhile.</p></div>`:"");
   $("#dubmore").disabled=$("#dublines").disabled=busy;
 }
+// the same video in other languages, and those that still say what stood in the original before it was corrected
+const dubBehind=()=>[...dub.also,dub].filter(x=>x.behind);
+function paintDubKin(){
+  const late=dubBehind(); put($("#dubkin"),(dub.also.length?`<p class="small">${tr("Also in {langs}",{langs:tongueList(dub.also.map(x=>`<a href="#/make/dub/${x.id}">${esc(tongue(x.to))}</a>`))})}</p>`:"")
+    +(late.length&&dub.step===null?`<div class="note">${tr("The original was corrected since it was translated into {langs}. What you corrected there by hand stays.",{langs:tongueList(late.map(x=>esc(tongue(x.to))))})}<br><button type="button" data-act="dubfollow" data-k="dubfollow">${icon("redo")}${tr("Translate these lines again")}</button></div>`:""));
+}
 function paintDubNow(){
+  paintDubKin();
   const d=dub, ls=d.lines, todo=ls.filter(l=>l.said&&!l.fresh).length, big=(what,name)=>`<button class="primary" data-act="dubmake" data-v="${what}">${name}</button>`;
   put($("#dubnow"),d.step!==null?`<div class="now"><span class="live">Working</span><span>${esc(d.step)}</span><span class="grow"></span><button class="stop" data-act="dubhalt">Stop</button></div>`
     :(d.error?`<div class="fail" role="alert">${esc(d.error)}</div>`:"")+(!ls.length?big("listen","Listen to it"):!ls.some(l=>l.said)?big("translate","Translate the lines")
@@ -127,7 +138,16 @@ const dubActs={
   dubmake:b=>dubStart({what:b.dataset.v,line:b.closest("li")?.dataset.id||"",...(b.dataset.v==="listen"?{lang:dub.lang,people:dub.people}:{})}),
   dubcut:b=>{const l=dubLine(b), t=b.closest("li").querySelector("[data-dub=text]"); dubCut(b.dataset.v,l.id,b.dataset.v==="split"&&t.selectionStart===t.selectionEnd?t.selectionStart:0);},
   dubadd:()=>dubCut("add","",$("#dubplay").currentTime||0), dubundo:()=>{$("#toast").hidden=true; if(page==="dub"&&dub) dubCut("undo","");},
-  dubturn:async()=>{const to=$("#dubmore [name=to]").value; if(await ask("Translate all lines again?","The new translations replace the ones you see, also those you corrected.","Translate")) dubStart({what:"translate",to});},
+  dubturn:async()=>{if(await ask("Translate all lines again?","The new translations replace the ones you see, also those you corrected.","Translate")) dubStart({what:"translate"});},
+  dubmore:async b=>{const langs=tonguesIn($("#dubmore")), {id}=dub; if(!langs.length) return toast(tr("Choose a new language first.")); b.disabled=true;
+    try{await dubSave(); const d=await api(`/dub/${id}/also`,{langs}); toast(tr("In the queue: {langs}. Each opens as its own dub.",{langs:tongueList(langs.map(k=>esc(tongue(k))))})); if(page==="dub"&&dub?.id===id){dub=d; paintDub();}}catch(e){oops(e);} b.disabled=false;},
+  dubfollow:async b=>{ // each in its own dub; this one last, because the page then watches it
+    b.disabled=true; const {id}=dub, late=dub.also.filter(x=>x.behind), here=dub.behind; let bad=null;
+    try{await dubSave();}catch(e){b.disabled=false; return oops(e);}
+    for(const x of late) try{await api(`/dub/${x.id}/make`,{what:"follow"}); x.behind=0;}catch(e){bad=e;}
+    if(page!=="dub"||dub?.id!==id) return bad&&oops(bad); for(const x of late) if(!x.behind) dub.also.find(y=>y.id===x.id).behind=0;
+    b.disabled=false; if(here) await dubStart({what:"follow"}); else paintDubKin();
+    if(bad) oops(bad); else if(late.length) toast(tr("The lines are being translated again. Read them there, then make the new version."));},
   dublisten:async()=>{const lang=$("#dubmore [name=lang]").value, people=+$("#dubmore [name=people]").value||0;
     if(await ask("Listen again?","All lines are written down and translated anew. Your corrections are lost.","Listen again")) dubStart({what:"listen",lang,people});},
 };

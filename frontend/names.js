@@ -6,7 +6,7 @@ const nameAt=el=>[...el.closest("ul").querySelectorAll("li:not(.lab)")].indexOf(
 function paintNames(focus){
   const cell=(n,k,name,max)=>`<input type="text" name="${k}" maxlength="${max}" aria-label="${name}" autocomplete="off" spellcheck="false" value="${esc(n[k])}">`;
   $("#namesform ul").innerHTML=`<li class="lab" aria-hidden="true"><span>As written</span><span>As it sounds</span></li>`+SPOKEN.map(n=>`<li>${cell(n,"write","Name as written",60)}${cell(n,"say","As it sounds",120)}<select name="lang" aria-label="In which language">${opt("","Any language",n.lang)}${langs(n.lang)}</select>
-    <button type="button" class="icon quiet" data-act="hearname" aria-label="Hear ${esc(n.write)||"it"}" title="Hear it"${can("speech")?"":" disabled"}>${icon("play")}</button><button type="button" class="icon quiet" data-act="dropname" aria-label="Remove ${esc(n.write)||"this row"}" title="Remove">${icon("trash")}</button></li>`).join("");
+    <button type="button" class="icon quiet" data-act="hearname" aria-label="Hear ${esc(n.write)||"it"}" title="Hear it"${can("speech")?"":" disabled"}>${icon("play")}</button><button type="button" class="icon quiet" data-act="dropname" aria-label="Remove ${esc(n.write)||"this row"}" title="Remove">${icon("x")}</button></li>`).join("");
   if(focus>=0) $("#namesform ul").querySelectorAll("[name=write]")[focus]?.focus();
 }
 async function namesDialog(){

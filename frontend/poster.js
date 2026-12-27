@@ -20,7 +20,7 @@ function paintPoster(){
   put($("#edit"),`<figure class="made"><div class="bill" tabindex="0" role="group" aria-label="The poster. The arrow keys move the picture."><img alt="${esc(x.title)}" draggable="false"></div><figcaption>
       ${many?`<div class="sizes leaves" role="group" aria-label="Pictures to swipe through">${all.map((p,i)=>`<button type="button" data-act="leaf" data-v="${p}" data-k="lf${p}" aria-label="Picture ${i+1}"><img alt=""><b>${i+1}</b></button>`).join("")}${all.length<10?`<button type="button" class="leafplus" data-act="leafadd" data-k="leafadd" aria-label="Add a picture">${icon("plus")}<b>Add</b></button>`:""}</div>`
         :`<div class="btnrow leafadd"><button type="button" data-act="leafadd">${icon("plus")}Add a picture to swipe to</button></div>`}
-      ${at?`<div class="btnrow">${[[-1,"left","Earlier",at<2],[1,"right","Later",at>all.length-2]].map(([v,i,n,off])=>`<button type="button" class="quiet" data-act="leafmove" data-v="${v}" data-k="lm${v}"${off?" disabled":""}>${icon(i)}${n}</button>`).join("")}<button type="button" class="quiet" data-act="leafdrop">${icon("trash")}Take out picture ${at+1}</button></div>`:""}
+      ${at?`<div class="btnrow">${[[-1,"left","Earlier",at<2],[1,"right","Later",at>all.length-2]].map(([v,i,n,off])=>`<button type="button" class="quiet" data-act="leafmove" data-v="${v}" data-k="lm${v}"${off?" disabled":""}>${icon(i)}${n}</button>`).join("")}<button type="button" class="quiet" data-act="leafdrop">${icon("x")}Remove picture ${at+1}</button></div>`:""}
       <div class="sizes" role="group" aria-label="Size">${O.poster_sizes.map(s=>`<button type="button" data-act="billsize" data-v="${s.id}" data-k="bs${s.id}"><img alt="" style="aspect-ratio:${s.w}/${s.h}"><b>${s.name}</b><small>${s.w} × ${s.h}</small></button>`).join("")}</div>
       <div class="btnrow"><a class="btn" href="/poster/${bill.id}.zip" download title="${many?"Every picture in the sizes to swipe through, the first one in all sizes, and PDFs with all of them":"Every size as PNG, and the print size also as PDF"}">${icon("download")}Download all${many?"":" sizes"}</a><a class="btn" id="billone" data-name="${esc(name)}">This size</a><a class="btn" href="/poster/${bill.id}/print.pdf" download="${esc(name)}.pdf">PDF to print</a>${many?`<a class="btn" href="/poster/${bill.id}/portrait.pdf" download="${esc(name)} to swipe.pdf" title="All pictures as one document. LinkedIn shows it as a post to swipe through.">PDF for LinkedIn</a>`:""}<button type="button" class="quiet" data-act="billundo">${icon("undo")}Undo</button>${moreActs(x)}</div>${madeLine(x)}</figcaption></figure>
     ${many?`<p class="note">Words, layout and picture are those of picture ${at+1}. Brand, colours, lettering and logo are the same on all.</p>`:""}
@@ -37,7 +37,7 @@ function posterRows(){ // what depends on the other choices
     <span class="lab">Where the words stand</span>${chips("billside","Where the words stand",Object.entries(O.poster_sides),l.side)}
     ${l.style==="words"?"":`${slide(`data-b="zoom"`,"Size of the picture",l.zoom,.4,3,.05,"×")}${l.at||l.zoom!==1?`<button type="button" class="quiet" data-act="billreset">${icon("redo")}Place the picture by itself</button>`:""}`}
     <span class="lab">Colours</span><div class="chips hues" role="group" aria-label="Colours that go with the picture">${bill.palettes.map((p,i)=>`<button type="button" data-act="billset" data-n="${i}" data-k="bp${i}" aria-pressed="${same(p)}" aria-label="Set ${i+1}" style="background:${p.ground};color:${p.ink}"><b>Aa</b><i style="background:${p.accent}"></i></button>`).join("")}</div>
-    <div class="spots">${[["ground","Ground"],["ink","Words"],["accent","Button"]].map(([k,n])=>`<label><input type="color" data-b="${k}" data-k="bc${k}" value="${bill[k]}">${n}</label>`).join("")}</div>
+    <div class="spots">${[["ground",tr("Ground")],["ink",tr("Words")],["accent",tr("Button")]].map(([k,n])=>hue(n,"bc"+k,`data-b="${k}"`,bill[k])).join("")}</div>${hardNote("bcground bcink",bill.ground,bill.ink)}
     <span class="lab">Lettering</span><div class="fonts" role="group" aria-label="Lettering">${O.lettering.map(f=>`<button type="button" data-act="billfont" data-v="${f}" data-k="bf${f}" title="${f}" aria-pressed="${bill.font===f}"><img src="${lettersIn(f,l.head.split("\n")[0].trim().slice(0,18)||f)}" alt="${f}" onerror="this.parentNode.hidden=true"></button>`).join("")}</div>${check(`data-b="upper"`,bill.upper,"Capitals only")}`);
 }
 function tellPoster(){ // everything that shows the design as it is saved
@@ -68,7 +68,7 @@ async function setLeaves(pages,to){ // a picture more or less, or another order
 }
 function posterTyped(k,v,el){
   if(el.type==="file") return; posterSet({[k]:v});
-  if(k==="head"||k==="upper"||el.type==="color"||k==="zoom"){clearTimeout(posterTyped.t); posterTyped.t=setTimeout(()=>bill&&$("#billlook")&&document.activeElement?.type!=="color"&&posterRows(),400);}
+  if(k==="head"||k==="upper"||el.type==="hidden"||k==="zoom"){clearTimeout(posterTyped.t); posterTyped.t=setTimeout(()=>bill&&$("#billlook")&&posterRows(),400);}
 }
 async function posterTook(what,file){ // a picture or a logo of the user's
   const was=bill, {id}=was, fd=new FormData(); fd.set("file",file); if(what==="picture"){fd.set("keep",!$("#billnew")?.checked); fd.set("page",billPage);}
@@ -88,7 +88,32 @@ document.addEventListener("pointerdown",e=>{
   p.onpointerup=p.onpointercancel=()=>{p.onpointermove=null; p.classList.remove("held"); if(moved&&bill===was) posterRows();};
 });
 document.addEventListener("keydown",e=>{const by={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key]; if(!by||!movable(e)) return; e.preventDefault(); movePicture(by[0]*.02,by[1]*.02);});
+// ---- another one in the same design: new words, a new picture (POST /poster/<id>/another) ----
+async function likeThis(id,topic=""){
+  let b; try{if(billTimer&&bill?.id===id) await savePoster(bill); b=await api("/poster/"+id);}catch(e){return oops(e);}
+  const d=$("#dialog"), lacks=H?.writer?penLess(H.writer):"", n=b.pages.length+1; if(d.open) await closed(); d.className="export another"; d.onclose=()=>{d.innerHTML=""; d.oninput=null;};
+  d.innerHTML=`<div class="shead"><h2>${tr("Another like this")}</h2><form method="dialog"><button class="icon quiet" aria-label="${tr("Close")}">${icon("x")}</button></form></div>
+    <div class="like"><img src="/poster/${id}/portrait.jpg?w=240&v=${b.v}" alt=""><p class="dust">${n>1?tr("Layout, colours, lettering, sizes and logo stay, and so do the {n} pictures to swipe through. The words and what they show are new. This post stays as it is.",{n}):tr("Layout, colours, lettering, sizes and logo stay. The words and the picture are new. This poster stays as it is.")}</p></div>
+    <form id="another" data-id="${id}">${check(`name="write"`,!lacks,tr("The writer writes the words"),(lacks?lacks+" ":"")+tr("It fills the same fields. Off: they are empty, and you fill them in."))}
+      <div class="forwords">${field(tr("What is the new one for?"),`<textarea name="topic" rows="3" maxlength="2000">${esc(topic)}</textarea>`)}</div>
+      ${b.small.trim()?field(tr("Small print"),`<input type="text" name="small" maxlength="160" value="${esc(b.small)}">`):""}
+      ${[b,...b.pages].some(p=>p.style!=="words")?`${field(tr("What should the picture show?"),`<input type="text" name="picture" maxlength="300">`)}<div class="field"><span class="lab">${tr("Or your own picture")}</span>${drop("file",noMouse?tr("Choose a picture"):tr("A picture: drop or paste it, or click"),ACCEPT.image)}</div>`:""}
+      <div class="end"><button class="primary">${tr("Make it")}</button></div></form>`;
+  const f=$("#another"), {write,picture}=f.elements, look=()=>{f.elements.topic.required=write.checked; f.querySelector(".forwords").hidden=!write.checked; if(picture) picture.placeholder=write.checked?tr("Automatic"):tr("Leave empty to keep the picture");};
+  d.oninput=look; look(); d.showModal(); (write.checked?f.elements.topic:picture||write).focus();
+}
+async function anotherGo(f){
+  const fd=new FormData(f), write=fd.has("write"), b=f.querySelector(".primary"); fd.set("write",write); if(!write) fd.delete("topic"); if(!fd.get("file")?.size) fd.delete("file");
+  b.disabled=true; try{const {job_id:id}=await api(`/poster/${f.dataset.id}/another`,fd); ordered({id,kind:"poster",title:(fd.get("topic")||tr("Poster")).slice(0,80)}); gather(id); if(f.isConnected) await closed(); go("#/make/poster");}catch(e){oops(e); b.disabled=false;}
+}
+// "Your look": the design a brand goes on with, its newest favourite or else its last one. It stands in the form as soon as a brand is chosen.
+function paintLook(){
+  const el=$("#yourlook"); if(!el) return; const brand=$("#quick [name=brand]").value, all=brand?library.filter(x=>x.kind==="poster"&&x.brand===brand).map(clipWork):[], x=all.find(x=>x.starred)||all[0];
+  put(el,x?`<button type="button" data-act="likethis" data-id="${x.id}" data-k="yourlook" aria-haspopup="dialog"><img src="/poster/${x.id}/portrait.jpg?w=240&v=${x.at}" alt=""><span><b>${tr("Your look")}</b><small>${tr("Another like “{title}”",{title:esc(x.title)})}</small></span></button>`:"");
+}
+document.addEventListener("change",e=>{if(e.target.name==="brand"&&e.target.form?.id==="quick") paintLook();});
 const posterActs={
+  likethis:b=>likeThis(b.dataset.id,b.closest("#quick")?Q.topic:""),
   billsize:b=>{billSize=b.dataset.v; tellPoster();}, billstyle:b=>{posterSet({style:b.dataset.v}); posterRows();}, billside:b=>{posterSet({side:b.dataset.v}); posterRows();}, billfont:b=>{posterSet({font:b.dataset.v}); posterRows();},
   billset:b=>{const {ground,ink,accent}=bill.palettes[b.dataset.n]; posterSet({ground,ink,accent}); posterRows();}, billreset:()=>{posterSet({at:null,zoom:1}); posterRows();},
   leaf:b=>{billPage=b.dataset.v; billStep=0; paintPoster(); if(billTimer) savePoster(bill);},

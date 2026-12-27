@@ -6,14 +6,14 @@ from collections import Counter
 from pathlib import Path
 import cv2
 import numpy as np
-import captions, faces, finish, grade, made, models, moments, motion, moved, origin, planner, props, reviewer, rig, stage, times, titles
+import captions, faces, finish, grade, made, models, moments, motion, moved, origin, planner, proof, props, reviewer, rig, stage, times, titles
 import stills as sizes  # stills() here gives scenes their first picture
 import pipeline as P
 from config import *
 
 DEFAULTS = {"fmt":"YouTube 16:9 (832×480)","cw":832,"ch":480,"imgmodel":"auto","vidmodel":"auto","lora":"","lora_weight":0.8,"upscale":"None","detail":False,"lang":"en",
     "fps":24,"consistent":True,"dialogue":False,"narrate":True,"voice":"","manner":"","told_by":"","reader":"","speed":1.0,"voice_effect":"","sfx":False,
-    "music":True,"musicstyle":"","remix":0.0,"tempo":0,"key":"","beat":"4","lyrics":"","lyrics_lang":"en",
+    "music":True,"musicstyle":"","musicbrief":"","remix":0.0,"tempo":0,"key":"","beat":"4","lyrics":"","lyrics_lang":"en",
     "vol_voice":100,"vol_music":100,"vol_sfx":100,"fade":False,"match":True,"match_by":70,"match_tone":True,"finish":finish.BEST,
     "qc_check":True,"autofix":True,"qc_threshold":QC_REGEN_THRESHOLD,"qc_retries":1, **titles.DEFAULTS}
 EDIT = {"narrate":False,"music":False,"qc_check":False,"match":False,"finish":"none","upscale":"1080p","fps":30}  # a film cut from the user's own files: nothing asks for a model
@@ -242,7 +242,7 @@ def edit(ctx, e):
     st["manner"]=" ".join(st["manner"].split())[:120]
     titles.bound(st)
     for k,lo,hi in (("vol_voice",0,200),("vol_music",0,200),("vol_sfx",0,200),("speed",0.5,1.5),("match_by",0,100)): st[k]=max(lo,min(hi,st[k]))
-    st["tempo"]=st["tempo"] and max(40,min(220,st["tempo"])); st["lyrics"]=st["lyrics"][:4000]
+    st["tempo"]=st["tempo"] and max(40,min(220,st["tempo"])); st["lyrics"]=st["lyrics"][:4000]; st["musicbrief"]=st["musicbrief"].strip()[:1000]
     if "tune" in e: ctx["score"]={**next(t for t in ctx["tunes"] if t["wav"]==e["tune"]),"tags":music_key(ctx)}
     fresh=set()  # cast members that look different now
     if "cast" in e:
@@ -571,28 +571,38 @@ def wording(s, part, text, log=None, said=None):
 
 # Words that hardly any other language has. A text without them is asked about, and one that is English already comes back as it is.
 IN_ENGLISH = re.compile(r"\b(?:the|and|with|his|their|are|from|into|(?:in|on|of|at|by|to|has) an?)\b",re.I)
-def english(ctx, text):
+def kept(ctx, text, who=""):
+    """The names that stay in the English of a text. who: whose look it is. There only others count, and only with a capital: its own name stands before it anyway, and may be a plain word as well."""
+    all_=names(ctx); here=planner.names_in(all_.values(),text); return [n for n in here if n!=all_.get(who) and n[0].isupper()] if who else here
+def english_key(ctx, text, who=""): return f"{names(ctx).get(who,'')}: {text}" if who else text
+def english(ctx, text, who=""):
     """What a picture is drawn from instead of the user's words, or None when they are not in English yet: the picture models leave out much of what is said in another language.
-    The film keeps it beside the words (`english`), so nothing is out of date by it. Names stay: the pictures of the cast are presented by them."""
-    text=text.strip(" .,"); bare=text; here=planner.names_in(names(ctx).values(),text)
+    The film keeps it beside the words (`english`), so nothing is out of date by it. Names stay: the pictures of the cast are presented by them. who: whose look it is, see kept()."""
+    text=text.strip(" .,"); bare=text; here=kept(ctx,text,who)
     for name in here: bare=bare.replace(name,"")
     if not re.search(r"[^\W\d_]",bare) or IN_ENGLISH.search(bare): return text
-    new=ctx.get("english",{}).get(text); return new if new and all(n in new for n in here) else None
+    new=ctx.get("english",{}).get(english_key(ctx,text,who)); return new if new and all(n in new for n in here) else None
 def drawn_words(ctx, s, end=False):
-    """The user's words that the picture of this scene is drawn from, without those they said differently for the models. end: also those of its last picture."""
-    parts=[("style",ctx["style"]),("visual",s["visual"]),("where","" if stage.start(s) or s["stage_end"] else s["blocking"]),*(("look_"+c["id"],c["look"]) for c in seen(ctx,s)),("ending",s["ending"] if end and not s["end_own"] else "")]
-    return [x for k,x in parts if x and k not in s.get("reworded",{})]
+    """The user's words that the picture of this scene is drawn from, each with whose look it is ("" when it is none), without those they said differently for the models. end: also those of its last picture."""
+    parts=[("style",ctx["style"]),("visual",s["visual"]),("where","" if stage.start(s) or s["stage_end"] else s["blocking"]),*(("look_"+c["id"],c["look"],c["id"]) for c in seen(ctx,s)),("ending",s["ending"] if end and not s["end_own"] else "")]
+    return [(x,who[0] if who else "") for k,x,*who in parts if x and k not in s.get("reworded",{})]
 def to_english(j, ctx, texts):
-    """Have the writer put these words into English, all at once: it and ComfyUI do not fit into the memory together. What it did not answer is not asked again in this job, and is drawn from as it is."""
-    tried=j.setdefault("tried",[]); new=[x for x in dict.fromkeys(t.strip(" .,") for t in texts) if english(ctx,x) is None and x not in tried]
+    """Have the writer put these words into English, all at once: it and ComfyUI do not fit into the memory together. What it did not answer is not asked again in this job, and is drawn from as it is.
+    texts: as drawn_words gives them. The words of the scenes go with all names, a look only with those that stay in it: from a longer list the writer takes names for plain words."""
+    tried=j.setdefault("tried",[]); new=[x for x in dict.fromkeys((t.strip(" .,"),who) for t,who in texts) if english(ctx,*x) is None and english_key(ctx,*x) not in tried]
     if not new: return
-    P.check_stop(); j["step"]="Putting the words into English"; tried+=new; P.release("voice"); P.release("comfy")
-    for n in range(0,len(new),20):
-        P.check_stop(); some=new[n:n+20]; ctx.setdefault("english",{}).update(planner.seen_in_english(some,list(names(ctx).values()))); save(ctx)
-        if not any(english(ctx,x) for x in some): break  # no writer, or none that can do it
+    P.check_stop(); j["step"]="Putting the words into English"; tried+=[english_key(ctx,*x) for x in new]; P.release("voice"); P.release("comfy"); asks={}
+    for t,who in sorted(new,key=lambda x: bool(x[1])): asks.setdefault(tuple(kept(ctx,t,who) if who else names(ctx).values()),[]).append((t,who))
+    try:
+        for stay,all_ in asks.items():
+            for n in range(0,len(all_),20):
+                P.check_stop(); some=all_[n:n+20]; got=planner.seen_in_english(list(dict.fromkeys(t for t,_ in some)),list(stay),more=True)
+                ctx.setdefault("english",{}).update({english_key(ctx,t,who):got[t] for t,who in some if t in got}); save(ctx)
+                if not any(english(ctx,*x) for x in new): return  # no writer, or none that can do it
+    finally: planner.unload()  # it stays loaded between the questions; also when one fails or the job is stopped
 def sky_asked(ctx, s):
     """What planner.skies is asked about this scene, or None when no place of the cast is in it."""
-    put=lambda text: english(ctx,text) or text; there={c["id"]:put(c["look"].rstrip(" .")) for c in seen(ctx,s) if c["kind"]=="place"}
+    put=lambda text, who="": english(ctx,text,who) or text; there={c["id"]:put(c["look"].rstrip(" ."),c["id"]) for c in seen(ctx,s) if c["kind"]=="place"}
     return (wording(s,"visual",s["visual"].rstrip(" .,"),said=put(s["visual"].rstrip(" .,"))),wording(s,"light",LIGHTS.get(s["light"])),there) if there and s["visual"].strip() else None
 def sky_key(asked): return hashlib.sha1(json.dumps(asked,ensure_ascii=False).encode()).hexdigest()[:16]
 def sky(ctx, s):
@@ -615,11 +625,11 @@ def names(ctx): return {c["id"]:c["name"] for c in ctx["cast"] if c["name"]}
 def where(ctx, s):
     """Where everyone is: what the stage shows, or else the user's words. Never both, they could disagree."""
     return stage.words(*stage.setting(s,*frame_size(ctx)),names(ctx)) if stage.start(s) else "" if s["stage_end"] else s["blocking"].rstrip(" .,")
-def describe(ctx, s, still=False, log=None, say=lambda text: text):
+def describe(ctx, s, still=False, log=None, say=lambda text, who="": text):
     """What is to be seen in the scene, with the looks of the cast. say: puts the user's words into those that are sent."""
     here=seen(ctx,s); here=here+[c for c in seen(ctx,s,end=True) if c not in here] if s["stage_end"] and not still else here; plain=sky(ctx,s).get("plain",{})
     visual=s["visual"].rstrip(" .,"); at=where(ctx,s); looks=[(c,c["look"].rstrip(" .")) for c in here if c["look"]]
-    return ". ".join(x for x in [wording(s,"visual",visual,log,say(visual)),wording(s,"where",at,log,say(at))]+[wording(s,"look_"+c["id"],f"{c['name']}: {look}",log,f"{say(c['name'])}: {say(plain.get(c['id']) or look)}") for c,look in looks] if x)
+    return ". ".join(x for x in [wording(s,"visual",visual,log,say(visual)),wording(s,"where",at,log,say(at))]+[wording(s,"look_"+c["id"],f"{c['name']}: {look}",log,f"{say(c['name'])}: {say(plain.get(c['id']) or look,c['id'])}") for c,look in looks] if x)
 def begins(s):
     """The first picture's shot and angle in words, as the camera's move needs them. A stage has its own camera."""
     return (SHOTS.get(s["shot"],""),ANGLES.get(s["angle"],"")) if stage.start(s) or s["stage_end"] else motion.begins(s["motion"],s["shot"],s["angle"])
@@ -639,7 +649,7 @@ def prompt(ctx, s, still=False, before=False, log=None, plainly=False, bare=lamb
     """The scene in words: for its picture (still), its video, or the part of its video before what happens in the end. log: gets its parts, in this order, see wording().
     goes: with still, what the people do from moment to moment, see danced().
     A picture is drawn from English words, as far as there are any, see english(). shortcut: a video gets the user's own; put them into English too when that is measured to move better."""
-    put=(lambda text: bare(english(ctx,text) or text)) if still else lambda text: text
+    put=(lambda text, who="": bare(english(ctx,text,who) or text)) if still else lambda text, who="": text
     ends_=lambda: ". ".join(x for x in (wording(s,"moves",moments.words(s,names(ctx)),log),wording(s,"ending",s["ending"].rstrip(" .,"),log)) if x); say=lambda part,text: wording(s,part,text,log); angle="" if stage.start(s)+s["stage_end"] and s["angle"] in stage.ROUND else s["angle"]
     shot="" if len(stage.start(s))>1 and s["shot"]=="over the shoulder" else s["shot"]  # its words would add one more person
     camera="" if still else say("camera",MOTION_EN[s["motion"]]); camera+="."*bool(camera and camera[-1] not in ".!?"); camera+=" "+moved.PLAINLY[heading(s)[0]] if plainly and camera and heading(s) else ""; act="" if still else motion.action(s) and say("action",motion.action(s))
@@ -657,7 +667,7 @@ MORE_PEOPLE = re.compile(r"\b(?:(?:wo)?m[ae]n|boys?|girls?|child(?:ren)?|kids?|b
 def alone(ctx, s, here):
     """Only this one person is meant to be in the picture. Words that are not in English cannot be read for that, so they say no."""
     who=[c for c in here if c["kind"]=="person"]
-    if len(who)!=1 or any(english(ctx,x) is None for x in drawn_words(ctx,s) if x not in (ctx["style"],who[0]["look"])): return False
+    if len(who)!=1 or any(english(ctx,*x) is None for x in drawn_words(ctx,s) if x not in ((ctx["style"],""),(who[0]["look"],who[0]["id"]))): return False
     log=[]; prompt(ctx,s,still=True,log=log); return not any(MORE_PEOPLE.search(x["text"]) for x in log if x["part"] not in ("style","look_"+who[0]["id"]))
 def people(ctx, s): return [c for c in members(ctx,s) if c["kind"]=="person"]
 def glides(s):
@@ -677,12 +687,17 @@ def music_prompt(ctx):
 def music_key(ctx):
     """What the film's music is made from."""
     song=ctx.get("song"); change=ctx["settings"].get("remix",0)
-    more={} if song and not change else music_options(ctx)
+    more={} if song and not change else {**music_options(ctx),**({"brief":own} if (own:=ctx["settings"]["musicbrief"]) else {})}
     return (f"{song['wav']}|{change}|{music_prompt(ctx) if change else ''}" if song else music_prompt(ctx))+(json.dumps(more) if more else "")
 def music_options(ctx):
     """What the user set about the music, as g_music takes it."""
     st=ctx["settings"]; more={k:st[k] for k in ("tempo","key","beat","lyrics") if st[k]!=DEFAULTS[k]}
     return {**more,"language":st["lyrics_lang"]} if st["lyrics"].strip() else more
+def music_brief(ctx, dur):
+    """What the composer is told, see tune.py. Another version of the same music keeps the words of the first, if the writer or the user wrote them."""
+    st=ctx["settings"]; of=[music_key(ctx),bool(st["narrate"] and any(turns(s) for s in ctx["scenes"]) or any(x["talk"] for x in ctx.get("sounds",[])))]
+    if (had:=(ctx.get("score") or {}).get("told")) and had["of"]==of and had["by"]!="rule": return had
+    return {**P.music_brief(words=st["musicstyle"],parts=[] if st["musicstyle"] else [(s["music_mood"],round((take(ctx,s) or {"sec":s["seconds"]})["sec"],1)) for s in ctx["scenes"]],story=ctx["synopsis"],seconds=round(dur),spoken=of[1],fixed=st["musicbrief"],**{k:st[k] for k in ("tempo","key","lyrics")},beat=st["beat"] if st["beat"]!=DEFAULTS["beat"] else ""),"of":of}
 def mixes(ctx):
     """How each scene begins: (transition, its seconds), or ("",0) for a cut and for a scene that goes on with the shot before."""
     return [(s["enter"],s["enter_sec"]) if i and s["enter"] and not s["continues"] else ("",0) for i,s in enumerate(ctx["scenes"])]
@@ -802,6 +817,7 @@ def estimate(ctx):
         if st["sfx"] and i in mute: sec+=2+8*(i==mute[0])  # the first one loads the model
     if (n:=sum(to_render(ctx,s) for s in ctx["scenes"])) and st["qc_check"] and ctx["mode"]!="edit" and len(ctx["scenes"])>1: sec+=10+2*n
     if st["music"] and (ctx.get("score") or {}).get("tags")!=music_key(ctx): sec+=15
+    if st["narrate"] and st["qc_check"] and any(not recording(s) and turns(s) and not current(ctx,s) for s in ctx["scenes"]) and captions.dub.hears(): sec+=10  # shortcut: whisper starts once for all lines; assumed, not measured
     return sec
 
 def strangers(ctx, s):
@@ -856,6 +872,9 @@ def one_look(j, ctx, name, sid):
         if s["id"] in there and c["id"] not in s["cast"]: s["cast"].append(c["id"])
         if there.get(s["id"])=="other": outdate(s)
 
+def doubts(ctx, s):
+    """What the check of the recordings (see proof.py) could not cure, by the number of the line. unsure: whisper hears it so in every take, so it may be right."""
+    now=lines_of(s["narr"]) if current(ctx,s) else []; return {k:[{"n":i,**x} for i,p in enumerate(now) for x in (p.get("proof") or {}).get(k,[])] for k in ("weak","unsure")}
 def view(ctx, job=None, brief=False):
     """What the UI shows. The status is derived, never stored, so it cannot be wrong after a crash. brief: without the times, which take longest to find out."""
     scenes=[]; have=recordings(ctx); kept_=long_enough(ctx,have) if not brief else {}; auto=None
@@ -864,15 +883,15 @@ def view(ctx, job=None, brief=False):
     for i,s in enumerate(ctx["scenes"]):
         t=take(ctx,s); n=s.get("narr"); x=have[i]
         scenes.append({**{k:v for k,v in s.items() if k not in ("narr","sfx","noises","voices","endkey","likeness","before")}, "recording":(recording(s) or {}).get("own"),
-            "line":n and {"wav":n["wav"],"sec":n["sec"],"fresh":bool(recording(s)) or n["key"]==narr_key(ctx,s),"parts":[{"at":p["at"],"sec":p["sec"],"wav":p["wav"]} for p in n.get("parts",[])],"versions":[] if brief else line_versions(ctx,s)}, "on":goes_on(ctx,i), "effect":{"wav":x[0]["wav"],"at":x[1],"sec":x[0]["sec"],"fresh":True,"from":ctx["scenes"][x[2]]["id"],"versions":kept_.get(x[2],[])} if x else {"wav":s["sfx"]["wav"],"fresh":False} if (s.get("sfx") or {}).get("of") else None, "air":(x:=air(ctx,s)) and {k:x[k] for k in ("wav","sec","name")}, "talks":bool(mouth(ctx,s)) and not own_take(s), "still":not glides(s) and s["motion"] not in ("static","handheld"), "strangers":strangers(ctx,s), "strays":strays(ctx,s),
+            "line":n and {"wav":n["wav"],"sec":n["sec"],"fresh":bool(recording(s)) or n["key"]==narr_key(ctx,s),"parts":[{"at":p["at"],"sec":p["sec"],"wav":p["wav"]} for p in n.get("parts",[])],"versions":[] if brief else line_versions(ctx,s),**doubts(ctx,s)}, "on":goes_on(ctx,i), "effect":{"wav":x[0]["wav"],"at":x[1],"sec":x[0]["sec"],"fresh":True,"from":ctx["scenes"][x[2]]["id"],"versions":kept_.get(x[2],[])} if x else {"wav":s["sfx"]["wav"],"fresh":False} if (s.get("sfx") or {}).get("of") else None, "air":(x:=air(ctx,s)) and {k:x[k] for k in ("wav","sec","name")}, "talks":bool(mouth(ctx,s)) and not own_take(s), "still":not glides(s) and s["motion"] not in ("static","handheld"), "strangers":strangers(ctx,s), "strays":strays(ctx,s),
             "state":"new" if not t else "stale" if s["stale"] or outdated(ctx,s) else "ok",
             "broken":jumps(ctx,i), "meets":meets(ctx,i), "lost":lost(ctx,i), "whole":whole(ctx,s), "written":bool(captions.entry(ctx,s)), "films":None if brief else filmed(ctx,s),"auto":None if brief else autos[i]})
     states=[s["state"] for s in scenes]; f=ctx.get("file"); f=f if f and (OUTDIR/f).is_file() else None
     kept=beside(ctx["fid"])
     built=bool(f and set(states)<={"ok"} and ctx.get("built")==signature(ctx))  # the file has every change in it, also while a job makes something from it
     status=("running" if job else "done" if built else "changed" if f else "partial" if set(states)-{"new"} else "draft")
-    return {**{k:ctx.get(k) for k in ("fid","title","synopsis","mode","cta","style","settings","error","failed","brand")},"sounds":ctx.get("sounds",[]),**{k:(ctx.get(k) or {}).get("name") for k in ("song","narrator")},"narrator_file":(ctx.get("narrator") or {}).get("wav"),"narrator_saved":(ctx.get("narrator") or {}).get("saved"),"teller":None if ctx["settings"]["voice"] or ctx.get("narrator") else (teller(ctx) or {}).get("wav"),"logo":ctx.get("logo"),"music":(m if (m:=ctx.get("score")) and m["tags"]==music_key(ctx) else None) or ctx.get("song"),"subtitles":list(subtitles(ctx)) if f else [],"holds":holds(ctx),**{k:kept.get(k) for k in ("post","cover","review")},"file":f,"built":built,"exports":[x for x in ctx.get("exports",[]) if x["film"]==f],"status":status,"interrupted":None if job else interrupted(ctx,status,states),
-            "cast":[{**c,"fits":first_voice(c["look"])} for c in ctx["cast"]],"tunes":[{"wav":t["wav"],"sec":t["sec"],"used":t["wav"]==(ctx.get("score") or {}).get("wav")} for t in ctx["tunes"]],"references":with_klein(ctx),"auto":auto,"same":compared(ctx),
+    return {**{k:ctx.get(k) for k in ("fid","title","synopsis","mode","cta","style","settings","error","failed","brand")},"sounds":ctx.get("sounds",[]),**{k:(ctx.get(k) or {}).get("name") for k in ("song","narrator")},"narrator_file":(ctx.get("narrator") or {}).get("wav"),"narrator_saved":(ctx.get("narrator") or {}).get("saved"),"teller":None if ctx["settings"]["voice"] or ctx.get("narrator") else (teller(ctx) or {}).get("wav"),"logo":ctx.get("logo"),"music":(m if (m:=ctx.get("score")) and m["tags"]==music_key(ctx) else None) or ctx.get("song"),"subtitles":list(subtitles(ctx)) if f else [],"holds":holds(ctx),**{k:kept.get(k) for k in ("post","cover","review")},"file":f,"checked":ctx.get("checked") if built else None,"built":built,"exports":[x for x in ctx.get("exports",[]) if x["film"]==f],"status":status,"interrupted":None if job else interrupted(ctx,status,states),
+            "cast":[{**c,"fits":first_voice(c["look"])} for c in ctx["cast"]],"tunes":[{"wav":t["wav"],"sec":t["sec"],"used":t["wav"]==(ctx.get("score") or {}).get("wav"),"told":{k:v for k,v in (t.get("told") or {}).items() if k!="of"} or None} for t in ctx["tunes"]],"references":with_klein(ctx),"auto":auto,"same":compared(ctx),
             "size":frame_size(ctx),**({} if brief else {"change_time":round(change_time(ctx)),"estimate":round(estimate(ctx)),"guessed":guessed(ctx,[s for s in ctx["scenes"] if to_render(ctx,s) or job and job.get("what") in ("take","animate","rest") and s["id"]==job.get("scene")]),"rev":mark(ctx)}),"scenes":scenes,
             "job":job and {"what":job.get("what"),"part":job.get("part"),"step":job["step"],"scene":job.get("scene"),"eta":left(ctx,job)}}
 def interrupted(ctx, status, states):
@@ -1069,7 +1088,11 @@ def together(ctx, s, parts):
     if len(parts)==1: return parts[0]
     at=0; laid=[]
     for p in parts: laid.append({**p,"at":round(at,3)}); at+=p["sec"]+ANSWER
-    wav=voice_file(ctx,s); P.build_track([x for p in parts for x in ((OUTDIR/p["wav"],p["sec"]),(None,ANSWER))], at-ANSWER, wav)
+    wav=voice_file(ctx,s); heard=[P.read_wav(OUTDIR/p["wav"]) for p in parts]; rests=[wav.with_suffix(f".{i}.wav") for i in range(len(parts)-1)]
+    try:
+        for f,a,b in zip(rests,heard,heard[1:]): P.write_wav(f,P.between(a,b,ANSWER))  # in digital silence the room of the recordings would stop
+        P.build_track([x for p,r in zip(parts,[*rests,None]) for x in ((OUTDIR/p["wav"],p["sec"]),(r,ANSWER))], at-ANSWER, wav)
+    finally: [P.rid(f) for f in rests]
     return {"key":narr_key(ctx,s),"wav":wav.name,"sec":P.ff_dur(wav),"parts":laid,**({"again":True} if any(p.get("again") for p in parts) else {})}
 def room(ctx, s):
     """Seconds that may be said in the scene without another take."""
@@ -1094,12 +1117,16 @@ def still_there(ctx, s, now):
     if not parts or not all(p["wav"] in kept and (OUTDIR/p["wav"]).is_file() for p in parts): return False
     if not (OUTDIR/s["narr"]["wav"]).is_file(): s["narr"]={**together(ctx,s,parts),"key":s["narr"]["key"]}
     return True
+SPARE = set()  # recordings that wait for whisper to say whether the next try is better: they are no version yet and push none out, see listened()
 def put_voice(ctx, s, n):
     """What is said in the scene has this recording now. The last versions of each line stay; the files of the others go."""
     had=voices(s); old=[] if (s.get("narr") or {}).get("own") else recorded(s); now=lines_of(n); every=had+[x for x in now if x["wav"] not in {o["wav"] for o in had}]
-    keep={x["wav"] for x in now}|{x["wav"] for k in now for x in [x for x in every if x["key"]==k["key"]][-VERSIONS:]}
-    s["narr"]=n; s["voices"]=[x for x in every if x["wav"] in keep]; save(ctx); files=lambda these: {o[k] for o in these for k in ("wav","plain") if o.get(k)}
-    for f in files(old+had)-files(recorded(s)+s["voices"]): discard(f)
+    keep={x["wav"] for x in now}|{x["wav"] for k in now for x in [x for x in every if x["key"]==k["key"] and x["wav"] not in SPARE][-VERSIONS:]}|SPARE
+    s["narr"]=n; keep_voices(ctx,s,[x for x in every if x["wav"] in keep],old+had)
+def keep_voices(ctx, s, these, had):
+    """Only these versions of the scene's lines stay, and the files that they need: a line may speak like the first recording, which is its "plain" then."""
+    s["voices"]=these; save(ctx); files=lambda these: {o[k] for o in these for k in ("wav","plain") if o.get(k)}
+    for f in files(had)-files(recorded(s)+these): discard(f)
 def current(ctx, s):
     n=s.get("narr"); return bool(n and n["key"]==narr_key(ctx,s) and (OUTDIR/n["wav"]).is_file())
 def steady(ctx): return ctx["settings"]["reader"]=="steady"
@@ -1134,9 +1161,33 @@ def in_one_breath(j, ctx, all_, new):
     with made.noting() as by: files=_retry(lambda: P.g_lines([turns(s)[0]["narration"] for s in all_],OUTDIR/like["wav"],**more,**words_in(ctx,new[0],like),steady=steady(ctx) or bool(says(ctx,new[0])),lang=ctx["settings"]["lang"])) or ()
     for s,f in zip(all_,files):
         if not any(s is x for x in new): discard(f.name); continue
-        wav=voice_file(ctx,s); os.replace(f,wav); keep_credit(ctx,wav.name,made.got(by)); put_voice(ctx,s,{"key":narr_key(ctx,s),"wav":wav.name,"sec":P.ff_dur(wav)})
-def record(j, ctx, s, just):
-    """One line, spoken. just: the lines of the same scene that were recorded before it."""
+        found=tested(ctx,s,f,OUTDIR/like["wav"])
+        if found and found["proof"]["weak"] and tries(ctx): discard(f.name); continue  # said alone then, see narration()
+        wav=voice_file(ctx,s); os.replace(f,wav); keep_credit(ctx,wav.name,made.got(by)); put_voice(ctx,s,{"key":narr_key(ctx,s),"wav":wav.name,"sec":P.ff_dur(wav),**found})
+def tries(ctx):
+    """How often a weak line is said again by itself."""
+    st=ctx["settings"]; return st["qc_retries"] if st["qc_check"] and st["autofix"] else 0
+def tested(ctx, s, wav, like=None, plain=None):
+    """What the sound of a new recording says about it, to be kept with it: {proof: {looked, weak: faults}}; {} when the film is not checked. The words are looked at later, see listened(). like: the recording whose voice it copies. plain: the same recording without its effect."""
+    if not ctx["settings"]["qc_check"]: return {}
+    how=acted(ctx,s); effect=ctx["settings"]["voice_effect"]; c=says(ctx,s); a=P.read_wav(plain if plain and not how else wav)  # beside an acted line lies the voice it copies
+    weak=proof.sound(a,bool(how)) if not (how and effect) else []; now=0 if re.search("whisper|fısıl",how,re.I) else P.height(a)
+    if not any(x["what"]=="silent" for x in weak): weak+=proof.person(now,P.height(P.read_wav(like)),bool(how)) if like else proof.unfit(now,first_voice(c.get("manner") or "") or first_voice(c["look"])) if c and not c["voice"] and not how else []
+    return {"proof":{"looked":["sound","voice"],"weak":weak}}
+def record(j, ctx, s, just, spent=0):
+    """One line, spoken; a weak recording once more, as often as the film says, and the best one stays. just: the lines of the same scene that were recorded before it. spent: how often it was said by itself already."""
+    best=None
+    for n in range(spent,max(spent,tries(ctx))+1):
+        try: new=spoken_once(j,ctx,s,just)
+        except Exception:
+            if not best: raise
+            best["proof"]["again"]=n; break  # a try that fails does not cost the recording that is there
+        if "proof" in new: new["proof"]["again"]=n
+        if not best or proof.worth(new["proof"]["weak"])<proof.worth(best["proof"]["weak"]): best,new=new,best
+        if new: [discard(new[k]) for k in ("wav","plain") if new.get(k)]; best["proof"]["again"]=n
+        if "proof" not in best or not best["proof"]["weak"]: break
+    return best
+def spoken_once(j, ctx, s, just):
     P.check_stop(); j["step"]="Recording narration"; key=narr_key(ctx,s); sample,_,more=voice_of(ctx,s)
     # speak like the sample, or keep the voice of the film's first recording of this person
     like=(x:=sample or first_said(ctx,key,just)) and OUTDIR/x["wav"]; more={**more,**words_in(ctx,s,x)}
@@ -1146,7 +1197,7 @@ def record(j, ctx, s, just):
     if "effect_preset" in more or "how" in more: plain={"plain":wav.with_suffix(".plain.wav")}
     with made.noting() as by: os.replace(_retry(lambda: P.g_voice(s["narration"],like,**more,**plain,lang=ctx["settings"]["lang"])), wav)
     keep_credit(ctx,wav.name,made.got(by))
-    return {"key":key,"wav":wav.name,"sec":P.ff_dur(wav),**{k:f.name for k,f in plain.items()}}
+    return {"key":key,"wav":wav.name,"sec":P.ff_dur(wav),**{k:f.name for k,f in plain.items()},**tested(ctx,s,wav,like,plain.get("plain"))}
 
 ANSWER = 0.35  # seconds between two lines of a scene
 def shorter(made, most):
@@ -1154,8 +1205,8 @@ def shorter(made, most):
     rest=ANSWER*(len(made)-1); sec=sum(n["sec"] for n in made)
     if sec+rest<=most: return
     for n in made: f=OUTDIR/n["wav"]; fast=f.with_name(f"{f.stem}_fast.wav"); P.ff("-i",f,"-af",f"atempo={sec/max(.5,most-rest)+.01:.4f}",fast); os.replace(fast,f); n["sec"]=P.ff_dur(f)
-def narration(j, ctx, s, again=()):
-    """(wav, seconds) of what is said in a scene, each line made once per text, language and voice; (None, 0) if nothing is. again: the numbers of the lines to say once more, although they fit."""
+def narration(j, ctx, s, again=(), spent={}):
+    """(wav, seconds) of what is said in a scene, each line made once per text, language and voice; (None, 0) if nothing is. again: the numbers of the lines to say once more, although they fit. spent: see record(), by the number of the line."""
     n=recording(s); said=turns(s)
     if not ctx["settings"]["narrate"] or not (n or said): return None,0
     if n: return OUTDIR/n["wav"], n["sec"]
@@ -1165,7 +1216,7 @@ def narration(j, ctx, s, again=()):
         for i,x in sorted(enumerate(said),key=lambda x: bool(acted(ctx,x[1]))):  # acted lines last, see narrations
             k=narr_key(ctx,x); made[i]=None if i in again else next((o for o in old if o["key"]==k and (OUTDIR/o["wav"]).is_file()),None)
             if made[i]: continue
-            o=made[i]=record(j,ctx,x,just); just.append(o)
+            o=made[i]=record(j,ctx,x,just,spent.get(i,0)); just.append(o)
             if i not in again: continue
             o["again"]=True; a=None if voice_of(ctx,x)[0] else first_said(ctx,k)
             calm=lambda x: "how" not in (x["key"][3:] or [{}])[0]
@@ -1181,9 +1232,47 @@ def narration(j, ctx, s, again=()):
 def discard(name):
     rid(OUTDIR/name)  # still open in a player: removed with the film
 
+def listened(j, ctx, scenes, mine=()):
+    """Compare the words of the new recordings with what is written, all in one go because whisper takes long to start; a line that is said wrong is said again, and only the better one stays. mine: recordings that were there before this job; they stay among the versions."""
+    def new(s): return current(ctx,s) and not recording(s) and any("words" not in p["proof"]["looked"] for p in lines_of(s["narr"]) if p.get("proof"))
+    todo=[s for s in scenes if new(s)] if ctx["settings"]["qc_check"] and captions.dub.hears() else []; had={}
+    known=[c["name"] for c in ctx["cast"]]+[k["write"] for k in P.spoken.names()]
+    for n in range(1+tries(ctx)):
+        if not todo: return
+        P.check_stop(); j["scene"]=todo[0]["id"]; j["step"]="Listening to the narration"; P.release("voice")
+        if (deaf:=[s["narr"] for s in todo if "words" not in s["narr"]]) and not captions.listen(j,ctx,deaf): return
+        again=[]
+        for s in todo:
+            now=lines_of(s["narr"]); weak=[]; before=had.get(s["id"]); tried=list(now)
+            for i,(p,x) in enumerate(zip(now,turns(s))):
+                q=p.get("proof")
+                if not q or "words" in q["looked"]: continue
+                at=(s["narr"].get("parts") or [{"at":0}])[i]["at"]; heard=[[w,a-at,b-at] for w,a,b in s["narr"].get("words",[]) if at-.2<=(a+b)/2<=at+p["sec"]+.2]
+                p["proof"]=q={**q,"looked":[*q["looked"],"words"],"unsure":[]}; how=acted(ctx,x)
+                if not any(f["what"]=="silent" for f in q["weak"]):
+                    said=min((proof.words(t,heard,ctx["settings"]["lang"],known) for t in dict.fromkeys((x["narration"],P.as_said(x["narration"],ctx["settings"]["lang"])))),key=proof.worth)
+                    q["weak"]=q["weak"]+[f for f in said if f["what"]!="cut" or all(o["what"]!="cut" for o in q["weak"])]+([] if how or any(f["what"]=="noise" for f in q["weak"]) else proof.noise(P.read_wav(OUTDIR/p["wav"]),heard))
+                if before:
+                    old=before[i]; both=[f for f in q["weak"] if f["what"]=="words" and f in old["proof"]["weak"]]
+                    q["weak"]=[f for f in q["weak"] if f not in both]; q["unsure"]=both  # the same word in both takes: it is whisper that does not know it, or the line needs another spelling
+                    if proof.worth(q["weak"])>=proof.worth([f for f in old["proof"]["weak"] if f not in both]): now[i]={**old,"proof":{**old["proof"],"again":q["again"],"weak":[f for f in old["proof"]["weak"] if f not in both],"unsure":both}}
+                if now[i]["proof"]["weak"] and now[i]["proof"].get("again",0)<tries(ctx): weak.append(i)
+            if [p["wav"] for p in now]!=[p["wav"] for p in lines_of(s["narr"])]: put_voice(ctx,s,together(ctx,s,now))
+            for p in recorded(s)+voices(s):  # the same recording is noted in several places
+                if x:=next((x for x in now if x["wav"]==p["wav"]),None): p["proof"]=x["proof"]
+            lost={x["wav"] for x in (before or [])+tried}-{x["wav"] for x in now}-set(mine)
+            if lost: keep_voices(ctx,s,[x for x in voices(s) if x["wav"] not in lost],voices(s))
+            t=take(ctx,s)
+            if weak and (not t or to_render(ctx,s) or not t.get("said")): again.append((s,weak))  # lips that move already belong to this recording
+        save(ctx); todo=[]
+        for s,weak in again:
+            j["scene"]=s["id"]; had[s["id"]]=lines_of(s["narr"]); SPARE.update(had[s["id"]][i]["wav"] for i in weak)
+            try: narration(j,ctx,s,again=weak,spent={i:had[s["id"]][i]["proof"].get("again",0)+1 for i in weak})
+            except Exception as e: print("said again:",repr(e)[:300]); continue  # the recording that is there stays
+            todo.append(s)
 def narrations(j, ctx, scenes, again=()):
     """narration() of several scenes; the voice engine leaves the memory once they are recorded."""
-    old=[s.get("narr") for s in scenes]; out={}; st=ctx["settings"]
+    old=[s.get("narr") for s in scenes]; st=ctx["settings"]; mine={x["wav"] for s in scenes for x in voices(s)}
     for s in scenes if st["narrate"] else []:  # who speaks for the first time, and whose look does not say what voice fits: the writer says it, once and before any line
         for x in turns(s) if not recording(s) and not current(ctx,s) else []:
             c=says(ctx,x)
@@ -1193,9 +1282,11 @@ def narrations(j, ctx, scenes, again=()):
     first=next((s for s in scenes if st["narrate"] and not recording(s) and not current(ctx,s) and any(not x["speaker"] for x in turns(s))),None)
     if first and not (says(ctx,{"speaker":""}) or st["voice"] or ctx.get("narrator") or teller(ctx) or first_said(ctx,narr_key(ctx,{**first,"speaker":"","replies":[]}))): tell(j,ctx,first)
     for all_,new in list(breaths(ctx,scenes)): in_one_breath(j,ctx,all_,new)
-    for s in sorted(scenes,key=lambda s: any(acted(ctx,x) for x in turns(s))): j["scene"]=s["id"]; out[s["id"]]=narration(j,ctx,s,again)  # the acted lines last: they may need the other voice engine, and copy the calm ones
+    for s in sorted(scenes,key=lambda s: any(acted(ctx,x) for x in turns(s))): j["scene"]=s["id"]; narration(j,ctx,s,again)  # the acted lines last: they may need the other voice engine, and copy the calm ones
+    try: st["narrate"] and listened(j,ctx,scenes,mine)
+    finally: SPARE.clear()
     if any(s.get("narr") is not o for s,o in zip(scenes,old)): P.release("voice")
-    return [out[s["id"]] for s in scenes]
+    return [narration(j,ctx,s) for s in scenes]
 
 def look(j, ctx, s, name, step, more=False, still=False):
     """The checker's verdict on a picture of this scene, or None. more: other pictures follow it. still: the scene's first picture, not one from its middle."""
@@ -1247,9 +1338,9 @@ POSES = {"person":("{} seen from head to knees, standing, facing the camera, rel
 def drawn(draw, w, h): return _retry(lambda: sizes.large(draw,w,h))
 def portrait(j, ctx, c):
     """The picture every scene that shows this cast member is drawn from."""
-    to_english(j,ctx,[ctx["style"],c["look"]]); say=lambda text: english(ctx,text) or text
+    to_english(j,ctx,[(ctx["style"],""),(c["look"],c["id"])]); say=lambda text, who="": english(ctx,text,who) or text
     P.check_stop(); j["step"]=f"Drawing {c['name'] or 'the cast'}"; pose,w,h=POSES[c["kind"]]
-    c["image"]=pictured(ctx,c["id"],lambda: drawn(lambda w,h: P.klein(", ".join(x for x in (say(ctx["style"].rstrip(" .,")),pose.format(say(c["look"].rstrip(" .")) or c["name"])) if x),[],w,h),w,h)); save(ctx)
+    c["image"]=pictured(ctx,c["id"],lambda: drawn(lambda w,h: P.klein(", ".join(x for x in (say(ctx["style"].rstrip(" .,")),pose.format(say(c["look"].rstrip(" ."),c["id"]) or c["name"])) if x),[],w,h),w,h)); save(ctx)
 def keep_picture(ctx, owner, src):
     img=OUTDIR/f"{ctx['fid']}_{owner}_{uuid.uuid4().hex[:6]}{src.suffix}"; shutil.copy(src,img); return img.name
 def pictured(ctx, owner, work, *more):
@@ -1288,7 +1379,7 @@ def tells(ctx, i):
     else:
         staged,placed,here=shown(ctx,s); drawn_from=here is not None
         put("picture",lambda log: picture_words(ctx,s,here or (),2 if staged else 1,log),nameless(ctx,figures(ctx,s,here,2) if staged else "",here or (),2)+presented(here,placed,2 if staged else 1) if drawn_from else "","" if drawn_from else P.FINE)
-        out["picture"]["later"]=any(english(ctx,x) is None for x in drawn_words(ctx,s))  # the writer puts them into English before it is drawn
+        out["picture"]["later"]=any(english(ctx,*x) is None for x in drawn_words(ctx,s))  # the writer puts them into English before it is drawn
     if s["photo"]: out["movement"]={"none":"photo"}
     elif mouth(ctx,s): put("movement",lambda log: spoken(ctx,s,log))
     elif steered(s): put("movement",lambda log: prompt(ctx,s,still=True,log=log,goes=danced(s)))
@@ -1409,7 +1500,7 @@ def end_picture(j, ctx, s, start, new=False):
     done=wording(s,"ending",s["ending"].rstrip(" ."))  # with the words of the user, when they say it differently to the models
     key=[done if s.get("reworded") else s["ending"],s["image"] if not s["continues"] else None,frame_size(ctx)]+([s[k] for k in ("stage_end","stage","shot","angle","lens","motion")] if there else [])
     if new or s["continues"] or s.get("endkey")!=key or not (s["end"] and (OUTDIR/s["end"]).is_file()):
-        if "ending" not in s.get("reworded",{}): to_english(j,ctx,[s["ending"]]); done=english(ctx,done) or done  # not in the key: the picture stays when only the English is new
+        if "ending" not in s.get("reworded",{}): to_english(j,ctx,[(s["ending"],"")]); done=english(ctx,done) or done  # not in the key: the picture stays when only the English is new
         P.check_stop(); j["step"]="Drawing the last image"
         now=f"The same scene a moment later, same people, clothes, place, light and style as image {2 if there else 1}. "; refs=[start]; plan=None; here=()
         if there:
@@ -1551,31 +1642,34 @@ def check(j, ctx, i, fix, more=False):
     things=handled(ctx,s); good=st["qc_threshold"]; steady=[]  # steady: takes with a good picture, in which only something that happens is wrong
     def verdict(t, more=False):
         q=look(j,ctx,s,t["thumb"],"Checking the picture against the script",True); good_picture=q and q["match"]>=good; wrong=[]; act=". ".join(x for x in (motion.action(s),moments.words(s,names(ctx)),s["ending"].rstrip(" .")) if x)
+        flaws=t["flaws"]=t["flaws"] if "flaws" in t else proof.picture(OUTDIR/t["clip"],t["sec"])
+        wrong+=[f"{'It is black' if x['what']=='black' else 'Nothing moves'} from {x['at']:.1f} to {x['to']:.1f} s" for x in flaws]
         P.check_stop(); j["step"]="Checking the movement against the script"; way=camera_way(t); stray=moved.strays(way,heading(s))
         if things:
             j["step"]="Checking that things stay the same"; odd=props.look(OUTDIR/t["clip"],t["sec"],things,". ".join(x for x in (motion.action(s) or s["visual"],s["ending"]) if x),True)
             if odd: wrong.append(odd)
         if good_picture and (odd:=happenings(t,act,bool(way) or s["motion"] not in ("static","handheld"))): wrong.append(odd)
         if q and wrong: q["match"]=max(0,min(q["match"],good-1)); q["issues"]=". ".join(wrong+[q["issues"]]*(not re.match(r"none\b|$",q["issues"],re.I)))
-        if q or stray: q={**(q or {"match":None,"depicts":"","issues":"none"}),"way":way}; q["picture"]=q["match"]  # what it is worth when the user says that the camera is right
-        if stray: q["match"]=max(0,min(good if q["match"] is None else q["match"],good-1))
+        if q or stray or flaws: q={**(q or {"match":None,"depicts":"","issues":". ".join(wrong) or "none"}),"way":way}; q["picture"]=q["match"]  # what it is worth when the user says that the camera is right
+        if stray or flaws: q["match"]=max(0,min(good if q["match"] is None else q["match"],good-1))
         if good_picture and (wrong or stray): steady.append(t)
         t["qc"]=q; save(ctx)
         if not more: reviewer.unload()
         return q
-    q=verdict(t,more)
+    known=t.get("flaws"); q=verdict(t,more); torn=bool(t["flaws"])
     if t.get("part"): return  # the user changed one moment and wants the rest as it was
-    if not (q and fix and st["autofix"]) or q["picture"] is None or q["match"]>=st["qc_threshold"]: return  # None: nobody could say whether another take is better
+    if not (q and fix and st["autofix"]) or q["picture"] is None and (known or not torn) or q["match"]>=st["qc_threshold"]: return  # None: nobody could say whether another take is better
     if s["id"] in j.get("fine",()) and (s.get("vet") or {}).get("match",good)<good: return  # the user took this picture although the checker did not: moving it once more changes nothing
     if more: reviewer.unload()
     first=s["take"]
     def attempt(n):
         if not s["own"] and s["id"] not in j.get("fine",()) and take(ctx,s) not in steady: s["image"]=None  # the picture was fine when only a thing changed, or when the user said so (sheet.py)
         new_take(j,ctx,i,chain=meets(ctx,i))
-        return s["take"], verdict(s["takes"][s["take"]])
+        return s["take"], verdict(s["takes"][s["take"]]) or torn and {"match":good}  # no model looked, but it is whole
     try: reviewer.improve(q, st["qc_threshold"], st["qc_retries"], attempt)
     finally:  # also when the user stops it half-way: the film keeps the best take, not the last one
-        s["take"]=max(range(first,len(s["takes"])), key=lambda k:(s["takes"][k]["qc"] or {"match":-1})["match"])
+        s["take"]=max(range(first,len(s["takes"])), key=lambda k:(s["takes"][k]["qc"] or {"match":good if torn else -1})["match"])
+        s["takes"][s["take"]]["again"]=len(s["takes"])-1-first
         if not s["own"]: s["image"]=s["takes"][s["take"]]["image"]
         if s["take"]!=first and not s["takes"][s["take"]]["follows"]: s["continues"]=False  # it has a first image of its own now
         save(ctx)
@@ -1617,7 +1711,7 @@ def work(j, ctx, what="film", sid=None, text="", who=()):
         elif what=="sound": effects(j,ctx,s)
         elif what=="hear": captions.hear(j,ctx,sid,text)
         elif what=="cast":
-            these=[member(ctx,sid)] if sid else [c for c in ctx["cast"] if not c["image"]]; to_english(j,ctx,[ctx["style"],*(c["look"] for c in these)])
+            these=[member(ctx,sid)] if sid else [c for c in ctx["cast"] if not c["image"]]; to_english(j,ctx,[(ctx["style"],""),*((c["look"],c["id"]) for c in these)])
             for c in these: c["own"]=False; portrait(j,ctx,c); sid and redrawn(ctx,c)
         elif what=="retouch":
             retouch(j,ctx,s or member(ctx,sid),text)
@@ -1690,18 +1784,20 @@ def effects(j, ctx, again=None):
             if x not in s["noises"]: discard(x["wav"])
     j["scene"]=None
 
-def compose(j, ctx, dur):
-    """Another version of the film's music, dur seconds long; it is the one in the film from now on."""
+def composes(ctx): return not ctx.get("song") or bool(ctx["settings"].get("remix",0))
+def compose(j, ctx, dur, told=None):
+    """Another version of the film's music, dur seconds long; it is the one in the film from now on. told: what music_brief said, when it was asked before."""
     P.check_stop(); song=ctx.get("song"); change=ctx["settings"].get("remix",0); cut=None
     j["step"]="Composing music" if not song else "Remixing your music" if change else "Fitting your music"
+    if composes(ctx): told=told or music_brief(ctx,dur)
     try:
         src=cut=P.own_sound(OUTDIR/song["wav"], OUTDIR/f"{ctx['fid']}_song.wav", dur, loop=True) if song else None
         with made.noting() as by:
-            if not song or change: src=P.g_music(music_prompt(ctx), dur, *([src,change] if song else []), **music_options(ctx))
+            if told: src=P.g_music(told["caption"], dur, *([src,change] if song else []), **{**music_options(ctx),**{k:told[k] for k in ("tempo","key","beat","course")}})
         dst=OUTDIR/f"{ctx['fid']}_{uuid.uuid4().hex[:6]}_score{src.suffix}"; shutil.copy(src,dst); keep_credit(ctx,dst.name,made.got(by,src,*(credit(ctx,song["wav"]) or [made.own("music")] if song else [])))
     finally:
         if cut: rid(cut)
-    m=ctx["score"]={"tags":music_key(ctx),"wav":dst.name,"sec":P.ff_dur(dst)}; ctx["tunes"].append(m)
+    m=ctx["score"]={"tags":music_key(ctx),"wav":dst.name,"sec":P.ff_dur(dst),**({"told":told} if told else {})}; ctx["tunes"].append(m)
     while len(ctx["tunes"])>8: discard(ctx["tunes"].pop(0)["wav"])
     save(ctx); return m
 
@@ -1863,6 +1959,20 @@ def tracks(ctx, takes, secs, voices, starts, dur, out):
     under=[x and (files[x[0]],x[1],long[x[0]]+more-x[1]-d) for x,d in zip(under,secs)]
     return voice, P.build_track([*scenes(heard_in),*([back,*scenes(under,AIR)] if files else []),*laid(False)], dur, out("sfx.wav"))
 
+def examined(ctx, takes, secs, file):
+    """What was looked at in this film, what was made again by itself, and what is wrong with the finished file: {faults, scenes, pictures, clips, lines, voices, words, again}. Only what really was looked at is counted."""
+    st=ctx["settings"]; card=titles.card_sec(st); plan=sum(secs)+card; free=[]; at=0
+    fade=st["fade"] if isinstance(st["fade"],(tuple,list)) else (st["fade"],)*2
+    if fade[0]: free.append((0,.8))
+    if fade[1] or card: free.append((sum(secs)-1,plan))
+    for s,t,sec,(m,took) in zip(ctx["scenes"],takes,secs,mixes(ctx)):
+        if m: free.append((at,at+took))
+        if own_take(s) or s["photo"] or any(x["what"]=="black" for x in t.get("flaws",[])): free.append((at,at+sec))  # the user's own, or named at the scene
+        at+=sec
+    lines=[p for s in ctx["scenes"] if st["narrate"] and current(ctx,s) for p in lines_of(s["narr"])]; looked=[(p.get("proof") or {}).get("looked",[]) for p in lines]
+    return {"faults":proof.whole(OUTDIR/file,plan,free),"scenes":len(takes),"pictures":sum(bool(t["qc"]) and t["qc"].get("picture",0) is not None for t in takes),"clips":sum("flaws" in t for t in takes),
+            "lines":len(lines),"voices":sum("sound" in x for x in looked),"words":sum("words" in x for x in looked),"again":sum(t.get("again",0) for t in takes)+sum((p.get("proof") or {}).get("again",0) for p in lines)}
+
 def mix(j, ctx):
     """Stitch the takes in the film and master narration, effects and music. Sound that still fits is reused."""
     fid=ctx["fid"]; st=ctx["settings"]; tmp=[]; j["scene"]=None; j["eta"]=0
@@ -1873,11 +1983,12 @@ def mix(j, ctx):
     j["step"]="Joining the scenes"; silent=join(ctx, takes, clips, gains, out("silent.mp4"), last=not (text or grows)); dur=P.ff_dur(silent)
     said,spoke,lang=captions.said(j,ctx,takes,secs,voices,starts)
     words=[(round(sum(secs[:i]),3),secs[i],*w) for i,w in enumerate(written(ctx)) if w[0]]
+    m=ctx.get("score") or {}; stale=st["music"] and (m.get("tags")!=music_key(ctx) or m["sec"]<dur-1 or not (OUTDIR/m["wav"]).is_file()); told=None
+    if stale and composes(ctx): j["step"]="Thinking about the music"; told=music_brief(ctx,dur)  # before the effects: the writer and ComfyUI do not fit into the memory together
     if st["sfx"]: effects(j,ctx)
     voice,sfx=tracks(ctx,takes,secs,voices,starts,dur,out)
     if st["music"]:
-        m=ctx.get("score") or {}
-        if m.get("tags")!=music_key(ctx) or m["sec"]<dur-1 or not (OUTDIR/m["wav"]).is_file(): m=compose(j,ctx,dur)
+        if stale: m=compose(j,ctx,dur,told)
         music=OUTDIR/m["wav"]
     ctx["models"]=sorted({*ctx.get("models",[]),*origin.named()})
     P.check_stop(); j["step"]="Mixing the sound"; mixed=P.master_mix(silent, voice, music, sfx, out("mixed.mp4"), [st[k]/100 for k in ("vol_voice","vol_music","vol_sfx")], any(map(speech,takes,ctx["scenes"])) or any(x["talk"] for x in ctx.get("sounds",[])))
@@ -1887,6 +1998,11 @@ def mix(j, ctx):
     elif grows: j["step"]=f"Upscaling to {st['upscale']}"; P.upscale_video(mixed, final, short)
     else: shutil.copy(mixed, final)
     rid(silent); origin.put(final,*marked(ctx))
+    ctx["checked"]=None
+    if st["qc_check"]:
+        j["step"]="Checking the film"
+        try: ctx["checked"]=examined(ctx,takes,secs,final.name)
+        except Exception as e: print("checking the film:",repr(e)[:300])  # the film is there, only nobody looked at it
     old=[ctx.get("file"),*(x["file"] for x in ctx.get("exports",[]))]; ctx["file"]=final.name; ctx["exports"]=[]; ctx["said"]=said; ctx["spoke"]=spoke; ctx["words"]=words; ctx["built"]=signature(ctx); ctx["credited"]=made.rows(uses(ctx)); save(ctx)
     for f in tmp+[OUTDIR/x for x in old if x]:
         try: f.unlink(missing_ok=True)

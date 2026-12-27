@@ -66,18 +66,40 @@ function paintRows(){
 }
 const roomFor=()=>$("#time").clientWidth-$("#names").offsetWidth;  // pixels of the timeline that are seen
 
+// ---------------- what the check of the recordings could not cure (backend/proof.py) ----------------
+const LINE_FAULTS={silent:()=>tr("Nothing is heard here."),other:x=>tr("Something else is said here: “{said}”",x),fit:()=>tr("This voice does not fit the person who speaks."),voice:()=>tr("This sounds like another person."),
+  cut:x=>x.text?tr("The end is missing: “{text}”",x):tr("The end is cut off."),words:x=>x.said?tr("“{said}” is heard where “{text}” is written.",x):tr("“{text}” is not heard.",x),more:x=>tr("More is said than written: “{said}”",x),
+  noise:()=>tr("There is noise in it."),rest:()=>tr("There is a long silence in it.")};
+const faultWords=x=>esc(LINE_FAULTS[x.what](x));
+function lineNotes(s,only=null){ // one note for each line that is weak; only: the number of the line, in the panel of its block, whose own button says it again
+  const l=s.line, run=busy()?" disabled":"", of=(list,n)=>(list||[]).filter(x=>x.n===n), several=linesOf(s).length>1; if(!l?.fresh) return "";
+  return linesOf(s).map((x,n)=>{
+    if(only!==null&&n!==only) return ""; const weak=of(l.weak,n), odd=of(l.unsure,n), cast=weak.some(x=>x.what==="fit");
+    return (weak.length?`<div class="note warn"><b>${only===null&&several?tr("Line {n} is weak.",{n:n+1}):tr("This line is weak.")}</b> ${weak.map(faultWords).join(" ")}${cast?`<br><button data-act="panel" data-v="cast" data-k="faultcast${n}">${tr("Choose the voice")}</button>`:only===null?`<br><button data-act="sayline" data-n="${n}" data-k="sayline${n}"${run}>${tr("Say it again")}</button>`:""}</div>`:"")
+      +(odd.length?`<div class="note small">${odd.map(x=>esc(x.said?tr("Slate Studio hears “{said}” for “{text}” each time.",x):tr("Slate Studio does not hear “{text}”.",x))).join(" ")} ${tr("If it sounds wrong, write how it is said.")}<br><button data-act="names" data-k="faultnames${n}">${tr("How names are said")}</button></div>`:"");
+  }).join("");
+}
+// what was looked at in the finished film, and what is wrong with it; only what really was looked at is named
+const FILM_FAULTS={length:x=>tr("The film is {sec} s long, planned were {plan} s.",x),black:x=>tr("It is black from {a} to {b}.",{a:stamp(x.at),b:stamp(x.to)}),ends:()=>tr("The sound ends before the picture."),clip:()=>tr("The sound is too loud and distorts.")};
+function filmChecked(){
+  const c=F.checked; if(!c) return "";
+  const did=[tr("length, black parts and sound of the film"),c.pictures&&tr("pictures: {n} of {all}",{n:c.pictures,all:c.scenes}),c.clips&&tr("movement: {n} of {all} scenes",{n:c.clips,all:c.scenes}),c.voices&&tr("voices: {n} of {all} lines",{n:c.voices,all:c.lines}),c.words&&tr("spoken words: {n} of {all} lines",{n:c.words,all:c.lines})].filter(Boolean);
+  return (c.faults.length?`<div class="note warn"><b>${tr("Something is wrong with the finished film.")}</b> ${c.faults.map(x=>esc(FILM_FAULTS[x.what](x))).join(" ")}<br><button data-act="film" data-k="checkfilm"${busy()?" disabled":""}>${tr("Put it together again")}</button></div>`:"")
+    +`<p class="note small"><b>${tr("Checked:")}</b> ${esc(did.join(", "))}. ${c.again?tr("Made again: {n}.",{n:c.again}):tr("Nothing had to be made again.")}</p>`;
+}
+
 // ---------------- the panel ----------------
 const ONLY={narr:"Only this line is spoken again. The picture and every other sound stay.",fx:"Only these effects are made again. The picture, the voices and the music stay.",music:"Only the music is composed again. Everything else stays."}; ONLY.cast=ONLY.narr;
 const blockInfo=b=>`<div class="shead"><h2 class="cut">${b.who?`${esc(b.who)}'s line`:{narr:"Narrator's line",cast:"Line",fx:"Effects",music:"Music"}[b.ch]}</h2></div><p class="dust small blockat">${b.where}, ${stamp(b.at)} to ${stamp(b.at+b.len)}</p>`;
 const canMake=b=>can(b.ch==="fx"?"effects":b.ch==="music"?"music":"speech");
 function blockFields(b){
   const voice=b.ch==="narr"||b.ch==="cast", scene1=clipName(F.scenes.findIndex(s=>s.id===b.id)).toLowerCase(), now=beingMade(b);
-  return `<p class="note blocktext">${esc(b.text)}</p>`
+  return `<p class="note blocktext">${esc(b.text)}</p>`+(voice&&!b.mine&&b.state==="ok"?lineNotes(F.scenes.find(s=>s.id===b.id),b.n):"")
     +(b.scenes.length>1?`<p class="note small">One recording runs on under ${b.where.toLowerCase()}. Another version changes it in all of them.</p>`:"")
     +(b.state==="stale"?`<p class="note warn small">${voice?"The words or the voice":b.ch==="fx"?"What is heard here":"What the music should be"} changed after this was made. The next update of the film makes it again, or do it now.</p>`:b.state==="missing"?`<p class="note small">Not made yet. The next update of the film makes it, or do it now.</p>`:"")
     +(voice&&b.talks&&!b.mine?`<p class="note warn small">The lips move with this recording. With another version they may not match until you make a new take of the scene. The picture is not drawn again by itself.</p>`:"")
     +(b.mine?`<div class="btnrow line">${b.wav?listen(b.wav):""}<span class="dust small">It is your own file, so there is no other version of it.</span></div>`
-      :canMake(b)?`<button type="button" class="primary full" data-act="blockagain" data-k="blockagain">${icon(b.state==="ok"?"redo":"spark")}${now?"Making…":b.state==="ok"?"Another version":"Make it"}</button><p class="dust small">${voice?`In ${b.who?`${esc(b.who)}'s`:"the narrator's"} voice. `:""}${ONLY[b.ch]}</p>`
+      :canMake(b)?`<button type="button" class="primary full" data-act="blockagain" data-k="blockagain">${icon(b.state==="ok"?"redo":"spark")}${now?"Making…":b.state==="ok"?voice?tr("Say it again"):"Another version":"Make it"}</button><p class="dust small">${voice?`In ${b.who?`${esc(b.who)}'s`:"the narrator's"} voice. `:""}${ONLY[b.ch]}</p>`
       :needs(...(b.ch==="fx"?["The effects","Stable Audio 3"]:b.ch==="music"?["Music","ACE-Step 1.5"]:["Speech","VoxCPM2"])))
     +(b.versions.length?`<h3>Versions</h3><ul class="tries">${b.versions.map((v,n)=>`<li>${listen(v.wav,`Listen to version ${n+1}`)}<span>Version ${n+1}, ${secs(v.sec)}</span>${v.wav===b.wav?`<span class="good small">In the film</span>`:`<button type="button" data-act="blockuse" data-v="${esc(v.wav)}" data-k="use${n}" aria-label="Use version ${n+1}">Use</button>`}</li>`).join("")}</ul>`:"")
     +(b.ch==="music"?`<button type="button" class="quiet full" data-act="panel" data-v="music">Style, tempo, lyrics</button>`:`<button type="button" class="quiet full" data-act="${voice?"words":"hears"}" data-id="${b.id}">Change ${voice?"the words":"what is heard"} in ${scene1}</button>`);
@@ -132,6 +154,6 @@ function walkBlocks(el,k){ // the arrow keys: along a channel, and from one to t
 }
 const channelActs={
   block:b=>{const {ch,id,n}=b.dataset; pick(null); block={ch,id,n:+n}; shownCh=ch; if(F.mode!=="edit"){board=false; watching=true;} const x=heldBlock(); if(x&&(T<x.at-.01||T>x.at+x.len)) T=x.at; paint(); paintFields(); if(x&&!rolling&&onFilm()) seek(T);},
-  blockagain:blockAgain, blockuse:b=>useVersion(b.dataset.v), chvol:volumeOf,
+  sayline:b=>render("voice",sel,b.dataset.n), blockagain:blockAgain, blockuse:b=>useVersion(b.dataset.v), chvol:volumeOf,
   chmute:b=>hush(()=>flip(muted,b.dataset.ch)), chsolo:b=>hush(()=>flip(solo,b.dataset.ch)), challs:()=>hush(()=>{muted.clear(); solo.clear();}),
 };

@@ -21,9 +21,10 @@ The short version is in the [README](../README.md). How to do each of these is i
 - **Posters and social pictures** — say what it is for: words, picture and layout come as one design in six sizes, from a square post
   to A4 for print. Change words, colours, lettering and the place of the picture and see every size at once; take PNG and PDF.
   A post to swipe through has up to ten pictures, with one thought on each.
+  “Another like this” makes the next one in the same design, with new words and a new picture; a brand offers its last one first.
 - **3D** — an object from words or a photo, to turn around in the browser and to download as GLB for Blender, game engines and web pages. The side in the
   photo keeps its print. Any view goes on into a picture, a video or a poster, and one click makes a turntable video (TRELLIS.2).
-- **Music** — genre, tempo, key, time and lyrics (ACE-Step 1.5), standalone or as the score of a film.
+- **Music** — genre, tempo, key, time and lyrics (ACE-Step 1.5, or [ACE Music](https://acemusic.ai) V1 Flash for who chooses it), standalone or as the score of a film.
 - **Film and ad** — a synopsis or brief becomes a storyboard you can edit, then one narrated film with music. Tell the
   writer what should be different ("make it night", "funnier") and it changes one scene, adds one, or changes the script. Every
   scene is checked against its description, and weak ones are redone. See every picture and hear every line on one page before

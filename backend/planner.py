@@ -79,13 +79,20 @@ def ollama(base, body, timeout=300, most=4096):
         if d.get("done"): return text
     raise OSError("Ollama stopped in the middle of its answer")
 
-def _llm_chat(messages, timeout=900, as_json=False):
+def _llm_chat(messages, timeout=900, as_json=False, more=False):
+    """more: another question follows at once, so the model stays loaded. Who asks them calls unload() at the end, whatever happens."""
     body={"model":LLM_MODEL,"messages":messages}
     if ":11434" in LLM_BASE:  # Ollama's own endpoint: only there the model leaves the GPU at once, and the context has a size (else 4096 tokens below 24 GB, too few for a long film)
-        body.update({"think":False,"keep_alive":0,"options":{"temperature":0.7,"num_ctx":LLM_CONTEXT}},**({"format":"json"} if as_json else {}))  # thinking makes a storyboard no better, only slower
+        body.update({"think":False,"keep_alive":60 if more else 0,"options":{"temperature":0.7,"num_ctx":LLM_CONTEXT}},**({"format":"json"} if as_json else {}))  # thinking makes a storyboard no better, only slower
         return ollama(LLM_BASE.removesuffix("/v1"),body,timeout,LLM_CONTEXT)
     body.update({"stream":False,"temperature":0.7},**({"response_format":{"type":"json_object"}} if as_json else {}))
     return json.loads(b"".join(_lines(LLM_BASE+"/chat/completions",body,timeout,LLM_KEY)))["choices"][0]["message"]["content"]  # shortcut: the whole answer within the timeout, read it as a stream too when somebody runs a slow one
+
+def unload():
+    """Take the writer out of the memory after questions with more, see _llm_chat."""
+    if ":11434" not in LLM_BASE: return  # nothing was kept
+    try: urllib.request.urlopen(urllib.request.Request(LLM_BASE.removesuffix("/v1")+"/api/generate",data=json.dumps({"model":LLM_MODEL,"keep_alive":0}).encode()),timeout=30).read()
+    except Exception as e: print("unload:", repr(e)[:200])
 
 REPLIES_MAX = 7
 PART = re.compile(r"style|shot|angle|visual|where|look_[0-9a-f]{6}|light|lens|camera|action|moves|ending|spoken")  # of what the models are told about a scene, see film.prompt
@@ -373,19 +380,26 @@ def dub(lines, lang, shorter=False):
         except Exception as e: print("dub:", repr(e)[:200])
     raise RuntimeError("The writer did not answer. Is Ollama running? Nothing is lost.")
 
-def poster(brief, lang=SAME, pages=1):
-    """The words of a poster for something and what its picture shows -> {head,text,call,small,picture,pages}. pages: how many pictures the post has; what stands on those after the first is in pages: [{head,text,call}]."""
+def poster(brief, lang=SAME, pages=1, has=None):
+    """The words of a poster for something and what its picture shows -> {head,text,call,small,picture,pages}. pages: how many pictures the post has; what stands on those after the first is in pages: [{head,text,call}].
+    has: the fields that each picture of a design has room for, the first one first; the others stay empty, and a further one with "picture" says what it shows. Then pages has one entry for each, by its place, also an empty one."""
     ask=(f"Write a poster or a post for this: {brief}\n"+
          (f"It is a post of {pages} pictures that people swipe through. The poster is the first one: its headline makes them want to see the next, and its call is empty. pages are the other {pages-1} in their order. Each says one thing of its own that the first one promised; none repeats another.\n" if pages>1 else "")+
+         (f"The design is there already and has room for this and nothing else: {'; '.join(f'picture {n}: '+(', '.join(k) or 'nothing') for n,k in enumerate(has,1))}. Leave every other field empty, and say what matters in those that are there.\n" if has else "")+
          'Return a JSON object: {"head":"the headline, 2-6 words, the one thing somebody walking past should keep","text":"one sentence with the reason to care, at most 16 words","call":"what to do now, 2-4 words, or empty","small":"place, date or terms, only when they are given above, else empty",'
          '"picture":"in English: one strong picture for it with ONE clear main subject and a calm background, as a photographer would describe it, 15-35 words, without any writing in it"'+
-         (',"pages":[{"head":"2-7 words","text":"one or two short sentences, at most 30 words","call":"empty; only on the last one what to do now, 2-4 words"}]' if pages>1 else "")+'}\n'
+         (',"pages":[{"head":"2-7 words","text":"one or two short sentences, at most 30 words","call":"empty; only on the last one what to do now, 2-4 words"'+(',"picture":"in English: what this one shows, like the first picture"' if has and any("picture" in k for k in has[1:]) else "")+'}]' if pages>1 else "")+'}\n'
          f"head, text, call and small are in {lang}, written as people really speak it. Never invent a date, a price, an address, a name or a promise.")
     words=lambda x,*keys: {k:" ".join(str(x.get(k) or "").split()) for k in keys}
     for last in (False,True):
         try:
             got=json.loads(re.search(r"\{.*\}",_llm_chat([{"role":"system","content":"You are a copywriter at a good advertising agency. Output ONLY valid JSON."},{"role":"user","content":ask}],as_json=True),re.S).group(0))
             out=words(got,"head","text","call","small","picture"); more=got.get("pages") if pages>1 else None
+            if has:
+                out|={k:"" for k in ("head","text","call","small") if k not in has[0]}; more=more if isinstance(more,list) else []
+                out["pages"]=[{k:v if k in room else "" for k,v in words(x if isinstance(x,dict) else {},"head","text","call","picture").items()} for x,room in zip([*more,*[{}]*pages],has[1:])]; full=[any(p[k] for k in ("head","text","call")) for p in out["pages"]]
+                if out["picture"] and (not has[0] or any(out[k] for k in has[0])) and (all(full) or last and any(full)): return out
+                continue
             out["pages"]=[p for x in (more if isinstance(more,list) else []) if isinstance(x,dict) and ((p:=words(x,"head","text","call"))["head"] or p["text"])][:pages-1]
             if out["head"] and out["picture"] and (len(out["pages"])==pages-1 or last and out["pages"]): return out  # one picture less is better than none
         except Exception as e: print("poster:", repr(e)[:200])
@@ -425,9 +439,25 @@ def in_english(words):
     try: return " ".join(_llm_chat([{"role":"system","content":"You translate short descriptions of a voice, of a way to speak, of sounds or of a change to a video into plain English. Keep the meaning and names like image 1, and add nothing. Output ONLY the translation, in lower case."},{"role":"user","content":words}],timeout=120).split()).strip(' ."“”')[:600] or None
     except Exception as e: print("in_english:", repr(e)[:200])
 
+def music(words, parts, story, seconds, spoken, lyrics, ends, given):
+    """A brief for a music model as the writer sees it, see tune.brief: {caption, tempo, key, beat, sections}, or None when the writer does not answer."""
+    at=0; rows=[]
+    for w,s in parts: rows.append(f"{at:.0f} to {at+s:.0f} s: {w}"); at+=s
+    ask=(f"What the user wants to hear: {words}\n" if words else "The scenes of a film and the mood of each, in order:\n"+"\n".join(rows[:40])+"\n" if rows else f"The music is for this story: {story[:1500]}\n")+f"Length: {seconds:.0f} seconds. "+(
+        f"It is sung. The words, only for you to read:\n{lyrics[:1500]}\n" if lyrics else "It is instrumental: nobody sings, and no choir. ")+("Somebody speaks over it: keep it sparse, without a lead melody in the range of a voice. " if spoken else "")+("" if ends else "It plays under a film without a pause and has no ending of its own. ")+(
+        "\nAlready decided, so write music that fits it: "+", ".join(f"{k} {v}" for k,v in given.items())+"." if given else "")+(
+        '\n\nOutput ONLY JSON: {"caption":"...","tempo":0,"key":"...","beat":"4","sections":["..."]}\n'
+        "caption: English, 30 to 70 words in plain sentences. One clear idea: one style, one main mood, two to four instruments that go together, how they sound (warm, airy, punchy), the production, and how the piece develops. "
+        "Keep every style, instrument and mood the user names. Words that do not go together, or a film whose mood changes, become an order in time with one theme that carries through: it begins ..., then ..., and ends .... Never list conflicting moods side by side. No more than three stages. "
+        "Say nothing about tempo, BPM, key, length, characters, places or what happens in the story.\n"
+        "tempo: beats per minute that suit this music, 60 to 180. key: such as D minor or G major; do not always take C major. beat: 4, or 3 for a waltz, 6 for a lilting feel.\n"
+        +('sections: []' if lyrics else 'sections: three to six short tags in the order of the piece, one for about every ten seconds or longer, each a part and one word, with instruments from the caption, such as "Intro - soft piano", "Main Theme - strings", "Build", "Climax - full". No sung parts.'))
+    try: return json.loads(re.search(r"\{.*\}",_llm_chat([{"role":"system","content":"You are a film composer who briefs a music model. You know which sounds go together. Output ONLY valid JSON."},{"role":"user","content":ask}],timeout=180,as_json=True),re.S).group(0))
+    except Exception as e: print("music:", repr(e)[:200])
+
 def names_in(names, text): return [n for n in names if re.search(rf"(?<!\w){re.escape(n)}(?!\w)",text)]
-def seen_in_english(texts, names):
-    """{text: the same in English} of descriptions that pictures are drawn from. names: of the cast, which stay. What the writer did not answer, or lost a name of, is not in it."""
+def seen_in_english(texts, names, more=False):
+    """{text: the same in English} of descriptions that pictures are drawn from. names: of the cast, which stay. more: see _llm_chat. What the writer did not answer, or lost a name of, is not in it."""
     out={}
     for _ in range(2):
         left=[x for x in texts if x not in out]
@@ -435,7 +465,7 @@ def seen_in_english(texts, names):
         ask=("Put these descriptions of pictures into plain English for a model that draws them. Keep every person, thing, pose, action, number and colour, name things by their usual English word, and add nothing. What is English already stays word for word. "
              +(f"These are names of people, places and things. They stay exactly as they are written here, also when they mean something: {json.dumps(names,ensure_ascii=False)}. " if names else "")
              +f"Return a JSON object with the same keys: {json.dumps(dict(enumerate(left)),ensure_ascii=False)}")
-        try: got=json.loads(re.search(r"\{.*\}",_llm_chat([{"role":"system","content":"You translate descriptions of pictures into English. Output ONLY valid JSON."},{"role":"user","content":ask}],timeout=300,as_json=True),re.S).group(0))
+        try: got=json.loads(re.search(r"\{.*\}",_llm_chat([{"role":"system","content":"You translate descriptions of pictures into English. Output ONLY valid JSON."},{"role":"user","content":ask}],timeout=300,as_json=True,more=more),re.S).group(0))
         except OSError as e: print("seen_in_english:", repr(e)[:200]); break  # nobody is there
         except Exception as e: print("seen_in_english:", repr(e)[:200]); continue
         for i,x in enumerate(left):

@@ -109,7 +109,7 @@ class Clip(BaseModel):
     change:float=Field(0.5,description="How far a redrawn picture or remixed song may go, 0 to 1."); restyle:bool=Field(False,description="Change the video in start as the prompt says.")
     cutout:bool=Field(False,description="A picture without its background, as a PNG with a clear ground. With start and no prompt, that picture is cut out as it is.")
     voicetext:str=Field("",description="What is said in a video."); lips:bool=Field(False,description="The person in the picture says voicetext, with moving lips."); voice:str=""; instruct:str=Field("",description="A voice in words, when no voice is chosen."); how:str=""; speed:float=1; effect:str=""; seed:int=0
-    sfx:bool=Field(False,description="A video with sounds that fit it."); music:bool=Field(False,description="A video with music."); musicstyle:str=Field("",description="The music in words, when prompt does not say it."); tempo:int=0; key:str=""; beat:str="4"; lyrics:str=Field("",description="The words of a song. Without them the music is instrumental."); lyrics_lang:str="en"
+    sfx:bool=Field(False,description="A video with sounds that fit it."); music:bool=Field(False,description="A video with music."); musicstyle:str=Field("",description="The music in words, when prompt does not say it."); musicbrief:str=Field("",max_length=1000,description="The exact English description for the music model. Without it Slate Studio writes one from the words."); tempo:int=0; key:str=""; beat:str="4"; lyrics:str=Field("",description="The words of a song. Without them the music is instrumental."); lyrics_lang:str="en"
     callback:str=""
 
 class Logo(BaseModel):
@@ -341,7 +341,7 @@ def make_tidy(c):
 
 def make_dub(c):
     """Listen, translate and speak in one go. The page (#/make/dub) opens the same video, to correct a line and mix it again."""
-    dub_words(to=c.to,lang=c.lang); f=upload(c.start); d=new_dub(f,c.title and c.title+".x",c.to,c.lang,c.people,shutil.copy); did=d["id"]
+    dub_words(c.to,c.lang); f=upload(c.start); d=new_dub(f,c.title and c.title+".x",c.to,c.lang,c.people,shutil.copy); did=d["id"]
     def work(j): dub.analyse(j,did); return dub.make(j,did)
     return dub_job(did,work,kind="dub")["job_id"]
 

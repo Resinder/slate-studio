@@ -28,12 +28,15 @@ def fake_engines():
         P.ff("-loop","1","-i",config.COMFY_IN/start,"-vf",f"scale={w}:{h},setsar=1","-r",fps,"-frames:v",str(frames*up//nth),"-pix_fmt","yuv420p",f); return f
     def tone(kind,sec):
         CALLS.append(kind); made.note({"voice":"speech","music":"music","sfx":"effects"}[kind],7); f=OUT/f"voice_{next(n)}.wav" if kind=="voice" else TMP/f"{kind}{next(n)}.wav"
-        P.ff("-f","lavfi","-i",f"sine=frequency={300+next(n)}:duration={sec}",f); return f
+        if kind=="voice": P.ff("-f","lavfi","-i",f"sine=frequency={172+next(n)%9}:duration={sec}","-af",f"aeval=val(0)*if(lt(t\\,{sec-.1:.3f})*lt(mod(t+0.1\\,0.2)\\,0.02)\\,0.05\\,1)*if(gt(t\\,{sec-.05:.3f})\\,0.2\\,1)",f)  # with syllables and a quieter end, or proof.py finds it weak
+        else: P.ff("-f","lavfi","-i",f"sine=frequency={300+next(n)}:duration={sec}",f)
+        return f
     def change(src,words,out,fps,refs=(),status=None): CALLS.append("change"); made.note("change",7); ASKED.append((words,[Path(r).name for r in refs])); P.ff("-i",src,"-vf","negate",out); return out
     def follow(start,lead,words,sec,w,h,out,fps,masks=None,kept=None):
         CALLS.append(("follow",Path(lead).name)); made.note("follow",7); ASKED.append((words,sec)); P.ff("-loop","1","-i",config.COMFY_IN/start,"-vf",f"scale={w}:{h},setsar=1","-r",fps,"-t",sec,"-pix_fmt","yuv420p",out); return Path(out)
     P.follow=follow; P.change=change; P.release=lambda engine: None; reviewer.unload=lambda: None  # the real engines may be running
     models.has=lambda sid: sid in HAVE or sid=="effects"; P.klein=klein; P.talk=talk
+    film.proof.picture=lambda *a: []  # these clips are one picture, standing still
     P.detail=lambda src,out,fps,status=None: CALLS.append("large") or made.note("detail",7) or P.upscale_video(src,out,P.LARGE) or out; P.first_frame=image; P.comfy_i2v=clip; P.image_models=lambda lora="":["m"]
     def say(text,like=None,plain=None,lang="",**more):
         ASKED.append((text,more)); LIKE.append(like and like.name); f=tone("voice",len(text)/15)
@@ -41,7 +44,7 @@ def fake_engines():
         return f
     P.g_voice=say; P.g_lines=lambda *a,**k: None  # each line alone; test_voice.py has several in one breath
     P.g_music=lambda tags,sec,song=None,change=None,**more: ASKED.append((tags,more)) or MUSIC.append((song and round(P.ff_dur(song)),change)) or tone("music",sec); P.g_sfx=lambda words,sec: ASKED.append((words,sec)) or tone("sfx",sec+1)
-    planner.voice_for=lambda *a: ""; planner.seen_in_english=lambda texts,names: {}; film.props.look=lambda *a,**k: ""; reviewer.verify_scene=lambda *a: {"match":SCORES.pop(0) if SCORES else 90,"depicts":"x","issues":"none"}; reviewer.notes=lambda pic,more=False: []; reviewer.compare=lambda scenes,cast=(),more=False: []; reviewer.missing=lambda *a: []; reviewer.happens=lambda *a: ""
+    planner.music=lambda *a: None; planner.voice_for=lambda *a: ""; planner.seen_in_english=lambda texts,names,more=False: {}; planner.unload=lambda: None; film.props.look=lambda *a,**k: ""; reviewer.verify_scene=lambda *a: {"match":SCORES.pop(0) if SCORES else 90,"depicts":"x","issues":"none"}; reviewer.notes=lambda pic,more=False: []; reviewer.compare=lambda scenes,cast=(),more=False: []; reviewer.missing=lambda *a: []; reviewer.happens=lambda *a: ""
     plan={"title":"Robot","style":"ink","scenes":[{"visual":"a robot","seconds":2,"narration":"Hello there."},
         {"visual":"it walks","seconds":2,"narration":"","continues":True},{"visual":"a flower","seconds":2,"narration":""}]}
     planner.plan_film=lambda *a,**k: planner.normalize_plan(plan)
@@ -58,7 +61,7 @@ def wait(fid, ok=True):
         time.sleep(0.1)
     raise AssertionError("render hangs")
 def send(path, data, fail=None, **fields):
-    refs=fields.pop("refs",[]); called=fields.pop("_name","mine"); field=fields.pop("_field","file"); form="".join(f'--B\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{x}\r\n' for k,x in fields.items())+('' if data is None else f'--B\r\nContent-Disposition: form-data; name="{field}"; filename="{called}"\r\n\r\n')
+    refs=fields.pop("refs",[]); called=fields.pop("_name","mine"); field=fields.pop("_field","file"); form="".join(f'--B\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{x}\r\n' for k,xs in fields.items() for x in (xs if isinstance(xs,list) else [xs]))+('' if data is None else f'--B\r\nContent-Disposition: form-data; name="{field}"; filename="{called}"\r\n\r\n')
     more=b"".join(b'--B\r\nContent-Disposition: form-data; name="refs"; filename="r"\r\n\r\n'+x+b"\r\n" for x in refs)
     r=urllib.request.Request(f"http://127.0.0.1:{PORT}{path}",data=form.encode()+(b"" if data is None else data+b"\r\n")+more+b"--B--\r\n",headers={"Content-Type":"multipart/form-data; boundary=B"})
     try: d=json.loads(urllib.request.urlopen(r,timeout=30).read())
@@ -105,6 +108,7 @@ def test_film():
     v=run(v,"stills"); assert [bool(s["image"]) for s in v["scenes"]]==[True,False,True] and v["status"]=="draft", v
     v=run(v); assert v["status"]=="done" and v["estimate"]==0, v
     assert "image" not in CALLS and len(clips())==3, CALLS                   # the preview images are used
+    assert (c:=v["checked"]) and c["faults"]==[] and c["scenes"]==c["pictures"]==c["clips"]==3 and c["lines"]==c["voices"] and c["again"]==0,c  # and the finished film was looked at
     assert v["scenes"][1]["takes"][0]["follows"]==v["scenes"][0]["takes"][0]["clip"] and v["scenes"][2]["takes"][0]["follows"] is None
     assert 5.5<P.ff_dur(OUT/v["file"])<7.5
     old=v["file"]; v=run(v); assert not CALLS and v["file"]!=old             # nothing to do: only a new mix
@@ -481,7 +485,10 @@ def test_direction():
     # versions of the music
     had=len(v["tunes"]); first=v["tunes"][-1]["wav"]; v=run(v,"score"); assert len(v["tunes"])==had+1 and v["tunes"][-1]["used"] and CALLS==["music"] and v["status"]=="changed", v
     v=edit(v,tune=first); assert v["tunes"][-2]["used"]; v=run(v); assert not CALLS and v["status"]=="done", CALLS; api("POST",f"/film/{fid}",{"tune":"x"},fail=400)
-    v=run(edit(v,settings={"tempo":90,"key":config.KEYS[0],"lyrics":"la la"})); assert CALLS==["music"] and ASKED[0][1]=={"tempo":90,"key":config.KEYS[0],"lyrics":"la la","language":"tr"} and len(v["tunes"])==had+2, ASKED
+    v=run(edit(v,settings={"tempo":90,"key":config.KEYS[0],"lyrics":"la la"})); assert CALLS==["music"] and ASKED[0][1]=={"tempo":90,"key":config.KEYS[0],"beat":"4","course":"","lyrics":"la la","language":"tr"} and len(v["tunes"])==had+2, ASKED
+    # what the composer is told is kept, and the user's own words are used as they are
+    told=v["tunes"][-1]["told"]; assert ASKED[0][0]==told["caption"] and told["by"]=="rule" and (told["tempo"],told["key"])==(90,config.KEYS[0]) and "of" not in told,told
+    v=run(edit(v,settings={"musicbrief":" Solo harp, dry "})); assert CALLS==["music"] and ASKED[0][0]=="Solo harp, dry" and v["tunes"][-1]["told"]["by"]=="user"; v=run(edit(v,settings={"musicbrief":""})); assert v["tunes"][-1]["told"]["by"]=="rule"
     # without the models: words only, no lip sync, and the finished film stays finished
     # with the face check: a close-up of the face as another reference, except in wide shots, and a word about who came out wrong
     HAVE.add("faces"); up=TMP/"up.png"; shutil.copy(OUT/v["cast"][0]["image"],up); real=(faces.cv2,faces.close_up,faces.likest); faces.cv2=True; faces.close_up=lambda pic: up

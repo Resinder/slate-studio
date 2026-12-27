@@ -5,6 +5,7 @@ from functools import lru_cache
 from pathlib import Path
 from config import *
 import draw, models, remote
+from suits import animates
 
 SET = next(s for s in MODEL_SETS if s["id"]=="video")
 QUICK = "ltx-2"  # what a film calls LTX-2 when it animates, and not only moves lips
@@ -13,10 +14,8 @@ FAST = re.compile(r"distill|lightx2v|light(ning|speed)|(?<!\d)[48][ _-]?steps?|r
 
 @lru_cache(4096)
 def _wan(path, size, at):  # size and at: a changed file is looked at again
-    """Takes noise, a mask and a picture (36 channels), and no separate look at the picture as Wan 2.1 does: half of Wan 2.2 image to video."""
-    try: s={k.removeprefix("model.diffusion_model."):v for k,v in models.header(path)[0].items()}
+    try: return animates(models.header(path)[0])
     except (OSError,ValueError): return False
-    return s.get("patch_embedding.weight",[])[:2]==[5120,36] and not any(k.startswith("img_emb.") for k in s)
 
 def all_models():
     """{name: {high, low: (folder, path in it) or None, other: the path of a half that is not here}}. name: the high half's path without the extension, as films store it."""
