@@ -546,7 +546,7 @@ def heading(s):
 def strays(ctx, s):
     """Where the camera of the take in the film goes another way than the storyboard says: {does, says}, or None."""
     return moved.strays(((take(ctx,s) or {}).get("qc") or {}).get("way") or [],heading(s))
-def pictured(ctx, s, here=(), first=1, log=None):
+def picture_words(ctx, s, here=(), first=1, log=None):
     """prompt() for the picture model, see nameless(). What the user wrote with the pen goes out as it is."""
     return prompt(ctx,s,still=True,log=log,bare=lambda text: nameless(ctx,text,here,first))
 def prompt(ctx, s, still=False, before=False, log=None, plainly=False, bare=lambda text: text):
@@ -1151,7 +1151,7 @@ def tells(ctx, i):
     elif s["own"]: out["picture"]={"none":"own"}
     else:
         staged,placed,here=shown(ctx,s); drawn_from=here is not None
-        put("picture",lambda log: pictured(ctx,s,here or (),2 if staged else 1,log),nameless(ctx,figures(ctx,s,here,2) if staged else "",here or (),2)+presented(here,placed,2 if staged else 1) if drawn_from else "","" if drawn_from else P.FINE)
+        put("picture",lambda log: picture_words(ctx,s,here or (),2 if staged else 1,log),nameless(ctx,figures(ctx,s,here,2) if staged else "",here or (),2)+presented(here,placed,2 if staged else 1) if drawn_from else "","" if drawn_from else P.FINE)
         out["picture"]["later"]=any(english(ctx,x) is None for x in drawn_words(ctx,s))  # the writer puts them into English before it is drawn
     if s["photo"]: out["movement"]={"none":"photo"}
     elif mouth(ctx,s): put("movement",lambda log: spoken(ctx,s,log))
@@ -1171,12 +1171,12 @@ def draw(j, ctx, s):
         people={c["id"]:OUTDIR/c["image"] for c in here if c["kind"]=="person"} if faces.ready() else {}
         for c in here if s["shot"] not in ("extreme wide","wide","full") else []:  # there a close-up makes the person appear twice
             if len(refs)<5 and c["id"] in people and c["id"] not in turned and (up:=faces.close_up(people[c["id"]])): refs.append(up); who+=f"Image {len(refs)} shows the face of {c['name']} up close. "
-        try: pic,like=faces.likest(lambda: drawn(lambda w,h: P.klein(nameless(ctx,who,here,2 if plan else 1)+pictured(ctx,s,here,2 if plan else 1),refs,w,h),*frame_size(ctx)),people)
+        try: pic,like=faces.likest(lambda: drawn(lambda w,h: P.klein(nameless(ctx,who,here,2 if plan else 1)+picture_words(ctx,s,here,2 if plan else 1),refs,w,h),*frame_size(ctx)),people)
         finally: plan and rid(plan)
         img=keep_picture(ctx,s["id"],pic); s["likeness"]={"image":img,"who":like}; return img
     st=ctx["settings"]; mdl=drawer(ctx,s); lora=addon(ctx,s)
     if mdl!="auto" and (not lora or mdl.startswith(rig.MARK)):
-        j["step"]="Drawing the first image"; return keep_picture(ctx,s["id"],COMFY_IN/_retry(lambda: P.first_frame(pictured(ctx,s),mdl,*frame_size(ctx),f"{ctx['fid']}{s['id']}",lora,st.get("lora_weight",0.8))))
+        j["step"]="Drawing the first image"; return keep_picture(ctx,s["id"],COMFY_IN/_retry(lambda: P.first_frame(picture_words(ctx,s),mdl,*frame_size(ctx),f"{ctx['fid']}{s['id']}",lora,st.get("lora_weight",0.8))))
     fits=P.image_models(lora) if lora or not ctx.get("auto_model") else [ctx["auto_model"]]
     if mdl=="auto":
         if ctx.get("auto_model") not in fits:
@@ -1184,7 +1184,7 @@ def draw(j, ctx, s):
         mdl=ctx["auto_model"]
     elif lora and mdl not in fits: raise RuntimeError(f"The style add-on “{lora}” does not work with the picture model “{mdl}”. Set the picture model to Auto, or choose another add-on.")
     j["step"]="Drawing the first image"
-    src=COMFY_IN/_retry(lambda: P.first_frame(pictured(ctx,s), mdl, *frame_size(ctx), f"{ctx['fid']}{s['id']}", lora, st.get("lora_weight",0.8)))
+    src=COMFY_IN/_retry(lambda: P.first_frame(picture_words(ctx,s), mdl, *frame_size(ctx), f"{ctx['fid']}{s['id']}", lora, st.get("lora_weight",0.8)))
     return keep_picture(ctx,s["id"],src)
 
 def one_by_one(ctx, s, start, there, here):
