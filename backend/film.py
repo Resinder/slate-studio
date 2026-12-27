@@ -5,7 +5,7 @@ import copy, hashlib, json, os, re, shutil, threading, time, uuid
 from pathlib import Path
 import cv2
 import numpy as np
-import captions, faces, finish, grade, models, motion, moved, planner, props, reviewer, rig, stage, titles
+import captions, faces, finish, grade, models, motion, moved, planner, props, reviewer, rig, stage, times, titles
 import stills as sizes  # stills() here gives scenes their first picture
 import pipeline as P
 from config import *
@@ -17,9 +17,10 @@ DEFAULTS = {"fmt":"YouTube 16:9 (832×480)","cw":832,"ch":480,"imgmodel":"auto",
     "qc_check":True,"autofix":True,"qc_threshold":QC_REGEN_THRESHOLD,"qc_retries":1, **titles.DEFAULTS}
 EDIT = {"narrate":False,"music":False,"qc_check":False,"match":False,"finish":"none","upscale":"1080p","fps":30}  # a film cut from the user's own files: nothing asks for a model
 LARGE = {"1080p":1080,"4K":2160}  # lines on the short side
-RATE = 3.2   # seconds per megapixel-frame (measured on an RTX 5070 Ti); replaced by the last real render
-FOLLOWED = 35  # seconds for one second that follows a video, the same way
-QUICK = 12     # seconds for one second with LTX-2, the same way: it draws at one size, whatever the frame
+# until times.py has measured this computer: what an RTX 5070 Ti takes
+RATE = 3.2   # seconds per megapixel-frame
+FIRST = {"scail-2":35,"lips":12,"ltx-2":12}  # seconds for one second, of the models that draw at a size of their own
+LOADS = {"scail-2":25,"lips":15}  # and to begin with; what was measured has this in it
 KEEP = 0.5   # a trimmed take keeps at least this many seconds
 lock = threading.RLock()  # hold it around load -> change -> save
 
@@ -636,7 +637,21 @@ def filmed(ctx, s):
     if films(ctx,s)==P.animate.QUICK and (models.has("video") or len(P.animate.usable())>1): return ["LTX-2","it can take the camera up into the air, which Wan hardly does"]
     climbs=s["motion"] in P.animate.RISES and models.has("quick")
     return [P.animate.auto(),"it keeps people and places steady"+". The camera can climb from a wide shot"*climbs+sinks if not quick(ctx,s) else "it is the only video model here"+sinks]
-def cost(ctx, s): w,h=frame_size(ctx); return 2 if s["photo"] else 25+s["seconds"]*FOLLOWED if led(s) else 15+s["seconds"]*12 if mouth(ctx,s) else s["seconds"]*rig.pace(mover(ctx,s)) if rig.tried(mover(ctx,s)) else s["seconds"]*QUICK if quick(ctx,s) else s["seconds"]*base_rate(ctx["settings"]["fps"])*w*h/1e6*RATE
+def animator(ctx, s):
+    """What times.py calls the model of a scene in which no lips move and that follows no video."""
+    if quick(ctx,s): return "ltx-2"
+    m=films(ctx,s); return m if m not in ("","auto") else "wan" if models.has("video") else (P.animate.usable() or ["wan"])[0]
+def timed(ctx, s): return "scail-2" if led(s) else "lips" if mouth(ctx,s) else mover(ctx,s) if rig.tried(mover(ctx,s)) else animator(ctx,s)
+def cost(ctx, s):
+    """Seconds to animate a scene."""
+    if s["photo"]: return 2
+    m=timed(ctx,s); w,h=frame_size(ctx)
+    if rig.tried(m): return s["seconds"]*rig.pace(m)
+    units=s["seconds"]*(1 if m in FIRST else base_rate(ctx["settings"]["fps"])*w*h/1e6); per=times.per(m,w*h)
+    return units*per if per else LOADS.get(m,0)+units*FIRST.get(m,RATE)
+def guessed(ctx, scenes):
+    """Is the time of one of these scenes that of another graphics card, because its model was never measured on this one?"""
+    w,h=frame_size(ctx); return any(not s["photo"] and not rig.tried(m:=timed(ctx,s)) and times.per(m,w*h) is None for s in scenes)
 def change_time(ctx): w,h=frame_size(ctx); return base_rate(ctx["settings"]["fps"])*min(w*h,P.CHANGE_AREA)/1e6*P.CHANGE_RATE  # seconds for one second of video
 def to_render(ctx, s): return s["stale"] or not take(ctx,s) and not own_take(s) or outdated(ctx,s)
 def voice_of(ctx, s):
@@ -746,7 +761,7 @@ def view(ctx, job=None, brief=False):
     status=("running" if job else "done" if built else "changed" if f else "partial" if set(states)-{"new"} else "draft")
     return {**{k:ctx.get(k) for k in ("fid","title","synopsis","mode","cta","style","settings","error","failed","brand")},"sounds":ctx.get("sounds",[]),**{k:(ctx.get(k) or {}).get("name") for k in ("song","narrator")},"narrator_file":(ctx.get("narrator") or {}).get("wav"),"teller":None if ctx["settings"]["voice"] or ctx.get("narrator") else (teller(ctx) or {}).get("wav"),"logo":ctx.get("logo"),"music":(m if (m:=ctx.get("score")) and m["tags"]==music_key(ctx) else None) or ctx.get("song"),"subtitles":list(subtitles(ctx)) if f else [],**{k:kept.get(k) for k in ("post","cover","review")},"file":f,"built":built,"exports":[x for x in ctx.get("exports",[]) if x["film"]==f],"status":status,"interrupted":None if job else interrupted(ctx,status,states),
             "cast":[{**c,"fits":first_voice(c["look"])} for c in ctx["cast"]],"tunes":[{"wav":t["wav"],"sec":t["sec"],"used":t["wav"]==(ctx.get("score") or {}).get("wav")} for t in ctx["tunes"]],"references":with_klein(ctx),"same":compared(ctx),
-            "size":frame_size(ctx),**({} if brief else {"change_time":round(change_time(ctx)),"estimate":round(estimate(ctx)),"rev":mark(ctx)}),"scenes":scenes,
+            "size":frame_size(ctx),**({} if brief else {"change_time":round(change_time(ctx)),"estimate":round(estimate(ctx)),"guessed":guessed(ctx,[s for s in ctx["scenes"] if to_render(ctx,s) or job and job.get("what") in ("take","animate","rest") and s["id"]==job.get("scene")]),"rev":mark(ctx)}),"scenes":scenes,
             "job":job and {"what":job.get("what"),"part":job.get("part"),"step":job["step"],"scene":job.get("scene"),"eta":left(ctx,job)}}
 def interrupted(ctx, status, states):
     """What a crash or a power cut broke off, see begin(): {what, scene: where it goes on, again}, or None when nothing of it is missing. Nothing goes on by itself."""
@@ -1252,7 +1267,6 @@ def new_take(j, ctx, i, chain=True, meet=True):
     when the scene continues it, else from the scene's own start image. It ends at the first picture of the next scene
     when that one continues it and is not made again; meet=False: it is, after this one.
     shortcut: clips with moving lips or a led movement end where they end; LTX-2 could take a last picture there too, the way pipeline.quick_i2v does it."""
-    global RATE, FOLLOWED, QUICK
     s=ctx["scenes"][i]; n=len(s["takes"]); w,h=frame_size(ctx); name=f"{ctx['fid']}_{s['id']}_t{number(s)}"; follows=image=leads=None; left_out=0
     j["scene"]=s["id"]; j["eta"]=time.time()+cost(ctx,s)+sum(cost(ctx,x) for x in j.get("rest",[]) if x is not s)
     plainly=bool(strays(ctx,s))  # the take before went another way
@@ -1267,24 +1281,23 @@ def new_take(j, ctx, i, chain=True, meet=True):
         j["step"]="Preparing your photo"; P.check_stop(); src=OUTDIR/image if image else COMFY_IN/start; still={"photo":image,"move":s["motion"],"lines":min(P.ff_size(src)),"blur":whole(ctx,s)}
         clip=P.photo(src,OUTDIR/f"{name}.mp4",w,h,max(s["seconds"],wsec+0.5 if wsec else 0),fps,s["motion"],still["blur"])
     if said:
-        step("the lips follow the voice"); line=spoken(ctx,s)
+        step("the lips follow the voice"); line=spoken(ctx,s); t0=time.time()
         try:
-            clip=_retry(lambda: P.talk(start, wav, line, s["seconds"], w, h, OUTDIR/f"{name}.mp4", fps))
+            clip=_retry(lambda: P.talk(start, wav, line, s["seconds"], w, h, OUTDIR/f"{name}.mp4", fps)); times.learn("lips",w*h,(time.time()-t0)/P.ff_dur(clip))
             if glides(s): P.glide(clip,s["motion"])
         except P.Wandered: pass  # nobody sees lips that small: they speak in a clip like any other
     lead,small=P.LEAD if clip else 0,bool(said and not clip)
     if not clip and led(s):
         step("the movement follows your video"); sec=max(s["seconds"],wsec+0.5 if wsec else 0); t0=time.time()
-        clip=_retry(lambda: P.follow(start, OUTDIR/s["follow"]["clip"], prompt(ctx,s,still=True), sec, w, h, OUTDIR/f"{name}.mp4", fps)); FOLLOWED=(time.time()-t0)/sec
+        clip=_retry(lambda: P.follow(start, OUTDIR/s["follow"]["clip"], prompt(ctx,s,still=True), sec, w, h, OUTDIR/f"{name}.mp4", fps)); times.learn("scail-2",w*h,(time.time()-t0)/sec)
         if glides(s): P.glide(clip,s["motion"])
     if not clip:
         led_to=rig.arrives(mover(ctx,s)); goal=arrives(ctx,i) if led_to and meet and not ends_anew(s) else None; end=None if goal or not led_to else end_picture(j,ctx,s,COMFY_IN/start); end=end and P.to_input(end,name)
         if goal: leads=goal; end=P.last_frame_to_input(OUTDIR/goal[0],name,round(goal[1]*take(ctx,ctx["scenes"][i+1]).get("fps",32)))
         t0=time.time()
-        clip=_retry(lambda: P.render_one_scene(prompt(ctx,s,plainly=plainly), frames, start, w, h, name, step, fps, end, prompt(ctx,s,before=True,plainly=plainly), films(ctx,s), tail(ctx,s)))
+        clip=_retry(lambda: P.render_one_scene(prompt(ctx,s,plainly=plainly), frames, start, w, h, name, step, fps, end, prompt(ctx,s,before=True,plainly=plainly), films(ctx,s), tail(ctx,s))); took=time.time()-t0
         if mover(ctx,s).startswith(rig.MARK): brought={"sound":f"{name}_sound.wav"} if (OUTDIR/f"{name}_sound.wav").is_file() else {}  # a workflow can make sound too
-        elif quick(ctx,s): QUICK=(time.time()-t0)/s["seconds"]
-        else: RATE=(time.time()-t0)/(frames*w*h/1e6)
+        else: m=animator(ctx,s); times.learn(m,w*h,took/(s["seconds"] if m in FIRST else frames*w*h/1e6))
     if s["motion"]=="handheld" and not still: P.handheld(clip,bool(follows),bool(leads))
     sec=P.ff_dur(clip); thumb=P.frame_at(clip, sec/2, OUTDIR/f"{name}.jpg")
     s["takes"].append({"clip":clip.name,"thumb":thumb.name,"image":image,"follows":follows,"size":[w,h],"sec":sec,"qc":None,"fps":fps,"said":said,"lead":lead,"small":small,"ending":ending(s),**still,**brought,**({"follows_cut":left_out} if left_out else {}),**({"leads":leads} if leads else {})})
