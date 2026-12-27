@@ -63,17 +63,20 @@ def sized(d):
     """Its size; None when it was brought back or deleted for good a moment ago."""
     try: return size(d)
     except OSError: return None
+def told(d, id):
+    """What the note of this id in folder d says it is: {title, kind, mode}."""
+    note={}; what=""
+    for name,k in ((id+".job.json","film"),(id+"_dub.json","dub"),(id+".json",""),*KEPT.items()):
+        try: got=json.loads((d/name).read_text(encoding="utf-8"))
+        except FileNotFoundError: continue
+        except (OSError,ValueError): got={}  # damaged: it can still be brought back or deleted for good
+        note=got if isinstance(got,dict) else {}; what=k or note.get("kind",""); break
+    return {"title":note.get("title") or note.get("name",""),"kind":what,"mode":note.get("mode","")}
 def items():
     """The last deleted first."""
     out=[]
     for d in folders():
-        note={}; what=""
-        for name,k in ((d.name+".job.json","film"),(d.name+"_dub.json","dub"),(d.name+".json",""),*KEPT.items()):
-            try: got=json.loads((d/name).read_text(encoding="utf-8"))
-            except FileNotFoundError: continue
-            except (OSError,ValueError): got={}  # damaged: it can still be brought back or deleted for good
-            note=got if isinstance(got,dict) else {}; what=k or note.get("kind",""); break
-        if (n:=sized(d)) is not None: out.append({"id":d.name,"title":note.get("title") or note.get("name",""),"kind":what,"mode":note.get("mode",""),"at":mtime(d),"size":n})
+        if (n:=sized(d)) is not None: out.append({"id":d.name,**told(d,d.name),"at":mtime(d),"size":n})
     return sorted(out,key=lambda x:-x["at"])
 def empty(older=0):
     """Delete for good what was deleted longer ago than this, in seconds."""

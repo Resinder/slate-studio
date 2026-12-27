@@ -3,7 +3,7 @@ shape a platform wants. Nothing is rendered again: both are made from the takes 
 import math, re, shutil, tempfile, uuid, zipfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
-import faces, film, finish, review, titles
+import faces, film, finish, origin, review, titles
 import pipeline as P
 from config import *
 
@@ -18,6 +18,7 @@ def version(j, ctx, to, look):
     P.check_stop()
     with tempfile.TemporaryDirectory(prefix="slate_",ignore_cleanup_errors=True) as tmp:
         made=for_editor(j,ctx,Path(tmp)) if to=="editor" else review.page(j,ctx,Path(tmp)) if to=="review" else for_platform(j,ctx,Path(tmp),PLATFORMS[to],look)
+        if made.suffix==".mp4": origin.put(made,*film.marked(ctx))
         dst=OUTDIR/f"{ctx['fid']}_export{uuid.uuid4().hex[:8]}{made.suffix}"; shutil.move(made,dst)
     old=ctx["exports"]; ctx["exports"]=[x for x in old if x["film"]==ctx["file"] and x["to"]!=to]+[{"to":to,"look":look,"file":dst.name,"film":ctx["file"]}]; film.save(ctx)
     for x in old:
@@ -67,8 +68,10 @@ def for_editor(j, ctx, tmp):
     (tmp/"read me.txt").write_text(README.format(title=ctx["title"],look=f"\nThe look of the film ({finish.LOOKS[st['finish']]['title']}) is in the clips. For clips without it, choose None under Finish, update the film and export again." if finish.graph(st["finish"],2,2) else "",more=", and in each language in a file of its own" if more else "",sound=", ".join(x.stem for x in sound) or "none"),encoding="utf-8"); files.append(tmp/"read me.txt")
     j["step"]="Packing"
     with zipfile.ZipFile(tmp/"export.zip","w") as z:  # stored: video does not get smaller
-        for (name,*_),c in zip(scenes,clips): P.check_stop(); z.write(c,name)
-        for f in files: z.write(f,f.name)
+        for (name,*_),c,s in zip(scenes,clips,ctx["scenes"]): P.check_stop(); z.write(origin.put(c,*film.marked(ctx,s["id"]),out=tmp/name),name); (tmp/name).unlink()
+        for f in files:
+            if f.suffix in (".mp4",".wav"): origin.put(f,*film.marked(ctx,*({"voice":["voice"],"music":["music"],"effects":["effects"]}.get(f.stem) or [s["id"] for s in ctx["scenes"]])))
+            z.write(f,f.name)
     return tmp/"export.zip"
 
 def node(tag, *inside, **attrs):
