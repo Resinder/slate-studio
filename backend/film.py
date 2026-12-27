@@ -533,7 +533,7 @@ def describe(ctx, s, still=False, log=None, say=lambda text: text):
     """What is to be seen in the scene, with the looks of the cast. say: puts the user's words into those that are sent."""
     here=seen(ctx,s); here=here+[c for c in seen(ctx,s,end=True) if c not in here] if s["stage_end"] and not still else here
     visual=s["visual"].rstrip(" .,"); at=where(ctx,s); looks=[(c,c["look"].rstrip(" .")) for c in here if c["look"]]
-    return ". ".join(x for x in [wording(s,"visual",visual,log,say(visual)),wording(s,"where",at,log,at if stage.start(s) else say(at))]+[wording(s,"look_"+c["id"],f"{c['name']}: {look}",log,f"{c['name']}: {say(look)}") for c,look in looks] if x)
+    return ". ".join(x for x in [wording(s,"visual",visual,log,say(visual)),wording(s,"where",at,log,say(at))]+[wording(s,"look_"+c["id"],f"{c['name']}: {look}",log,f"{say(c['name'])}: {say(look)}") for c,look in looks] if x)
 def begins(s):
     """The first picture's shot and angle in words, as the camera's move needs them. A stage has its own camera."""
     return (SHOTS.get(s["shot"],""),ANGLES.get(s["angle"],"")) if stage.start(s) or s["stage_end"] else motion.begins(s["motion"],s["shot"],s["angle"])
@@ -546,16 +546,19 @@ def heading(s):
 def strays(ctx, s):
     """Where the camera of the take in the film goes another way than the storyboard says: {does, says}, or None."""
     return moved.strays(((take(ctx,s) or {}).get("qc") or {}).get("way") or [],heading(s))
-def prompt(ctx, s, still=False, before=False, log=None, plainly=False):
+def pictured(ctx, s, here=(), first=1, log=None):
+    """prompt() for the picture model, see nameless(). What the user wrote with the pen goes out as it is."""
+    return prompt(ctx,s,still=True,log=log,bare=lambda text: nameless(ctx,text,here,first))
+def prompt(ctx, s, still=False, before=False, log=None, plainly=False, bare=lambda text: text):
     """The scene in words: for its picture (still), its video, or the part of its video before what happens in the end. log: gets its parts, in this order, see wording().
     A picture is drawn from English words, as far as there are any, see english(). shortcut: a video gets the user's own; put them into English too when that is measured to move better."""
-    put=(lambda text: english(ctx,text) or text) if still else lambda text: text
+    put=(lambda text: bare(english(ctx,text) or text)) if still else lambda text: text
     ends_=lambda: ". ".join(x for x in (wording(s,"moves",stage.moves(s,names(ctx)),log),wording(s,"ending",s["ending"].rstrip(" .,"),log)) if x); say=lambda part,text: wording(s,part,text,log); angle="" if stage.start(s)+s["stage_end"] and s["angle"] in stage.ROUND else s["angle"]
     shot="" if len(stage.start(s))>1 and s["shot"]=="over the shoulder" else s["shot"]  # its words would add one more person
     camera="" if still else say("camera",MOTION_EN[s["motion"]]); camera+="."*bool(camera and camera[-1] not in ".!?"); camera+=" "+moved.PLAINLY[heading(s)[0]] if plainly and camera and heading(s) else ""; act="" if still else motion.action(s) and say("action",motion.action(s))
     if act and not quick(ctx,s): return motion.words(camera,act,"" if before else ends_())
     seen_as=begins(s) if still and not (stage.start(s) or s["stage_end"]) else (SHOTS.get(shot),ANGLES.get(angle))
-    style=ctx["style"].rstrip(" .,"); whole=", ".join(x for x in [wording(s,"style",style,log,put(style)), say("shot",seen_as[0]), say("angle",seen_as[1]), describe(ctx,s,still or before,log,put), still and needs(s) and "In the picture as well, clearly to be seen: "+needs(s), say("light",LIGHTS.get(s["light"])), say("lens",LENSES.get(s["lens"]))] if x); end="" if still or before else ends_()
+    style=ctx["style"].rstrip(" .,"); whole=", ".join(x for x in [wording(s,"style",style,log,put(style)), say("shot",seen_as[0]), say("angle",seen_as[1]), describe(ctx,s,still or before,log,put), still and needs(s) and "In the picture as well, clearly to be seen: "+put(needs(s)), say("light",LIGHTS.get(s["light"])), say("lens",LENSES.get(s["lens"]))] if x); end="" if still or before else ends_()
     if end and not act: whole=", ".join(x for x in (whole,f"in the end: {end}") if x)
     return motion.words(camera,act,end,whole) if act else camera+" "*bool(camera)+whole
 def people(ctx, s): return [c for c in members(ctx,s) if c["kind"]=="person"]
@@ -1088,7 +1091,7 @@ def stills(j, ctx, scenes, vet=False):
             try: pics=[draw(j,ctx,s) for s in new]
             except Exception as e: print("redraw:", repr(e)[:300]); return  # the first pictures are still there
         for s,name in zip(new,pics):
-            act=motion.action(s); last=s is new[-1]; plain=not planner.LETTERED.search(s["visual"]); q=look(j,ctx,s,name,"Checking the picture before animating it",more=bool(act) or plain or not last,still=True); m=q["match"] if q else -1 if n else 100
+            act=motion.action(s); last=s is new[-1]; plain=not planner.LETTERED.search(" ".join([s["visual"],*(x["text"] for x in s.get("reworded",{}).values())])); q=look(j,ctx,s,name,"Checking the picture before animating it",more=bool(act) or plain or not last,still=True); m=q["match"] if q else -1 if n else 100
             if q and act and (gone:=[x for x in reviewer.missing(str(OUTDIR/name),act,plain or not last) if not planner.LETTERED.search(x)]):  # the video model would move the camera to bring them in
                 s["needs"]={"of":act,"words":", ".join(gone)}; m=q["match"]=max(0,min(m,st["qc_threshold"]-1)); q["issues"]=f"Not in the picture: {', '.join(gone)}"
             if q and plain and (said:=reviewer.letters(str(OUTDIR/name),not last)):  # nobody asked for writing
@@ -1148,8 +1151,7 @@ def tells(ctx, i):
     elif s["own"]: out["picture"]={"none":"own"}
     else:
         staged,placed,here=shown(ctx,s); drawn_from=here is not None
-        put("picture",lambda log: prompt(ctx,s,still=True,log=log),(figures(ctx,s,here,2) if staged else "")+presented(here,placed,2 if staged else 1) if drawn_from else "","" if drawn_from else P.FINE)
-        for x in out["picture"]["parts"]: x["text"]=x["text"] if x["mine"] else nameless(ctx,x["text"],here or (),2 if staged else 1)
+        put("picture",lambda log: pictured(ctx,s,here or (),2 if staged else 1,log),nameless(ctx,figures(ctx,s,here,2) if staged else "",here or (),2)+presented(here,placed,2 if staged else 1) if drawn_from else "","" if drawn_from else P.FINE)
         out["picture"]["later"]=any(english(ctx,x) is None for x in drawn_words(ctx,s))  # the writer puts them into English before it is drawn
     if s["photo"]: out["movement"]={"none":"photo"}
     elif mouth(ctx,s): put("movement",lambda log: spoken(ctx,s,log))
@@ -1169,12 +1171,12 @@ def draw(j, ctx, s):
         people={c["id"]:OUTDIR/c["image"] for c in here if c["kind"]=="person"} if faces.ready() else {}
         for c in here if s["shot"] not in ("extreme wide","wide","full") else []:  # there a close-up makes the person appear twice
             if len(refs)<5 and c["id"] in people and c["id"] not in turned and (up:=faces.close_up(people[c["id"]])): refs.append(up); who+=f"Image {len(refs)} shows the face of {c['name']} up close. "
-        try: pic,like=faces.likest(lambda: drawn(lambda w,h: P.klein(nameless(ctx,who+prompt(ctx,s,still=True),here,2 if plan else 1),refs,w,h),*frame_size(ctx)),people)
+        try: pic,like=faces.likest(lambda: drawn(lambda w,h: P.klein(nameless(ctx,who,here,2 if plan else 1)+pictured(ctx,s,here,2 if plan else 1),refs,w,h),*frame_size(ctx)),people)
         finally: plan and rid(plan)
         img=keep_picture(ctx,s["id"],pic); s["likeness"]={"image":img,"who":like}; return img
     st=ctx["settings"]; mdl=drawer(ctx,s); lora=addon(ctx,s)
     if mdl!="auto" and (not lora or mdl.startswith(rig.MARK)):
-        j["step"]="Drawing the first image"; return keep_picture(ctx,s["id"],COMFY_IN/_retry(lambda: P.first_frame(nameless(ctx,prompt(ctx,s,still=True)),mdl,*frame_size(ctx),f"{ctx['fid']}{s['id']}",lora,st.get("lora_weight",0.8))))
+        j["step"]="Drawing the first image"; return keep_picture(ctx,s["id"],COMFY_IN/_retry(lambda: P.first_frame(pictured(ctx,s),mdl,*frame_size(ctx),f"{ctx['fid']}{s['id']}",lora,st.get("lora_weight",0.8))))
     fits=P.image_models(lora) if lora or not ctx.get("auto_model") else [ctx["auto_model"]]
     if mdl=="auto":
         if ctx.get("auto_model") not in fits:
@@ -1182,7 +1184,7 @@ def draw(j, ctx, s):
         mdl=ctx["auto_model"]
     elif lora and mdl not in fits: raise RuntimeError(f"The style add-on “{lora}” does not work with the picture model “{mdl}”. Set the picture model to Auto, or choose another add-on.")
     j["step"]="Drawing the first image"
-    src=COMFY_IN/_retry(lambda: P.first_frame(nameless(ctx,prompt(ctx,s,still=True)), mdl, *frame_size(ctx), f"{ctx['fid']}{s['id']}", lora, st.get("lora_weight",0.8)))
+    src=COMFY_IN/_retry(lambda: P.first_frame(pictured(ctx,s), mdl, *frame_size(ctx), f"{ctx['fid']}{s['id']}", lora, st.get("lora_weight",0.8)))
     return keep_picture(ctx,s["id"],src)
 
 def one_by_one(ctx, s, start, there, here):
@@ -1235,7 +1237,7 @@ def end_picture(j, ctx, s, start, new=False):
                 s["end"]=one_by_one(ctx,s,start,steps,here); s["endkey"]=key; save(ctx); return OUTDIR/s["end"]
             plan,who=sketch(ctx,s,here,3,end=True)
             now=who+now+stage.words(*stage.setting(s,*frame_size(ctx),end=True),names(ctx))+". "; refs=[plan,start]+[OUTDIR/c["image"] for c in here]
-        try: s["end"]=keep_picture(ctx,s["id"],drawn(lambda w,h: P.klein(nameless(ctx,now+(f"Now: {done}." if done else ""),here,3),refs,w,h),*frame_size(ctx)))
+        try: s["end"]=keep_picture(ctx,s["id"],drawn(lambda w,h: P.klein(nameless(ctx,now,here,3)+(f"Now: {done if 'ending' in s.get('reworded',{}) else nameless(ctx,done,here,3)}." if done else ""),refs,w,h),*frame_size(ctx)))
         finally: plan and rid(plan)
         s["endkey"]=key; save(ctx)
     return OUTDIR/s["end"]

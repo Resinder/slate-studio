@@ -87,6 +87,11 @@ film.models.has=lambda sid: sid=="references"; drew=[]; P.klein=lambda words,ref
 c=cafe(ad()); s=c["scenes"][0]; film.stills({},c,[s]); t=drew[0]; assert "ahvesi" not in t and "Kaya is the person from image 1. The place is the one from image 2. The object is the one from image 3. " in t and "Kaya lifts the object from image 3 at the place from image 2" in t and "the place from image 2: a small old café" in t,t
 got=film.tells(c,0)["picture"]; assert "ahvesi" not in "".join(x["text"] for x in got["parts"])+got["before"] and "Mahalle kahvesi" in parts(c,"picture")["visual"]["slate"] and "Mahalle kahvesi" in film.describe(c,s) and "Mahalle kahvesi" in film.prompt(c,s)
 s=ad(reworded=own(visual=("Mahalle kahvesi at noon","x"))); c=cafe(s); assert parts(c,"picture")["visual"]["text"]=="Mahalle kahvesi at noon"  # the user's own words are shown as they wrote them
+s=ad(reworded=own(visual=("Kaya enters the Mahalle kahvesi","x"),look_dddddd=("Türk kahvesi fincanı: a gold cup","x"))); c=cafe(s); drew.clear(); film.stills({},c,[s]); got=film.tells(c,0)["picture"]; t=drew[0]  # the page shows what the model gets, and the pen is not touched
+say=lambda *of: [x["text"] for x in got["parts"] if x["text"] and x["part"].split("_")[0] in of]; assert t==got["before"]+" "+", ".join([*say("style","shot","angle"),". ".join(say("visual","where","look")),*say("light","lens")]),(t,got)
+assert "Kaya enters the Mahalle kahvesi" in t and "Türk kahvesi fincanı: a gold cup" in t and "the place from image 2: a small old café" in t,t
+def last(**k): s=ad(ending="Kaya leaves the Mahalle kahvesi",image="a.png",**k); drew.clear(); film.end_picture({},cafe(s),s,config.OUTDIR/"a.png"); return drew[0]
+assert "Now: Kaya leaves the place." in last() and "Now: Mahalle kahvesi is empty." in last(reworded=own(ending=("Mahalle kahvesi is empty","x")))
 film.models.has=lambda sid: False; LOG.clear(); c={**cafe(ad()),"auto_model":"m"}; film.stills({},c,c["scenes"]); assert "ahvesi" not in LOG[-1] and "Kaya lifts the object at the place" in LOG[-1],LOG
 assert film.nameless({"cast":[{**CAFE,"name":"Ring"}]},"A ring on the finger, in the Ring. Ringing")=="A ring on the finger, in the place. Ringing"
 
@@ -101,6 +106,7 @@ import reviewer; saw=[]; found=[]; was=(reviewer.verify_scene,reviewer.letters,r
 c={**cafe(ad(),ad(sid="ffffff")),"auto_model":"m"}; found[:]=["KAHVSI","",""]; LOG.clear(); film.stills({},c,c["scenes"],vet=True); a,b=c["scenes"]
 assert saw==[True,False,False] and sum(x!="release" for x in LOG)==3 and a["vet"]["match"]==90 and a["vet"]["first"]["issues"]=="Letters that nobody asked for: KAHVSI" and "first" not in b["vet"],(saw,LOG,a["vet"])
 saw.clear(); c={**cafe(ad(visual="A shop with a neon sign")),"auto_model":"m"}; film.stills({},c,c["scenes"],vet=True); assert not saw
+c={**cafe(ad(reworded=own(visual=("A shop with a neon sign","x")))),"auto_model":"m"}; film.stills({},c,c["scenes"],vet=True); assert not saw  # asked for with the pen
 reviewer.letters=was[1]
 for answer,want in (({"there":True,"read":" OPEN  now "},"OPEN now"),({"there":True,"read":""},"unreadable letters"),({"there":False,"read":"x"},""),(None,""),({"there":True},"")): reviewer._ask=lambda *a,**k: answer; assert reviewer.letters("x.png")==want
 reviewer.verify_scene,_,reviewer._ask=was
