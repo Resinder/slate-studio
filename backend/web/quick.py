@@ -1,19 +1,24 @@
 """Slate Studio — HTTP: a video, picture, song, sound or voice from one form."""
 import os, json, shutil, uuid
 from pathlib import Path
-import animate, draw, film, library, planner, rig
+import animate, draw, film, library, made, origin, planner, rig
 import models as M
 import motion as moving
 import pipeline as P
 from config import *
 from fastapi import APIRouter, Form, Body, File, UploadFile, HTTPException
-from web.common import receive, swept
+from pydantic import BaseModel
+from web.common import receive, swept, tried
 from web.jobs import start_job
 
 router=APIRouter()
 
+def works(p, src):
+    """(does the picture model draw something, does the video model animate something). src: what the clip starts from, "image", "video", "music" or nothing."""
+    return p["kind"]=="image" and p["topic"] and not p["refs"] or p["kind"]=="video" and not src, p["kind"]=="video" and src!="video" and not (p["lips"] and p["voicetext"].strip())
 def run_job(j, jid, p):
-    src=p["src"]; draws=p["kind"]=="image" and p["topic"] and not p["refs"] or p["kind"]=="video" and not src; moves=p["kind"]=="video" and not (src and P.probe(src)[0]=="video") and not (p["lips"] and p["voicetext"].strip())
+    clip=False
+    src=p["src"]; draws,moves=works(p,src and P.probe(src)[0])
     for model,as_,on in ((p["imgmodel"],"picture",draws),(p["vidmodel"],"video",moves)):
         if on and model.startswith(rig.MARK): j["step"]="Checking your workflow"; rig.ready(model,as_,p["lora"] if as_=="picture" and rig.takes(model,p["lora"]) else "")
     if p["imgmodel"]=="auto" and (p["kind"]=="image" and p["topic"] or p["kind"]=="video" and not src):  # AI picks the image model from the topic
@@ -63,13 +68,16 @@ def run_job(j, jid, p):
         if short and not (p["detail"] and short==P.LARGE): j["step"]=f"Upscaling to {p['upscale']}"; P.upscale_video(mixed,dst,short)
         else: shutil.copy(mixed,dst)
         for f in tmp: rid(f)
-    P.check_stop(); (OUTDIR/f"{jid}.json").write_text(json.dumps({"title":(p["topic"] or p["name"])[:200],"kind":p["kind"],"asked":p["asked"],**({"take":p["take"]} if p["take"] else {})}),encoding="utf-8")
-    os.replace(dst,made:=OUTDIR/f"{jid}{dst.suffix}"); return made.name  # last and at once: a list never shows half a file, and none stays after a failure
+    who=set().union(*map(origin.who,[src]*bool(src)+p["refs"]))
+    if not (p["kind"]=="image" and not p["topic"] or p["kind"]=="video" and clip and not (p["restyle"] or voice or music or p["sfx"] or p["detail"])): who.add("ai")  # else the user's own, only cut out, cut to size or enlarged
+    given=[e for f,job in [(src,{"music":"music","image":"pictures"}.get(p["kind"]) or ("video" if clip else "pictures")),*((f,"pictures") for f in p["refs"])] if f for e in made.given(f,job)]
+    P.check_stop(); origin.put(dst,origin.source(who),origin.named()); (OUTDIR/f"{jid}.json").write_text(json.dumps({"title":(p["topic"] or p["name"])[:200],"kind":p["kind"],"asked":p["asked"],"credits":made.got(made.here(),a if p["kind"] in ("music","image") else "",*given),**({"take":p["take"]} if p["take"] else {})}),encoding="utf-8")
+    os.replace(dst,kept:=OUTDIR/f"{jid}{dst.suffix}"); return kept.name  # last and at once: a list never shows half a file, and none stays after a failure
 
 def speech(voice, instruct, speed, effect, seed, how):
     """The voice settings of a request, as g_voice takes them. instruct: a description of a voice; a chosen voice needs none. how: the way it speaks."""
     if effect not in ("",*VOICE_EFFECTS): raise HTTPException(400,"unknown effect")
-    try: who=library.speaks(voice)
+    try: who={"like":tried(voice)} if voice.startswith("try_") else library.speaks(voice)
     except KeyError: raise HTTPException(404,"This voice is not in your library any more.")
     return {**who,"instruct":"" if voice else instruct.strip()[:300],"speed":0 if speed==1 else max(0.5,min(1.5,speed)),"effect_preset":effect,"seed":seed,**({"how":how} if (how:=how.strip()[:120]) else {})}
 
@@ -81,6 +89,20 @@ def can_animate(model):
     if model.startswith(rig.MARK): return  # the job asks ComfyUI first of all, see film.workflows_ready
     try: animate.pick(model)
     except RuntimeError as e: raise HTTPException(400,str(e))
+class Clip(BaseModel):
+    """What the page's form says so far. start: the kind of the file it starts from."""
+    kind:str="video"; topic:bool=True; refs:bool=False; start:str=""; restyle:bool=False; lips:bool=False; voicetext:str=""; motion:str="static"; shot:str=""; lora:str=""
+@router.post("/automatic")
+def automatic(c:Clip):
+    """Which models a clip or picture gets when Slate Studio chooses, like film.automatic: {imgmodel, vidmodel}, each {name, why, lacks} or None when none is asked."""
+    draws,moves=works(c.model_dump(),c.start); lacks=lambda sid: {"name":"","why":"","lacks":M.titled(sid)}; out={"imgmodel":None,"vidmodel":None}
+    if c.kind=="image" and c.refs: out["imgmodel"]={"name":M.titled("references"),"why":"refs","lacks":""} if M.has("references") else lacks("references")
+    elif draws: out["imgmodel"]=film.will_draw({"settings":{**film.DEFAULTS,"lora":c.lora},"cast":[],"scenes":[]},film.new_scene(""))
+    if moves: out["vidmodel"]={"name":name,"why":"climbs" if name=="LTX-2" and c.motion in animate.RISES else "","lacks":""} if (name:=animate.named(c.motion,roomy(c.shot,c.start))) else lacks("video")
+    elif c.kind=="video" and c.start!="video": out["vidmodel"]={"name":M.titled("lips"),"why":"lips","lacks":""} if M.has("lips") else lacks("lips")
+    elif c.kind=="video" and c.restyle: out["vidmodel"]={"name":M.titled("change"),"why":"change","lacks":""} if M.has("change") else lacks("change")
+    return out
+def roomy(shot, src): return shot in WIDE or not shot and not src  # is its first picture wide, see animate.films
 @router.post("/generate")
 def generate(kind:str=Form("video"),topic:str=Form(""),motion:str=Form("static"),seconds:float=Form(5),imgmodel:str=Form("auto"),vidmodel:str=Form("auto"),lora:str=Form(""),
     sfx:bool=Form(False),music:bool=Form(False),musicstyle:str=Form(""),voicetext:str=Form(""),voice:str=Form(""),
@@ -121,7 +143,7 @@ def generate(kind:str=Form("video"),topic:str=Form(""),motion:str=Form("static")
     told=lambda *seen: ", ".join(x for x in (LOOKS.get(look),*seen,topic.rstrip(" ,"),LIGHTS.get(light),LENSES.get(lens),"on a plain light background, nothing else in the picture" if cutout else "") if x)
     p=dict(asked=asked,take=max(0,take),kind=kind,topic=topic,cutout=cutout,name=Path(file.filename).stem if src else "",restyle=restyle and topic.rstrip(" .")+(f". Give the whole video this look: {LOOKS[look]}" if look in LOOKS else ""),motion=motion,seconds=max(1,min(60,seconds)),imgmodel=imgmodel,vidmodel=vidmodel,lora=lora,sfx=sfx,music=music,musicstyle=musicstyle,
         voicetext=voicetext,musicseconds=max(5,min(240,musicseconds)),w=w,h=h,upscale=upscale,detail=detail and upscale in film.LARGE and min(w,h)<P.LARGE,src=src,change=max(0.05,min(1,change)),
-        fps=fps,lips=lips,scene=told(SHOTS.get(shot),ANGLES.get(angle)),first=told(*moving.begins(motion,shot,angle)),roomy=shot in WIDE or not shot and not src,refs=refs,
+        fps=fps,lips=lips,scene=told(SHOTS.get(shot),ANGLES.get(angle)),first=told(*moving.begins(motion,shot,angle)),roomy=roomy(shot,src),refs=refs,
         song={k:v for k,v in (("tempo",tempo and max(40,min(220,tempo))),("key",key),("beat",beat if beat!="4" else ""),("lyrics",lyrics.strip()[:4000]),("language",lyrics_lang if lyrics.strip() else "")) if v},
         speech=said)
     for f in p["refs"]:
@@ -135,12 +157,16 @@ def generate(kind:str=Form("video"),topic:str=Form(""),motion:str=Form("static")
     return start_job(jid, lambda j: run_job(j,jid,p), done=clean, kind=kind, title=film.called(topic or p["name"]))
 
 @router.post("/voice/try")
-def voice_try(text:str=Body(...), voice:str=Body(""), instruct:str=Body(""), how:str=Body(""), speed:float=Body(1.0), effect:str=Body(""), seed:int=Body(0), steady:bool=Body(True)):
-    """Say something in a voice, to hear it before it is used. steady: ZONOS3-Mini may say it; False for a narrator, whom VoxCPM2 reads."""
+def voice_try(text:str=Body(...), voice:str=Body(""), instruct:str=Body(""), how:str=Body(""), speed:float=Body(1.0), effect:str=Body(""), seed:int=Body(0), steady:bool=Body(True), own:str=Body(""), change:bool=Body(False)):
+    """Say something in a voice, to hear it before it is used. steady: ZONOS3-Mini may say it; False for a narrator, whom VoxCPM2 reads. voice: lib:<entry>, or the result of an earlier try.
+    own: more words for instruct, in any language. change: the chosen voice stays the same person and becomes what these words say."""
     if not text.strip(): raise HTTPException(400,"Write something to say.")
-    said=speech(voice,instruct,speed,effect,seed,how); jid=uuid.uuid4().hex[:12]
+    said=speech(voice,instruct,speed,effect,seed,how); jid=uuid.uuid4().hex[:12]; own=own.strip()[:200]
+    if change and not said.get("like"): raise HTTPException(400,"Choose first which voice to change.")
+    if change: said.pop("words",None); said.update(instruct=instruct.strip()[:300],acted_only=True)  # only VoxCPM2 follows a description and copies a voice at once
     def work(j):
-        j["step"]="Speaking"; old=sorted(OUTDIR.glob("try_*.wav"),key=mtime)[:-9]
+        if own and (change or not voice): said["instruct"]=", ".join(x for x in (said["instruct"],P.in_english(own)) if x)  # alone: beside English words, words without accents would pass for English
+        j["step"]="Speaking"; old=sorted(OUTDIR.glob("try_*.wav"),key=mtime)[:-23]
         out=P.g_voice(text[:500],**said,steady=steady)
         dst=OUTDIR/f"try_{jid}.wav"; os.replace(out,dst)
         for f in old: film.discard(f.name)

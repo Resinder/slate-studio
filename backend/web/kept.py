@@ -1,6 +1,7 @@
 """Slate Studio — HTTP: what is kept for every film: the library, brands, presets and how names are said, and all of it as one file."""
 import json, re, time, uuid
-import backup, brands, film, library, logo, looks, planner, poster, presets, reviewer, spoken, webpage
+from urllib.parse import quote
+import backup, brands, faces, film, keeper, library, logo, looks, planner, poster, presets, reviewer, setup, spoken, webpage
 import models as M
 import pipeline as P
 from config import OUTDIR
@@ -14,13 +15,29 @@ from web.logos import read_logo
 
 router=APIRouter()
 
+def by_hand(e):
+    """What the user gives an entry makes it their own: a film asks before it changes it (keeper.py)."""
+    return library.show(library.put(e["id"],**{"from":None}) if e["from"] else e)
+
 @router.get("/library")
-def library_all(): return {"items":[library.show(e) for e in library.entries()]}
+def library_all(): return {"items":[library.show(e) for e in library.entries()],"keeps":keeper.on()}
+
+@router.post("/library/keeps")
+def library_keeps(on:bool=Body(...,embed=True)):
+    """Whether whom a film draws goes to the library by itself."""
+    setup.save(**{keeper.OFF:not on}); return {"keeps":keeper.on()}
+
+@router.get("/library/file")
+def library_pack(ids:str):
+    """These entries, with commas between them, as one file that POST /backup brings in on another computer."""
+    some=[from_library(library.get,i) for i in dict.fromkeys(ids.split(","))]; name=some[0]["name"] if len(some)==1 else f"Library, {len(some)} entries"
+    return StreamingResponse(backup.pack(backup.only(some)),media_type="application/octet-stream",headers={"Content-Disposition":f"attachment; filename*=UTF-8''{quote(re.sub(r'[^\w ,-]+','',name)[:60].strip() or 'Library')}.slatebackup"})
 
 @router.post("/library")
 def library_put(id:str=Form(""), kind:str=Form("person"), name:str=Form(""), look:str=Form(""), about:str=Form(""), speed:float=Form(1.0), photo:UploadFile=File(None),
     recording:UploadFile=File(None), without:list[str]=Form([]), more:str=Form("")):
     """Create or change an entry. about: what is true about it, for the writer. without: photo and/or voice, to remove them.
+    photo may be a video: a picture is taken out of it, and somebody who has no voice yet gets the one that is heard in it.
     more: facts, tags and liked as JSON; what is not in it stays as it is. Facts, unless empty, become the look."""
     try: said=json.loads(more or "{}"); extra={k:type(library.MORE[k])(said[k]) for k in ("facts","tags","liked") if k in said}
     except (ValueError,TypeError): raise HTTPException(400,"unknown choice")
@@ -29,14 +46,19 @@ def library_put(id:str=Form(""), kind:str=Form("person"), name:str=Form(""), loo
     try:
         if photo and photo.filename:
             raw=receive(photo,tag)
-            if P.probe(raw)[0]!="image": raise ValueError("There is no picture in this file.")
-            new.update(image=P.own_photo(raw,OUTDIR/f"{tag}.png"),own=True)
+            shows,heard=P.probe(raw)
+            if shows not in ("image","video"): raise ValueError("There is no picture in this file.")
+            if shows=="video" and heard and kind=="person" and not (recording and recording.filename) and not (id and from_library(library.get,id)["sample"]):
+                try: wav=P.own_voice(raw,OUTDIR/f"{tag}_v.wav"); new.update(voice="",sample={"wav":wav,"name":photo.filename[:120],"sec":P.ff_dur(wav)})
+                except ValueError: pass  # too short, or silent: the picture is still wanted
+            new.update(image=P.own_photo(faces.shown(raw,OUTDIR/f"{tag}_f.png",kind=="person") if shows=="video" else raw,OUTDIR/f"{tag}.png"),own=True)
         elif "photo" in without: new.update(image=False,own=False)
         if recording and recording.filename:
             raw=receive(recording,tag)
             if not P.probe(raw)[1]: raise ValueError("There is no sound in this file.")
             wav=P.own_voice(raw,OUTDIR/f"{tag}.wav"); new.update(voice="",sample={"wav":wav,"name":recording.filename[:120],"sec":P.ff_dur(wav)})
         elif "voice" in without: new.update(voice="",sample=False)
+        extra["from"]=None  # what the user makes or changes by hand is their own
         return library.show(from_library(library.put,id,kind=kind,name=name.strip()[:60],look=look.strip()[:1000],about=about.strip()[:2000],speed=max(0.5,min(1.5,speed)),**extra,**new))
     except ValueError as e: raise HTTPException(400,str(e))
     except RuntimeError as e: print("library:",e); no_room(e); raise HTTPException(400,"Slate Studio cannot read this file. Save it as JPG, PNG, MP3 or WAV and try again.")
@@ -58,7 +80,7 @@ def look_draw(id:str, ideas:list[str]=Body([]), words:str=Body(""), name:str=Bod
     if not (ideas or words or look): raise HTTPException(400,"Say first what is different.")
     def work(j):
         if words: P.release("comfy")  # the writer reads them first
-        try: return library.show(looks.make(j,id,ideas,words,name.strip(),look,after))
+        try: return by_hand(looks.make(j,id,ideas,words,name.strip(),look,after))
         except KeyError: raise RuntimeError("This is not there any more.")
     return start_job(uuid.uuid4().hex[:12],work)
 @router.post("/library/{id}/ambience")
@@ -67,7 +89,7 @@ def ambience_make(id:str, words:str=Body("",embed=True)):
     words=" ".join(words.split())[:200]; from_library(looks.heard,id)
     if not M.has("effects"): raise HTTPException(400,"The sound of a place needs Stable Audio 3. You can download it on the Models page, or use a recording.")
     def work(j):
-        try: return library.show(looks.ambience(j,id,words))
+        try: return by_hand(looks.ambience(j,id,words))
         except KeyError: raise RuntimeError("This is not there any more.")
     return start_job(uuid.uuid4().hex[:12],work)
 @router.post("/library/{id}/ambience/file")
@@ -77,17 +99,17 @@ def ambience_file(id:str, file:UploadFile=File(...)):
     try:
         raw=receive(file,tag)
         if not P.probe(raw)[1]: raise ValueError("There is no sound in this file.")
-        return library.show(from_library(looks.sound,id,raw,file.filename or "Recording"))
+        return by_hand(from_library(looks.sound,id,raw,file.filename or "Recording"))
     except ValueError as e: raise HTTPException(400,str(e))
     except RuntimeError as e: print("ambience:",e); no_room(e); raise HTTPException(400,"Slate Studio cannot read this file. Save it as MP3 or WAV and try again.")
     finally:
         for f in OUTDIR.glob(f"{tag}*"): f.unlink(missing_ok=True)
 @router.delete("/library/{id}/ambience")
-def ambience_drop(id:str): from_library(looks.heard,id); return library.show(from_library(library.put,id,sample=False))
+def ambience_drop(id:str): from_library(looks.heard,id); return by_hand(from_library(library.put,id,sample=False))
 @router.post("/library/{id}/looks/{look}")
 def look_change(id:str, look:str, change:dict=Body(...)):
     """Its name, how the voice changes, or agreed: the user says that this is them."""
-    from_library(lambda: looks.one(library.get(id),look)); return library.show(from_library(looks.keep,id,look,**{k:v for k,v in change.items() if k in ("name","how","agreed")}))
+    from_library(lambda: looks.one(library.get(id),look)); return by_hand(from_library(looks.keep,id,look,**{k:v for k,v in change.items() if k in ("name","how","agreed")}))
 @router.post("/library/{id}/looks/{look}/photo")
 def look_photo(id:str, look:str, file:UploadFile=File(...), painted:bool=Form(False)):
     """Another picture for a look. painted: it is the one from before with a part drawn anew, not a photo that the user vouches for."""
@@ -95,13 +117,13 @@ def look_photo(id:str, look:str, file:UploadFile=File(...), painted:bool=Form(Fa
     try:
         raw=receive(file,tag)
         if P.probe(raw)[0]!="image": raise ValueError("There is no picture in this file.")
-        return library.show(from_library(looks.photo,id,look,P.own_photo(raw,OUTDIR/f"{tag}.png"),painted is True))
+        return by_hand(from_library(looks.photo,id,look,P.own_photo(raw,OUTDIR/f"{tag}.png"),painted is True))
     except ValueError as e: raise HTTPException(400,str(e))
     except RuntimeError as e: print("look:",e); no_room(e); raise HTTPException(400,"Slate Studio cannot read this file. Save it as JPG or PNG and try again.")
     finally:
         for f in OUTDIR.glob(f"{tag}*"): f.unlink(missing_ok=True)
 @router.delete("/library/{id}/looks/{look}")
-def look_drop(id:str, look:str): return library.show(from_library(looks.drop,id,look))
+def look_drop(id:str, look:str): return by_hand(from_library(looks.drop,id,look))
 
 @router.get("/library/{id}/{name:path}")
 def library_file(id:str, name:str, small:bool=False):

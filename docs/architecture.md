@@ -5,16 +5,17 @@
 backend/    (one short group per line: add a file to its group, so that two branches seldom meet on a line)
             config.py, engines.py, families.py, draw.py, stills.py, paint.py, animate.py, pipeline.py
             planner.py, props.py, pens.py, writer.py, reviewer.py
-            film.py, sheet.py, night.py, tonight.py, motion.py, stage.py, posed.py
+            origin.py
+            film.py, times.py, sheet.py, night.py, tonight.py, motion.py, stage.py, posed.py
             titles.py, grade.py, finish.py, export.py, review.py (with review.html)
             logo.py, poster.py, brands.py
             solid.py
             dub.py, split.py, natural.py, spoken.py, enhance.py, improve.py, captions.py, stretch.py
-            library.py, looks.py, faces.py
+            library.py, keeper.py, looks.py, faces.py
             webpage.py, screenplay.py, scriptfile.py
             projects.py, series.py, presets.py, stars.py, trash.py
-            filmfile.py, backup.py, report.py
-            models.py, suits.py, room.py, finds.py
+            filmfile.py, backup.py, copies.py, report.py
+            models.py, suits.py, room.py, finds.py, made.py
             setup.py, place.py, awake.py, fresh.py
             help.py, flow.py
             server.py, api.py, phones.py, mcp.py, words.py
@@ -30,12 +31,12 @@ frontend/   (plain JavaScript, no build step)
             logo.js, poster.js, brands.js, print.js
             solid.js
             dub.js, names.js
-            library.js, looks.js
+            library.js, looks.js, intake.js, voice.js
             writer.js, script.js, tell.js
             presets.js, serial.js, flow.js
             sheet.js, export.js, review.js, post.js, filmfile.js, parcel.js
-            models.js, freeing.js, finds.js
-            setup.js, accounts.js, place.js, backup.js
+            models.js, freeing.js, finds.js, made.js
+            setup.js, accounts.js, place.js, copies.js, backup.js
             phone.js, connect.js, help.js
             fonts/, examples/, viewer/ (model-viewer)
 docs/       roadmap, needs analysis and design docs; help.md, which the program shows to its users
@@ -101,6 +102,9 @@ docs/       roadmap, needs analysis and design docs; help.md, which the program 
   is changed, confirmed (`fits`), or the description comes back. `SLATE_MOTION_WORDS=0` is the old way; `tools/compare_motion.py` makes both with the same seeds.
   `animate.films` picks the model for a scene's camera move: with Automatic, a move up into the air goes to LTX-2 when it is there and the
   picture is wide. `motion.begins` gives the first picture the shot and angle such a move needs (wide; down begins high up), unless a closer shot was chosen. `film.filmed` tells the page who films a scene and why.
+  What Automatic takes is said on the buttons by `film.automatic`: for the film, with the scenes that differ counted, and for each scene. It asks what the render asks: `picks` and `shown`
+  (`film.draw` uses both), `filmed`, and `pipeline.engine_for`, which `g_voice` speaks with. `POST /automatic` does it for a single clip and `POST /automatic/film` for a film that is not written yet.
+  No page repeats a rule; `test_automatic.py` compares every name with the engine that is then called. The page has the sentences for the reasons (`BECAUSE` in `brushes.js`).
 - **props.py**: whether the things in a scene stay the same while somebody handles them. The vision model notes each thing (open or closed, colour) in three pictures
   of the clip, each alone; code decides what is a change: open or closed only once and only when the words say so, the colour never (one clean change that all three pictures agree on; dark colours count as one, so do pale ones). `film.check` then
   counts the take as weak, and animates it again from the same picture when that was good.
@@ -119,13 +123,20 @@ docs/       roadmap, needs analysis and design docs; help.md, which the program 
   `film.one_look` puts what differs into the cast, with a picture from a scene that is right, and marks the other scenes to be made again.
   Ollama vision model, changeable with `SLATE_VLM_*`.
 - **film.py**: film projects, see below.
+- **origin.py**: what a finished file says about who made it: IPTC's Digital Source Type (`trainedAlgorithmicMedia`, `compositeSynthetic` with the user's own material in it, `compositeWithTrainedAlgorithmicMedia`
+  for a picture that was changed) and the models, as XMP, and in the comment, which is still there after a copy with ffmpeg. `put` is called where a result gets its final name; it copies the streams and takes out all other metadata, such as
+  the place a phone wrote. A new kind of result needs it too. `who` reads it back, also from other programs: an upload that AI made counts as such, and posters ask their own picture. `film.origins` says it for each scene, the voice, the music and the effects;
+  `pipeline.USED` collects the models of a job. There is no switch. What it does not do: the mark can be removed, and it is not signed (C2PA) and no watermark. SVG and PNG of a logo have it, 3D models (GLB) do not.
+- **times.py**: how long this graphics card takes to animate, per model and size class (a class ends where the picture has twice the pixels): the middle one of the last five renders, in `data/times.json`.
+  Another card starts anew, and a damaged file is ignored. A size that was not measured is taken from the others of that model. Until there is something, `film.cost` takes an RTX 5070 Ti's numbers and `guessed` has the page say so.
+  A workflow has the time of its trial (`rig.pace`).
 - **solid.py**: 3D models. `make` has TRELLIS.2 make one from a cut-out and closes its surface (`RemeshMesh`). Print on it is garbled then, so `dress` looks for the camera
   that saw the picture (`found`: the model from hundreds of sides, compared by outline and colours), bakes the picture itself onto it from there and turns that side to the
   front. A model that looks like the picture from no side stays as it is. With `clean`, FLUX.2 klein takes the marks off the other three sides. `look` draws the picture for
   the lists and `turn` the turntable video: ComfyUI draws the object alone, light, shadow and what is behind it are added here.
 - **stage.py**: where the people of a scene are, in metres, and the camera that sees them, see [The stage](#the-stage).
 - **faces.py**: finds faces, measures how much they look like the cast (`who`), makes face close-ups as extra references and
-  redraws small faces (`likest`). YuNet and SFace through OpenCV, on the processor; off when they are not installed.
+  redraws small faces (`likest`). A picture that shows somebody of the cast twice (`doubles`) is drawn again, at most twice. Likeness does not tell a double seen from the side, so in a scene of one person whose words name nobody else (`film.alone`) every further large face counts as theirs. YuNet and SFace through OpenCV, on the processor; off when they are not installed.
 - **finds.py**: what the two sites have for this computer: popular models that fit the card and that Slate can use (`discover`), and newer versions of the installed ones (`newer`, all models of Civitai in one request: it refuses who asks one by one). `here` tells what is on this computer, so that the page can mark or hide it. The site sorts (`models.ORDERS`); the choice of every list is in `LISTED` of `works.js`, kept by the browser. Asked once a day and kept in `found.json`; again when the picture models or the card change.
 - **room.py**: deleting models. Every model is a row with its files and what it needs; what goes are the files of the chosen rows that no other row needs. A file that an engine has open is let go first.
 - **suits.py**: which version of a model and which of its files suit this computer, and the reason in words. `fit` says whether a file runs on the card, `grade` how it keeps its numbers (name first, then what the site says, then the size), `rank` sorts the files of a version (full quality when it fits, else the compressed kind this card counts with), `pick` chooses among versions: free, for a base model that Slate or the user has, that fits, the newest. It reads and asks nothing, so `test_suits.py` tries it with any card.
@@ -138,7 +149,8 @@ docs/       roadmap, needs analysis and design docs; help.md, which the program 
   Every part lists the words people use for it, also in Turkish. For other languages, or when the answer is not in these parts, the writer gives English search words first. It
   takes only an answer, whether the help knew it, and the id of a part from it: the link on the page never comes from the model. While a job runs or
   without a writer, `matching` finds the parts with the same words instead, so a question never takes the graphics card from a render.
-- **fresh.py**: updates of Slate itself, with git or, in a copy from a ZIP file, by replacing the files. `/health` says which commit runs (an open page of another version offers to reload) and whether the files are newer.
+- **fresh.py**: updates of Slate itself, with git or, in a copy from a ZIP file, by replacing the files. Both bring main. `note` writes down what an update replaced (`data/update.json`, the files in `data/update.before`), and `back` puts it back, one step, as long as the copy is still what that update made of it.
+  The number of the version is the first one in `docs/news.md`; `/news` gives what is new since the number in `settings.json` (`news`: read until there). `/health` says which commit runs (an open page of another version offers to reload) and whether the files are newer.
 - **setup.py**: the setup page. What is missing (`needs`: without it no film is made), and getting it through the same
   list: ComfyUI's portable release for this graphics card (elsewhere than on Windows `build_comfy` puts its source, a Python of its own and the right
   PyTorch together, and `renew_comfy` updates that), the writer's model
@@ -162,7 +174,11 @@ docs/       roadmap, needs analysis and design docs; help.md, which the program 
     what was sent (the spans of the scenes as they were then), so a note finds its scene after the film has changed.
 - **backup.py**: what is kept for every film (library, brands, presets, names, workflows) as one `.slatebackup` file, a zip with `kept.json` and the
   pictures and voices. Ids stay the same, because films, posters and presets refer to them. Bringing it back only adds what is missing or damaged; every field is read anew, and all
-  files are written beside the data first, so that a damaged backup changes nothing. Keys, folders and models stay out.
+  files are written beside the data first, so that a damaged backup changes nothing. Keys, folders and models stay out. `only` makes the same file of some entries of the library (`GET /library/file`), so there is one way back for both.
+- **copies.py**: everything in `outputs/` that belongs to an id, as plain files in a folder on another disk (`<folder>/Slate Studio films`). A thread looks every two minutes while no job runs (`stop`), and compares sizes and times;
+  while nothing changes it leaves the other disk alone, except once a day. The notes of a film go last and only when they can be read, so the copy is always whole and a damaged note never takes the place of a good one. The later of two versions wins. Without
+  `about.json` in the folder the disk counts as not connected: an empty mount point must not be filled. Nothing is deleted there. `back` brings what is missing or damaged here under the same ids. `data/copies.json` knows the folder and the last time.
+  shortcut: a changed file whose size and time (to two seconds) are the same after a restart is not seen; compare contents if that ever happens. Which project a film belongs to is not copied.
 - **filmfile.py**: a film as a copy, or as one `.slate` file: a zip with the manifest (`film.json`) and the film's files. Every file name begins with
   the film's id, so with a new id in the names and the manifest the film stays finished. A `.slate` file may come from a stranger: only flat names with known
   endings are unpacked, text that is not the user's own words may hold no sign that means something in a page or a path (`checked`; a new manifest field
@@ -181,6 +197,10 @@ docs/       roadmap, needs analysis and design docs; help.md, which the program 
   gives up when less than half of them were heard, so that `titles.timed` guesses. Rests are taken out with `enhance.hear` (`mend`). For the user's own videos (`/render` `hear`) the words come from it too: `heard` of
   the film, by the sound as it was brought, so every clip cut from it, slowed down or improved shares them. `GET` and `POST /film/{fid}/heard/{scene}` read and correct them.
   shortcut: measured with one English voice, not yet with other languages or songs; look at those, and at two people at once, when somebody complains.
+- **made.py**: what made each result. `pipeline.comfy_run` reads every graph that has run, `_say` names the voice, and whoever opens `made.noting()` around the work gets the entries (model, file, licence, add-ons, seed).
+  A film keeps them for each of its files (`ctx["credits"]`, keyed by the file's name without the film's id), so a changed setting does not change them; `film.mix` lays down the list of the finished film (`credited`). A result
+  keeps them in its note. An upload that is byte for byte one of Slate's results is recognised, else it is the user's own. What was made before is `lost`: nothing is guessed. A new generator that goes round `comfy_run` and `_say` calls `made.note()` itself.
+  `GET /film/{fid}/made`, `/item/{id}/made`, `made.js` in the pages. In a `.slate` file the entries stand beside the film and are read with `made.checked`.
 - **flow.py**: the user's own ComfyUI workflows, one `data/flows/<id>.json` each. `fields()` makes the form from ComfyUI's own description of every node
   (`/object_info`): inputs that come from another node are left out, and words, files, models and sizes stand first (`main`). `fill()` puts the values in, checked
   against that description, with a new seed and output names of our own (`slate_flow…`, so `engines.tidy` finds them). Each file of a run becomes a work of its own;
@@ -200,11 +220,15 @@ docs/       roadmap, needs analysis and design docs; help.md, which the program 
   its 3D model, kept as `small/<picture>.glb`, a cache like the small pictures. A place has a sound (`ambience`, `pipeline.looped`): `film.air` finds it for a scene, and `film.tracks` lays one recording under all scenes there.
   In a film a member has copies (`library.dress`) and a scene says who wears what (`wears`). `film.members` hands out the member as the scene shows it (`dressed`),
   so drawing, words, face check and stage follow by themselves; `film.acted` adds how somebody speaks who looks like that. `planner.who_wears` asks the writer after the storyboard who looks how in which scene, and offers only looks that are still the person.
+- **keeper.py**: whom a film draws or gives a voice is in the library by itself. `after` goes around every job of a film (`web/films.py`, `api.py`), also one that is stopped or fails, and
+  `keep` looks at the whole cast: who has no `saved` gets an entry with `from` (`{fid, title, cid}`), found again by that when the film could not note it (a full disk). A new picture or voice goes to the entry while `from` is this
+  film and nobody else names the entry; else `asks` has the film ask, as it does for the same name and kind (`planner.known_as`). An entry that the user changes by hand loses `from` and is theirs. A deleted one is not made again:
+  `saved` still names it. `kept` in a cast member is what this film put there, so that undo (`film.go_back`) does not cut the tie. Locks: `film.lock`, then `library.lock`. `keeper_off` in the settings turns it off.
 - **library.py** (what it grows into: [library.md](library.md)): people, places, things and voices for every film, one folder each in `data/library/`, shaped like cast
   members. A film gets copies (`to_film`), so the library can change without changing a film. `lib:<id>` is a voice id
   wherever a voice can be chosen, except in a film's manifest.
   `image`, `look` and `sample` are the base. `looks`, `pictures`, `samples` (with files in `more/`, which older versions leave alone), `facts` and `tags`
-  come on top; no page writes `pictures` and `samples` yet. `facts` make the `look` that films read; a look written by a film wins over them (`get`). `small/` is a cache.
+  come on top; no page writes `pictures` yet, `samples` are the moods of the voice studio, and `asks` is how its voice was described. `facts` make the `look` that films read; a look written by a film wins over them (`get`). `small/` is a cache.
   A new film can start with some of them (`cast`): `planner` tells the writer their names, puts them first in the cast, so nothing the writer
   says of them counts, and adds them to every scene whose words name them.
 - **webpage.py**: what a page on the internet says about a product, for the brief of an ad (`read`), and whose page it is, for a brand (`owner`). The page is a stranger's: only addresses that were
@@ -297,7 +321,10 @@ memory.
   made from: `film.twin` gives it the same take with a trim of its own, and a copy of the voice file, because a new recording removes the old one.
   Own files are used in their original size when the film is saved larger than its scenes (`lines` on a take).
 - **Speech**: a scene is spoken by the narrator or by someone from the cast. With `lips` the mouth follows the
-  recording (LTX-2). Its prompt names only the people: words for things that are not in the picture make LTX-2 cut away.
+  recording (LTX-2). Its prompt names only the people: words for things
+  that are not in the picture make LTX-2 cut away, and so do words about the face, the light or the look (on the card a close-up in 7 of 7 clips,
+  and in 3 of 4 with only "the lips close" added). The clip is led back to its first picture instead (`rests`: a guide after its last frame, which is
+  cut off): 4 of 4 clips kept the place, the light and a calm face. Not when the scene has an ending or the user's own words.
   It also closes the mouth when it moves the camera, so it always films standing still, and `pipeline.glide` makes the
   move (`TALK_MOVES`) on the finished picture. Somebody tiny in a wide view makes it cut to a face of its own; `talk`
   notices (`Wandered`), and the film then uses a clip without moving lips.
@@ -448,6 +475,14 @@ Pictures are drawn from English words: from others the picture model leaves out 
 before the first picture, and the film keeps them (`english`, `{the user's words: English}`, a look under `name: look`). `film.english` finds them when the words are put together. They are not part of what makes a picture out of date, names of the cast stay (in a look only those of others, with a capital: `film.kept`, since a name like Shadow may be a plain word there), words in `reworded` go as they are,
 and without an answer the user's own words go. The page marks a part that is still to be translated (`later`). The video model and the scene checker get the user's words: that was not measured.
 
+**The time of day and the weather are the scene's.** The picture of a place shows a time and a weather of its own, and beside it words for another one lose: a snowy night came out as the dawn of the library's picture. So before the first picture `film.skies` asks the writer,
+for all scenes with a place at once (`planner.skies`), what each scene asks for (`sky`), and which words of the place show another time or weather. Slate takes only those out (`plain`, `planner.without`): a writer who was asked for the whole text again also left out a boat and the cupboards. The film keeps the answers (`skies`, by a hash of the words
+they are about, so other words ask anew). `plain` goes to the models and the checker instead of the look. The checker of the first picture is told what has to be seen. Without an answer everything is drawn as before.
+A second drawing that changed only the sky was tried on the card and taken out again: the first one had the right time and weather already, and the second took 4.5 s and changed the colour of a coat.
+
+**No writing in the pictures.** The picture models write names and logos into the picture, in letters nobody can read. `film.nameless` puts "the place from image 2" where the words for a picture name a place or a thing; people keep their names. The writer is told to leave logos and words out, and
+`planner.unlettered` takes them out of a new storyboard, unless the user's own text has such a word (`planner.LETTERED`). `reviewer.letters` looks at the first picture: letters nobody asked for make it weak, so it is drawn again. It says first what they stand on and whether that is in front: a blurred shop front behind a window does not count.
+
 **Movement from a video.** A scene may have `follow`: a silent copy of the user's video, at most 30 s. `film.led` says whether it counts: not in a photo, and only with SCAIL-2 installed. `pipeline.follow`
 then makes the clip instead of the usual video model: SAM 3.1 finds the people in the video and in the first picture, both from left to right, and SCAIL-2 moves the second like the first, in pieces of 81 frames.
 The first picture may show another pose; the clip begins in the pose of the video. The video wins over the end pose, the words for the end and the lips. The camera makes only the moves it can make over a finished clip.
@@ -499,7 +534,9 @@ Somebody who says only a few words gets a voice that is less like theirs. The so
   captions come with the render. When the film is up to date, the player shows the finished file, and the play head follows it.
 - `trim.js`: the two handles under the player.
 - `panels.js`: the settings of the film (look, cast, voice, music, finish, story) and of a scene (picture, movement, sound, text).
-- `craft.js`: choosing by example, listening, and the voice dialog.
+- `craft.js`: choosing by example, and listening.
+- `voice.js`: the voice studio, `#/voice/<entry or new>`, with the film and person or the room it was opened from behind it. Candidates are files of `/voice/try` until one is kept (`web/voices.py`). “Change” copies
+  the voice with VoxCPM2 and a few words of direction, always from the voice it began with, because copies of copies drift. The pace is only played faster or slower here and kept as `speed`.
 - `brushes.js`: choosing the picture model and a style add-on, with an example of each. It offers only add-ons that work with the chosen model (`draw.told` says to which family each belongs); the value stays in a hidden `<select>`, so forms, films and presets read it like any field.
 - `vector.js`: draws an SVG into a PNG. `api()` does so with every SVG in a form, so the server never reads one; in an `<img>` nothing of it can run or load.
 - `writer.js`: asking the writer, and putting its changes into the open film; other openings (`POST /film/{fid}/openings`), each of which becomes a copy (`/copy` with `opening`), and shorter versions (`POST /film/{fid}/shorter`, `/copy` with `shorter`). `writer.shorter` chooses scenes and words; `film.shorten` leaves the other scenes out of the copy; `film.into` trims the takes in the first mix, when the new words are spoken and their real length is known.
@@ -518,13 +555,13 @@ Somebody who says only a few words gets a voice that is less like theirs. The so
 - **tonight.py**, **web/nights.py**: the films for the night. The list is `DATA/tonight.json`; one thread (`work`, started by the server only) takes the next film and orders it through `film_render`, like a click, so everything a render checks
   and keeps holds here too. It waits for the hour, for other jobs, and for `awake.unused()`: seconds without mouse and keyboard, on Windows and macOS; elsewhere None, and only another order counts as somebody being there. `held` are the films
   it stopped itself; one that the user stops ends the whole list. A film counts its beginnings (`tries`), so that one that takes the computer down is left out after three. Ready films leave the list and are told by `night.py`.
-- `home.js`: `#/`, the doors to the rooms. `works.js`: `#/work`, everything that was made: filter, order, and one thing done with many (`handful`: the chosen ids, marked in place). `ROOMS` lists the kinds of work: the menu, the doors, the filters
+- `home.js`: `#/`, the latest work with what each film waits for (`nextOf`; `undecided` comes from `sheet.py`) and the doors to the rooms; the menu, whose single tools fold (`LISTED.tools`) and which is a bar on a phone (`barmenu`). `works.js`: `#/work`, everything that was made: filter, order, and one thing done with many (`handful`: the chosen ids, marked in place). `ROOMS` lists the kinds of work: the menu, the doors, the filters
   and the addresses `#/make/<room>` come from it. `USES` says what a file can be used for. The same list serves a result ("Make it move") and the user's own
   file dropped on the page. `workTile()` draws one work in every list; its menu (`#deeds`, `fillActs`) stands outside the page, so that a repaint does not close it. `tilesOf()` draws a list that can be long: 60 tiles at first, more as its end comes near. A name of the user's own
   (`POST /item/{id}/name`) is marked `named` in the note; without one a result is called by the first words of the request, which stays whole in `asked.topic`. `carry()` takes the file to the room and `unpack()` puts it in that room's form; a use with `now` is ordered at once.
 - `paint.js`: the brush over a picture, a dialog of its own (`paintOver`), and the buttons that open it. A place that wants it gives the picture and `use`, which puts the result where the old one was.
 - `quick.js`: the rooms without a film, `#/make/<room>/<result>`: video, picture, music, voice. Each room keeps what was typed (`LEFT`), several orders can wait
-  at once (`going`), and "Reuse settings" fills the form from `asked`, the fields the server kept with the result. Film and ad are in `app.js`.
+  at once (`going`; each is an entry `slate.quick.…` in the browser that all tabs share, and the tab that ordered something tells when it is ready), and "Reuse settings" fills the form from `asked`, the fields the server kept with the result. Film and ad are in `app.js`.
   "Transparent background" ends in `pipeline.cutout`: BiRefNet and Lucida each find the subject, what either sees stays, and `own_colours` takes the old background out of
   the soft edges. Everywhere else `own_photo` puts white under clear ground, because the models would show the colours hidden there.
 - `poster.js`: the poster room's result. `<id>.json` holds the design (words, style, colours, where the picture sits), never a finished picture; `backend/poster.py`
@@ -539,6 +576,7 @@ Somebody who says only a few words gets a voice that is less like theirs. The so
 - `dub.js`: the dubbing room: `#/make/dub` starts one and lists them, `#/make/dub/<id>` is its video and the lines to correct.
 - `flow.js`: the workflow room: `#/make/flow` adds and lists them, `#/make/flow/<id>` is the form of one, or a work it made with the settings of that work; `#flowrig` below the form makes it a model (rig.py).
 - `looks.js`: the looks of a person, above the form of an entry; kept at once, without its Save button.
+- `intake.js`: many files at once into the library, also a folder: one `POST /library` for each, so what fails stays in the list and costs nobody else.
 - `library.js`: `#/library`, recording a voice, and saving to and adding from the library.
   `models.js`: `#/models`. `freeing.js`: deleting models, one or many (room.py counts the same way). `finds.js`: what fits the card and newer versions, on that page. `accounts.js`: the keys of the two sites, on the Setup page. `setup.js`: `#/setup`, where a new user begins. `place.js`: its part about the folder of the films. `phone.js`: its section about phones and other devices, and what those see instead of the Setup page. `connect.js`: its section about the API, other computers and keys.
 - `help.js`: the "?" at the top right of every page. A guide opens by itself once on each page (`slate.guide.seen` in the browser) and frames the parts of

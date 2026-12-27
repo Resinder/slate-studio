@@ -4,7 +4,7 @@ from pathlib import Path
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import config, scratch
 TMP=scratch.folder(); config.DATA=TMP/"data"; config.OUTDIR=TMP/"out"; config.COMFY_IN=TMP/"in"; config.COMFY_OUT=TMP/"back"; config.OUTDIR.mkdir(); config.COMFY_IN.mkdir()  # before the imports below copy them
-import cv2, numpy as np, engines, faces, film, library, models, pipeline as P, planner, posed, projects, reviewer, server, stills, trash, uvicorn
+import cv2, numpy as np, engines, faces, film, library, made, models, pipeline as P, planner, posed, projects, reviewer, server, stills, trash, uvicorn
 from web import quick as web_quick
 with socket.socket() as free: free.bind(("127.0.0.1",0)); PORT=free.getsockname()[1]  # several copies may be tested at once
 OUT=config.OUTDIR; CALLS=[]; SCORES=[]; LIKE=[]; MUSIC=[]; ASKED=[]; HAVE=set(); HOLD=threading.Event(); HOLD.set()
@@ -13,28 +13,28 @@ REAL=P.comfy_i2v,P.g_music  # what fake_engines() takes the place of
 def fake_engines():
     n=iter(range(10**6)); hue=lambda: f"hue=h={next(n)*47%360}"
     def image(prompt,model,w,h,tag,*lora):
-        w,h=stills.size(w,h); P.check_stop(); CALLS.append("image"); f=config.COMFY_IN/f"{tag}_{next(n)}.png"
+        w,h=stills.size(w,h); P.check_stop(); CALLS.append("image"); made.note("picture",7); f=config.COMFY_IN/f"{tag}_{next(n)}.png"
         P.ff("-f","lavfi","-i",f"testsrc=s={w}x{h}:d=1","-vf",hue(),"-frames:v","1",f); return f.name
     def klein(prompt,refs,w,h,part=None):
-        P.check_stop(); CALLS.append("klein"); ASKED.append((prompt,[Path(r).name for r in refs])); f=TMP/f"klein{next(n)}.png"
+        P.check_stop(); CALLS.append("klein"); made.note("references",7); ASKED.append((prompt,[Path(r).name for r in refs])); f=TMP/f"klein{next(n)}.png"
         P.ff("-f","lavfi","-i",f"testsrc=s={w}x{h}:d=1","-vf",hue(),"-frames:v","1",f); return f
-    def talk(start,wav,prompt,sec,w,h,out,fps=32):
+    def talk(start,wav,prompt,sec,w,h,out,fps=32,rests=False):
         if "TINY" in prompt: raise P.Wandered("too small")
-        CALLS.append(("talk",start)); ASKED.append((prompt,Path(wav).name)); d=max(sec,P.ff_dur(wav)+0.7)
+        CALLS.append(("talk",start)); made.note("lips",7); ASKED.append((prompt,Path(wav).name)); d=max(sec,P.ff_dur(wav)+0.7)
         P.ff("-loop","1","-i",config.COMFY_IN/start,"-vf",f"scale={w}:{h},setsar=1","-r",fps,"-t",d,"-pix_fmt","yuv420p",out); return Path(out)
     def clip(start,prompt,frames,w,h,fps=32,end=None,model="auto"):
         while not HOLD.is_set(): P.check_stop(); time.sleep(0.02)
-        P.check_stop(); CALLS.append(("clip",start)); ASKED.append((prompt,end)); up,nth=config.FPS[fps]; f=TMP/f"clip{next(n)}.mp4"
+        P.check_stop(); CALLS.append(("clip",start)); made.note("video",7); ASKED.append((prompt,end)); up,nth=config.FPS[fps]; f=TMP/f"clip{next(n)}.mp4"
         P.ff("-loop","1","-i",config.COMFY_IN/start,"-vf",f"scale={w}:{h},setsar=1","-r",fps,"-frames:v",str(frames*up//nth),"-pix_fmt","yuv420p",f); return f
     def tone(kind,sec):
-        CALLS.append(kind); f=OUT/f"voice_{next(n)}.wav" if kind=="voice" else TMP/f"{kind}{next(n)}.wav"
+        CALLS.append(kind); made.note({"voice":"speech","music":"music","sfx":"effects"}[kind],7); f=OUT/f"voice_{next(n)}.wav" if kind=="voice" else TMP/f"{kind}{next(n)}.wav"
         P.ff("-f","lavfi","-i",f"sine=frequency={300+next(n)}:duration={sec}",f); return f
-    def change(src,words,out,fps,refs=(),status=None): CALLS.append("change"); ASKED.append((words,[Path(r).name for r in refs])); P.ff("-i",src,"-vf","negate",out); return out
+    def change(src,words,out,fps,refs=(),status=None): CALLS.append("change"); made.note("change",7); ASKED.append((words,[Path(r).name for r in refs])); P.ff("-i",src,"-vf","negate",out); return out
     def follow(start,lead,words,sec,w,h,out,fps):
-        CALLS.append(("follow",Path(lead).name)); ASKED.append((words,sec)); P.ff("-loop","1","-i",config.COMFY_IN/start,"-vf",f"scale={w}:{h},setsar=1","-r",fps,"-t",sec,"-pix_fmt","yuv420p",out); return Path(out)
+        CALLS.append(("follow",Path(lead).name)); made.note("follow",7); ASKED.append((words,sec)); P.ff("-loop","1","-i",config.COMFY_IN/start,"-vf",f"scale={w}:{h},setsar=1","-r",fps,"-t",sec,"-pix_fmt","yuv420p",out); return Path(out)
     P.follow=follow; P.change=change; P.release=lambda engine: None; reviewer.unload=lambda: None  # the real engines may be running
     models.has=lambda sid: sid in HAVE or sid=="effects"; P.klein=klein; P.talk=talk
-    P.detail=lambda src,out,fps,status=None: CALLS.append("large") or P.upscale_video(src,out,P.LARGE) or out; P.first_frame=image; P.comfy_i2v=clip; P.image_models=lambda lora="":["m"]
+    P.detail=lambda src,out,fps,status=None: CALLS.append("large") or made.note("detail",7) or P.upscale_video(src,out,P.LARGE) or out; P.first_frame=image; P.comfy_i2v=clip; P.image_models=lambda lora="":["m"]
     def say(text,like=None,plain=None,lang="",**more):
         ASKED.append((text,more)); LIKE.append(like and like.name); f=tone("voice",len(text)/15)
         if plain: shutil.copy(f,plain)
@@ -95,7 +95,7 @@ def test_film():
         except OSError: time.sleep(0.2)
     small={"fmt":"Custom","cw":64,"ch":64,"sfx":True}
     v=api("POST","/film",{"synopsis":"a robot","settings":small}); fid=v["fid"]
-    assert (v["title"],v["status"],v["size"],states(v))==("Robot","draft",[64,64],["new"]*3) and v["estimate"]>0, v
+    assert (v["title"],v["status"],v["size"],states(v))==("Robot","draft",[64,64],["new"]*3) and v["estimate"]>0 and v["guessed"], v
     assert api("POST",f"/film/{v['fid']}",{"title":"half \ud83d"})["title"]=="half ?" and "half ?" in [f["title"] for f in api("GET","/films")["items"]]; api("POST",f"/film/{v['fid']}",{"title":"Robot"})
     # two windows: the one that is behind cannot write over the other
     at=f"/film/{fid}"; then=api("GET",at); more=api("POST",at,{"title":"From the phone","rev":then["rev"]}); assert more["rev"]!=then["rev"] and api("GET",at)["rev"]==more["rev"]
@@ -163,7 +163,7 @@ def test_film():
     s=v["scenes"]; s[2]["visual"]="a frog"; v=edit(v,scenes=s); v=run(v,"image",s[2]["id"]); pic=v["scenes"][2]["image"]; SCORES[:]=[90]; v=run(v); assert "image" not in CALLS and not SCORES and v["scenes"][2]["image"]==pic, CALLS
 
     # stop, then continue: what is finished stays; a failure is reported and does not cost the film
-    s=v["scenes"]; s[0]["visual"]="a cat"; v=edit(v,scenes=s); HOLD.clear(); api("POST",f"/film/{fid}/render",{"what":"film"})
+    s=v["scenes"]; s[0]["visual"]="a cat"; v=edit(v,scenes=s); assert v["estimate"]>0 and not v["guessed"] and film.times.NOTE.is_file(), v; HOLD.clear(); api("POST",f"/film/{fid}/render",{"what":"film"})
     assert api("GET",f"/film/{fid}")["job"]["eta"]>0
     api("POST",f"/film/{fid}",{"title":"x"},fail=409); api("POST",f"/film/{fid}/render",{},fail=409); api("DELETE",f"/item/{fid}",fail=409); api("POST",f"/item/{fid}/name",{"title":"x"},fail=409)
     assert api("POST",f"/cancel/{fid}")["ok"]; v=wait(fid); HOLD.set(); assert v["status"]=="changed" and v["file"] and not v["error"], v
@@ -173,7 +173,7 @@ def test_film():
     assert "out of memory" in v["error"] and v["failed"]=={"what":"film","scene":None} and (OUT/v["file"]).is_file(), v
     api("POST",f"/film/{fid}",{"settings":{"vidmodel":"gone"}}); api("POST",f"/film/{fid}/render",{"what":"take","scene":v["scenes"][0]["id"]},fail=400); api("POST",f"/film/{fid}",{"settings":{"vidmodel":"auto"}})
     assert edit(v,title="x")["error"] and not api("POST",f"/film/{fid}",{"error":None})["error"] and not api("GET",f"/film/{fid}")["error"]  # it stays until it is closed
-    c=film.load(fid); s=c["scenes"][0]; c["settings"].update(vidmodel="ltx-2",fmt="YouTube HD 16:9 (1280×720) — heavy"); assert film.cost(c,s)==s["seconds"]*film.QUICK  # LTX-2 draws at one size, so a larger frame takes no longer
+    c=film.load(fid); s=c["scenes"][0]; c["settings"].update(vidmodel="ltx-2",fmt="YouTube HD 16:9 (1280×720) — heavy"); assert film.cost(c,s)==s["seconds"]*film.FIRST["ltx-2"]  # LTX-2 draws at one size, so a larger frame takes no longer
     v=run(v); assert v["status"]=="done" and not v["error"], v
 
     # a new picture or take that fails before there is one leaves the scene the picture it had
@@ -395,7 +395,7 @@ def test_direction():
     v=run(v); a,b=v["scenes"]; mara,attic=v["cast"]
     assert CALLS.count("klein")==4 and "image" not in CALLS and [c[0] for c in CALLS if len(c)==2]==["talk","clip"] and v["status"]=="done" and "24 fps" in probe(v["file"]), (CALLS,v)
     said=[x for x in ASKED if isinstance(x[1],dict)]; assert said[0][1]=={"instruct":film.STORYTELLER,"steady":False} and said[1:3]==[("What is this?",{"instruct":"female, elderly"}),("Nobody knew.",{"steady":False,"words":said[0][0]})], said  # the narrator is copied from the first recording, whose words go along
-    drawn=[x for x in ASKED if isinstance(x[1],list) and x[1]]; assert drawn[0][1]==[mara["image"],attic["image"]] and drawn[0][0].startswith("Mara is the person from image 1. Attic is the place from image 2. ") and drawn[1][1]==[attic["image"]], drawn
+    drawn=[x for x in ASKED if isinstance(x[1],list) and x[1]]; assert drawn[0][1]==[mara["image"],attic["image"]] and drawn[0][0].startswith("Mara is the person from image 1. The place is the one from image 2. ") and drawn[1][1]==[attic["image"]], drawn
     assert a["line"]["fresh"] and a["takes"][0]["lead"]==P.LEAD and [x[0] for x in ASKED if '"What is this?"' in x[0]]==['an old woman in a red coat. This person speaks, the lips clearly forming the words: "What is this?"'], (a,ASKED)
 
     # the lips follow the words: another line makes that take out of date, but not the narrator's; "keep" accepts it
@@ -450,7 +450,7 @@ def test_direction():
 
     # a stage: the picture model gets the mannequins first, then who they are; the end pose gets its own picture; nothing of it stays on the disk
     s=v["scenes"]; s[1]["stage"]=[{"id":"a","who":mara["id"],"pose":"sit","gaze":"camera"}]; s[1]["blocking"]="Mara stands"; v=edit(v,scenes=s); assert mara["id"] in v["scenes"][1]["cast"] and states(v)==["ok","stale"] and not v["scenes"][1]["image"], v
-    v=run(v,"image",b["id"]); text,refs=ASKED[0]; assert text.startswith("Replace the blue figure in image 1 with Mara, the person from image 2. ") and "Mara sits" in text and "Mara stands" not in text and "Attic is the place from image 3. " in text, text
+    v=run(v,"image",b["id"]); text,refs=ASKED[0]; assert text.startswith("Replace the blue figure in image 1 with Mara, the person from image 2. ") and "Mara sits" in text and "Mara stands" not in text and "The place is the one from image 3. " in text, text
     assert refs[0].endswith("_stage.png") and refs[1:]==[c["image"] for c in v["cast"]] and not list(OUT.glob("*_stage.png")), refs
     s=v["scenes"]; s[1]["stage_end"]=[{"id":"a","who":mara["id"],"pose":"kneel"}]; v=run(edit(v,scenes=s)); assert any(len(x[1])==3 and x[1][0].endswith("_stage.png") and x[1][1].startswith("film_") for x in ASKED) and any("in the end: Mara kneels" in x[0] for x in ASKED), ASKED
     s=v["scenes"]; s[1]["stage"].append({"id":"b","pose":"stand","x":1}); s[1]["stage_end"].append({"id":"b","pose":"stand","x":1}); v=run(edit(v,scenes=s)); alone=[x for x in ASKED if isinstance(x[1],list) and x[0].startswith(("Remove all people","Put "))]
@@ -485,7 +485,7 @@ def test_direction():
     # without the models: words only, no lip sync, and the finished film stays finished
     # with the face check: a close-up of the face as another reference, except in wide shots, and a word about who came out wrong
     HAVE.add("faces"); up=TMP/"up.png"; shutil.copy(OUT/v["cast"][0]["image"],up); real=(faces.cv2,faces.close_up,faces.likest); faces.cv2=True; faces.close_up=lambda pic: up
-    faces.likest=lambda draw,people: (draw(),{p:0.05 for p in people}); draft=[dict(s) for s in v["scenes"]]
+    faces.likest=lambda draw,people,alone: (draw(),{p:0.05 for p in people}); draft=[dict(s) for s in v["scenes"]]
     for shot,refs in (("medium",3),("wide",2)):
         v=edit(v,scenes=[{**v["scenes"][0],"shot":shot},v["scenes"][1]]); v=run(v,"image",v["scenes"][0]["id"]); a=v["scenes"][0]
         assert len(ASKED[0][1])==refs and ("Image 3 shows the face of Mara up close. " in ASKED[0][0])==(shot=="medium") and a["strangers"]==["Mara"] and "likeness" not in a, (ASKED,a)
@@ -617,7 +617,7 @@ def test_same():
         # already in the cast: nothing is drawn, it is only made again
         answer[0]=thing("same","same","other"); v=run(v,"same"); v=run(v,"alike",a,"the robot"); assert len(v["cast"])==1 and states(v)==["ok","ok","stale"] and not CALLS, (CALLS,states(v))
         # the picture in the library counts: a film that has another one takes it, and every scene that shows it is made again
-        answer[0]=thing("other","same","other"); v=run(v); render={"what":"alike","text":"the robot"}; api("POST",f"/film/{fid}/render",render,fail=404); ctx=film.load(fid); library.from_film(ctx,m["id"]); film.save(ctx)
+        answer[0]=thing("other","same","other"); v=run(v); render={"what":"alike","text":"the robot"}; ctx=film.load(fid); library.delete(ctx["cast"][0]["saved"]); api("POST",f"/film/{fid}/render",render,fail=404); library.from_film(ctx,m["id"]); film.save(ctx)  # it was kept there by itself
         api("POST",f"/film/{fid}/render",render); v=wait(fid); assert states(v)==["stale","ok","stale"] and v["cast"][0]["base"]==v["cast"][0]["image"], states(v)
         answer[0]=thing("same","same","other"); v=run(v); (OUT/v["cast"][0]["image"]).write_bytes(b"retouched"); api("POST",f"/film/{fid}/render",render); v=wait(fid); assert states(v)==["stale"]*3 and (OUT/v["cast"][0]["image"]).read_bytes()!=b"retouched", states(v)
         v=run(v); v=run(v,"alike",a,"the robot"); assert states(v)==["ok","ok","stale"], states(v)

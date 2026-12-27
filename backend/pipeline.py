@@ -6,7 +6,7 @@ import cv2, psutil
 import numpy as np
 from pathlib import Path
 from config import *
-import animate, draw, engines, finish, grade, models, motion, planner, remote, spoken, stills
+import animate, draw, engines, finish, grade, made, models, motion, planner, remote, spoken, stills
 from draw import N
 
 # ---- HTTP helpers ----
@@ -71,6 +71,7 @@ def image_models(lora=""):
     raise RuntimeError(f"No installed picture model works with the style add-on “{lora}”. Download one from the same family on the Models page, or choose another add-on.")
 
 # ---- ComfyUI ----
+USED=set()  # the files of the models, and the ids of the voices, that the running job has worked with: origin.py names them in what is made
 def comfy_run(graph, timeout=1200, every=False):
     """Run a graph and return the file it saved (every: a list of all), which stays in COMFY_OUT until the job ends.
     timeout: seconds without a sign of life. A slow card may take as long as it needs.
@@ -78,7 +79,7 @@ def comfy_run(graph, timeout=1200, every=False):
     check_stop(); release("voice"); LOW.clear(); remote.far() or YIELDS.set(); fell=False  # far: its memory is not the one that runs out here
     try:
         while True:
-            try: return run_graph(graph,timeout,every)
+            try: got=run_graph(graph,timeout,every); made.graph(graph,(got[0] if got else "") if every else got); return got
             except engines.Fell as e:
                 if fell: raise
                 fell=True; print("once more:",e); continue
@@ -93,6 +94,7 @@ def comfy_run(graph, timeout=1200, every=False):
 # what CUDA, ROCm and Windows say when the card is gone for this program: every later graph fails too
 LOST = re.compile(r"\b(CUDA|HIP)( \w+)? error|(CUDA|HIP)_ERROR|cudnn|illegal state|\bdevice\b.{0,40}\b(lost|removed|suspended)",re.I)
 def run_graph(graph, timeout, every):
+    USED.update(v for n in graph.values() for v in n["inputs"].values() if isinstance(v,str) and v.endswith((".safetensors",".gguf")))
     engines.ready("comfy",check_stop); program=engines.ALL["comfy"].proc
     with engines.asked("comfy"): remote.send(graph); pid = jpost(COMFY+"/prompt", {"prompt":graph}, timeout=120)["prompt_id"]
     log=engines.ALL["comfy"].log; size=quiet=lost=0; last=time.monotonic()
@@ -220,6 +222,7 @@ def pause(f):
     for quiet in db<np.percentile(db,75)-15: run=run+0.5 if quiet else 0; worst=max(worst,run)
     return max(worst,2*run)
 
+OLD_MUSIC = "ace_step_v1_3.5b.safetensors"  # for who has not downloaded the new one
 def g_music(tags, seconds, song=None, change=0.5, tempo=0, key="", beat="4", lyrics="", language="en", ends=False):
     """Music from a description. With song (a file as long as wanted), change says how far to move away from it (0-1).
     tempo 0 and key "" are chosen from the description; nobody sings without lyrics. ends: a piece of its own, about as
@@ -245,7 +248,7 @@ def g_music(tags, seconds, song=None, change=0.5, tempo=0, key="", beat="4", lyr
         return best[1]
     # the older model, for who has not downloaded the new one: it knows tempo and key only as words
     tags=", ".join(x for x in (tags,f"{tempo} bpm" if tempo else "",key) if x)
-    g={"ck":{"class_type":"CheckpointLoaderSimple","inputs":{"ckpt_name":"ace_step_v1_3.5b.safetensors"}},
+    g={"ck":{"class_type":"CheckpointLoaderSimple","inputs":{"ckpt_name":OLD_MUSIC}},
        "te":{"class_type":"TextEncodeAceStepAudio","inputs":{"clip":["ck",1],"tags":tags,"lyrics":lyrics,"lyrics_strength":0.99}},
        "zo":{"class_type":"ConditioningZeroOut","inputs":{"conditioning":["te",0]}},
        "la":{"class_type":"EmptyAceStepLatentAudio","inputs":{"seconds":float(seconds),"batch_size":1}},
@@ -300,6 +303,12 @@ def as_said(text, lang=""): return spoken.as_said(text,lang or language(text))
 def aloud(text, lang):
     """The words as the engine gets them. What stands in brackets at the start is not said, it would be a direction."""
     text=as_said(" ".join(re.sub(r"^\s*[(（]([^)）]*)[)）]",r"\1 ",text).split()),lang); return spoken.turkish(text) if lang=="tr" else text
+def engine_for(text, like, how="", lang="", words="", steady=True, acted_only=False):
+    """Which of engines.VOICES says this text, see g_voice. text: as aloud() gives it."""
+    if how.strip(" ,") and not acted_only and models.has("acting") and (steady or any(w.strip().lower() in ACTING for w in how.split(","))): return "acting"
+    if how or acted_only or lang not in READS and re.search(r"\d",text): return "voice"
+    return "natural" if lang in LANG_NAMES and (words if like else steady) and models.has("natural") else "steady" if steady and models.has("steady") else "voice"
+def composer(): return models.titled("music") if models.has("music") else "ACE-Step 1" if models.there(MODELS/"checkpoints"/OLD_MUSIC) else ""  # what g_music composes with
 def g_voice(text, like=None, instruct="", how="", speed=0, effect_preset="", seed=0, plain=None, lang="", acted_only=False, steady=True, words=""):
     """A wav of somebody saying the text, in the language it is written in (lang, when it is known). like: a recording whose voice
     is copied; without one, instruct describes the voice. how: the way it is said (whispering, afraid). effect_preset: one of
@@ -310,10 +319,9 @@ def g_voice(text, like=None, instruct="", how="", speed=0, effect_preset="", see
     FireRedTTS3, when it is installed, says what nobody has to act, narrator or not, once it has a voice to copy and knows its words (words: what is said in like).
     The rests between the words follow the marks in the text, except where somebody acts."""
     seed=seed or random.randrange(1,2**31); played=any(w.strip().lower() in ACTING for w in how.split(","))
-    ways=[re.sub("[()（）]"," ",y).strip() for y in (in_english(instruct),acted(how))]; acts=bool(ways[1]) and not acted_only and models.has("acting") and (steady or played)
+    ways=[re.sub("[()（）]"," ",y).strip() for y in (in_english(instruct),acted(how))]; lang=lang or language(text); text=aloud(text,lang); me=engine_for(text,like,how,lang,words,steady,acted_only); acts=me=="acting"
     said=", ".join(x for x in ways[:1 if acts else 2] if x); said=f"({said})" if said else ""
-    lang=lang or language(text); text=aloud(text,lang)
-    calm=not how and not acted_only and (lang in READS or not re.search(r"\d",text)); me="acting" if acts else "natural" if calm and lang in LANG_NAMES and (words if like else steady) and models.has("natural") else "steady" if calm and steady and models.has("steady") else "voice"; parts=[""]; flow=not (acts or played or acted_only)
+    parts=[""]; flow=not (acts or played or acted_only)
     for s in re.split(r"(?<=[.!?…。！？])\s*(?=\S)",text):  # the engine loses its way in long texts
         if parts[-1] and len(parts[-1])+len(s)>=300: parts.append(s)
         else: parts[-1]=f"{parts[-1]} {s}".strip()
@@ -353,6 +361,7 @@ def _say(said, letters, like, seed, out, me="voice", lang="", text="", words="")
     """One request to one of engines.VOICES. Now and then the engine repeats itself, stops early, or rests where the text (when it is given) has no mark: then another try with the next seed; the best one stays.
     A copied voice sometimes comes out as somebody else, which is heard by its height: more than 3 semitones from like is another person
     (the lines of one breath lie that far apart). Asked of the natural voice, and of VoxCPM2 where nothing but the text is said: a mood lifts a voice."""
+    USED.add(me)
     url={"voice":VOICE,"steady":STEADY,"acting":ACTED,"natural":NATURAL}[me]; most=letters/6+5 if me=="acting" else letters/3+2  # seconds. Acted lines took up to 15 for 84 letters; beyond that it only made noises
     for other in engines.VOICES:  # voice and steady need up to 15 GB together, beside what the screen takes; acting 12.5 alone, natural 8.5
         if other!=me and engines.ALL[other].state!="stopped" and models.hardware()["vram"]<(30 if {"acting","natural"}&{me,other} else 20)*models.GB: engines.ALL[other].stop()
@@ -371,7 +380,7 @@ def _say(said, letters, like, seed, out, me="voice", lang="", text="", words="")
         fits=letters/30<=sec<=most; wrong=stray(out,text) if text else 0; now=height(read_wav(out)) if own else 0; off=abs(12*math.log2(now/own)) if now else 0; off=off if off>3 else 0; tries.append((not fits,off,wrong,abs(sec-letters/14),n,out.read_bytes()))
         if fits and not off and not wrong: break
     if not tries: out.unlink(); raise RuntimeError("The speech engine only gave silence for this line. Try again, or describe the voice in other words.")
-    out.write_bytes(min(tries)[-1])
+    best=min(tries); out.write_bytes(best[-1]); made.note(next(i for i,e in remote.SPEAKERS.items() if e==me),seed+best[4])
 
 # ---- ffmpeg helpers ----
 FULL="No space left on device"
@@ -622,19 +631,20 @@ def ltx(prompt, rate):
 LEAD = 0.3      # seconds before a character starts to speak
 TALK_MAX = 12   # seconds of one speaking clip. shortcut: a longer line would have to be cut between words and chained; do that when people ask for speeches
 class Wandered(RuntimeError): """The model left the picture and showed the speaker somewhere else."""
-def talk(start, wav, prompt, sec, w, h, out, fps=32):
+def talk(start, wav, prompt, sec, w, h, out, fps=32, rests=False, seed=None):
     """A clip of the picture (in ComfyUI input) speaking the wav, with LTX-2. The voice starts LEAD seconds in. The prompt is
-    about the people only: words for something that is not in the picture make the model cut to another place, and "tripod" draws one."""
+    about the people only: words for something that is not in the picture make the model cut to another place, and "tripod" draws one.
+    rests: the clip is on its way back to its picture at the end. With only the first frame given, the model lost the table and the light on the way, and went on smiling after the last word."""
     prompt=f"Static shot, the picture does not move. One continuous shot. {prompt}"
     said=ff_dur(wav); least=LEAD+said+0.4; sec=min(max(sec,least),TALK_MAX)  # shortcut: a longer scene with a short line is this long; go on without the voice when people miss the rest
     if least>TALK_MAX: raise RuntimeError(f"This line takes {said:.0f} seconds to say, and lip sync works up to {TALK_MAX-1}. Split the line over two scenes, or switch lip sync off for this scene.")
     only("ltx"); tag=uuid.uuid4().hex[:6]; level,voice=(OUTDIR/f"{Path(out).stem}_{tag}{x}.wav" for x in ("_level","_said"))
     rate=30 if fps==60 else fps; k=min(1,(832*480/(w*h))**0.5); gw,gh=(max(256,round(x*k/32)*32) for x in (w,h))
-    skip=round(rate*0.7); frames=-(-round(sec*rate+skip)//8)*8+1  # skip: the compressed start picture shows for this long
+    skip=round(rate*0.7); last=skip+round(sec*rate); frames=-(-(last+skip*rests)//8)*8+1  # skip: a compressed picture shows for this long, at the start and, when it rests, after the end: neither is in the clip
     try:
         ff("-i",wav,"-af","loudnorm=I=-16:TP=-1.5","-ar","48000","-ac","2",level)
         heard=to_input(build_track([(None,LEAD+skip/rate),(level,sec)],frames/rate,voice),"talk")
-        for seed in (random.randint(1,2**31),random.randint(1,2**31)):
+        for seed in (random.randint(1,2**31) if seed is None else seed,random.randint(1,2**31)):
             g=ltx(prompt,rate)|{
                "cam":N("LoraLoaderModelOnly",model=["lo",0],lora_name="ltx-2-19b-lora-camera-control-static.safetensors",strength_model=1.0),
                # img_compression: from a clean picture the model likes to make a clip that does not move at all
@@ -645,10 +655,15 @@ def talk(start, wav, prompt, sec, w, h, out, fps=32):
                "r":N("RandomNoise",noise_seed=seed),
                "sa":N("SamplerCustomAdvanced",noise=["r",0],guider=["g",0],sampler=["k",0],sigmas=["s",0],latent_image=["al",0]),"sp":N("LTXVSeparateAVLatent",av_latent=["sa",0]),
                "d":N("VAEDecodeTiled",samples=["sp",0],vae=["ck",2],tile_size=512,overlap=64,temporal_size=64,temporal_overlap=8)}
+            if rests:
+                g["gd"]=N("LTXVAddGuide",positive=["c",0],negative=["c",1],vae=["ck",2],latent=["iv",0],image=["pp",0],frame_idx=frames-1,strength=1.0)
+                g["al"]["inputs"]["video_latent"]=["gd",2]; g["g"]["inputs"]|={"positive":["gd",0],"negative":["gd",1]}
+                g["cg"]=N("LTXVCropGuides",positive=["gd",0],negative=["gd",1],latent=["sp",0]); g["d"]["inputs"]["samples"]=["cg",2]
             g|={"cv":N("CreateVideo",images=smooth(g,["d",0],fps//rate),fps=float(fps)),"o":N("SaveVideo",video=["cv",0],filename_prefix="slate_talk",format="auto",codec="auto")}
             raw=comfy_run(g,timeout=1800)
-            if cut:="pts_time" in ff("-i",raw,"-vf","select='gte(scene,0.2)',showinfo","-an","-f","null","-"): continue  # somebody tiny in a wide view: it cuts to a face of its own
-            ff("-i",raw,"-an","-vf",f"trim=start_frame={skip*fps//rate},setpts=PTS-STARTPTS,"+fill(w,h),*finish.encode(False,18),out)
+            end=f"end_frame={last*fps//rate}" if rests else ""  # what comes after it is cut off: a jump back to the picture there is no fault
+            if cut:="pts_time" in ff("-i",raw,"-vf",(f"trim={end}," if end else "")+"select='gte(scene,0.2)',showinfo","-an","-f","null","-"): continue  # somebody tiny in a wide view: it cuts to a face of its own
+            ff("-i",raw,"-an","-vf",f"trim=start_frame={skip*fps//rate}{end and ':'+end},setpts=PTS-STARTPTS,"+fill(w,h),*finish.encode(False,18),out)
             if "freeze_start" not in ff("-i",out,"-vf","freezedetect=n=0.001:d=1.2","-f","null","-"): break
         if cut: raise Wandered("The speaker is too small in this picture for moving lips. Choose a closer shot, or switch the moving lips off.")
         return Path(out)

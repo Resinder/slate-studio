@@ -9,7 +9,7 @@ RUN pip install --no-cache-dir --only-binary=:all: -r requirements.txt
 COPY LICENSE README.md ./
 COPY backend backend
 COPY frontend frontend
-COPY docs/help.md docs/
+COPY docs/help.md docs/news.md docs/
 # which version this is: docker build --build-arg COMMIT=$(git rev-parse HEAD)
 ARG COMMIT=""
 RUN echo "$COMMIT" > backend/version.txt

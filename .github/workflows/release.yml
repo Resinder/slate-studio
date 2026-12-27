@@ -1,0 +1,38 @@
+# A numbered version on GitHub: the tag and "What is new" from docs/news.md. Nothing starts it by itself: somebody who may decide it types the number.
+# Actions, release, Run workflow; or: gh workflow run release.yml -f version=0.9
+name: release
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: The first number in docs/news.md, for example 0.9
+        required: true
+concurrency:
+  group: release
+permissions:
+  contents: read
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v7
+      - name: Publish it
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          stop() { echo "::error::$1"; exit 1; }
+          [ "$GITHUB_REF" = refs/heads/main ] || stop "Only main is published."
+          first=$(sed -n 's/^## //p' docs/news.md | head -1)
+          [ "$VERSION" = "$first" ] || stop "docs/news.md begins with $first, not with $VERSION."
+          if git ls-remote --exit-code origin "refs/tags/v$VERSION"; then stop "v$VERSION is there already. The next version needs a number of its own in docs/news.md."; fi
+          for w in checks docker; do
+            [ "$(gh run list --workflow $w.yml --branch main --event push --commit "$GITHUB_SHA" --limit 1 --json conclusion --jq '.[0].conclusion')" = success ] || stop "$w has not passed for this commit. Wait for it, then start this again."
+          done
+          awk '/^## /{n++; next} n==1' docs/news.md > notes.md
+          printf '\nTo get Slate Studio: [README](https://github.com/%s#get-it). If you have it already, open Setup: it brings the newest version.\n' "$GITHUB_REPOSITORY" >> notes.md
+          gh release create "v$VERSION" --target "$GITHUB_SHA" --title "Slate Studio $VERSION" --notes-file notes.md

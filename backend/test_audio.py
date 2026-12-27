@@ -135,9 +135,21 @@ def test_graphs():
         out=server.talk("a.png",wav,"p",2,64,64,OUT/"_t_talk.mp4",24); g=seen[-1]
         assert g["cam"]["inputs"]["lora_name"].endswith("-static.safetensors")
         assert "comfy" in seen and g["lv"]["inputs"]["length"]%8==1 and abs(server.ff_dur(out)-(3-17/24))<0.1 and not list(OUT.glob("*_said.wav"))  # Wan left the memory before LTX came
+        assert "gd" not in g and g["al"]["inputs"]["video_latent"]==["iv",0] and g["d"]["inputs"]["samples"]==["sp",0]
+        short=_mk(["-f","lavfi","-i","sine=d=0.5"],OUT/"_t_short.wav")
+        for fps in (24,60):  # it goes back to its own picture, after the end of the clip, where the compressed picture is not seen
+            out=server.talk("a.png",short,"p",1.9,64,64,OUT/"_t_talk.mp4",fps,True,7); g=seen[-1]; i=g["gd"]["inputs"]; rate=30 if fps==60 else fps; long=g["lv"]["inputs"]["length"]
+            assert g["r"]["inputs"]["noise_seed"]==7 and i["image"]==["pp",0] and i["frame_idx"]==long-1 and long%8==1 and long-1>=round(1.9*rate)+2*round(.7*rate),(fps,long)
+            assert g["al"]["inputs"]["video_latent"]==["gd",2] and [g["g"]["inputs"][k] for k in ("positive","negative")]==[["gd",0],["gd",1]] and g["cg"]["inputs"]["latent"]==["sp",0] and g["d"]["inputs"]["samples"]==["cg",2]
+        assert abs(server.ff_dur(server.talk("a.png",short,"p",1.9,64,64,out,24,True))-1.9)<.05  # the way back is cut off
         def cuts(g,timeout=0): return _mk(["-f","lavfi","-i","color=blue:s=64x64:r=24:d=1","-f","lavfi","-i","testsrc=s=64x64:r=24:d=2","-filter_complex","[0:v][1:v]concat,format=yuv420p"],OUT/"_t_raw.mp4")
         server.comfy_run=cuts
         try: server.talk("a.png",wav,"p",2,64,64,out); assert False
+        except server.Wandered: pass
+        def jumps(at): return lambda g,timeout=0: seen.append(g) or _mk(["-f","lavfi","-i",f"testsrc=s=64x64:r=24:d={at}","-f","lavfi","-i","color=blue:s=64x64:r=24:d=1","-filter_complex","[0:v][1:v]concat,format=yuv420p"],OUT/"_t_raw.mp4")
+        server.comfy_run=jumps(2.7); n=len(seen); server.talk("a.png",short,"p",1.9,64,64,out,24,True); assert len(seen)==n+1 and abs(server.ff_dur(out)-1.9)<.05  # the clip ends at 2.6 s: a jump after that is never seen
+        server.comfy_run=jumps(2.4)
+        try: server.talk("a.png",short,"p",1.9,64,64,out,24,True); assert False
         except server.Wandered: pass
         server.comfy_run=run
         assert server.ff_dur(server.talk("a.png",wav,"p",server.TALK_MAX+5,64,64,out,24)) and seen[-1]["lv"]["inputs"]["length"]<=(server.TALK_MAX+2)*24  # a long scene with a short line is as long as it can be
@@ -191,9 +203,9 @@ def test_comfy_run():
                 if len(tries)<=falls: raise ConnectionResetError(10054,"closed by the remote host")
                 return {"prompt_id":"p"}
             server.jpost=falling
-            try: assert server.comfy_run({"1":"x"}).name=="a.png" and falls==1
+            try: assert server.comfy_run({"1":{"inputs":{}}}).name=="a.png" and falls==1
             except server.engines.Fell as e: assert falls==9 and "ComfyUI" in str(e) and "10054" not in str(e),e
-            assert len(tries)==want and tries==[{"prompt":{"1":"x"}}]*want,tries
+            assert len(tries)==want and tries==[{"prompt":{"1":{"inputs":{}}}}]*want,tries
         # it lost the graphics card but still answers: it is stopped, and a new one gets the same graph once more, and no more than that
         E=server.engines; e=E.ALL["comfy"]; was=E.ready,e.stop,e.proc,e.fell
         class Program:
@@ -205,13 +217,13 @@ def test_comfy_run():
             for falls,want in ((1,2),(9,2)):
                 e.proc=None; stops=[]; tries=[]; server.jpost=lambda url,body,**k: {} if url.endswith("/free") else tries.append(body) or {"prompt_id":"p"}
                 server.jget=lambda *a: done() if len(tries)>falls else {"p":{"status":{"status_str":"error","messages":[["execution_error",{"node_type":"KSampler","exception_type":"RuntimeError","exception_message":"CUDA error: unknown error\n"}]]}}}
-                try: assert server.comfy_run({"1":"x"}).name=="a.png" and falls==1
+                try: assert server.comfy_run({"1":{"inputs":{}}}).name=="a.png" and falls==1
                 except E.Fell as x: assert falls==9 and "lost the graphics card" in str(x) and "unknown error" in str(x),x
-                assert tries==[{"prompt":{"1":"x"}}]*want and len(set(stops))==len(stops)==min(falls,want),(tries,stops)
+                assert tries==[{"prompt":{"1":{"inputs":{}}}}]*want and len(set(stops))==len(stops)==min(falls,want),(tries,stops)
             e.proc=Program(); stops=[]; E.lost("comfy",None,""); E.lost("comfy",Program(),""); assert not stops  # not the one that was asked, or not ours
         finally: E.ready,e.stop,e.proc,e.fell=was
         # the memory runs out: the graph is interrupted, ComfyUI gives its memory back, and the same graph runs once more; the second time it stays
-        asked=[]; graph={"1":"the same"}; room=server.MIN_FREE_RAM; free=server.release; server.MIN_FREE_RAM=0; server.release=lambda e: asked.append(e)
+        asked=[]; graph={"1":{"inputs":{}}}; room=server.MIN_FREE_RAM; free=server.release; server.MIN_FREE_RAM=0; server.release=lambda e: asked.append(e)
         def post(url,body,**k): asked.append(url.rsplit("/",1)[1]); asked[-1]=="prompt" and (runs.append(body["prompt"]),len(runs)==1 and (server.LOW.set() if low else server.STOP.set())); return {"prompt_id":"p"}
         server.jpost=post; server.jget=lambda *a: {"p":{"status":{"completed":True},"outputs":{"1":{"images":[{"filename":"a.png","type":"output"}]}}}}
         try:

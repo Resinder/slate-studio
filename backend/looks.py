@@ -5,7 +5,7 @@ that side (after). A thing is turned as a 3D model when there is TRELLIS.2, so t
 import os, re, shutil, tempfile
 from pathlib import Path
 import cv2, numpy as np
-import faces, film, library, planner, reviewer, solid
+import faces, film, library, made, planner, reviewer, solid
 import models as M
 import pipeline as P
 
@@ -162,9 +162,11 @@ def heard(eid):
     """The entry, when it can have an ambience."""
     if (e:=library.get(eid))["kind"]!="place": raise ValueError("Only a place has a sound of its own.")
     return e
-def sound(eid, src, name):
+def sound(eid, src, name, by=()):
     """Keep this recording as the ambience of a place. Its end runs into its beginning, so that it can go on for as long as a film stays there."""
     heard(eid)
-    with tempfile.TemporaryDirectory(prefix="slate_",ignore_cleanup_errors=True) as tmp: wav=P.looped(src,Path(tmp)/"air.flac"); return library.put(eid,sample={"wav":wav,"name":name[:200],"sec":P.ff_dur(wav),"air":True})
+    with tempfile.TemporaryDirectory(prefix="slate_",ignore_cleanup_errors=True) as tmp: wav=P.looped(src,Path(tmp)/"air.flac"); return library.put(eid,sample={"wav":wav,"name":name[:200],"sec":P.ff_dur(wav),"air":True,**({"credits":by} if by else {})})
 def ambience(j, eid, words=""):
-    e=heard(eid); words=words or e["look"] or e["name"]; j["step"]="Recording the place"; return sound(eid,P.g_sfx(f"Quiet steady background sound of a place, no voices, no music: {words}",AMBIENCE-2),words)
+    e=heard(eid); words=words or e["look"] or e["name"]; j["step"]="Recording the place"
+    with made.noting() as by: src=P.g_sfx(f"Quiet steady background sound of a place, no voices, no music: {words}",AMBIENCE-2)
+    return sound(eid,src,words,made.got(by,src))

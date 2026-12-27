@@ -22,7 +22,7 @@ FINISH=f'"finish":"the grade that goes over the whole finished film and suits th
 LOOK=STYLE+","+FINISH+","+CAST
 MANNER='"manner":"how a narrator tells this story, for a voice actor, English, 2 to 6 words, such as warm storyteller or dry documentary, whatever suits THIS one"'
 _one=lambda table: ", ".join(k for k in table)
-SCENE=('"visual":"what the camera sees in THIS scene, English, present tense. Begin with the place, the time of day and the weather, and say them again in every scene, because each picture is drawn on its own; then who is there and one clear action. When only hands or a part of somebody are seen, say whose, with age and sex: the wrinkled hands of an old woman. Every object that the action touches, holds, opens or turns is seen from the first picture on, so name it here and say where it is: the old man stands at the large iron crank. Do NOT repeat the style or the looks, they are added automatically",'
+SCENE=('"visual":"what the camera sees in THIS scene, English, present tense. Begin with the place, the time of day and the weather, and say them again in every scene, because each picture is drawn on its own; then who is there and one clear action. When only hands or a part of somebody are seen, say whose, with age and sex: the wrinkled hands of an old woman. Every object that the action touches, holds, opens or turns is seen from the first picture on, so name it here and say where it is: the old man stands at the large iron crank. Do NOT repeat the style or the looks, they are added automatically. No logo, label, sign, slogan or written words, unless the user asks for them: the picture model draws garbled letters, and the film puts its logo and title over the picture itself",'
        '"action":"what MOVES from the first second of this scene to its last, for a video model that already sees the picture: who does what and how fast, then hair, cloth, water, smoke or light. English, 15-45 words, one action only, nothing that is done and undone. When somebody holds or uses a thing, say how it is at the start and at the end: the closed diary stays closed, or the closed box is open at the end. Say who by what is seen, with age and sex, such as the old man, never by name. No place, looks, style or camera",'
        '"cast":["names from the cast above that are visible in this scene; whatever is named here must have an entry with a look above"],'
        '"blocking":"where each one is in the frame and which way they face, under 15 words",'
@@ -108,6 +108,16 @@ def normalize_scene(s):
         "continues":str(s.get("continues","")).lower()=="true","reworded":reworded(s.get("reworded"))}
 
 KINDS = ("person","place","object")
+# Writing in a picture, in words of the writer or the user. The picture models draw letters that nobody can read.
+LETTERED = re.compile(r"\b(?:logo\w*|slogans?|slogan[ıiuüaedln]\w*|taglines?|captions?|lettering|letters?|inscriptions?|signs?|signboards?|labels?|texts?|written|writing|headlines?|newspapers?|posters?|tabela\w*|levha\w*|etiket\w*|afiş\w*|yazı|yazı(?:lar|s[ıi]|lı|yla)\w*|marka ad\w*)\b",re.I)
+_MARK = r"(?:logo(?!n)\w*|slogans?|slogan[ıiuüaedln]\w*|taglines?|captions?|lettering|brand names?|marka ad\w*|texts?(?! messages?\b))"; _ONE = r"(?:(?:the|a|an|its|their|his|her|our|bir)\s+)?"
+def unlettered(text, brand=""):
+    """What a scene shows, without the logo, slogan or caption the writer put into it: "the cup and logo" is the cup. brand: a name that is not to stand on a thing either."""
+    new=re.sub(rf"\b{_ONE}(?:brand\s+)?{_MARK}\s+(?:and|ve)\s+","",text,flags=re.I)
+    new=re.sub(rf"\s*(?:,\s*)?\b(?:and|with|showing|bearing|carrying|ve)\s+{_ONE}(?:[\w'’-]+\s+){{0,2}}?{_MARK}\b(?:\s+on\s+(?:it|them|top))?","",new,flags=re.I)
+    if re.search(rf"\b{_MARK}\b",new,re.I): new=" ".join(x for x in re.split(r"(?<=[.!?;,])\s+",new) if not re.search(rf"\b{_MARK}\b",x,re.I)).rstrip(" ,;") or re.sub(rf"\b{_ONE}(?:brand\s+)?{_MARK}\s*","",new,flags=re.I)
+    if brand: new=re.sub(rf"(?<!\w){re.escape(brand)}(?:['’]s)?\s+(?=[a-zçğıöşü])","",new)
+    return new.strip() or text
 def normalize_plan(plan):
     """Check and complete what the writer made: {title, lang, style, cast, scenes}, or None when there is no scene in it.
     Scenes name the cast members they show by id. Someone without a look is only a name in the scene's text."""
@@ -431,6 +441,32 @@ def seen_in_english(texts, names, style=""):
         except Exception as e: print("seen_in_english:", repr(e)[:200]); continue
         for i,x in enumerate(left):
             if isinstance(y:=got.get(str(i)),str) and (y:=" ".join(y.split()).strip(" .,")) and all(n in y for n in names_in(names,x)): out[x]=y[:4000]
+    return out
+
+def without(text, words):
+    """The text without these words of it. The writer only names them: asked for the whole text again it also left out a boat and the cupboards."""
+    left=text
+    for w in words if isinstance(words,list) else []:
+        if isinstance(w,str) and w.strip(" .,"): left=re.sub(r"(?<!\w)"+re.escape(w.strip(" .,"))+r"(?!\w)","",left,flags=re.I)
+    return re.sub(r"\s*,(?:\s*,)*",",",re.sub(r"\s+"," ",left)).strip(" .,") or text
+def skies(scenes):
+    """The time of day and the weather of scenes that play in a place whose picture may show others. scenes: [(what is seen, the light, {id: how the place looks})] ->
+    for each {sky: what the scene asks for, as it is to be seen, "" when it leaves that open, plain: {id: the place without the time and weather that are not the scene's}}, or None without an answer."""
+    out=[]
+    for n in range(0,len(scenes),10):
+        some=scenes[n:n+10]; told={str(i):{"scene":seen,**({"light":light} if light else {}),"places":list(places.values())} for i,(seen,light,places) in enumerate(some,1)}
+        ask=("These are scenes of a film, and how the places in them look on their pictures:\n"+json.dumps(told,ensure_ascii=False)+"\n\nThe time of day and the weather of the scene count, not those of the picture of the place. For EVERY scene answer:\n"
+             'sky: the time of day and the weather that the words of the scene ask for, in English, as somebody sees them: the sky, the light and what falls or lies there, in 15 to 35 words, such as "It is late at night: the whole sky is black, without any glow at the horizon. Dense snow is falling, with big flakes everywhere, and lies on the ground and the roofs". '
+             "Only what the scene says; when it names neither a time of day nor weather, an empty text. In a room, say what is seen through its windows and what light is in the room; no rain or snow falls in a room.\n"
+             "cut: for each place, in the same order, a list of the words in its text that show another time of day or other weather than the scene, copied letter for letter, such as [\"at dawn\",\"pink sky\"]. Never a word for a building, a room, furniture or a thing. An empty list when nothing disagrees.\n"
+             'Answer with JSON: {"scenes":{"1":{"sky":"","cut":[[""]]}}}')
+        try: got=json.loads(re.search(r"\{.*\}",_llm_chat([{"role":"system","content":"You watch over the continuity of a film: time of day and weather. Output ONLY valid JSON."},{"role":"user","content":ask}],timeout=300,as_json=True),re.S).group(0))["scenes"]
+        except Exception as e: print("skies:", repr(e)[:200]); got={}
+        for i,(_,_,places) in enumerate(some,1):
+            x=got.get(str(i)) if isinstance(got,dict) else None
+            if not (isinstance(x,dict) and isinstance(x.get("sky"),str)): out.append(None); continue
+            sky=" ".join(x["sky"].split()).strip(" .,")[:400]; cut=x.get("cut") if sky and isinstance(x.get("cut"),list) else []
+            out.append({"sky":sky,"plain":{k:without(old,words) for (k,old),words in zip(places.items(),[*cut,*[None]*len(places)])}})
     return out
 
 def voice_for(name, look, line):

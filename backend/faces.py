@@ -1,7 +1,7 @@
 """Slate Studio — faces: how much a person in a picture looks like their own picture, and what can be done when it is not enough.
 Finding and comparing is done on the processor by two small models that may be used for ads (YuNet and SFace, through OpenCV).
 Without OpenCV or the models everything here is off, and scenes are drawn as they come."""
-import functools, tempfile, threading
+import functools, shutil, tempfile, threading, uuid
 from pathlib import Path
 import numpy as np
 import models
@@ -18,7 +18,10 @@ SMALL = (28, 64)    # pixels: narrower faces come out wrong when they are redraw
 SEEN = 832          # pixels: YuNet gets the picture this large at most. It was made for faces up to about 300 wide, and above 500 it hardly knows them
 REDRAW = ("Replace the face of the person in image 1 with the face of the person in image 2. Same head pose, same expression, "
           "same lighting, same background, same film look.")
+LOOKS = 9           # pictures of a video that are searched for a face
 TMP = Path(tempfile.gettempdir())
+LARGE = .04         # of the longer side of the picture: as wide is a face that people notice. Measured on 30 pictures of klein (1664 wide): the second face of the same person 84 to 100 pixels, once 47; heads in a crowd up to 54
+AGAIN = 2           # times a picture is drawn anew that shows somebody twice
 lock = threading.Lock()  # the detector keeps the size of the picture between two calls
 
 def ready(): return cv2 is not None and models.has("faces")
@@ -46,6 +49,17 @@ def known(pic):
     """The face in a cast member's picture, or None. A changed picture always gets a new name."""
     return next(iter(find(read(pic))),None)
 
+def shown(video, out, person=True):
+    """One picture of a video, as a file: where a face is largest, or without a person or a face the one in the middle."""
+    sec=P.ff_dur(video,seen=True); best=0; name=TMP/f"slate_shown_{uuid.uuid4().hex[:8]}.png"
+    P.frame_at(video,sec/2,out)
+    try:
+        for n in range(LOOKS if person and ready() else 0):
+            im=read(P.frame_at(video,sec*(n+.5)/LOOKS,name)); size=max((b[2]*b[3] for _,b in find(im)),default=0)
+            if size>best: best=size; shutil.copy(name,out)
+    finally: name.unlink(missing_ok=True)
+    return out
+
 def square(im, box, size):
     """The square around a face, size times as large, inside the picture: x, y, side"""
     H,W=im.shape[:2]; x,y,w,h=box; side=int(min(max(w,h)*size,H,W))
@@ -63,6 +77,16 @@ def who(people, seen):
         if p not in got and n not in taken: got[p]=(score,seen[n][1]); taken.add(n)
     return got
 
+def doubles(people, seen, got, large=None):
+    """How many faces show somebody who is in the picture already. got: see who(). large: only one person belongs into the picture, so every further face at least this wide is theirs too.
+    Likeness does not tell it: measured, a double seen from the side scores -0.14 to 0.29 with their own picture, somebody else 0.00 to 0.24.
+    shortcut: a double without a face, turned away or tiny, is not seen; count bodies when that is common."""
+    ours={p:k[0] for p,pic in people.items() if (k:=known(pic))}; mine={box:p for p,(_,box) in got.items()}; times=dict.fromkeys(ours,0)
+    for f,box in seen if ours else []:
+        p=mine.get(box) or max(ours,key=lambda p:alike(ours[p],f))
+        if box[2]>=SMALL[0] and (box in mine or alike(ours[p],f)>=SAME): times[p]+=1
+    return max(sum(max(0,n-1) for n in times.values()),sum(box[2]>=large for _,box in seen)-1 if large else 0)
+
 def at(im, point, reach, pic):
     """How much the largest face within reach of this point looks like the person's own picture; 0 when there is none."""
     k=known(pic); part=cut(im,(point[0]-reach,point[1]-reach,2*reach,2*reach),1); part=cv2.resize(part,(640,640),interpolation=cv2.INTER_CUBIC)  # enlarged: small faces from the side are missed otherwise
@@ -75,17 +99,21 @@ def redrawn(im, box, pic):
     new=cv2.resize(new,(n,n),interpolation=cv2.INTER_AREA); edge=max(2,round(n*.11)); m=np.zeros((n,n),np.float32); m[edge:-edge,edge:-edge]=1
     m=cv2.GaussianBlur(m,(0,0),edge/2)[...,None]; out=im.copy(); out[y:y+n,x:x+n]=np.rint(new*m+part*(1-m)).astype(np.uint8); return out
 
-def likest(draw, people):
-    """Draw a picture and make sure of the faces -> its file, {person: likeness}. people: {person: their picture}.
-    Small faces are drawn anew one by one; when a larger one is a stranger's, the whole picture is drawn once more."""
+def likest(draw, people, alone=False):
+    """Draw a picture and make sure of the faces -> its file, {person: likeness}. people: {person: their picture}. alone: nobody else is meant to be in it.
+    One that shows somebody twice is drawn again first, and the one with the fewest doubles stays. Small faces are drawn anew one by one; when a larger one is a stranger's, the whole picture is drawn once more."""
     pic=draw()
     if not people: return pic,{}
-    im=read(pic); got=who(people,find(im)); changed=False
+    def judged(pic): im=read(pic); seen=find(im); got=who(people,seen); return pic,im,got,(-doubles(people,seen,got,alone and LARGE*max(im.shape[:2])),sum(s for s,_ in got.values()))
+    pic,im,got,good=judged(pic); changed=False
+    for _ in range(AGAIN):
+        if not good[0]: break
+        pic,im,got,good=max((pic,im,got,good),judged(draw()),key=lambda x:x[3])
     for p in [p for p,(score,box) in got.items() if FAINT<=score<SAME and SMALL[0]<=box[2]<SMALL[1]]:
         score,box=got[p]; new=redrawn(im,box,people[p]); then=who(people,find(new)); light=cut(im,box,1).mean()
         if then.keys()>=got.keys() and then[p][0]>score and abs(cut(new,box,1).mean()-light)<=light*.15: im,got,changed=new,then,True
     if changed: pic=write(im,"done")
     if any(score<STRANGER and box[2]>=SMALL[1] for score,box in got.values()):
-        other=draw(); then=who(people,find(read(other)))
-        if sum(s for s,_ in then.values())>sum(s for s,_ in got.values()): pic,got=other,then
+        other,_,then,better=judged(draw())
+        if better>(good[0],sum(s for s,_ in got.values())): pic,got=other,then
     return pic,{p:round(s,2) for p,(s,_) in got.items()}

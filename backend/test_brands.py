@@ -55,7 +55,7 @@ def test_brands():
     # what the writer should know goes with the brief, and stays with the film for later changes
     real=planner.plan_ad; heard=[]; named=[]; told=planner.tongue; planner.tongue=lambda text: "tr"; planner.plan_ad=lambda brief,n,ln,*a,**k: named.append(ln) or heard.append(brief) or planner.normalize_plan({"scenes":[{"visual":"a cup"}]}); w=new(name="Kahve",about="  We roast  on Mondays.\n\nNever say <cheap>. "); assert w["about"]=="We roast on Mondays.\n\nNever say <cheap>.",w
     v=api("POST","/film",{"synopsis":"a cup","mode":"ad","brand":w["id"]}); assert heard[0].endswith(": a cup") and '"Kahve"' in heard[0] and "on Mondays" in heard[0] and v["synopsis"]=="a cup" and v["settings"]["lang"]=="tr",(heard,v["settings"])
-    ctx=film.load(v["fid"]); assert "on Mondays" in writer.about(ctx) and "Kahve" not in writer.about({**ctx,"brand":{"id":w["id"],"line":""}}); filmfile.checked(ctx)
+    ctx=film.load(v["fid"]); assert "on Mondays" in writer.about(ctx) and "Kahve" not in writer.about({**ctx,"brand":{"id":w["id"],"line":""}}); filmfile.checked({k:v for k,v in ctx.items() if k not in filmfile.BY})
     api("POST","/film",{"synopsis":"a cup","mode":"ad"}); assert heard[1]=="a cup" and named==["Turkish",planner.SAME] and planner.for_brand("",{"name":"x"}).endswith(planner.NO_WORDS); planner.plan_ad,planner.tongue=real,told; api("DELETE","/brands/"+w["id"])
 
     # its voice is a copy of one from the library, and its music is told in words; in a film both are the narrator's and the film's
