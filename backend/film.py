@@ -1098,6 +1098,7 @@ def stills(j, ctx, scenes, vet=False):
             except Exception as e: print("redraw:", repr(e)[:300]); return  # the first pictures are still there
         for s,name in zip(new,pics):
             act=motion.action(s); last=s is new[-1]; who=alone(ctx,s,name); q=look(j,ctx,s,name,"Checking the picture before animating it",more=bool(act or who) or not last,still=True); m=q["match"] if q else -1 if n else 100
+            if not q and last and (act or who): reviewer.unload()  # it stayed for questions that nobody asks now, and an animation needs the whole card
             if q and act and (gone:=reviewer.missing(str(OUTDIR/name),act,bool(who) or not last)):  # the video model would move the camera to bring them in
                 s["needs"]={"of":act,"words":", ".join(gone)}; m=q["match"]=max(0,min(m,st["qc_threshold"]-1)); q["issues"]=f"Not in the picture: {', '.join(gone)}"
             if q and (odd:=who and armed(ctx,s,who,not last)): m=q["match"]=max(0,min(m,st["qc_threshold"]-1)); q["issues"]=". ".join(x for x in (q["issues"].rstrip(" ."),odd) if x and x.lower()!="none")[:200]

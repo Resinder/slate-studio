@@ -90,6 +90,11 @@ COUNTED.clear(); c,s=scene_of(); s.update(image=None); film.stills({},c,[s],vet=
 film.models.has=lambda i: i=="pose"; film.posed.each=lambda im: [BLANK]*2  # each person alone, and nothing of it stays on the disk
 c,s=picture_scene(); film.stills({},c,[s],vet=True); assert len(COUNTED[0][0])==2 and all(p.endswith("_alone.png") for p in COUNTED[0][0]) and not list(config.OUTDIR.glob("*_alone.png")),COUNTED
 def broken(im): raise OSError("no model")
+# an answer nobody can read: no further question follows, so the checker leaves the card before the animation, and stays for the next picture
+FREED=[]; reviewer.unload=lambda: FREED.append(1); real=reviewer.verify_scene; reviewer.verify_scene=lambda *a: None
+c,s=picture_scene(); film.stills({},c,[s],vet=True); assert len(FREED)==1,FREED
+FREED.clear(); c,s=picture_scene(); t=picture_scene()[1]; t["id"]="second"; c["scenes"].append(t); film.stills({},c,[s,t],vet=True); assert len(FREED)==1,FREED
+reviewer.verify_scene=real; reviewer.unload=lambda: None
 COUNTED.clear(); film.posed.each=broken; c,s=picture_scene(); film.stills({},c,[s],vet=True); assert s["image"]=="p1.png" and not COUNTED
 film.models.has,film.posed.each,film.faces.read=has,each,cut
 
