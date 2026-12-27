@@ -77,7 +77,7 @@ async function flowGo(form){
 function flowResult(){
   if(!flow) return;
   const list=library.filter(x=>x.asked?.flow===flow.id).map(x=>({...clipWork(x),href:"#/make/flow/"+x.id})), x=list.find(x=>x.id===flowShown)||list[0];
-  put($("#result"),x?madeFigure(x):`<div class="empty">${icon("flow")}<h2>Ready to run</h2><p>What this workflow makes appears here and in Your work.</p></div>`); putMade(list,x);
+  put($("#result"),x?madeFigure(x):`<div class="empty">${icon("flow")}<h2>Ready to run</h2><p>What this workflow makes appears here and in Your work.</p></div>`); putMade(list,x,"Made with this workflow");
 }
 
 // ---- as a model: what stands for the words, the picture, the size and the length, and a trial run. rig.py finds them and measures the trial ----
