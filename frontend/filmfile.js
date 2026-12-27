@@ -36,7 +36,7 @@ async function openFilm(file){
 }
 // a font whose maker does not let it go along: only its name is in the file
 function stayFonts(){
-  const stay=[F.settings.lettering,F.settings.captions&&F.settings.captions_font].map(id=>faceOf(id)).filter(x=>x&&!x.may);
+  const stay=[F.settings.lettering,F.settings.textfont,F.settings.captions&&F.settings.captions_font].map(id=>faceOf(id)).filter(x=>x&&!x.may);
   return stay.length?`<p class="note small">${tr("The font “{name}” does not go along: its maker does not allow it. On another computer add it there.",{name:esc(stay[0].name)})}</p>`:"";
 }
 let copied="";  // the last copy, for the button in the message

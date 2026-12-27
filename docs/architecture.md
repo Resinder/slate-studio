@@ -280,8 +280,9 @@ Look here first, then at the module below. The largest files have parts, each un
   the font is gone), `face` (family for libass, scale, file). An own font is named `<family id>_<face id>` in films, brands, logos and posters. A file is read (`read`) before it is kept: size, tables,
   every letter it has, the languages it lacks letters of, and the scale from the height of its capitals. libass gets a copy with a name of ours (`ready`, `renamed`), so neither a system font of the same
   name nor signs in the name of a font can get into the subtitle file. The page chooses with `fontPick` in `fonts.js`, as often on one page as needed.
-- **brands.py**: a logo, colours, a lettering, a line, a voice, a kind of music and what the writer should know (`about`) under a name, one folder each in `data/brands/`. `on_film` and `on_poster` put it on and copy
-  everything, so changing a brand never changes a film; `of` in the logo and the narrator of a film marks what a brand brought, and goes with it. The samples on its page are drawn by the same code as the films and posters. `planner.for_brand` puts the name and `about` above the brief, and `planner.tongue` finds the language of the brief first, because a local model would take that of the background; a film keeps both, so `writer.py` has them too.
+- **brands.py**: logos, colours, letterings, a line, a voice, a kind of music and what the writer should know (`about`) under a name, one folder each in `data/brands/`. `on_film` and `on_poster` put it on and copy
+  everything, so changing a brand never changes a film; `of` in the logo and the narrator of a film marks what a brand brought, and goes with it. `logos` has at most one of each `kind` (wide or square, for a light or a dark ground) and `picture` takes the one that fits;
+  a poster keeps two copies, `<id>.logo.png` and `<id>.logo_dark.png`, because its ground may still change. `textfont` of a brand, a poster and a film is the lettering of the smaller words, "" as before there were two. What is taken out stands in `gone` for a day, so that the page can undo it. The samples on its page are drawn by the same code as the films and posters. `planner.for_brand` puts the name and `about` above the brief, and `planner.tongue` finds the language of the brief first, because a local model would take that of the background; a film keeps both, so `writer.py` has them too.
 - **presets.py**: the look and settings of a film under a name, all in `data/presets.json`. What belongs to one film is left out
   (`MINE`; also its synopsis, scenes, cast, uploaded song and logo). A narrator's voice is kept as an entry of the library.
 - **api.py**: the public API under `/api/v1` ([api.md](api.md)), and `Gate`, the first middleware, which decides who gets in. The API
@@ -510,7 +511,7 @@ The whole clip is made again when anything else changed (picture, words, size, s
 FLUX.2 klein gets the mannequins as image 1 and the pictures of the cast after it, and replaces one by the other. ControlNet models for
 Z-Image follow a pose more exactly, but do not know the cast's faces, and klein left the lines of a skeleton in the picture.
 
-**The end.** Wan gets the first and the last picture and films the way between them. With one person the last picture is drawn like the first. With several, klein mixed them up, so
+**The end.** Wan gets the first and the last picture and films the way between them. A camera move that Wan does not make from words alone gets a last picture too, when the user said nothing about the end (`film.lands`, `film.landing`). With one person the last picture is drawn like the first. With several, klein mixed them up, so
 `film.one_by_one` lets it empty the place first, draws everybody who moves alone in it, matches the colours, and puts every part of the picture together from the drawing
 of the nearest person; who stays comes from the first picture. A clip in several pieces is told about the end only in its last one,
 else it happens twice.
@@ -631,7 +632,7 @@ Somebody who says only a few words gets a voice that is less like theirs. The so
 - `logo.js`: the logo room's result, which stays open for changes. The model draws only the mark; `backend/logo.py` traces it into shapes (vtracer) and sets the
   name in a real font (uharfbuzz), so no letter is ever drawn by a model. `<id>.json` holds the shapes and the layout; each change (`POST /logo/<id>`) writes
   `<id>.svg` and `<id>.png` again. One-colour versions leave a gap where two colours met.
-- `brands.js`: `#/brands` and `#/brands/<id>` with what was made with that brand, and `brandChips`, the choice in an open film and an open poster. Changes save themselves, one after another.
+- `brands.js`: `#/brands` and `#/brands/<id>` with what was made with that brand, and `brandChips`, the choice in an open film and an open poster. Changes save themselves, one after another; `kitPast` holds the states before, for Undo.
 - `solid.js`: the 3D room's result, `<id>.glb`, shown by Google's model-viewer (`viewer/`, loaded with the first object). `solid.py` makes it and
   also draws `<id>.view.png`, which stands for it in lists; `yaw` in its note is the side it is first seen from. What goes on into another room is the view on the screen (`solidSeen`).
 - `dub.js`: the dubbing room: `#/make/dub` starts one and lists them, `#/make/dub/<id>` is its video and the lines to correct.

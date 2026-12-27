@@ -89,6 +89,8 @@ M.film=drawn
 def dance(name, sec=4):
     clip_,more=film.dance(c,s,lambda x: None,"s.png",s["image"],sec,name,64,64,24); s["takes"].append({"clip":os.path.basename(clip_),"size":film.frame_size(c),**more}); s["take"]=len(s["takes"])-1; return CALLS[-1]
 assert film.danced(s) and film.filmed(c,s)[0]=="SCAIL-2" and film.timed(c,s)=="scail-2" and not film.end_picture.__defaults__[0]
+out_={**s,"motion":"zoom out"}; film.models.has=lambda sid: sid in ("follow","references"); assert not film.may_land(c,out_) and film.may_land(c,{**out_,"moments":[]})  # SCAIL-2 takes no last picture, so none is counted or offered
+film.models.has=lambda sid: sid=="follow"
 said,kept=dance("t0"); assert kept is None and "straight left jab" in said and "ink" in said,said
 s["moments"]=b["moments"]; assert dance("t1")[1]==part and s["takes"][1]["part"]==part
 assert dance("t2")[1] is None  # the same once more: the user wants another take

@@ -327,7 +327,7 @@ One large, clear face works best. For a recorded voice you confirm that you have
 ## Brands
 <!-- brands #/brands -->
 <!-- words: brand company colours corporate font website marka şirket firma renk kurumsal yazı tipi -->
-A brand keeps a logo, colours, a font, a line, a voice and a kind of music together, so that all your films, ads and posters match.
+A brand keeps logos, colours, fonts, a line, a voice and a kind of music together, so that all your films, ads and posters match.
 
 1. **Make a brand.** Give it a name, then add the logo. Slate Studio takes the colours from the logo, and you can change them. <!-- [data-act=brandnew] -->
 2. **Or take it from your website.** Choose “From your website” and give the address. Slate Studio reads the name and what the page says about you, and shows what could be the logo; you choose. <!-- [data-act=brandsite] -->
@@ -335,9 +335,13 @@ A brand keeps a logo, colours, a font, a line, a voice and a kind of music toget
 
 Give it a voice too: choose one from your library, and it becomes the narrator of every film and ad in this brand. “Music in words” says what their music should sound like.
 
-Open a brand to change it. You see at once how an end card and a poster look in it, and everything is saved by itself. A logo from the Logo room becomes a brand with “Make a brand of it”.
+**Several logos.** A brand has up to four: a wide and a square one, each for a light and for a dark ground. Slate Studio sees which shape it is and guesses the ground; “For a dark ground” corrects it. The one that fits is taken by itself: the wide one on posters and in wide films, the square one on the end card of an upright film. Only when none can be seen on its ground is one recoloured. A new logo takes the place of the one of its kind.
 
-To use a brand, choose it when you start a film, an ad or a poster. In an open film the brands are under Text, in an open poster above the layout. The film gets the logo, the colours and the font of its titles, the line on its end card, the narrator’s voice and the kind of music, and its writer knows the brand. A voice you choose for a new film yourself comes first. Films and posters get copies: when you change or delete a brand, they stay as they are until you choose the brand again.
+**More colours, and a second font.** Besides ground, words and accent a brand can keep five more colours, which stand ready in every colour field. “Font of the headlines” is for titles and headlines, “Font of the smaller words” for the lines under them; without a choice Slate Studio finds one that goes with the first.
+
+Open a brand to change it. You see at once how an end card and a poster look in it, and everything is saved by itself. “Undo” at the top takes back one change after another, also a logo or a voice that you replaced, as long as the page of the brand is open. A logo from the Logo room becomes a brand with “Make a brand of it”.
+
+To use a brand, choose it when you start a film, an ad or a poster. In an open film the brands are under Text, in an open poster above the layout. The film gets a logo, the colours and the fonts of its titles, the line on its end card, the narrator’s voice and the kind of music, and its writer knows the brand. A voice you choose for a new film yourself comes first. Films and posters get copies: when you change or delete a brand, they stay as they are until you choose the brand again.
 
 Every colour field in Slate Studio opens the same small panel: in a brand, a logo, a poster, the texts of a film and the turntable video. It has the colours of the brand worn here, those of your other brands, the last eight you used, a place for a code such as #2f7d4f, and “Another colour” for any other. When words would be hard to read on the colour behind them, it says so.
 
@@ -457,7 +461,7 @@ When the film is put together, Slate Studio looks at it once more: is it as long
 
 ## Position, pose and movement of people
 <!-- stage #/make/film -->
-<!-- words: head neck chin nod tilt baş boyun kafa çene pose stand position arm place gesture poz duruş konum yerleştir kol bacak dur oturt ayakta hareket moment blow punch hit dodge fight an vuruş yumruk kaçış dövüş -->
+<!-- words: head neck chin nod tilt baş boyun kafa çene pose stand position arm place gesture poz duruş konum yerleştir kol bacak dur oturt ayakta hareket moment blow punch hit dodge fight an vuruş yumruk kaçış dövüş camera crane zoom out kamera uzaklaş -->
 Open a film and choose a scene. Under Picture, the button “Position and pose” opens the stage: what the camera sees, and a plan from above. Up to four people and things can stand on it.
 
 To place somebody, drag them on the plan. “Turned” and “Looks” set where the body and the eyes point. To choose a pose, click the picture of the pose and search, for example for “phone”, “jab” or “yumruk”. For a fight there are punches, slips, a guard, being hit and going down. “Orthodox” boxes with the left foot in front, “southpaw” with the right one. A jab and a cross are there twice: as they land, with the arm still bent, and at full reach. To move one arm, one leg, the head or the upper body, drag its dot in the picture; “Nearer” and “Farther” move it toward the camera or away from it. The three sliders “Head turned to their left”, “Head tilted to their left” and “Head down” set the head on its own, as far as a neck goes; below zero it goes the other way. Then “Looks” moves only the eyes. “Take the pose from a photo” reads how somebody in a photo holds their body. This needs the pose reader from the Models page, a small download.
@@ -465,6 +469,8 @@ To place somebody, drag them on the plan. “Turned” and “Looks” set where
 For a movement, choose something under “What happens until the end”, or place everyone a second time under “At the end”. The scene then moves from the first position to the last.
 
 “What moves”, under Movement, says what happens in a scene.
+
+When the camera goes up or down, pulls back (“zoom out”) or flies (“aerial”), Slate Studio draws a last picture from the first one, and the video goes from one to the other. You see both under Movement. This needs FLUX.2 klein and the video model on Automatic. A last picture of your own, or people placed for the end, go before it.
 
 To show the movement yourself, open Movement in the scene and choose a video under “Movement from a video”. Film yourself or somebody else, up to 30 seconds, with the whole body in the picture. The people in the scene then move the same way. With several people, the one on the left follows the one on the left. Lips do not follow the voice in such a scene. This needs SCAIL-2 from the Models page.
 

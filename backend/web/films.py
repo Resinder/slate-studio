@@ -346,7 +346,7 @@ def film_render(fid:str, what:str=Body("film"), scene:str=Body(""), text:str=Bod
             raise HTTPException(400,"Sound effects need Stable Audio 3. You can download it on the Models page, or turn the effects off under Finish.")
         for model in {film.mover(ctx,s) for s in ctx["scenes"] if (s["id"]==scene if what in ("take","animate") else s in todo if what=="approved" else what in ("film","rest") and not film.take(ctx,s))}: can_animate(model)
         if what in ("film","approved") and film.finer(ctx) and not M.has("detail"): raise HTTPException(400,NO_DETAIL)
-        if what=="end" and not (one and (one["ending"] or one["stage_end"] and one["motion"]!="orbit")): raise HTTPException(400,"Describe first how the scene ends.")
+        if what=="end" and not (one and (one["ending"] or one["stage_end"] and one["motion"]!="orbit" or film.lands(ctx,one))): raise HTTPException(400,"Describe first how the scene ends.")
         if what=="cast" and not (someone["look"] if someone else not scene and any(c["look"] for c in ctx["cast"])): raise HTTPException(400,"Describe first how they look.")
         if what in ("voice","sound","score","cast","same","alike","hear") or someone: todo=[]
         elif what in ("film","stills"): todo=ctx["scenes"]

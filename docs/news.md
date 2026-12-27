@@ -11,6 +11,7 @@ The first number below is the version of this copy: the program shows it, and .g
 - Set key moments inside a scene: who strikes whom at which second, and whether it lands. Change one, and only that part of the video is made again.
 - Paint over a part of a picture, and only that part is drawn again or taken out.
 - Captions follow every spoken word, also on your own videos.
+- The camera arrives where it should when it goes up or down, or pulls back: Slate Studio draws the first and the last picture, and films the way between them.
 - The film page has four steps, with one main button for what comes next.
 - A newer speed-up for Wan 2.2 can be downloaded on the Models page and used in place of the usual one.
 - A larger music model, ACE-Step 1.5 XL, can be downloaded on the Models page and used in place of the usual one.
@@ -21,3 +22,4 @@ The first number below is the version of this copy: the program shows it, and .g
 - Dub a video, or copy a film, into several languages at once. Slate Studio listens only once, and when you correct an original line it offers to translate it again in the others.
 - Slate Studio begins to speak Turkish: choose the language at the top of Setup.
 - Add your own fonts (TTF, OTF, or the ZIP from Google Fonts) and use them on posters, logos, brands and in films. Captions have a choice of font too.
+- A brand holds more: up to four logos, wide and square, for light and dark grounds, and the one that fits is taken by itself. It also has room for five more colours and a second font for the smaller words, and Undo takes back every change.
