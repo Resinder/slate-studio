@@ -8,7 +8,7 @@ import models, planner
 from config import *
 
 JOBS = ("writer","pictures","video","voice","music","effects","object")
-WORK = {"picture":"pictures","references":"pictures","cutout":"pictures","speech":"voice","steady":"voice","acting":"voice","natural":"voice","dub":"voice","music":"music","effects":"effects","solid":"object"}  # the others: what their file is
+WORK = {"picture":"pictures","references":"pictures","cutout":"pictures","speech":"voice","steady":"voice","acting":"voice","natural":"voice","dub":"voice","music":"music","music_xl":"music","effects":"effects","solid":"object"}  # the others: what their file is
 KINDS = {"png":"pictures","jpg":"pictures","jpeg":"pictures","webp":"pictures","mp4":"video","webm":"video","glb":"object","wav":"effects","flac":"effects","mp3":"effects"}
 ENDS = (".safetensors",".gguf",".ckpt",".pth",".pt",".onnx",".bin")
 BESIDE = ("text_encoders","vae","clip_vision","frame_interpolation","latent_upscale_models")  # they come with a model, and are not named beside it

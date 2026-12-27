@@ -12,4 +12,6 @@ The first number below is the version of this copy: the program shows it, and .g
 - Captions follow every spoken word, also on your own videos.
 - The camera arrives where it should when it goes down, pulls back, or tilts up to the sky: Slate Studio draws the first and the last picture, and films the way between them.
 - The film page has four steps, with one main button for what comes next.
+- A newer speed-up for Wan 2.2 can be downloaded on the Models page and used in place of the usual one.
+- A larger music model, ACE-Step 1.5 XL, can be downloaded on the Models page and used in place of the usual one.
 - Slate Studio begins to speak Turkish: choose the language at the top of Setup.

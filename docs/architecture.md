@@ -3,7 +3,7 @@
 ## Layout
 ```
 backend/    (one short group per line: add a file to its group, so that two branches seldom meet on a line)
-            config.py, engines.py, families.py, draw.py, stills.py, paint.py, animate.py, pipeline.py
+            config.py, engines.py, choice.py, families.py, draw.py, stills.py, paint.py, animate.py, pipeline.py
             planner.py, props.py, pens.py, writer.py, reviewer.py
             origin.py
             film.py, times.py, sheet.py, night.py, tonight.py, motion.py, stage.py, posed.py
@@ -155,6 +155,8 @@ docs/       roadmap, needs analysis and design docs; help.md, which the program 
 - **models.py**: the Models page. Knows the graphics card (the engine, `nvidia-smi`, or the system tells it), marks which model sets suit it (`advise`), finds what is installed, searches Civitai and Hugging Face, downloads (resumable, checked)
   and says what fits this computer's graphics card and memory. A safetensors file says how long it must be: `whole` compares, and a damaged one counts as
   missing everywhere, because ComfyUI would load it without a word. `renew` gets it again. `MODEL_SETS` in `config.py` lists what Slate itself needs.
+  A set with `instead` can do the work of another one, for who downloaded it and switched it on; **choice.py** says which of the two works (`used`). `SLATE_INSTEAD` (ids, or 0) decides it for one start,
+  and `tools/compare_sets.py` makes the same with both, from the same seeds.
   The download list is kept in `data/downloads.json` and goes on after a restart; the process that ends lets go of its download first. An entry with `how` is not a model:
   `GET[how]` gets it. An API key is checked when it is saved; downloads that failed for want of one (`needs`) then start again.
 - **help.py**: reads `docs/help.md`, the one text behind the guides and "Ask Slate". `answer` gives the writer the parts that fit the question (`matching`, `SENT`) and the part of the open page, so the help can grow; one part holds 3000 characters.
@@ -610,6 +612,12 @@ wait and are sent when it returns.
 - **VoiceStudio is gone** (December 2026). Its speech model was not licensed for ads. VoxCPM2 is, and runs in one small program
   that Slate downloads (#42). ZONOS3-Mini runs in the same program (#95).
 - **Ollama could be next.** The same `llama-server` can run the writer's model.
+
+## Trying a change on the real card
+`tools/trial.py` starts this copy with a folder (`slate-trial` beside it, or `--folder`), data and ports of its own (7985, engines from 17890) and makes one film of two scenes:
+a narrator, a character whose lips move, effects and music, and with `--workflow` or `--addon` also those. ComfyUI, the models and the speech programs are those of the installed Slate Studio (the one
+that runs, or `--slate`); they are only read, and the models are links. It does not begin while another Slate has a job, and stops when one gets a job. The verdict is Slate's own: `checked` of the film, and
+what `film.check` and `proof.py` wrote at each scene. It prints the seconds of each step, the most memory used, the film's place, and `PASSED`, `FAILED` or `NOT TRIED` (exit code 0, 1, 2).
 
 ## Principle
 Planning, checking, media engine, film projects and HTTP are separate modules. A new capability extends the right one;
