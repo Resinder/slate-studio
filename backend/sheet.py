@@ -28,6 +28,7 @@ def say(ctx, ids, what, text=""):
 
 def fine(ctx): return [i for i,m in said(ctx).items() if m["what"]=="fine"]
 def missing(ctx): return [s for s in ctx["scenes"] if film.to_render(ctx,s)]
+def undecided(ctx): m=said(ctx); return sum(s["id"] not in m for s in missing(ctx))  # how many scenes still wait for a word of the user
 def ready(ctx):
     """The scenes that are animated now: fine, and with a scene to go on from when they go on from one."""
     open_={s["id"] for s in missing(ctx)}; ok=open_&set(fine(ctx)); got={}
@@ -57,7 +58,7 @@ def make(j, ctx):
     """Whatever the page still lacks: the lines, the pictures, those that are made again, and what the checker says about each."""
     j["eta"]=time.time()+show(ctx)["making"]; again=redone(ctx); film.workflows_ready(j,ctx,"stills",None)
     film.narrations(j,ctx,ctx["scenes"]); film.stills(j,ctx,undrawn(ctx),vet=True)
-    film.to_english(j,ctx,[x for s,text in again if not text for x in film.drawn_words(ctx,s,models.has("references"))])
+    film.to_english(j,ctx,[x for s,text in again if not text for x in film.drawn_words(ctx,s,models.has("references"))]); film.skies(j,ctx,[s for s,text in again if not text])
     for s,text in again:  # the old picture stays until there is a new one, also when this is stopped
         P.check_stop(); j["scene"]=s["id"]
         if text: film.retouch(j,ctx,s,text)

@@ -6,7 +6,7 @@ let listed=[], pickedLast="";            // the works, or the entries of the lib
 const handful=new Set();
 const ORDERS={new:["Newest first",(a,b)=>b.at-a.at],old:["Oldest first",(a,b)=>a.at-b.at],name:["By name",(a,b)=>byName(a.title??a.name,b.title??b.name)]};
 // how the lists stand, also those of the library and the models; this browser remembers it
-const LISTED={work:"new",kept:"new",models:"name",fits:"popular",found:"popular",brands:"new",flows:"name",hide:false,works:true}; try{Object.assign(LISTED,JSON.parse(localStorage.getItem("slate.lists")));}catch{}
+const LISTED={work:"new",kept:"new",models:"name",fits:"popular",found:"popular",brands:"new",flows:"name",hide:false,works:true,tools:false}; try{Object.assign(LISTED,JSON.parse(localStorage.getItem("slate.lists")));}catch{}
 const relist=(list,v)=>{LISTED[list]=v; try{localStorage.setItem("slate.lists",JSON.stringify(LISTED));}catch{}};
 const inTurn=(all,orders,list)=>{const by=(orders[LISTED[list]]||Object.values(orders)[0])[1]; return by?[...all].sort(by):all;};
 const orderPick=(list,orders,more="")=>`<select data-k="order-${list}" data-list="${list}" aria-label="Order"${more}>${Object.entries(orders).map(([k,[name]])=>opt(k,name,orders[LISTED[list]]?LISTED[list]:Object.keys(orders)[0])).join("")}</select>`;
@@ -27,7 +27,7 @@ const things=n=>n===1?"1 thing":n+" things";
 
 function workPage(){
   page="work"; document.title="Your work · Slate Studio"; handful.clear();
-  app.innerHTML=`<div class="page"><div class="mhead"><h1>Your work</h1><div class="btnrow"><button type="button" class="quiet" data-act="trash" data-k="trash">${icon("trash")}Recently deleted</button><input type="search" id="seek" aria-label="Search your work" placeholder="Search" value="${esc(seeking)}"></div></div><div id="all">${onItsWay()}</div>${pickBar}</div>`;
+  app.innerHTML=`<div class="page"><div class="mhead"><h1>${tr("Your work")}</h1><div class="btnrow"><button type="button" class="quiet" data-act="trash" data-k="trash">${icon("trash")}Recently deleted</button><input type="search" id="seek" aria-label="${tr("Search your work")}" placeholder="${tr("Search your work")}" value="${esc(seeking)}"></div></div><div id="all">${onItsWay()}</div>${pickBar}</div>`;
   $("#seek").oninput=e=>{seeking=e.target.value; tilesUpTo=STRETCH; paintAll();}; $("#all").onchange=e=>{tilesUpTo=STRETCH; if(e.target.id==="ofbrand") wearing=e.target.value; else if(e.target.id==="ofproject") inProject=e.target.value; else relist("work",e.target.value); paintAll(); if(e.target.id==="ofproject") openSerial();}; if(work.length) paintAll(); paintWork().then(()=>{if(page==="work"&&inProject) openSerial();});
 }
 function paintAll(){
@@ -83,6 +83,7 @@ function paintPicked(){
     <button type="button" data-act="fileall" data-k="fileall" aria-haspopup="dialog">${icon("work")}Project</button>`:""}
     ${chosen.some(x=>x.open)?`<button type="button" data-act="tonightall" data-k="tonightall">${icon("moon")}${tr("Render tonight")}</button>`:""}
     ${made&&files.length?`<a class="btn" href="${files.length===1?esc(kitOf(files[0])):`/works.zip?ids=${files.map(x=>x.id)}`}" download="${files.length===1&&!kitOf(files[0]).endsWith(".zip")?esc(saveAs(files[0])):""}"${files.length<n?` title="${things(n-files.length)} without a finished file stay${n-files.length===1?"s":""} out"`:""}>${icon("download")}Download</a>`:""}
+    ${page==="library"?`<a class="btn" href="/library/file?ids=${chosen.map(x=>x.id)}" download data-k="packall">${icon("download")}${tr("Save as a file")}</a>`:""}
     <button type="button" data-act="removeall" data-k="removeall">${icon("trash")}Delete</button>
     <button type="button" class="quiet icon" data-act="pickno" data-k="pickno" title="Choose nothing" aria-label="Choose nothing">${icon("x")}</button>`:"");
 }

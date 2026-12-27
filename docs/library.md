@@ -1,6 +1,6 @@
 # The library: one character, many looks, many episodes
 
-A design. Step 1, the shape of an entry, is built; the rest is not. Today a film makes its people, and they stay in it unless somebody presses "Save to the library"; an entry has one picture and one voice. Whoever makes a series needs it the other way round: a character is made once, with its voice, and every scene of every episode shows that same person, whatever they wear and however they are.
+A design. "Order of building" says what is built. It began like this: a film made its people, and they stayed in it unless somebody pressed "Save to the library"; an entry had one picture and one voice. Whoever makes a series needs it the other way round: a character is made once, with its voice, and every scene of every episode shows that same person, whatever they wear and however they are.
 
 ## What somebody can do then
 
@@ -24,7 +24,7 @@ A look states only what is different; everything else comes from the usual look.
 
 **A look is always drawn from the base picture, never from another look.** Copies of copies drift: after three steps the face is somebody else's. "Ill and with short hair" is therefore a look with both words. The user's own photo can be the picture of a look too.
 
-**A new base picture makes the looks old, it does not delete them.** They are marked "Drawn from an earlier picture", with one button that draws them all again. `from_film` changes the base picture today without asking, so this happens in daily work.
+**A new base picture makes the looks old, it does not delete them.** They are marked "Drawn from an earlier picture", with one button that draws them all again. A film that made an entry changes its base picture while nobody else uses it (`keeper.py`), so this happens in daily work.
 
 **The face is checked with what is there (`faces.py`), against the base.** `SAME` (0.363) and above: kept. Below: drawn again, at most twice more, and the likest one is kept. Under `STRANGER` (0.2) it is marked "Looks like somebody else" and no scene takes it by itself. Between the two it says "Close. Have a look yourself". For "older" or "much heavier" a lower number is normal, so a mark never forbids anything: the user may say "This is them".
 
@@ -48,7 +48,7 @@ In a scene the face is compared with the picture of the look that is worn, becau
 
 **Sounds and music are entries too.** They have a sound and no picture, as "voice" does now. A theme is a music entry.
 
-**The voice stays, how it is said changes.** An entry has one base voice. A look may say how it speaks ("weak, hoarse"), and that goes into the way of speaking that a line has already. Older by twenty years may have a sample of its own. Recordings in several moods are samples of the same voice, not other voices. Making and comparing voices is a page of its own.
+**The voice stays, how it is said changes.** An entry has one base voice. A look may say how it speaks ("weak, hoarse"), and that goes into the way of speaking that a line has already. Older by twenty years may have a sample of its own. Recordings in several moods are samples of the same voice, not other voices. Making and comparing voices is a page of its own, the voice studio (`#/voice/…`).
 
 ## What is said, not promised
 
@@ -78,12 +78,15 @@ facts     {age, face, eyes, skin, height, build, hair, marks, clothes, rest}   s
 said      the look that the facts make
 pictures  [{id, file, role}]            role: face, front, side, back, body; for places and things: a side or view
 looks     [{id, name, words, changes: {hair, build, clothes, state, age, ...}, file, of, after, made, alike, agreed, still, how}]     still: hardly changed; of: the picture it was drawn from; after: the side of a place it is the light of; made: a side that Slate made up
-samples   [{id, mood, wav, name, sec}]  more recordings of the same voice
+samples   [{id, mood, wav, name, sec}]  the same voice in other moods; gone when `sample` becomes another recording
+asks      {gender, age, pitch, timbre, energy, mood, accent, own}   how the voice was described when it was made
 sight     {of, inside, light, far, seen, opposite}      only of a place: what the writer saw in its picture
-tags      [text]      liked  true/false      from  {fid, title}   only when a film made it
+tags      [text]      liked  true/false      from  {fid, title, cid}   only when a film made it by itself; gone once the user changes it. cid: who it is in that film
 ```
 
 `image`, `look` and `sample` stay what they are: the base. The facts make the `look`, so films need to know nothing about them. When a film or an older Slate writes another look, that one counts and the fields are empty again. A look whose `of` is not the present `image` was drawn from an earlier picture. An entry without the new fields is a character with one look.
+
+A `sample` that Slate made has `said`, the words in it: the natural voice needs them to copy it. `speed` is the pace, and goes into a film with the voice.
 
 The sound of a place is its `sample`, with `air`: true, so that it is never taken for a voice. In a film, a cast member gets `looks`: copies `{id, name, look, how, of, file}`, with the words already put together and `of`, the file it was copied from. A scene gets `wears`: `{cast id: look id}`, for people, places and things alike; nothing there means the base.
 
@@ -105,7 +108,7 @@ Three things to mind in the code of today:
 
 1. **The shape**: new fields, files, backup, small pictures. Nothing new on the page yet. All the others need it.
 2. **Looks** in the library, and the scene says which one (done).
-3. **Kept by themselves**: what a film makes goes to the library.
+3. **Kept by themselves**: what a film makes goes to the library (done).
 4. **Places and things**: light, views, ambience (done).
 5. **Series**: cast and state story so far, and "newer in the library" (done).
-6. **Voices**, and the **starter cast** with fields, tags and more ways in: both can run beside 2 to 5 once 1 is there.
+6. **Voices** (done), and the **starter cast**: both can run beside 2 to 5 once 1 is there. More ways in and out (many files, a folder, a video, some entries as one file): done.

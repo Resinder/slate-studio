@@ -357,6 +357,7 @@ def has(sid):
     if sets is None: return _has(sid)
     if sid not in sets: sets[sid]=_has(sid)
     return sets[sid]
+def titled(sid): return next(s["name"] for s in MODEL_SETS if s["id"]==sid)  # how people know it
 def _has(sid):
     return remote.speaks(sid) or program(sid) and all(there(MODELS/folder/Path(p).name) for s in MODEL_SETS if s["id"]==sid for _,p,folder,_ in s["files"])
 def unknown(have, mine, info):

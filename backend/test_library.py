@@ -74,6 +74,22 @@ def test_library():
     b=form({"id":a["id"],"name":"Ayşe","look":"a woman, 40s","speed":1.2}); assert b["image"]==a["image"] and b["sample"]==a["sample"] and b["speed"]==1.2 and items()==[b], b
     assert library.voices()==[{"id":lib,"name":"Ayşe"}]
 
+    # a video: a picture is taken out of it, and the voice of somebody who has none yet. One that is silent still gives a picture
+    clip=lambda n,*more: media(n,"-f","lavfi","-i","testsrc=s=300x200:d=3",*more,"-pix_fmt","yuv420p"); loud=clip("c.mp4","-f","lavfi","-i","sine=d=3","-shortest"); mute=clip("m.mp4")
+    c=form({"name":"Cem"},photo=("cem.mp4",loud)); assert fetch(c["image"])[:4]==b"\x89PNG" and c["own"] and c["sample"]["name"]=="cem.mp4" and fetch(c["sample"]["wav"])[:4]==b"RIFF",c
+    d=form({"id":c["id"],"name":"Cem"},photo=("other.mp4",loud)); assert d["sample"]==c["sample"],d  # the voice that is there stays
+    assert not form({"name":"Can"},photo=("can.mp4",mute))["sample"] and not form({"name":"Quay","kind":"place"},photo=("q.mp4",loud))["sample"]
+    seen=[]; ready,find=faces.ready,faces.find; faces.ready=lambda: True; faces.find=lambda im: seen.append(im) or ([(None,(0,0,9*len(seen),9))] if len(seen)<4 else [])
+    (TMP/"in.mp4").write_bytes(mute); got=faces.shown(TMP/"in.mp4",TMP/"best.png"); faces.ready,faces.find=ready,find; assert len(seen)==faces.LOOKS and (faces.read(got)==seen[2]).all() and not list(faces.TMP.glob("slate_shown_*"))  # where the face is largest
+
+    # some of them as one file, for another computer
+    two=[c["id"],a["id"]]; raw=fetch("/library/file?ids="+",".join(two+two[:1])); fetch("/library/file?ids="+nobody,404); fetch("/library/file?ids=",404)
+    was=config.DATA; config.DATA=TMP/"elsewhere"; import backup; came=backup.unpack(io.BytesIO(raw)); there={e["name"]:e for e in library.entries()}; config.DATA=was
+    assert came["library"]==[2,0] and sum(n for n,_ in came.values())==2 and {*there}=={"Ayşe","Cem"} and there["Ayşe"]["look"]=="a woman, 40s",came
+    for e in items():
+        if e["id"]!=a["id"]: api("DELETE",f"/library/{e['id']}")
+    api("DELETE","/deleted")
+
     # it speaks wherever a voice can be chosen
     LIKE.clear(); job(api("POST","/voice/try",{"text":"Hello","voice":lib})); assert LIKE==[a["sample"]["wav"].split("/")[-1]], LIKE
     api("POST","/voice/try",{"text":"Hello","voice":"lib:"+nobody},fail=404)

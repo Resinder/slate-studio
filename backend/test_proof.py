@@ -62,6 +62,7 @@ def test_no_false_alarm():
         assert not (x:=proof.sound(a)+proof.person(P.height(a),hz)+proof.words(line,got,"tr" if n in (5,6,7) else "en",())+proof.noise(a,got)),(line,x)
 
 # ---- in a film, with an engine that errs ----
+LAMP="drawbox=t=fill:c=black,drawbox=x='20+10*t':y=40:w=14:h=14:t=fill:c=white"; GRAIN="drawbox=t=fill:c=black,noise=alls=6:allf=t"  # a small bright thing in the night, 1.4 % of the picture; nothing at all, with film grain
 def test_picture():
     """What a clip shows, or no longer shows, in small clips that ffmpeg draws."""
     from pathlib import Path
@@ -73,6 +74,7 @@ def test_picture():
     ice=clip("ice.mp4","trim=0:2,tpad=stop_mode=clone:stop_duration=3"); assert kinds(ice)==[("frozen",2,5)],kinds(ice)  # to the end
     assert kinds(clip("blink.mp4","drawbox=t=fill:c=black:enable='between(t,2,2.1)'"))==[]
     assert kinds(clip("night.mp4","colorlevels=romax=.25:gomax=.25:bomax=.25"))==[]  # dark is not black
+    assert kinds(clip("lamp.mp4",LAMP))==[]; assert ("black",0,5) in kinds(clip("grain.mp4",GRAIN))
 def test_whole():
     """The finished film: as long as planned, both ends together, not black where a scene is, not too loud."""
     from pathlib import Path
@@ -85,6 +87,7 @@ def test_whole():
     assert kinds(made("ends.mp4",6,4))==["ends"]
     assert kinds(made("loud.mp4",loud=1.6))==["clip"]
     gap=made("gap.mp4",vf="drawbox=t=fill:c=black:enable='between(t,2,3)'"); assert kinds(gap)==["black"] and kinds(gap,free=[(1.8,3.2)])==[]
+    assert kinds(made("lamp.mp4",vf=LAMP))==[] and kinds(made("grain.mp4",vf=GRAIN))==["black"]
     mute=d/"mute.mp4"; P.ff("-i",d/"fine.mp4","-an","-c","copy",mute); assert kinds(mute)==[]
 def test_takes():
     """A take that is black or stands still is made again and the best one stays, with and without a model that looks at pictures."""
@@ -122,7 +125,7 @@ def test_film():
         if plain: P.write_wav(plain,a)
         return f
     WORDS={}; GOOD=voice(120,1.5); have=[True]
-    def listen(sound, tag, lang, tell):  # whisper: it knows what was said by how long each recording is
+    def listen(sound, tag, lang, tell, apart):  # whisper: it knows what was said by how long each recording is
         ears.append(1); out=[]; at=0
         for sec,parts in NOW:
             for b,long_,words in parts: out+=[[x,at+b+p,at+b+q] for x,p,q in heard(words,long_-.15)]

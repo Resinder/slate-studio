@@ -1,7 +1,8 @@
 """Slate Studio — proof: is a recording what was written, and is it the person who should say it? Code and whisper tell, no language model is asked.
 A fault is {what, ...}, the first that a listener would name first: silent; other (said: something else is said); fit (the voice of another sex or age);
 voice (somebody else, by: semitones); cut (the end is missing, text: the words); words (text is written, said is heard); more (said: words nobody wrote); noise; rest.
-The limits were set on 39 recordings of the voice trials (most Turkish, several engines): their ends lay 31 dB and more under the voice, their quiet moments 37, their longest rest was 1.5 s."""
+The limits were set on 39 recordings of the voice trials (most Turkish, several engines): their ends lay 31 dB and more under the voice, their quiet moments 37, their longest rest was 1.5 s.
+The words were tried with whisper on 105 good recordings (87 Turkish, 18 English): 0 false alarms with -mc 0 (dub.listen, apart), 10 without; 392 other words, 105 missing ends, 105 other lines, 65 additions: all found. Six lines take 7 s."""
 import difflib, re
 import numpy as np
 import captions, dub, pipeline as P, spoken, titles
@@ -14,6 +15,7 @@ OFF   = 4    # semitones from the voice that is copied: one good voice moves up 
 MOOD  = 9    # the same for a line that is acted: a mood lifts a voice, but not from a man's to a woman's
 RATTLE = 1.2 # seconds of sound without a word
 BLACK = .4   # seconds without a picture
+DARK = "pix_th=0.06:pic_th=0.998"  # black for blackdetect: its own 98 % of the pixels called a night sky with a small shining octopus black, one of 91 real takes; this calls none so, and still finds black with film grain
 ICE  = 2     # seconds in which not one pixel moves
 LATE = .3    # seconds a film may differ from its plan
 ENDS = 1.1   # seconds the sound may end before the picture: music that is reused may be one second short, see film.mix()
@@ -73,13 +75,13 @@ def _parts(said, kind, sec):
     return list(zip(at,to+[sec]*(len(at)-len(to))))
 def picture(clip, sec):
     """Parts of a clip that are black or stand still: [{what: black|frozen, at, to}]."""
-    said=P.ff("-i",clip,"-an","-vf",f"freezedetect=n=0.001:d={ICE},scale=160:-2,blackdetect=d={BLACK}:pix_th=0.06","-f","null","-")
+    said=P.ff("-i",clip,"-an","-vf",f"freezedetect=n=0.001:d={ICE},scale=160:-2,blackdetect=d={BLACK}:{DARK}","-f","null","-")
     black=_parts(said,"black",sec); ice=[(a,b) for a,b in _parts(said,"freeze",sec) if not any(c<b and a<d for c,d in black)]  # black stands still too
     return [{"what":k,"at":round(a,2),"to":round(b,2)} for k,x in (("black",black),("frozen",ice)) for a,b in x]
 def whole(film, plan, free=()):
     """What is wrong with the finished film. plan: the seconds it should have. free: [(from, to)] that may be black: fades, transitions, scenes of the user's own."""
     sec=P.ff_dur(film); sounds="Audio:" in P.ff("-i",film,"-t","0","-f","null","-")
-    said=P.ff("-i",film,"-vf",f"scale=160:-2,blackdetect=d={BLACK}:pix_th=0.06",*(["-af","aformat=sample_rates=48000,astats=measure_perchannel=none"] if sounds else []),"-f","null","-")
+    said=P.ff("-i",film,"-vf",f"scale=160:-2,blackdetect=d={BLACK}:{DARK}",*(["-af","aformat=sample_rates=48000,astats=measure_perchannel=none"] if sounds else []),"-f","null","-")
     out=[{"what":"length","sec":round(sec,1),"plan":round(plan,1)}] if abs(sec-plan)>LATE else []
     out+=[{"what":"black","at":round(a,2),"to":round(b,2)} for a,b in _parts(said,"black",sec) if not any(c<=a+.1 and b<=d+.1 for c,d in free)]
     if sounds:

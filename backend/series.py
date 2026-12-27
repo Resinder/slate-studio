@@ -2,7 +2,7 @@
 out: whom the user took out, preset, theme, order: the episodes, story: {episode: {title, text, by, of}}, older: {of, text}}. The theme's file is in DATA/series/. A series stays when no episode is left.
 Whoever is in an episode belongs to the series by itself. How somebody looks now is what they wore in the last scene that shows them; look is what the user said instead, after that episode; without after it is only what was so when the episodes were last seen."""
 import hashlib, json, os, re, shutil, threading, time, uuid
-import config, film, library, planner, presets, projects
+import config, film, library, made, planner, presets, projects
 
 THEME = r"[0-9a-f]{8}\.(wav|mp3|flac|ogg|m4a|opus)"  # sounds only: a backup may come from a stranger, and a browser would run a page
 WORDS = 400  # of the story so far for the writer: a local model loses the brief behind more
@@ -63,7 +63,7 @@ def keep(name, busy):
         new_=[c for c in ctx["cast"] if c["image"] and c["name"].strip() and not c.get("saved") and c["kind"]!="voice" and (film.OUTDIR/c["image"]).is_file()]
         for c in new_:
             if (n:=c["name"].strip().casefold()) in here: continue  # the same one, drawn once more for another episode
-            library.from_film(ctx,c["id"]); here.add(n)
+            library.from_film(ctx,c["id"],itself=True); here.add(n)
         if new_: film.save(ctx)
 def start(name, busy=lambda fid: False):
     """Make a series of a project: the preset and the theme come from its last episode."""
@@ -76,7 +76,7 @@ def start(name, busy=lambda fid: False):
             while called.casefold() in taken: called=f"{name[:55]} {n}"; n+=1  # from_film would write over it
             more["preset"]=presets.from_film(films[-1],called)
             if not busy(films[-1]["fid"]): film.save(films[-1])  # it knows now where its narrator is kept
-            if (song:=films[-1].get("song")) and (film.OUTDIR/song["wav"]).is_file(): more["theme"]=theme(film.OUTDIR/song["wav"],song["name"],song["sec"])
+            if (song:=films[-1].get("song")) and (film.OUTDIR/song["wav"]).is_file(): more["theme"]={**theme(film.OUTDIR/song["wav"],song["name"],song["sec"]),**({"credits":by} if (by:=film.credit(films[-1],song["wav"])) else {})}
         put(name,cast=cast(get(name),films),order=[ctx["fid"] for ctx in films],**more)
 def theme(src, name, sec):
     folder().mkdir(parents=True,exist_ok=True); f=folder()/f"{uuid.uuid4().hex[:8]}{src.suffix}"; shutil.copyfile(src,f); return {"wav":f.name,"name":name,"sec":sec}
@@ -177,7 +177,7 @@ def text(x):
 def clean(s, there=lambda f: (folder()/f).is_file()):
     """A series from a page or a backup, every field read anew."""
     ids=lambda x: [i for i in x if re.fullmatch("[0-9a-f]{12}",i)][:1000]; t=s.get("theme")
-    t=t and isinstance(t["wav"],str) and re.fullmatch(THEME,t["wav"]) and there(t["wav"]) and {"wav":t["wav"],"name":library.text(t["name"],120),"sec":max(0,min(36000,float(t["sec"])))}
+    t=t and isinstance(t["wav"],str) and re.fullmatch(THEME,t["wav"]) and there(t["wav"]) and {"wav":t["wav"],"name":library.text(t["name"],120),"sec":max(0,min(36000,float(t["sec"]))),**({"credits":made.checked(t["credits"])} if t.get("credits") else {})}
     return {"cast":[{"id":c["id"],"look":library.text(c.get("look") or "",12),"after":library.text(c.get("after") or "",12)} for c in s["cast"] if re.fullmatch("[0-9a-f]{12}",c["id"])][:MOST],"out":ids(s.get("out") or []),
         "preset":p if re.fullmatch("[0-9a-f]{12}",p:=s.get("preset") or "") else "","theme":t or None,"order":ids(s.get("order") or []),"older":None,
         "story":{i:{"title":library.text(x.get("title") or "",200),"text":text(x["text"])[:planner.STORY],"by":"user" if x.get("by")=="user" else "writer","of":library.text(x.get("of") or "",12)} for i,x in list((s.get("story") or {}).items())[:1000] if re.fullmatch("[0-9a-f]{12}",i)}}

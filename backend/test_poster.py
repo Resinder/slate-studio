@@ -43,7 +43,7 @@ def test_design():
             w,h_=poster.SIZES[size][1:3]; a=poster.draw(d,size,pic,cut,.25); assert a.shape==(round(h_*.25),round(w*.25),3),(style,size,a.shape)
             b=poster.draw(empty,size,pic,cut,.25); assert np.abs(a.astype(int)-b).max()>60,(style,size)
     d=poster.bound({**WORDS,**sets[0]}); left,right=(poster.draw({**d,"at":[x,.5],"zoom":2,"mark":None},"wide",pic,cut,.2) for x in (.3,.7)); assert np.abs(left.astype(int)-right).mean()>3
-    b=poster.pdf("print",[poster.jpg(poster.draw({**d,"mark":None},"print",pic,cut,.1))]*2); at_=int(b.split(b"startxref\n")[1].split()[0]); places=re.findall(rb"(\d{10}) 00000 n",b[at_:]); assert b.startswith(b"%PDF") and b.count(b"/Type/Page/")==2 and len(places)==8 and all(b[int(p):].startswith(b"%d 0 obj"%i) for i,p in enumerate(places,1))
+    b=poster.pdf("print",[poster.jpg(d,poster.draw({**d,"mark":None},"print",pic,cut,.1))]*2); at_=int(b.split(b"startxref\n")[1].split()[0]); places=re.findall(rb"(\d{10}) 00000 n",b[at_:]); assert b.startswith(b"%PDF") and b.count(b"/Type/Page/")==2 and len(places)==8 and all(b[int(p):].startswith(b"%d 0 obj"%i) for i,p in enumerate(places,1))
     for bad in ({"style":"round"},{"font":"Comic"},{"side":"left"},{"ink":"red"},{"zoom":"big"},{"at":[1]},{"head":"Жук","font":"Fashion"}):
         try: poster.bound({**d,**bad})
         except ValueError: continue
