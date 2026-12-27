@@ -341,7 +341,7 @@ def make_tidy(c):
 
 def make_dub(c):
     """Listen, translate and speak in one go. The page (#/make/dub) opens the same video, to correct a line and mix it again."""
-    dub_words(to=c.to,lang=c.lang); f=upload(c.start); d=new_dub(f,c.title and c.title+".x",c.to,c.lang,c.people,shutil.copy); did=d["id"]
+    dub_words(c.to,c.lang); f=upload(c.start); d=new_dub(f,c.title and c.title+".x",c.to,c.lang,c.people,shutil.copy); did=d["id"]
     def work(j): dub.analyse(j,did); return dub.make(j,did)
     return dub_job(did,work,kind="dub")["job_id"]
 

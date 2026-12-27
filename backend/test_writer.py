@@ -67,6 +67,7 @@ def test_translate():
     asked=answers({"0":"Wer ist da?","1":"Ich bin es. "*20},{"0":"Ich bin es, Ada."},{"0":"Ende"}); writer.translate(ctx,"de"); st=ctx["settings"]
     assert lines()==["Wer ist da?","","Ich bin es, Ada.","",""] and (c["text"],st["card_text"],st["title_text"],st["lang"],st["captions_lang"])==("Ende","Ende","","de",""), ctx
     assert len(asked)==3 and "German" in asked[0] and "Kim o?" in asked[0] and "Kim o?" not in asked[1] and "Son" in asked[2], asked
+    echo=ctx.pop("echo"); assert echo["film"]==ctx["fid"] and [x for x in echo["lines"].values()]==[["Kim o?","Wer ist da?"],["Benim, "*12,"Ich bin es, Ada."]],echo  # what each line was and became, to know later what was corrected
     for x in (ctx,before):
         for s in x["scenes"]: [y.pop("narration") for y in (s,*s["replies"])]; s.pop("text")
         for k in ("lang","captions_lang","card_text"): x["settings"].pop(k)
