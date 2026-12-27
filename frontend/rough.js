@@ -59,14 +59,14 @@ function show(t=T){
   box.style.background=look[2]||""; txt.hidden=!!on; if(!txt.hidden) txt.textContent=s.visual||(F.mode==="edit"?"An empty clip":`Scene ${i+1} is not rendered yet.`);
   const words=F.settings.narrate?heardAt(s,i,o):""; said.hidden=!words; if(words&&said.textContent!==words) said.textContent=words; said.classList.toggle("up",!!s.text&&s.text_at==="bottom");
   put.hidden=!s.text; if(s.text){ // as titles.py writes it: a font size there is the height of a line
-    const font=F.settings.lettering, high=O.text_sizes[font][s.text_size]*100; if(put.textContent!==s.text) put.textContent=s.text; put.dataset.at=s.text_at;
+    const font=fontFamily(F.settings.lettering), high=(O.text_sizes[font]||O.text_sizes.Modern)[s.text_size]*(faceOf(font)?.scale??1)*100; if(put.textContent!==s.text) put.textContent=s.text; put.dataset.at=s.text_at;
     put.style.cssText=`font-family:"slate ${font}";line-height:${high}cqmin;font-size:${high/letterFace(font)}cqmin;opacity:${rolling?Math.max(0,Math.min(1,o/.3,(span(s,i)-o)/.3)):1}`;
   }
 }
 const faces=new Map();
 function letterFace(name){ // the height of a line in this lettering, beside its font size; loads the font
-  let f=faces.get(name); if(!f){faces.set(name,f={high:1.2}); new FontFace("slate "+name,`url(/lettering/${encodeURIComponent(name)}.ttf)`).load().then(x=>{
-    document.fonts.add(x); const c=document.createElement("canvas").getContext("2d"); c.font=`100px "slate ${name}"`; const m=c.measureText("x"); f.high=(m.fontBoundingBoxAscent+m.fontBoundingBoxDescent)/100; if(page==="film") show(spot);}).catch(()=>{});}
+  let f=faces.get(name); const own=faceOf(name)?.high; if(!f){faces.set(name,f={high:own||1.2}); new FontFace("slate "+name,`url(/lettering/${encodeURIComponent(name)}.ttf)`).load().then(x=>{
+    document.fonts.add(x); const c=document.createElement("canvas").getContext("2d"); c.font=`100px "slate ${name}"`; const m=c.measureText("x"); if(!own) f.high=(m.fontBoundingBoxAscent+m.fontBoundingBoxDescent)/100; if(page==="film") show(spot);}).catch(()=>{});}
   return f.high;
 }
 const mute=()=>[...Object.values(deck),...laid.values()].forEach(a=>a.pause());

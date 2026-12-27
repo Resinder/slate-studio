@@ -12,7 +12,7 @@ async function showLogo(x){
   if(page==="quick"&&lWant===x.id){L=l; lPast=[]; paintLogo();}
 }
 const layoutRow=()=>L.mark&&L.name.trim()?`<span class="lab">Layout</span>`+chips("logolayout","Layout",Object.entries(O.layouts),L.layout):"";
-const fontRow=()=>{const text=L.name.trim(); return text?`<span class="lab">Lettering</span><div class="fonts" role="group" aria-label="Lettering">${O.lettering.map(f=>`<button type="button" data-act="logofont" data-v="${f}" data-k="lf${f}" title="${f}" aria-pressed="${L.font===f}"><img src="${lettersIn(f,text)}" alt="${f}" onerror="this.parentNode.hidden=true"></button>`).join("")}</div>`:"";};
+const fontRow=()=>L.name.trim()?fontPick("logofont",L.font,L.name):"";
 const spots=()=>[...L.fills.map((c,i)=>[L.fills.length>1?`Mark ${i+1}`:"Mark","fills",c,i]),...(L.name.trim()?[["Name","ink",L.ink]]:[]),...(L.name.trim()&&L.tagline.trim()?[["Second line","tagink",L.tagink]]:[])];
 const colourRow=()=>`<span class="lab">Colours</span><div class="spots">${spots().map(([n,k,c,i=""])=>`<label><input type="color" data-o="${k}" data-n="${i}" data-k="lc${k}${i}" value="${c}">${n}</label>`).join("")}</div>`;
 function paintLogo(){

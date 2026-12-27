@@ -38,7 +38,7 @@ function posterRows(){ // what depends on the other choices
     ${l.style==="words"?"":`${slide(`data-b="zoom"`,"Size of the picture",l.zoom,.4,3,.05,"×")}${l.at||l.zoom!==1?`<button type="button" class="quiet" data-act="billreset">${icon("redo")}Place the picture by itself</button>`:""}`}
     <span class="lab">Colours</span><div class="chips hues" role="group" aria-label="Colours that go with the picture">${bill.palettes.map((p,i)=>`<button type="button" data-act="billset" data-n="${i}" data-k="bp${i}" aria-pressed="${same(p)}" aria-label="Set ${i+1}" style="background:${p.ground};color:${p.ink}"><b>Aa</b><i style="background:${p.accent}"></i></button>`).join("")}</div>
     <div class="spots">${[["ground","Ground"],["ink","Words"],["accent","Button"]].map(([k,n])=>`<label><input type="color" data-b="${k}" data-k="bc${k}" value="${bill[k]}">${n}</label>`).join("")}</div>
-    <span class="lab">Lettering</span><div class="fonts" role="group" aria-label="Lettering">${O.lettering.map(f=>`<button type="button" data-act="billfont" data-v="${f}" data-k="bf${f}" title="${f}" aria-pressed="${bill.font===f}"><img src="${lettersIn(f,l.head.split("\n")[0].trim().slice(0,18)||f)}" alt="${f}" onerror="this.parentNode.hidden=true"></button>`).join("")}</div>${check(`data-b="upper"`,bill.upper,"Capitals only")}`);
+    ${fontPick("billfont",bill.font,l.head.split("\n")[0])}${check(`data-b="upper"`,bill.upper,"Capitals only")}`);
 }
 function tellPoster(){ // everything that shows the design as it is saved
   const e=$("#edit"), p=e?.querySelector(".bill"); if(!p) return; const s=O.poster_sizes.find(s=>s.id===billSize), one=$("#billone");

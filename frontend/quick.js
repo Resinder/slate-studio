@@ -28,6 +28,7 @@ function pickShape(form,v){
   const all=[...form.querySelectorAll("[data-act=fmt]")]; if(!all.some(b=>b.dataset.v===v)) return;  // a size that has no tile
   form.elements.fmt.value=v; all.forEach(b=>b.setAttribute("aria-pressed",b.dataset.v===v));
 }
+const formFont=v=>{fontSets.get("formfont").cur=v; drawFonts();};
 const PICTURES=[["1024x1024","Square"],["896x1120","Post 4:5"],["832x1216","Portrait 2:3"],["1216x832","Photo 3:2"],["1280x720","Wide 16:9"],["720x1280","Tall 9:16"],["1536x640","Banner 21:9"]];
 const picks=o=>Object.fromEntries(Object.keys(CHOICES).filter(k=>o[k]).map(k=>[k,o[k]]));
 const typedIn=()=>({...Object.fromEntries([...new FormData($("#quick"))].filter(([,v])=>typeof v==="string")),...waits,...picks(Q)});
@@ -35,7 +36,7 @@ function openRoom(kind,v=LEFT[kind]||{}){for(const k in CHOICES) delete Q[k]; Ob
 function fillForm(v){
   const form=$("#quick"), usual=el=>el.type==="checkbox"?el.defaultChecked:el.tagName==="SELECT"?([...el.options].find(o=>o.defaultSelected)||el.options[0])?.value:el.defaultValue;
   for(const el of form.elements){
-    if(!(el.name in v)||el.type==="file") continue; const x=String(v[el.name]); if(el.name==="fmt"){pickShape(form,x); continue;}
+    if(!(el.name in v)||el.type==="file") continue; const x=String(v[el.name]); if(el.name==="fmt"){pickShape(form,x); continue;} if(el.name==="font"){formFont(x); continue;}
     if(el.type==="checkbox") el.checked=!!v[el.name]; else if(el.tagName!=="SELECT"||[...el.options].some(o=>o.value===x)) el.value=x;
     if(el.type==="range") el.previousElementSibling.textContent=x+el.dataset.unit;
   }
@@ -103,7 +104,7 @@ function paintQuick(){
         +`<div class="ifown">`+field("What to do with it",`<select name="keep">${opt("true","Use it as it is","")}${can("references")?opt("false","Put what it shows into a new picture",""):""}</select>`)+(can("references")?"":needs("Putting it into a new picture","FLUX.2 klein"))+`</div>`
         +field("What the picture shows",`<input type="text" name="picture" maxlength="300" placeholder="Automatic">`)
         +(brandList().length?field("Brand",`<select name="brand">${brandOptions("")}</select>`):"")
-        +`<div class="pair">${field("Layout",`<select name="style">${Object.entries(O.poster_styles).filter(([s])=>s!=="cut"||can("cutout")).map(([s,n])=>opt(s,n,"photo")).join("")}</select>`)}${field("Lettering",`<select name="font">${opts(O.lettering,"Heavy")}</select>`)}</div>`
+        +`<div class="pair">${field("Layout",`<select name="style">${Object.entries(O.poster_styles).filter(([s])=>s!=="cut"||can("cutout")).map(([s,n])=>opt(s,n,"photo")).join("")}</select>`)}</div><div class="field">${fontPick("formfont","Heavy","",{fold:true,field:"font"})}</div>`
         +`<div class="field"><span class="lab">Your logo (optional)</span>${drop("logo","A logo: drop or paste it, or click",ACCEPT.image)}<button type="button" class="quiet" data-act="ourlogo" data-to="form">${icon("logo")}Take one you made here</button></div>`,
       object:()=>(can("solid")?"":needs("A 3D model","TRELLIS.2"))
         +`<div class="field"><span class="lab">Start from a picture (optional)</span>${drop("file","A photo of the object: drop or paste it, or click",ACCEPT.image)}</div>`

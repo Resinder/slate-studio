@@ -95,10 +95,10 @@ function textPanel(){
   return `<h3>Brand</h3>${brandChips("filmbrand",F.brand?.id)}<h3>Captions</h3>`+(!st.narrate&&!c&&!anyHeard()?`<p class="note small">Captions show the spoken words, and those are off for this film.<br><button type="button" data-act="speak">Turn them on</button></p>`:
     chips("caption","Style of the captions",[["","None"],...Object.entries(O.captions).map(([k,about])=>[k,k,about])],c)
     +(c?`<p class="dust small">${O.captions[c]}</p><div class="zoned">${shown("caption")}</div><div class="pair">${field("Where",`<select data-s="captions_at">${O.places.map(p=>opt(p,cap(p),st.captions_at)).join("")}</select>`)}${field("Language",`<select data-s="captions_lang">${opt("","As spoken",st.captions_lang)}${langs(st.captions_lang)}</select>`)}</div>`
-      +slide(`data-s="captions_size"`,"Size",st.captions_size,60,160,5,"%")+(c==="Pop"||c==="Sing-along"?tint("Colour of the spoken word","accent"):"")+zoneChips():""))+captionAll()
+      +slide(`data-s="captions_size"`,"Size",st.captions_size,60,160,5,"%")+fontPick("captionfont",st.captions_font,"",{label:tr("Font of the captions"),none:tr("As the style"),fold:true,lang:st.captions_lang||st.lang,was:F.fonts})+(c==="Pop"||c==="Sing-along"?tint("Colour of the spoken word","accent"):"")+zoneChips():""))+captionAll()
     +(F.subtitles.length?`<button type="button" class="full" data-act="exports" data-v="subs">${icon("download")}Subtitles as files</button>`:"")
     +`<h3>Opening title</h3>`+field("First line large, the others small",`<textarea data-s="title_text" maxlength="300" placeholder="${esc(F.title)||"The name of the film"}&#10;A film by …">${esc(st.title_text)}</textarea>`)+shown("title")
-    +`<span class="lab">Lettering of title and end card</span>`+chips("lettering","Lettering",O.lettering.map(l=>[l,l]),st.lettering)
+    +fontPick("lettering",st.lettering,st.title_text.split("\n")[0]||F.title,{label:tr("Font of title and end card"),fold:true,lang:st.lang,was:F.fonts})
     +`<h3>Logo</h3>`+(F.logo?`<div class="mine"><img src="${url(F.logo.image)}" alt=""><span title="${esc(F.logo.name)}">${esc(F.logo.name)}</span><button type="button" class="quiet" data-act="unuse" data-use="logo">Remove</button></div>`
       +field("In the picture",`<select data-s="logo_at">${opt("","Only on the end card",st.logo_at)}${O.corners.map(p=>opt(p,cap(p),st.logo_at)).join("")}</select>`)+slide(`data-s="logo_size"`,"Size",st.logo_size,5,50,1,"%")
       :mine("logo","","Add a logo")+`<button type="button" class="mine" data-act="ourlogo">${icon("logo")}Take one you made here</button><p class="dust small">A PNG with a transparent background looks best.</p>`)
@@ -198,7 +198,7 @@ const sides={
   text:s=>field("Words on the picture",`<textarea data-f="text" maxlength="300" placeholder="For example: Istanbul, 1987">${esc(s.text)}</textarea>`)
     +`<span class="lab">Where</span>`+chips("textat","Where",[["top","Top"],["middle","Middle"],["bottom","Bottom"]],s.text_at)
     +`<span class="lab">Size</span>`+chips("textsize","Size",[["small","Small"],["medium","Medium"],["large","Large"]],s.text_size)
-    +`<span class="lab">Lettering, for the whole film</span>`+chips("lettering","Lettering",O.lettering.map(l=>[l,l]),F.settings.lettering)
+    +fontPick("lettering",F.settings.lettering,s.text.split("\n")[0],{label:tr("Font, for the whole film"),fold:true,lang:F.settings.lang,was:F.fonts})
     +`<p class="note small">They are there as long as the clip. A title over the opening and captions of what is said are among the settings of the whole film, under Text.</p>`,
   move:s=>joint(s)||s.photo?ownMove(s):(s.state!=="new"&&current(s)?.source?paceOf(s)+inFrame(s.whole):s.image&&s.own?asPhoto(s):"")+choice("motion",s.motion).replace(`class="choice"`,`class="choice big"`)+`<div id="filmedby" role="status">${filmedBy(s)}</div>`+(joint(s)||s.photo||s.state!=="new"&&current(s)?.source||s.follow||s.talks?"":ownModel("vidmodel",s))
     +(s.follow||s.talks?"":moving(s))
@@ -276,7 +276,7 @@ const panelActs={
   unanswer:b=>{change(()=>scene().replies.splice(+b.dataset.n,1)); $("#fields [data-act=answer]")?.focus();},
   speaker:b=>change(()=>{const s=scene(), id=b.dataset.id; s.speaker=id; if(id&&!s.cast.includes(id)) s.cast.push(id);}),
   speak:()=>change(()=>F.settings.narrate=true), record:()=>render("voice",sel), noise:()=>render("sound",sel), ending:()=>render("end",sel), fits:()=>{change(()=>{const s=scene(); delete s.acted; s.fits=true;}); $("#fields [data-f=action]").focus();}, unlead:()=>change(()=>{const s=scene(); s.follow=null; s.unlead=true;}), unend:()=>change(()=>{const s=scene(); s.end_own=false; s.end=null; s.unend=true;}),
-  caption:b=>change(()=>F.settings.captions=b.dataset.v), lettering:b=>change(()=>F.settings.lettering=b.dataset.v),
+  caption:b=>change(()=>F.settings.captions=b.dataset.v), lettering:b=>change(()=>F.settings.lettering=b.dataset.v), captionfont:b=>change(()=>F.settings.captions_font=b.dataset.v),
   score:()=>render("score"), tune:b=>change(()=>{F.tune=b.dataset.v; F.tunes.forEach(t=>t.used=t.wav===F.tune);}),
   briefown:()=>{change(()=>F.settings.musicbrief=F.tunes.find(t=>t.used).told.caption); $("[data-s=musicbrief]")?.focus();}, briefauto:()=>change(()=>F.settings.musicbrief=""),
   genre:b=>{if(page==="quick"){const t=$("#quick [name=topic]"); Q.topic=t.value=withGenre(t.value,b.dataset.v); b.setAttribute("aria-pressed",t.value.includes(b.dataset.v));} else change(()=>F.settings.musicstyle=withGenre(F.settings.musicstyle,b.dataset.v));},
