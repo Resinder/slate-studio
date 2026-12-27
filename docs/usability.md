@@ -42,6 +42,7 @@ The words on buttons, in every room. `backend/test_words.py` refuses the old one
 | A line is spoken again | Say it again | redo | |
 | Music, an effect, the sound of a place: one more, the old one can be chosen again or is replaced | Another version | redo | Compose another version |
 | Something of a film goes into the library | Add to the library | | Save to, Put in |
+| What the library already has gets the picture of this film instead of its own | Update in the library | | Add to the library |
 | Something is taken from it | From your library, Add from your library | | Take from, Add from the library |
 | A scene, a clip or a sound twice in one film | Duplicate | copy | |
 | A whole film, brand or entry twice | Make a copy | copy | |
