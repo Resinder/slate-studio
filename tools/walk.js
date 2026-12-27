@@ -204,7 +204,7 @@ async function walk(name){
     await press("[data-act=foldtools]"); assert.equal(await video.count(),1,"the open tool is not in the menu"); assert.equal(await page.locator("#rooms a[href='#/make/music']").count(),0);
   });
   await does("has one yellow button on a page, and misses the writer only where it writes",async()=>{
-    for(const to of ["","work","library","brands","models","make/film","make/picture","make/music","make/poster","make/dub","make/flow"]){
+    for(const to of ["","work","library","brands","models","make/film","make/picture","make/music","make/logo","make/poster","make/dub","make/flow"]){
       await open(to); await page.waitForFunction(()=>H); const [yellow,said]=await page.evaluate(()=>{H.writer={state:"stopped"}; banner(); paintPenless(); return [[...document.querySelectorAll("main .primary")].filter(b=>b.checkVisibility()).length,[...document.querySelectorAll("#banner,#penless")].filter(b=>b.checkVisibility()&&/writer/.test(b.innerText)).length];});
       assert(yellow<2,`${yellow} yellow buttons on #/${to}`); assert.equal(said,["make/film","make/poster","make/dub"].includes(to)?1:0,"the writer on #/"+to);
     }

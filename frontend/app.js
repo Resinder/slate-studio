@@ -105,7 +105,7 @@ function banner(){
     :trouble("engine","picture engine","You can write and edit in the meantime.")||trouble("voice","voice engine","")
     ||(h.free<3e9?`<b>The disk with your films is almost full.</b> ${gb(h.free)} are free. <button class="quiet" data-act="settings">Make room</button>`:"")
     ||(brokenNew().length?`<b>Slate Studio cannot read ${brokenNew().length===1?"one of its files":`${brokenNew().length} of its files`}.</b> The rest works. <button class="quiet" data-act="broken">What is missing?</button>`:"")
-    ||(penLess(h.writer)&&without()?`<b>${penLess(h.writer)}</b> ${without()}${more}`:"");
+    ||(penLess(h.writer)&&without()?`<b>${penLess(h.writer)}</b> <span class="stillworks">${without()}</span>${more}`:"");
   put($("#banner"),msg); $("#banner").hidden=!msg; return msg;
 }
 async function reconnect(){
