@@ -5,7 +5,7 @@ import copy, hashlib, json, os, re, shutil, threading, time, uuid
 from pathlib import Path
 import cv2
 import numpy as np
-import captions, faces, finish, grade, models, motion, moved, planner, props, reviewer, rig, stage, titles
+import captions, faces, finish, grade, models, motion, moved, planner, proof, props, reviewer, rig, stage, titles
 import stills as sizes  # stills() here gives scenes their first picture
 import pipeline as P
 from config import *
@@ -677,6 +677,7 @@ def estimate(ctx):
         if st["sfx"] and i in mute: sec+=2+8*(i==mute[0])  # the first one loads the model
     if (n:=sum(to_render(ctx,s) for s in ctx["scenes"])) and st["qc_check"] and ctx["mode"]!="edit" and len(ctx["scenes"])>1: sec+=10+2*n
     if st["music"] and (ctx.get("score") or {}).get("tags")!=music_key(ctx): sec+=15
+    if st["narrate"] and st["qc_check"] and any(not recording(s) and turns(s) and not current(ctx,s) for s in ctx["scenes"]) and captions.dub.hears(): sec+=10  # shortcut: whisper starts once for all lines; assumed, not measured
     return sec
 
 def strangers(ctx, s):
@@ -731,13 +732,16 @@ def one_look(j, ctx, name, sid):
         if s["id"] in there and c["id"] not in s["cast"]: s["cast"].append(c["id"])
         if there.get(s["id"])=="other": outdate(s)
 
+def doubts(ctx, s):
+    """What the check of the recordings (see proof.py) could not cure, by the number of the line. unsure: whisper hears it so in every take, so it may be right."""
+    now=lines_of(s["narr"]) if current(ctx,s) else []; return {k:[{"n":i,**x} for i,p in enumerate(now) for x in (p.get("proof") or {}).get(k,[])] for k in ("weak","unsure")}
 def view(ctx, job=None, brief=False):
     """What the UI shows. The status is derived, never stored, so it cannot be wrong after a crash. brief: without the times, which take longest to find out."""
     scenes=[]; have=recordings(ctx); kept_=long_enough(ctx,have) if not brief else {}
     for i,s in enumerate(ctx["scenes"]):
         t=take(ctx,s); n=s.get("narr"); x=have[i]
         scenes.append({**{k:v for k,v in s.items() if k not in ("narr","sfx","noises","voices","endkey","likeness","before")}, "recording":(recording(s) or {}).get("own"),
-            "line":n and {"wav":n["wav"],"sec":n["sec"],"fresh":bool(recording(s)) or n["key"]==narr_key(ctx,s),"parts":[{"at":p["at"],"sec":p["sec"],"wav":p["wav"]} for p in n.get("parts",[])],"versions":[] if brief else line_versions(ctx,s)}, "on":goes_on(ctx,i), "effect":{"wav":x[0]["wav"],"at":x[1],"sec":x[0]["sec"],"fresh":True,"from":ctx["scenes"][x[2]]["id"],"versions":kept_.get(x[2],[])} if x else {"wav":s["sfx"]["wav"],"fresh":False} if (s.get("sfx") or {}).get("of") else None, "air":(x:=air(ctx,s)) and {k:x[k] for k in ("wav","sec","name")}, "talks":bool(mouth(ctx,s)) and not own_take(s), "still":not glides(s) and s["motion"] not in ("static","handheld"), "strangers":strangers(ctx,s), "strays":strays(ctx,s),
+            "line":n and {"wav":n["wav"],"sec":n["sec"],"fresh":bool(recording(s)) or n["key"]==narr_key(ctx,s),"parts":[{"at":p["at"],"sec":p["sec"],"wav":p["wav"]} for p in n.get("parts",[])],"versions":[] if brief else line_versions(ctx,s),**doubts(ctx,s)}, "on":goes_on(ctx,i), "effect":{"wav":x[0]["wav"],"at":x[1],"sec":x[0]["sec"],"fresh":True,"from":ctx["scenes"][x[2]]["id"],"versions":kept_.get(x[2],[])} if x else {"wav":s["sfx"]["wav"],"fresh":False} if (s.get("sfx") or {}).get("of") else None, "air":(x:=air(ctx,s)) and {k:x[k] for k in ("wav","sec","name")}, "talks":bool(mouth(ctx,s)) and not own_take(s), "still":not glides(s) and s["motion"] not in ("static","handheld"), "strangers":strangers(ctx,s), "strays":strays(ctx,s),
             "state":"new" if not t else "stale" if s["stale"] or outdated(ctx,s) else "ok",
             "broken":jumps(ctx,i), "meets":meets(ctx,i), "lost":lost(ctx,i), "whole":whole(ctx,s), "written":bool(captions.entry(ctx,s)), "films":None if brief else filmed(ctx,s)})
     states=[s["state"] for s in scenes]; f=ctx.get("file"); f=f if f and (OUTDIR/f).is_file() else None
@@ -998,9 +1002,33 @@ def in_one_breath(j, ctx, all_, new):
     P.check_stop(); j["scene"]=new[0]["id"]; j["step"]="Recording narration"
     for s,f in zip(all_,_retry(lambda: P.g_lines([turns(s)[0]["narration"] for s in all_],OUTDIR/like["wav"],**more,**words_in(ctx,new[0],like),steady=steady(ctx) or bool(says(ctx,new[0])),lang=ctx["settings"]["lang"])) or ()):
         if not any(s is x for x in new): discard(f.name); continue
-        wav=voice_file(ctx,s); os.replace(f,wav); put_voice(ctx,s,{"key":narr_key(ctx,s),"wav":wav.name,"sec":P.ff_dur(wav)})
-def record(j, ctx, s, just):
-    """One line, spoken. just: the lines of the same scene that were recorded before it."""
+        found=tested(ctx,s,f,OUTDIR/like["wav"])
+        if found and found["proof"]["weak"] and tries(ctx): discard(f.name); continue  # said alone then, see narration()
+        wav=voice_file(ctx,s); os.replace(f,wav); put_voice(ctx,s,{"key":narr_key(ctx,s),"wav":wav.name,"sec":P.ff_dur(wav),**found})
+def tries(ctx):
+    """How often a weak line is said again by itself."""
+    st=ctx["settings"]; return st["qc_retries"] if st["qc_check"] and st["autofix"] else 0
+def tested(ctx, s, wav, like=None, plain=None):
+    """What the sound of a new recording says about it, to be kept with it: {proof: {looked, weak: faults}}; {} when the film is not checked. The words are looked at later, see listened(). like: the recording whose voice it copies. plain: the same recording without its effect."""
+    if not ctx["settings"]["qc_check"]: return {}
+    how=acted(ctx,s); effect=ctx["settings"]["voice_effect"]; c=says(ctx,s); a=P.read_wav(plain if plain and not how else wav)  # beside an acted line lies the voice it copies
+    weak=proof.sound(a,bool(how)) if not (how and effect) else []; now=0 if re.search("whisper|fısıl",how,re.I) else P.height(a)
+    if not any(x["what"]=="silent" for x in weak): weak+=proof.person(now,P.height(P.read_wav(like)),bool(how)) if like else proof.unfit(now,first_voice(c.get("manner") or "") or first_voice(c["look"])) if c and not c["voice"] and not how else []
+    return {"proof":{"looked":["sound","voice"],"weak":weak}}
+def record(j, ctx, s, just, spent=0):
+    """One line, spoken; a weak recording once more, as often as the film says, and the best one stays. just: the lines of the same scene that were recorded before it. spent: how often it was said by itself already."""
+    best=None
+    for n in range(spent,max(spent,tries(ctx))+1):
+        try: new=spoken_once(j,ctx,s,just)
+        except Exception:
+            if not best: raise
+            best["proof"]["again"]=n; break  # a try that fails does not cost the recording that is there
+        if "proof" in new: new["proof"]["again"]=n
+        if not best or proof.worth(new["proof"]["weak"])<proof.worth(best["proof"]["weak"]): best,new=new,best
+        if new: [discard(new[k]) for k in ("wav","plain") if new.get(k)]; best["proof"]["again"]=n
+        if "proof" not in best or not best["proof"]["weak"]: break
+    return best
+def spoken_once(j, ctx, s, just):
     P.check_stop(); j["step"]="Recording narration"; key=narr_key(ctx,s); sample,_,more=voice_of(ctx,s)
     # speak like the sample, or keep the voice of the film's first recording of this person
     like=(x:=sample or first_said(ctx,key,just)) and OUTDIR/x["wav"]; more={**more,**words_in(ctx,s,x)}
@@ -1009,7 +1037,7 @@ def record(j, ctx, s, just):
     wav=voice_file(ctx,s); plain={}
     if "effect_preset" in more or "how" in more: plain={"plain":wav.with_suffix(".plain.wav")}
     os.replace(_retry(lambda: P.g_voice(s["narration"],like,**more,**plain,lang=ctx["settings"]["lang"])), wav)
-    return {"key":key,"wav":wav.name,"sec":P.ff_dur(wav),**{k:f.name for k,f in plain.items()}}
+    return {"key":key,"wav":wav.name,"sec":P.ff_dur(wav),**{k:f.name for k,f in plain.items()},**tested(ctx,s,wav,like,plain.get("plain"))}
 
 ANSWER = 0.35  # seconds between two lines of a scene
 def shorter(made, most):
@@ -1017,8 +1045,8 @@ def shorter(made, most):
     rest=ANSWER*(len(made)-1); sec=sum(n["sec"] for n in made)
     if sec+rest<=most: return
     for n in made: f=OUTDIR/n["wav"]; fast=f.with_name(f"{f.stem}_fast.wav"); P.ff("-i",f,"-af",f"atempo={sec/max(.5,most-rest)+.01:.4f}",fast); os.replace(fast,f); n["sec"]=P.ff_dur(f)
-def narration(j, ctx, s, again=()):
-    """(wav, seconds) of what is said in a scene, each line made once per text, language and voice; (None, 0) if nothing is. again: the numbers of the lines to say once more, although they fit."""
+def narration(j, ctx, s, again=(), spent={}):
+    """(wav, seconds) of what is said in a scene, each line made once per text, language and voice; (None, 0) if nothing is. again: the numbers of the lines to say once more, although they fit. spent: see record(), by the number of the line."""
     n=recording(s); said=turns(s)
     if not ctx["settings"]["narrate"] or not (n or said): return None,0
     if n: return OUTDIR/n["wav"], n["sec"]
@@ -1028,7 +1056,7 @@ def narration(j, ctx, s, again=()):
         for i,x in sorted(enumerate(said),key=lambda x: bool(acted(ctx,x[1]))):  # acted lines last, see narrations
             k=narr_key(ctx,x); made[i]=None if i in again else next((o for o in old if o["key"]==k and (OUTDIR/o["wav"]).is_file()),None)
             if made[i]: continue
-            o=made[i]=record(j,ctx,x,just); just.append(o)
+            o=made[i]=record(j,ctx,x,just,spent.get(i,0)); just.append(o)
             if i not in again: continue
             o["again"]=True; a=None if voice_of(ctx,x)[0] else first_said(ctx,k)
             calm=lambda x: "how" not in (x["key"][3:] or [{}])[0]
@@ -1044,9 +1072,45 @@ def narration(j, ctx, s, again=()):
 def discard(name):
     rid(OUTDIR/name)  # still open in a player: removed with the film
 
+def listened(j, ctx, scenes):
+    """Compare the words of the new recordings with what is written, all in one go because whisper takes long to start; a line that is said wrong is said again, and the better one stays."""
+    def new(s): return current(ctx,s) and not recording(s) and any("words" not in p["proof"]["looked"] for p in lines_of(s["narr"]) if p.get("proof"))
+    todo=[s for s in scenes if new(s)] if ctx["settings"]["qc_check"] and captions.dub.hears() else []; had={}
+    known=[c["name"] for c in ctx["cast"]]+[k["write"] for k in P.spoken.names()]
+    for n in range(1+tries(ctx)):
+        if not todo: return
+        P.check_stop(); j["scene"]=todo[0]["id"]; j["step"]="Listening to the narration"; P.release("voice")
+        if (deaf:=[s["narr"] for s in todo if "words" not in s["narr"]]) and not captions.listen(j,ctx,deaf): return
+        again=[]
+        for s in todo:
+            now=lines_of(s["narr"]); weak=[]; before=had.get(s["id"])
+            for i,(p,x) in enumerate(zip(now,turns(s))):
+                q=p.get("proof")
+                if not q or "words" in q["looked"]: continue
+                at=(s["narr"].get("parts") or [{"at":0}])[i]["at"]; heard=[[w,a-at,b-at] for w,a,b in s["narr"].get("words",[]) if at-.2<=(a+b)/2<=at+p["sec"]+.2]
+                p["proof"]=q={**q,"looked":[*q["looked"],"words"],"unsure":[]}; how=acted(ctx,x)
+                if not any(f["what"]=="silent" for f in q["weak"]):
+                    said=min((proof.words(t,heard,ctx["settings"]["lang"],known) for t in dict.fromkeys((x["narration"],P.as_said(x["narration"],ctx["settings"]["lang"])))),key=proof.worth)
+                    q["weak"]=q["weak"]+[f for f in said if f["what"]!="cut" or all(o["what"]!="cut" for o in q["weak"])]+([] if how or any(f["what"]=="noise" for f in q["weak"]) else proof.noise(P.read_wav(OUTDIR/p["wav"]),heard))
+                if before:
+                    old=before[i]; both=[f for f in q["weak"] if f["what"]=="words" and f in old["proof"]["weak"]]
+                    q["weak"]=[f for f in q["weak"] if f not in both]; q["unsure"]=both  # the same word in both takes: it is whisper that does not know it, or the line needs another spelling
+                    if proof.worth(q["weak"])>=proof.worth([f for f in old["proof"]["weak"] if f not in both]): now[i]={**old,"proof":{**old["proof"],"again":q["again"],"weak":[f for f in old["proof"]["weak"] if f not in both],"unsure":both}}
+                if now[i]["proof"]["weak"] and now[i]["proof"].get("again",0)<tries(ctx): weak.append(i)
+            if [p["wav"] for p in now]!=[p["wav"] for p in lines_of(s["narr"])]: put_voice(ctx,s,together(ctx,s,now))
+            for p in recorded(s)+voices(s):  # the same recording is noted in several places
+                if x:=next((x for x in now if x["wav"]==p["wav"]),None): p["proof"]=x["proof"]
+            t=take(ctx,s)
+            if weak and (not t or to_render(ctx,s) or not t.get("said")): again.append((s,weak))  # lips that move already belong to this recording
+        save(ctx); todo=[]
+        for s,weak in again:
+            j["scene"]=s["id"]; had[s["id"]]=lines_of(s["narr"])
+            try: narration(j,ctx,s,again=weak,spent={i:had[s["id"]][i]["proof"].get("again",0)+1 for i in weak})
+            except Exception as e: print("said again:",repr(e)[:300]); continue  # the recording that is there stays
+            todo.append(s)
 def narrations(j, ctx, scenes, again=()):
     """narration() of several scenes; the voice engine leaves the memory once they are recorded."""
-    old=[s.get("narr") for s in scenes]; out={}; st=ctx["settings"]
+    old=[s.get("narr") for s in scenes]; st=ctx["settings"]
     for s in scenes if st["narrate"] else []:  # who speaks for the first time, and whose look does not say what voice fits: the writer says it, once and before any line
         for x in turns(s) if not recording(s) and not current(ctx,s) else []:
             c=says(ctx,x)
@@ -1056,9 +1120,10 @@ def narrations(j, ctx, scenes, again=()):
     first=next((s for s in scenes if st["narrate"] and not recording(s) and not current(ctx,s) and any(not x["speaker"] for x in turns(s))),None)
     if first and not (says(ctx,{"speaker":""}) or st["voice"] or ctx.get("narrator") or teller(ctx) or first_said(ctx,narr_key(ctx,{**first,"speaker":"","replies":[]}))): tell(j,ctx,first)
     for all_,new in list(breaths(ctx,scenes)): in_one_breath(j,ctx,all_,new)
-    for s in sorted(scenes,key=lambda s: any(acted(ctx,x) for x in turns(s))): j["scene"]=s["id"]; out[s["id"]]=narration(j,ctx,s,again)  # the acted lines last: they may need the other voice engine, and copy the calm ones
+    for s in sorted(scenes,key=lambda s: any(acted(ctx,x) for x in turns(s))): j["scene"]=s["id"]; narration(j,ctx,s,again)  # the acted lines last: they may need the other voice engine, and copy the calm ones
+    if st["narrate"]: listened(j,ctx,scenes)
     if any(s.get("narr") is not o for s,o in zip(scenes,old)): P.release("voice")
-    return [out[s["id"]] for s in scenes]
+    return [narration(j,ctx,s) for s in scenes]
 
 def look(j, ctx, s, name, step, more=False, still=False):
     """The checker's verdict on a picture of this scene, or None. more: other pictures follow it. still: the scene's first picture, not one from its middle."""

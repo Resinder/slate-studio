@@ -396,6 +396,8 @@ If nothing here helps, make a report: click the engine lights (at the bottom of 
 
 A weak scene: change its description and render it again, or choose an earlier take. Slate Studio checks every scene by itself and redoes weak ones; under Finish you can change that.
 
+A weak line: Slate Studio also listens to every line it speaks. Is it silent, cut off or noisy, does it sound like another person, does the voice fit sex and age? With the Dubbing models installed it also compares the words with yours. A weak line is said again by itself. What stays weak is named on the scene and on its block in the timeline, with a button that says it again. Lines from films made before this are not judged.
+
 ## Position, pose and movement of people
 <!-- stage #/make/film -->
 <!-- words: head neck chin nod tilt baş boyun kafa çene pose stand position arm place gesture poz duruş konum yerleştir kol bacak dur oturt ayakta hareket -->

@@ -110,6 +110,12 @@ docs/       roadmap, needs analysis and design docs; help.md, which the program 
   comes closer also moves the place behind. A camera that does less than asked is no fault. `film.check` counts such a take as weak, animates it again from the same picture with
   `PLAINLY` added to the camera's words, and keeps the way in the take's `qc` (`way`; `picture` is the score without it). `film.strays` compares it with the storyboard of now, so the note goes
   when the move is changed; `filmed` in an edit writes the way into the storyboard (`named`).
+- **proof.py**: is a recording what was written, said by whom it should be? Faults (`{what, …}`) come from the sound (`sound`: silent, cut off, a long rest, noise), from how high it is
+  (`person` against the voice it copies, `unfit` against sex and age of who has none yet) and from whisper (`words`, `noise`). `film.tested` looks at the sound as soon as a line is said, while the
+  engine is loaded and before another line copies it; `film.listened` compares the words of all new lines in one go. A weak line is said again, `qc_retries` times in all, and the take with the least
+  `worth` stays. Kept with the recording: `proof: {looked, weak, unsure, again}`. `looked` names what was really checked, so nothing counts as right that nobody heard. `unsure`: whisper hears the same
+  other word in two takes, so it may not know it. Recordings without `proof` are from before and are never judged. When lips already move with a line, it is only named.
+  shortcut: tuned on 39 trial recordings, most of them Turkish; whisper's part only on pretend words so far.
 - **reviewer.py**: scores a frame against its description (`verify_scene`) and decides about retries (`improve`). `describe` puts a picture into words.
   `missing` names what an action touches and the first picture does not show: `film.stills` draws it again with these things (`needs`) before anything is animated, because the video model
   would move the camera to bring them in. `happens` looks at the start, middle and end of a clip, each alone, for things that come out of nowhere or vanish; code decides what counts.
@@ -177,7 +183,7 @@ docs/       roadmap, needs analysis and design docs; help.md, which the program 
   take with files of its own and `better: {of: {source, sound}, kinds, strength}`. It always starts from the user's file, never from a copy, and does every piece of the same recording together. No kinds: the way
   back. Sound: `sift` learns the noise where nobody speaks and takes noise, late echo and sharp S out in one pass; ffmpeg does hum, clipping and loudness; a very noisy voice goes through `dub.separate`
   when that model is there. Picture: ffmpeg, vid.stab when the build has it, SeedVR2 for detail. shortcut: the limits were set on made recordings (`test_improve.py`), not on many real ones.
-- **captions.py**: when each word is said. whisper (`dub.listen`) hears a recording of the film once (`words` in the scene's `narr`), all new ones in one go; `align` puts its times on the words that are known, and
+- **captions.py**: when each word is said. whisper (`dub.listen`) hears a recording of the film once (`words` in the scene's `narr`), all new ones in one go (`listen`, which the check of the recordings uses too); `align` puts its times on the words that are known, and
   gives up when less than half of them were heard, so that `titles.timed` guesses. Rests are taken out with `enhance.hear` (`mend`). For the user's own videos (`/render` `hear`) the words come from it too: `heard` of
   the film, by the sound as it was brought, so every clip cut from it, slowed down or improved shares them. `GET` and `POST /film/{fid}/heard/{scene}` read and correct them.
   shortcut: measured with one English voice, not yet with other languages or songs; look at those, and at two people at once, when somebody complains.

@@ -1,0 +1,122 @@
+"""Self-check for proof.py: is a recording what was written, and by whom it should be said? Needs only ffmpeg. Run: python test_proof.py"""
+import os, sys
+from pathlib import Path
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import numpy as np
+import config, scratch; config.OUTDIR=scratch.folder()  # before pipeline copies it: never the user's films
+import captions, film, pipeline as P, planner, proof
+OUT=config.OUTDIR; RATE=48000; RNG=np.random.default_rng(1)
+
+def voice(hz, *parts, end=.12, loud=.3):
+    """Somebody speaks: seconds of syllables (above 0) and of rests (below 0). end: seconds of quiet after the last word."""
+    out=[]
+    for sec in (*parts,-end):
+        t=np.arange(round(abs(sec)*RATE))/RATE; soft=RNG.normal(0,.0005,len(t))
+        if sec>0: at=2*np.pi*np.cumsum(hz*(1+.08*np.sin(2*np.pi*.8*t)))/RATE; soft+=loud*sum(np.sin(k*at)/k for k in range(1,9))/2*np.clip(1.6*abs(np.sin(np.pi*t/.2)),0,1)
+        out.append(soft)
+    return np.concatenate(out).astype(np.float32)
+kinds=lambda faults: [x["what"] for x in faults]
+def heard(text, sec=2., at=0.): ws=text.split(); d=sec/max(1,len(ws)); return [[w,at+i*d,at+(i+1)*d] for i,w in enumerate(ws)]
+
+def test_sound():
+    good=voice(120,1.2,-.5,1.4); assert proof.sound(good)==[]
+    assert kinds(proof.sound(np.zeros(2*RATE,np.float32)))==["silent"] and kinds(proof.sound(voice(120,2,loud=.0005)))==["silent"] and kinds(proof.sound(np.zeros(0,np.float32)))==["silent"]
+    assert kinds(proof.sound(voice(120,1.2,-.5,1.3,end=0)))==["cut"]
+    assert kinds(proof.sound(voice(120,1.2,-2.6,1.4)))==["rest"]
+    hum=good+.2*np.sin(2*np.pi*50*np.arange(len(good))/RATE).astype(np.float32); hiss=good+RNG.normal(0,.12,len(good)).astype(np.float32)
+    assert "noise" in kinds(proof.sound(hum)) and "noise" in kinds(proof.sound(hiss))
+    assert proof.sound(voice(120,1.2,-2.6,1.4),acts=True)==[]  # who sobs takes time
+
+def test_person():
+    assert proof.person(120,120)==proof.person(142,119)==proof.person(0,120)==proof.person(120,0)==[]
+    assert kinds(proof.person(186,119))==kinds(proof.person(182,106))==kinds(proof.person(120,210))==["voice"]  # two takes that were heard to be somebody else (T5130)
+    assert proof.person(170,119,acts=True)==[] and kinds(proof.person(260,119,acts=True))==["voice"]
+    assert kinds(proof.unfit(250,"male, elderly"))==["fit"] and proof.unfit(142,"male, elderly")==proof.unfit(203,"female")==proof.unfit(170,"female, elderly")==proof.unfit(250,"male, child")==proof.unfit(230,"male, teenager")==[]
+    assert kinds(proof.unfit(110,"female"))==kinds(proof.unfit(120,"male, child"))==["fit"] and proof.unfit(300,"a robot, clear and even")==proof.unfit(300,"")==proof.unfit(0,"male")==[]
+
+def test_words():
+    say=lambda text,got,lang="en",known=(): proof.words(text,heard(got),lang,known)
+    text="The old man lights the lamp every evening."; assert say(text,text)==say(text,"the old man lights the lamp every evening")==[]
+    assert say(text,"The old man lights the train every evening")==[{"what":"words","text":"lamp","said":"train"}]
+    assert say(text,"The old man lights the lamp")==[{"what":"cut","text":"every evening"}]  # the end is missing
+    assert kinds(say(text,"Thank you for watching my channel"))==["other"] and kinds(say(text,""))==["other"]
+    assert kinds(say(text,"The old man lights the lamp every evening every evening"))==["more"]
+    # what whisper writes in another way is no fault
+    assert say("She paid 12 dollars for the colour.","She paid twelve dollars for the color.")==say("It is a lighthouse.","It is a light house")==[]
+    assert proof.words("12 gemi 1987’de battı.",heard("On iki gemi bin dokuz yüz seksen yedide battı"),"tr",())==proof.words("On iki gemi battı.",heard("12 gemi battı"),"tr",())==[]
+    assert proof.words("Işık İstanbul'da söndü.",heard("ışık İstanbul’da söndü"),"tr",())==[]
+    assert say("Then Xanthippe left the harbour.","Then Santa left the harbour",known=("Xanthippe",))==[] and say("Hm.","Mhm")==[]  # a name, and what is too short to tell
+    assert proof.words("他每天晚上点灯。",heard("他 每 天 晚 上 點 燈"),"zh",())==[]
+    # sound without words: a rattle after the line
+    a=voice(120,2,-.3,1.8); assert kinds(proof.noise(a,heard(text,2)))==["noise"] and proof.noise(voice(120,2),heard(text,2))==[] and proof.noise(a,[])==[]
+
+def test_worse():
+    f=lambda *what: [{"what":w,"text":"x"} for w in what]
+    assert proof.worth([])<proof.worth(f("words"))<proof.worth(f("words","words"))<proof.worth(f("other"))<proof.worth(f("silent"))
+
+def test_no_false_alarm():
+    """Ten good recordings, high and low, short and long, slow and quick."""
+    lines=["Every evening somebody walks down to the pier.","Nobody knows her name.","Wait!","He came back, thirty years later, with the same coat.","What did you hear?","Her akşam, lambalar yanmadan önce, biri rıhtıma iner.","Kimse onun adını bilmez.","Peki bu sessizlik neydi?","So we left.","The sea was calm; the boat was not."]
+    for n,line in enumerate(lines):
+        hz=(85,110,140,170,200,220,240,95,125,300)[n]; sec=max(.5,len(line)/14); a=voice(hz,sec*.55,-.2-.1*n,sec*.45); got=heard(line,len(a)/RATE-.12)
+        assert not (x:=proof.sound(a)+proof.person(P.height(a),hz)+proof.words(line,got,"tr" if n in (5,6,7) else "en",())+proof.noise(a,got)),(line,x)
+
+# ---- in a film, with an engine that errs ----
+def test_film():
+    takes=[]; said=[]; ears=[]; n=iter(range(999)); real=P.g_voice,P.g_lines,P.release,captions.heard_in,captions.dub.hears; P.release=lambda e: None; P.g_lines=lambda *a,**k: None
+    def speak(text, like=None, plain=None, **more):
+        said.append((text,like and Path(like).name)); f=OUT/f"voice_{next(n)}.wav"; a,words=takes.pop(0) if takes else (GOOD,text); f.with_suffix(".txt").write_text(words,encoding="utf-8"); P.write_wav(f,a); WORDS[len(a)]=words
+        if plain: P.write_wav(plain,a)
+        return f
+    WORDS={}; GOOD=voice(120,1.5); have=[True]
+    def listen(sound, tag, lang, tell):  # whisper: it knows what was said by how long each recording is
+        ears.append(1); out=[]; at=0
+        for sec,parts in NOW:
+            for b,long_,words in parts: out+=[[x,at+b+p,at+b+q] for x,p,q in heard(words,long_-.15)]
+            at+=sec+captions.APART
+        return lang,out
+    NOW=[]; one=captions.listen
+    def listened(j, ctx, recs): NOW[:]=[(P.ff_dur(OUT/r["wav"]),[(p.get("at",0),p["sec"],WORDS[len(P.read_wav(OUT/p["wav"]))]) for p in r.get("parts") or [r]]) for r in recs]; return one(j,ctx,recs)
+    P.g_voice=speak; captions.heard_in=listen; captions.dub.hears=lambda: have[0]; captions.listen=listened
+    long=iter(np.arange(1.5,9,.01))  # no two are as long, so that the pretend whisper can tell them apart
+    take=lambda words,hz=120,**k: (voice(hz,next(long),**k),words)
+    A,B="The old man lights the lamp every evening.","Nobody has ever seen his face up close."
+    def new(*words, cast=(), **settings):
+        ctx=film.create("x","film","",{"lang":"en","music":False,"manner":"","voice":"","sfx":False,**settings},planner.normalize_plan({"cast":[{"name":"Tom","kind":"person","look":c} for c in cast],"scenes":[{"visual":"sea","narration":w,**({"speaker":"Tom"} if cast else {})} for w in words]})); return ctx
+    def run(ctx, *t): takes[:]=t; said.clear(); ears.clear(); film.narrations({},ctx,ctx["scenes"]); return ctx["scenes"]
+    line=lambda ctx,i=0: film.view(ctx)["scenes"][i]["line"]
+    try:
+        man="a bearded man, 70 years old"
+        ctx=new(A,B,cast=[man]); s=run(ctx,take(A),take(B)); assert len(said)==2 and len(ears)==1 and line(ctx)["weak"]==line(ctx,1)["weak"]==[] and s[0]["narr"]["proof"]["looked"]==["sound","voice","words"] and "words" in s[0]["narr"],(said,s[0]["narr"])
+        run(ctx); assert not said and not ears  # looked at once
+        # a wrong word: only that line is said again, and the right one is in the film
+        ctx=new(A,B,cast=[man]); s=run(ctx,take(A.replace("lamp","train")),take(B),take(A)); assert [x[0] for x in said]==[A,B,A] and not line(ctx)["weak"] and s[0]["narr"]["proof"]["again"]==1,(said,s[0]["narr"]["proof"])
+        # never right: the best take stays, and it is named
+        ctx=new(A,cast=[man]); s=run(ctx,take(A.replace("lamp","train")),take("Thank you for watching my show")); assert len(said)==2 and line(ctx)["weak"]==[{"n":0,"what":"words","text":"lamp","said":"train"}],line(ctx)
+        # heard the same in both takes: whisper does not know the word, so nobody is alarmed, and it is not called right either
+        ctx=new(A,cast=[man]); run(ctx,take(A.replace("lamp","train")),take(A.replace("lamp","train"))); assert line(ctx)["weak"]==[] and line(ctx)["unsure"]==[{"n":0,"what":"words","text":"lamp","said":"train"}],line(ctx)
+        # another person's voice, a silent line, an end that is cut off: heard at once, before the next line copies them
+        ctx=new(A,B,cast=[man]); run(ctx,take(A,250),take(A),take(B,215),take(B)); assert [x[0] for x in said]==[A,A,B,B] and said[1][1] is None and said[3][1] and not line(ctx)["weak"] and not line(ctx,1)["weak"],said
+        ctx=new(A,cast=[man]); run(ctx,take(A,loud=.0003),take(A)); assert len(said)==2 and not line(ctx)["weak"]
+        ctx=new(A,cast=[man]); run(ctx,take(A,end=0),take(A,end=0)); assert len(said)==2 and [x["what"] for x in line(ctx)["weak"]]==["cut"]
+        # a try that fails does not cost the take that is there
+        ctx=new(A,cast=[man]); was=film._retry; count=iter((0,1)); film._retry=lambda f: f() if not next(count) else (_ for _ in ()).throw(RuntimeError("away"))
+        try: run(ctx,take(A,end=0)); assert [x["what"] for x in line(ctx)["weak"]]==["cut"]
+        finally: film._retry=was
+        # as often as the settings say; not at all when weak scenes stay as they are; nothing is looked at when the check is off
+        ctx=new(A,cast=[man],qc_retries=3); run(ctx,*[take(A,end=0)]*4); assert len(said)==4
+        ctx=new(A,cast=[man],autofix=False); run(ctx,take(A.replace("lamp","train"))); assert len(said)==1 and line(ctx)["weak"]
+        ctx=new(A,cast=[man],qc_check=False); s=run(ctx,take(A.replace("lamp","train"),end=0)); assert len(said)==1 and "proof" not in s[0]["narr"] and not ears and line(ctx)["weak"]==[]
+        # without whisper the words are not called right; when it comes later, they are looked at
+        have[0]=False; ctx=new(A,cast=[man]); s=run(ctx,take(A.replace("lamp","train"))); assert not ears and s[0]["narr"]["proof"]["looked"]==["sound","voice"]; have[0]=True
+        # stopped after whisper answered and before anything was compared: it is not asked again
+        ctx=new(A,cast=[man]); s=run(ctx,take(A)); s[0]["narr"]["proof"]["looked"].remove("words"); ears.clear(); film.narrations({},ctx,s); assert not ears and "words" in s[0]["narr"]["proof"]["looked"]
+        # several lines in one scene: the one that is wrong is said again, alone
+        ctx=new(A,cast=[man]); ctx["scenes"][0]["replies"]=[{"speaker":"","narration":B,"how":""}]; ctx["settings"]["voice"]="x"; s=run(ctx,take(A),take(B.replace("face","house")),take(B)); assert [x[0] for x in said]==[A,B,B] and not line(ctx)["weak"],(said,line(ctx))
+        # a film of today opens and is updated as it is
+        ctx=new(A,cast=[man]); s=run(ctx,take(A,end=0),take(A,end=0)); del s[0]["narr"]["proof"]; s[0]["voices"][-1].pop("proof",None); said.clear(); film.narrations({},ctx,ctx["scenes"]); assert not said and line(ctx)["weak"]==[]
+    finally: P.g_voice,P.g_lines,P.release,captions.heard_in,captions.dub.hears=real; captions.listen=one
+
+if __name__=="__main__":
+    for t in (test_sound,test_person,test_words,test_worse,test_no_false_alarm,test_film): t()
+    print("ok: proof")
