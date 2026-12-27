@@ -1,6 +1,6 @@
 """Slate Studio — HTTP: Slate Studio itself: setup, updates, engines, health, help."""
 import os, uuid, threading, time
-import api, dub, engines, film, fresh, help, pens, phones, place, report, setup, trash
+import api, copies, dub, engines, film, filmfile, fresh, help, pens, phones, place, report, setup, trash
 import models as M
 import pipeline as P
 from config import FRONTEND, HERE, OUTDIR, broken
@@ -71,6 +71,23 @@ def setup_films_move(folder:str=Body(...,embed=True)):
     place.job=uuid.uuid4().hex[:12]; return start_job(place.job,work)
 @router.delete("/setup/films")
 def setup_films_forget(): no_job("Delete the old copy"); ask_site(place.forget); return place.status(running)
+@router.get("/setup/copies")
+def setup_copies(): return copies.status()
+@router.post("/setup/copies")
+def setup_copies_to(folder:str=Body(...,embed=True)): ask_site(copies.choose,folder); return copies.status()
+@router.get("/setup/copies/all")
+def setup_copies_all():
+    try: return {"items":copies.items()}
+    except (copies.Problem,OSError) as e: raise HTTPException(409,str(e))
+@router.post("/setup/copies/back")
+def setup_copies_back(ids:list[str]=Body(...,embed=True)):
+    """Bring these back, as a job."""
+    def work(j):
+        def say(done,of): j.update(step=f"{filmfile.gb(done)} of {filmfile.gb(of)}",share=done/of if of else 1)
+        def stop():
+            if j["cancel"]: raise P.Cancelled()
+        return copies.back(ids,say,stop)
+    return start_job(uuid.uuid4().hex[:12],work,beside=True)
 @router.post("/setup/restart")
 def setup_restart(): restart(); return health()
 @router.post("/setup/shortcut")
@@ -185,7 +202,7 @@ def health():
     w=setup.writer()
     voice=next((s[v] for v in engines.VOICES if s[v]["state"] in ("ready","starting","failed")),s["voice"])
     return {"engine":s["comfy"],"voice":voice,"writer":{"name":"Ollama","state":"ready" if w["running"] else "stopped","error":"" if w["has"] or not w["running"] else f"Its model {w['model']} is not on this computer yet."},
-            "needs":setup.needs(),"restarting":restart.on,"runs":RUNS,"outdated":outdated(),"jobs":at_work(),"ended":lately(),"away":place.gone(),"broken":broken(),"free":setup.disk(OUTDIR)}
+            "needs":setup.needs(),"restarting":restart.on,"runs":RUNS,"outdated":outdated(),"jobs":at_work(),"ended":lately(),"away":place.gone(),"uncopied":copies.overdue(),"broken":broken(),"free":setup.disk(OUTDIR)}
 
 @router.get("/disk")
 def disk():

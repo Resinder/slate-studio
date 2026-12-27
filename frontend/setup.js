@@ -8,7 +8,7 @@ let adding=false, sought=false;      // adding: the button was pressed; sought: 
 
 function setupPage(){
   page="setup"; document.title="Setup · Slate Studio"; if(FAR) return farSetup();
-  app.innerHTML=`<div class="page"><div class="mhead"><h1>${tr("Setup")}</h1>${langPick()}</div><p id="pc" class="dust">Looking at what this computer has…</p><div id="lacks"></div><div id="locked"></div><div id="news"></div><div id="version"></div><div id="versions"></div><div id="loads" aria-live="polite"></div><div id="start"></div><div id="sheet"></div><div id="accounts"></div><div id="filmsat"></div><div id="where"></div><div id="backup"></div><div id="phones"></div><div id="connect"></div><div id="ondesk"></div></div>`;
+  app.innerHTML=`<div class="page"><div class="mhead"><h1>${tr("Setup")}</h1>${langPick()}</div><p id="pc" class="dust">Looking at what this computer has…</p><div id="lacks"></div><div id="locked"></div><div id="news"></div><div id="version"></div><div id="versions"></div><div id="loads" aria-live="polite"></div><div id="start"></div><div id="sheet"></div><div id="accounts"></div><div id="filmsat"></div><div id="copies"></div><div id="where"></div><div id="backup"></div><div id="phones"></div><div id="connect"></div><div id="ondesk"></div></div>`;
   links=null; loadSetup(true); watchLoads(); loadVersion(); loadLinks();
 }
 async function loadSetup(all){
@@ -18,7 +18,7 @@ async function loadSetup(all){
   if(lacked&&!S.lacks.length) api("/engines/start",{}).then(health).catch(()=>{});  // they may have given up without it
   lacked=S.lacks.length>0;
   wanted??=new Set(packOf("first").map(s=>s.id));
-  paintSetup(); paintAccounts(); if(all&&!$("#where").contains(document.activeElement)&&!$("#where details[open]")) paintPlaces(); if(all){loadFilmsAt(); loadBackup(); loadPhones(); loadConnect();}
+  paintSetup(); paintAccounts(); if(all&&!$("#where").contains(document.activeElement)&&!$("#where details[open]")) paintPlaces(); if(all){loadFilmsAt(); loadCopies(); loadBackup(); loadPhones(); loadConnect();}
   if(S.found&&!sought){sought=true; toast("Slate Studio found a program that you installed, and starts again to use it."); H=await api("/setup/restart",{}).catch(()=>H); health();}
   setupTimer=setTimeout(loadSetup,5000);  // the user installs Ollama in the meantime
 }
