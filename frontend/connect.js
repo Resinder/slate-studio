@@ -23,7 +23,7 @@ function paintConnect(){
     ${check(`data-act="apiopen" data-k="apiopen"`,gate.on,"Other computers may use the API","They reach only the API, never these pages, and only with a key. Slate Studio may start again when you change this. Use it in a network you trust: the key is sent without encryption.")}
     ${gate.on?`<p class="dust small">${others.length?"From other computers, and from Docker on this one: "+others.map(esc).join(" or "):"This computer is in no network at the moment."}</p>`:""}
     ${freshKey?`<div role="status" style="margin-top:18px"><p><b>Copy this key now.</b> <span class="dust">Slate Studio does not show it again.</span></p><ul><li><span>Key</span><pre>${esc(freshKey)}</pre>${copy(freshKey,"the key","copykey")}</li></ul></div>`:""}
-    ${gate.keys.length?`<ul aria-label="Keys">${gate.keys.map(k=>`<li><span>${icon("check")}</span><span class="path">${esc(k.name)} <small class="dust">since ${new Date(k.at*1000).toLocaleDateString("en",{dateStyle:"medium"})}</small></span><button class="quiet" data-act="dropkey" data-id="${esc(k.id)}" aria-label="Remove the key ${esc(k.name)}">${icon("trash")}Remove</button></li>`).join("")}</ul>`:""}
+    ${gate.keys.length?`<ul aria-label="Keys">${gate.keys.map(k=>`<li><span>${icon("check")}</span><span class="path">${esc(k.name)} <small class="dust">since ${new Date(k.at*1000).toLocaleDateString("en",{dateStyle:"medium"})}</small></span><button class="quiet" data-act="dropkey" data-id="${esc(k.id)}" aria-label="Delete the key ${esc(k.name)}">${icon("trash")}Delete</button></li>`).join("")}</ul>`:""}
     <button data-act="newkey" data-k="newkey">${icon("plus")}Create a key</button>`);
 }
 Object.assign(acts,together(acts,{
@@ -31,6 +31,6 @@ Object.assign(acts,together(acts,{
   apiopen:async b=>{try{gate=await api("/setup/api",{on:b.checked}); paintConnect(); toast("Saved."); health();}catch(e){b.checked=gate.on; oops(e);}},
   newkey:async()=>{const name=await askText("Create a key","Which tool or computer is it for? One key for each lets you remove them one by one.","Create",false,""); if(!name) return;
     try{const {key,...now}=await api("/setup/api/keys",{name}); gate=now; freshKey=key; paintConnect(); $("[data-k=copykey]").focus();}catch(e){oops(e);}},
-  dropkey:async b=>{const {id}=b.dataset, name=gate.keys.find(k=>k.id===id).name; if(!await ask(`Remove the key “${name}”?`,"Whatever uses it can no longer reach Slate Studio.","Remove")) return;
+  dropkey:async b=>{const {id}=b.dataset, name=gate.keys.find(k=>k.id===id).name; if(!await ask(`Delete the key “${name}”?`,"Whatever uses it can no longer reach Slate Studio.","Delete")) return;
     try{gate=await api("/setup/api/keys/"+id,undefined,"DELETE"); freshKey=""; paintConnect(); $("[data-k=newkey]").focus();}catch(e){oops(e);}},
 }));

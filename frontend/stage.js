@@ -182,7 +182,7 @@ function personForm(){
     ${thing?"":HEAD.map(([name,most,least],i)=>slide(`data-t="head${i}"`,name,p.limbs?.head?.[i]||0,least,most,1,"°")).join("")}
     ${row("Turn toward",[pill("stageturn","",null,"The camera"),...others.map(o=>pill("stageturn",o.id,null,calledOn(o,all))),all.length===2&&!all.some(isThing)?pill("stageface","",null,"Face each other"):""])}
     ${slide(`data-t="turn"`,"Turned",p.turn,-180,180,5,"°")}${slide(`data-t="tall"`,"Height",p.tall,thing?.1:.5,thing?6:2.4,.05," m")}
-    <div class="tools">${T.end&&!T.later?`<button type="button" data-act="stagefree">${icon("x")}Leave the end free</button>`:""}${all.length>1||T.end?`<button type="button" data-act="stageout">${icon("trash")}Take ${esc(calledOn(p,all))} off</button>`:""}</div>`;
+    <div class="tools">${T.end&&!T.later?`<button type="button" data-act="stagefree">${icon("x")}Leave the end free</button>`:""}${all.length>1||T.end?`<button type="button" data-act="stageout">${icon("x")}Remove ${esc(calledOn(p,all))}</button>`:""}</div>`;
 }
 const poseList=()=>`<div class="find"><button type="button" class="quiet icon" data-act="stageposes" aria-label="Back">${icon("left")}</button><input type="search" data-t="find" value="${esc(STAGE.find)}" placeholder="Find a pose: wave, phone, work…" aria-label="Find a pose"></div><div id="poses"></div>`;
 function findPose(){

@@ -12,7 +12,7 @@ const dubShown=()=>`<section id="dubshown"><div class="shelf"><h2>Hear an exampl
     <p class="note small">Slate Studio made the whole sketch in English, also the voices: they belong to nobody. Then it dubbed it. Listen how both voices stay the same, and the music too.</p></section>`;
 function dubsPage(){
   page="dubs"; document.title="Dubbing · Slate Studio";
-  app.innerHTML=`<div class="page quick"><form id="dubform"><h1>Dub a video or a recording</h1>${can("dub")?"":needs("Listening","the Dubbing models")}${can("speech")?"":needs("Speaking","VoxCPM2")}
+  app.innerHTML=`<div class="page quick"><form id="dubform"><h1>${tr("Dubbing")}</h1>${can("dub")?"":needs("Listening","the Dubbing models")}${can("speech")?"":needs("Speaking","VoxCPM2")}
     <div class="field"><span class="lab">Your file</span>${drop("file","A video, a podcast, a radio spot: drop or paste it, or click",ACCEPT.sound," required")}</div>
     ${field("New language",`<select name="to" required>${tongues("","Choose a language")}</select>`)}
     <div class="pair">${field("Spoken now",`<select name="lang">${tongues("","Find out")}</select>`)}${field("How many people speak",headcount(0))}</div>
@@ -25,7 +25,7 @@ const dubHow=d=>d.step!==null?`<span class="live">${esc(d.step)}</span>`:d.error
 async function paintDubs(){
   clearTimeout(pollTimer); let all; try{all=(await api("/dubs")).items;}catch(e){if(page==="dubs"){if($("#dublist .tile")) pollTimer=setTimeout(paintDubs,4000); else failed($("#dublist"),e);} return;} if(page!=="dubs") return;
   put($("#dublist"),all.length?`<div class="shelf"><h2>Your dubs</h2><span class="dust small">${all.length}</span></div>${tilesOf(all.map(dubWork))}`
-    :`<div class="empty">${icon("voice")}<h2>The same people, another language</h2><p>Slate Studio writes down who says what, translates it, and says it again in their own voices. The sounds behind them stay as they are.</p></div>`);
+    :`<div class="empty">${icon("voice")}<h2>No dubs yet</h2><p>Slate Studio writes down who says what, translates it, and says it again in their own voices. The sounds behind them stay as they are.</p></div>`);
   if(all.some(d=>d.step!==null)) pollTimer=setTimeout(paintDubs,2000);
 }
 async function dubGo(form){
@@ -57,7 +57,7 @@ function dubRow(l,i){
   const time=(f,label)=>`<label>${label}<input type="number" data-dub="${f}" ${k(f)} min="0" max="${dub.seconds}" step=".01" value="${l[f]}" aria-label="${label==="to"?"Ends":"Begins"} at second, line ${i+1}"></label>`;
   const shape=(what,ic,label,hint)=>`<button type="button" class="icon quiet" data-act="dubcut" data-v="${what}" ${k(what)} aria-label="${label}, line ${i+1}" title="${hint}">${icon(ic)}</button>`;
   return `<li data-id="${l.id}"><div class="dubhead"><select data-dub="who" ${k("who")} aria-label="Who says line ${i+1}">${dub.speakers.map(s=>opt(s.id,s.name,l.who)).join("")}${opt("new","Somebody else",l.who)}</select>${time("start","from")}${time("end","to")}<span class="dust">s</span><span class="small says">${dubSays(l)}</span>
-    <span class="shapers">${shape("split","split","Split","Split this line where the cursor is in the original text, or near its middle")}${i<dub.lines.length-1?shape("join","join","Join with the next","Join with the next line"):""}${shape("drop","trash","Take out","Take this line out: the original voice stays here")}</span></div>
+    <span class="shapers">${shape("split","split","Split","Split this line where the cursor is in the original text, or near its middle")}${i<dub.lines.length-1?shape("join","join","Join with the next","Join with the next line"):""}${shape("drop","x","Remove","Remove this line: the original voice stays here")}</span></div>
     <div class="pair"><div>${words("text",tongue(dub.lang),"")}${does("dubhear","play","Original")}${does("dubmake","redo","Translate again","translate")}</div>
     <div>${words("said",tongue(dub.to),"Empty: the original voice stays here.")}${l.wav?does("dubsaid","play","New voice"):""}${l.said?does("dubmake","voice",l.wav?"Say it again":"Say it","say"):""}</div></div></li>`;
 }
