@@ -5,7 +5,7 @@
 backend/    (one short group per line: add a file to its group, so that two branches seldom meet on a line)
             config.py, engines.py, families.py, draw.py, stills.py, paint.py, animate.py, pipeline.py
             planner.py, props.py, pens.py, writer.py, reviewer.py
-            film.py, sheet.py, night.py, tonight.py, motion.py, stage.py, posed.py
+            film.py, times.py, sheet.py, night.py, tonight.py, motion.py, stage.py, posed.py
             titles.py, grade.py, finish.py, export.py, review.py (with review.html)
             logo.py, poster.py, brands.py
             solid.py
@@ -119,6 +119,9 @@ docs/       roadmap, needs analysis and design docs; help.md, which the program 
   `film.one_look` puts what differs into the cast, with a picture from a scene that is right, and marks the other scenes to be made again.
   Ollama vision model, changeable with `SLATE_VLM_*`.
 - **film.py**: film projects, see below.
+- **times.py**: how long this graphics card takes to animate, per model and size class (a class ends where the picture has twice the pixels): the middle one of the last five renders, in `data/times.json`.
+  Another card starts anew, and a damaged file is ignored. A size that was not measured is taken from the others of that model. Until there is something, `film.cost` takes an RTX 5070 Ti's numbers and `guessed` has the page say so.
+  A workflow has the time of its trial (`rig.pace`).
 - **solid.py**: 3D models. `make` has TRELLIS.2 make one from a cut-out and closes its surface (`RemeshMesh`). Print on it is garbled then, so `dress` looks for the camera
   that saw the picture (`found`: the model from hundreds of sides, compared by outline and colours), bakes the picture itself onto it from there and turns that side to the
   front. A model that looks like the picture from no side stays as it is. With `clean`, FLUX.2 klein takes the marks off the other three sides. `look` draws the picture for
