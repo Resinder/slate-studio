@@ -19,7 +19,7 @@ function turnDialog(x){ // it begins with the side on the screen
   d.innerHTML=`<div class="shead"><h2>Turntable video</h2><form method="dialog"><button class="icon quiet" aria-label="Close">${icon("x")}</button></form></div>
     <p>It turns round once and ends where it began, so the video can run in a loop. It begins with the side you see now.</p>
     <form method="dialog"><div class="pair">${field("Shape",`<select name="shape">${opts(["16:9","9:16","1:1","4:5"],"16:9",{"16:9":"Wide 16:9","9:16":"Tall 9:16","1:1":"Square 1:1","4:5":"Feed 4:5"})}</select>`)}${field("Seconds",`<select name="seconds">${opts([4,6,10,15],6)}</select>`)}</div>
-      ${field("Colour behind it",`<input type="color" name="ground" value="#e8e4dc">`)}
+      ${hue(tr("Colour behind it"),"turnground",`name="ground"`,"#e8e4dc")}
       <div class="field"><span class="lab">Or your own picture behind it (optional)</span>${drop("file","A picture: drop or paste it, or click",ACCEPT.image)}</div>
       <div class="end"><button value="">Cancel</button><button class="primary" value="yes">Make the video</button></div></form>`;
   d.onclose=async()=>{

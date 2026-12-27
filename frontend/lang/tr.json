@@ -582,5 +582,17 @@
 "Leave this empty and Slate Studio writes them from your description.": "Boş bırakırsan Slate Studio bunları senin tarifinden yazar.",
 "What the composer is told": "Besteciye ne söyleniyor",
 "Let Slate Studio write it again": "Yeniden Slate Studio yazsın",
-"Change these words": "Bu sözleri değiştir"
+"Change these words": "Bu sözleri değiştir",
+"The words are hard to read on this ground. Make one of the two lighter or darker.": "Yazılar bu zeminde zor okunuyor. İkisinden birini açık ya da koyu yap.",
+"The words of the end card are hard to read on this colour. Make it lighter or darker.": "Kapanış kartının yazıları bu renkte zor okunuyor. Rengi aç ya da koyulaştır.",
+"Ground": "Zemin",
+"Words": "Yazılar",
+"Accent": "Vurgu",
+"Button": "Düğme",
+"Last used": "Son kullanılanlar",
+"Colour code": "Renk kodu",
+"Another colour": "Başka bir renk",
+"Colour behind it": "Arkasındaki renk",
+"Colour of the spoken word": "Söylenen kelimenin rengi",
+"Background": "Arka plan"
 }

@@ -129,7 +129,7 @@ document.addEventListener("focusin",e=>{if(e.target.matches?.(".board .card")&&e
 function boardKey(e){ // true: this key was for the board, or would cut something that is not on show
   const k=e.key, c=e.target.closest?.(".board .card"), done=()=>{e.preventDefault(); return true;};
   if(hand?.on){if(k==="Escape") putDown(true); return done();}
-  if(!onBoard()) return false; if(k==="Escape"&&sel&&!onSheet()&&!e.defaultPrevented&&!guide.open&&!$(":is(#menu,#deeds):popover-open")&&!e.target.matches?.("input,textarea,select")){pick(null); return done();}
+  if(!onBoard()) return false; if(k==="Escape"&&sel&&!onSheet()&&!e.defaultPrevented&&!guide.open&&!$(":is(#menu,#deeds,#hues):popover-open")&&!e.target.matches?.("input,textarea,select")){pick(null); return done();}
   if(e.ctrlKey||e.metaKey||e.target.matches?.("input,textarea,select,video,audio")) return false;
   if(e.altKey){if(!/^Arrow(Left|Right)$/.test(k)||!sel&&!c) return false; if(c&&!held().includes(c.dataset.id)) pick(c.dataset.id); shift(k==="ArrowLeft"?-1:1); return done();}
   if(c&&/^(Arrow|Home$|End$)/.test(k)){
