@@ -164,6 +164,15 @@ def test_film():
         have[0]=False; ctx=new(A,cast=[man]); s=run(ctx,take(A.replace("lamp","train"))); assert not ears and s[0]["narr"]["proof"]["looked"]==["sound","voice"]; have[0]=True
         # stopped after whisper answered and before anything was compared: it is not asked again
         ctx=new(A,cast=[man]); s=run(ctx,take(A)); s[0]["narr"]["proof"]["looked"].remove("words"); ears.clear(); film.narrations({},ctx,s); assert not ears and "words" in s[0]["narr"]["proof"]["looked"]
+        # a try that whisper finds worse is no version of the line, and pushes none of the user's out, whichever of the two wins
+        bad=A.replace("lamp","train"); worse="Thank you for watching my show"
+        for first,second,wins in ((bad,A,1),(bad,worse,0)):
+            ctx=new(A,cast=[man]); s=run(ctx,take(A)); say=lambda *t: (takes.__setitem__(slice(None),t),film.narrations({},ctx,s,again=[0]))
+            for _ in range(film.VERSIONS-1): say(take(A))
+            had=[x["wav"] for x in film.voices(s[0])]; assert len(had)==film.VERSIONS; files=set(OUT.glob("*.wav")); say(take(first),take(second))
+            now=[x["wav"] for x in film.voices(s[0])]; assert now[:-1]==had[1:] and now[-1]==s[0]["narr"]["wav"] and all((OUT/w).is_file() for w in now),(had,now)
+            left={f.name for f in set(OUT.glob("*.wav"))-files}; assert left<={x.get(k) for x in film.voices(s[0]) for k in ("wav","plain")} and not film.SPARE,left  # no file of the loser
+            assert bool(line(ctx)["weak"])!=wins,line(ctx)
         # several lines in one scene: the one that is wrong is said again, alone
         ctx=new(A,cast=[man]); ctx["scenes"][0]["replies"]=[{"speaker":"","narration":B,"how":""}]; ctx["settings"]["voice"]="x"; s=run(ctx,take(A),take(B.replace("face","house")),take(B)); assert [x[0] for x in said]==[A,B,B] and not line(ctx)["weak"],(said,line(ctx))
         # a film of today opens and is updated as it is

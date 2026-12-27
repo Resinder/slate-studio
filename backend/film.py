@@ -963,12 +963,16 @@ def still_there(ctx, s, now):
     if not parts or not all(p["wav"] in kept and (OUTDIR/p["wav"]).is_file() for p in parts): return False
     if not (OUTDIR/s["narr"]["wav"]).is_file(): s["narr"]={**together(ctx,s,parts),"key":s["narr"]["key"]}
     return True
+SPARE = set()  # recordings that wait for whisper to say whether the next try is better: they are no version yet and push none out, see listened()
 def put_voice(ctx, s, n):
     """What is said in the scene has this recording now. The last versions of each line stay; the files of the others go."""
     had=voices(s); old=[] if (s.get("narr") or {}).get("own") else recorded(s); now=lines_of(n); every=had+[x for x in now if x["wav"] not in {o["wav"] for o in had}]
-    keep={x["wav"] for x in now}|{x["wav"] for k in now for x in [x for x in every if x["key"]==k["key"]][-VERSIONS:]}
-    s["narr"]=n; s["voices"]=[x for x in every if x["wav"] in keep]; save(ctx); files=lambda these: {o[k] for o in these for k in ("wav","plain") if o.get(k)}
-    for f in files(old+had)-files(recorded(s)+s["voices"]): discard(f)
+    keep={x["wav"] for x in now}|{x["wav"] for k in now for x in [x for x in every if x["key"]==k["key"] and x["wav"] not in SPARE][-VERSIONS:]}|SPARE
+    s["narr"]=n; keep_voices(ctx,s,[x for x in every if x["wav"] in keep],old+had)
+def keep_voices(ctx, s, these, had):
+    """Only these versions of the scene's lines stay, and the files that they need: a line may speak like the first recording, which is its "plain" then."""
+    s["voices"]=these; save(ctx); files=lambda these: {o[k] for o in these for k in ("wav","plain") if o.get(k)}
+    for f in files(had)-files(recorded(s)+these): discard(f)
 def current(ctx, s):
     n=s.get("narr"); return bool(n and n["key"]==narr_key(ctx,s) and (OUTDIR/n["wav"]).is_file())
 def steady(ctx): return ctx["settings"]["reader"]=="steady"
@@ -1072,8 +1076,8 @@ def narration(j, ctx, s, again=(), spent={}):
 def discard(name):
     rid(OUTDIR/name)  # still open in a player: removed with the film
 
-def listened(j, ctx, scenes):
-    """Compare the words of the new recordings with what is written, all in one go because whisper takes long to start; a line that is said wrong is said again, and the better one stays."""
+def listened(j, ctx, scenes, mine=()):
+    """Compare the words of the new recordings with what is written, all in one go because whisper takes long to start; a line that is said wrong is said again, and only the better one stays. mine: recordings that were there before this job; they stay among the versions."""
     def new(s): return current(ctx,s) and not recording(s) and any("words" not in p["proof"]["looked"] for p in lines_of(s["narr"]) if p.get("proof"))
     todo=[s for s in scenes if new(s)] if ctx["settings"]["qc_check"] and captions.dub.hears() else []; had={}
     known=[c["name"] for c in ctx["cast"]]+[k["write"] for k in P.spoken.names()]
@@ -1083,7 +1087,7 @@ def listened(j, ctx, scenes):
         if (deaf:=[s["narr"] for s in todo if "words" not in s["narr"]]) and not captions.listen(j,ctx,deaf): return
         again=[]
         for s in todo:
-            now=lines_of(s["narr"]); weak=[]; before=had.get(s["id"])
+            now=lines_of(s["narr"]); weak=[]; before=had.get(s["id"]); tried=list(now)
             for i,(p,x) in enumerate(zip(now,turns(s))):
                 q=p.get("proof")
                 if not q or "words" in q["looked"]: continue
@@ -1100,17 +1104,19 @@ def listened(j, ctx, scenes):
             if [p["wav"] for p in now]!=[p["wav"] for p in lines_of(s["narr"])]: put_voice(ctx,s,together(ctx,s,now))
             for p in recorded(s)+voices(s):  # the same recording is noted in several places
                 if x:=next((x for x in now if x["wav"]==p["wav"]),None): p["proof"]=x["proof"]
+            lost={x["wav"] for x in (before or [])+tried}-{x["wav"] for x in now}-set(mine)
+            if lost: keep_voices(ctx,s,[x for x in voices(s) if x["wav"] not in lost],voices(s))
             t=take(ctx,s)
             if weak and (not t or to_render(ctx,s) or not t.get("said")): again.append((s,weak))  # lips that move already belong to this recording
         save(ctx); todo=[]
         for s,weak in again:
-            j["scene"]=s["id"]; had[s["id"]]=lines_of(s["narr"])
+            j["scene"]=s["id"]; had[s["id"]]=lines_of(s["narr"]); SPARE.update(had[s["id"]][i]["wav"] for i in weak)
             try: narration(j,ctx,s,again=weak,spent={i:had[s["id"]][i]["proof"].get("again",0)+1 for i in weak})
             except Exception as e: print("said again:",repr(e)[:300]); continue  # the recording that is there stays
             todo.append(s)
 def narrations(j, ctx, scenes, again=()):
     """narration() of several scenes; the voice engine leaves the memory once they are recorded."""
-    old=[s.get("narr") for s in scenes]; st=ctx["settings"]
+    old=[s.get("narr") for s in scenes]; st=ctx["settings"]; mine={x["wav"] for s in scenes for x in voices(s)}
     for s in scenes if st["narrate"] else []:  # who speaks for the first time, and whose look does not say what voice fits: the writer says it, once and before any line
         for x in turns(s) if not recording(s) and not current(ctx,s) else []:
             c=says(ctx,x)
@@ -1121,7 +1127,8 @@ def narrations(j, ctx, scenes, again=()):
     if first and not (says(ctx,{"speaker":""}) or st["voice"] or ctx.get("narrator") or teller(ctx) or first_said(ctx,narr_key(ctx,{**first,"speaker":"","replies":[]}))): tell(j,ctx,first)
     for all_,new in list(breaths(ctx,scenes)): in_one_breath(j,ctx,all_,new)
     for s in sorted(scenes,key=lambda s: any(acted(ctx,x) for x in turns(s))): j["scene"]=s["id"]; narration(j,ctx,s,again)  # the acted lines last: they may need the other voice engine, and copy the calm ones
-    if st["narrate"]: listened(j,ctx,scenes)
+    try: st["narrate"] and listened(j,ctx,scenes,mine)
+    finally: SPARE.clear()
     if any(s.get("narr") is not o for s,o in zip(scenes,old)): P.release("voice")
     return [narration(j,ctx,s) for s in scenes]
 
