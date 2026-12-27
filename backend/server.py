@@ -16,7 +16,7 @@ def serve(args):
 if __name__=="__main__" and "--served" not in sys.argv: sys.exit(serve(sys.orig_argv[1:]))
 os.environ.setdefault("OPENBLAS_NUM_THREADS","1")  # numpy reserves about 25 MB for each thread, 800 MB on a big processor; ComfyUI gets this too
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # -I/embedded python: script dir not on sys.path
-import api, engines, mcp, phones, place, report, setup, trash, words
+import api, copies, engines, mcp, phones, place, report, setup, trash, words
 import models as M
 import psutil
 from config import DATA, FRONTEND, INDEX_HTML
@@ -104,7 +104,7 @@ def claim(host, every=5):
 if __name__=="__main__":
     import uvicorn; report.keep(); lock=alone(); door=lock and claim(setup.listens())  # lock: held as long as this runs
     if not door: report.say("Slate Studio runs already: this one ends."); "--open" in sys.argv and webbrowser.open(HOME); sys.exit(0)
-    engines.start(); M.resume(); nights.start()
+    engines.start(); M.resume(); nights.start(); copies.start()
     if setup.HOST: phones.announce()
     if "--open" in sys.argv: threading.Timer(2,webbrowser.open,(HOME,)).start()
     # proxy_headers: uvicorn would believe a local program that says for whom it asks

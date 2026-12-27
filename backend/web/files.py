@@ -1,6 +1,6 @@
 """Slate Studio — HTTP: everything that was made: the files, the list, deleting and bringing back."""
 import json, os, re, shutil, uuid
-import brands, dub, film, flow, library, presets, projects, series, stars, trash
+import brands, copies, dub, film, flow, library, presets, projects, series, stars, trash
 import pipeline as P
 from config import OUTDIR, mtime, read_note
 from fastapi import APIRouter, Body, HTTPException, Query
@@ -105,6 +105,7 @@ def delete_item(id:str):
     if not re.fullmatch("[0-9a-f]{12}",id): raise HTTPException(400,"bad id")
     if running(id): raise HTTPException(409,"Stop the render first.")
     def take():
+        copies.let_go()
         with film.lock, dub.lock: return trash.put(id)
     return let_go(take)
 @router.get("/deleted")

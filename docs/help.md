@@ -338,15 +338,27 @@ What Slate Studio needs to work: the picture engine (ComfyUI), models, and the w
 2. **Go from top to bottom.** Each line says whether it is ready. Only Ollama you install yourself, from ollama.com; then Slate Studio gets its model. A film from sentences needs it. <!-- #sheet -->
 3. **Connect your accounts.** Paste the free keys of Civitai and Hugging Face here once. The page says whether they work, and then looks for more models that fit your card. Everything else works without them. <!-- #accounts -->
 4. **Use another disk.** Move your films to it here. Below you can say where programs and models are. <!-- #filmsat -->
-5. **Save a backup.** Your library, brands, presets, series, names and workflows as one file. Bring it back here, or drop it on any page: it only adds what is missing. <!-- #backup -->
-6. **Use other devices.** Scan the code with a phone, or type it on another computer, and these pages open there. Off until you switch it on. Only your own devices can delete. Never open it to the internet: from elsewhere, use a VPN. <!-- #phones -->
-7. **Connect other tools.** Claude, Cursor, n8n, Make or your own scripts can order videos and films. <!-- #connect -->
+5. **Have your films copied.** Choose a folder on another disk or a shared one, for example on a NAS. Films, takes and pictures are copied there by themselves while nothing is being made, and come back from there, also on a new computer. <!-- #copies -->
+6. **Save a backup.** Your library, brands, presets, series, names and workflows as one file. Bring it back here, or drop it on any page: it only adds what is missing. <!-- #backup -->
+7. **Use other devices.** Scan the code with a phone, or type it on another computer, and these pages open there. Off until you switch it on. Only your own devices can delete. Never open it to the internet: from elsewhere, use a VPN. <!-- #phones -->
+8. **Connect other tools.** Claude, Cursor, n8n, Make or your own scripts can order videos and films. <!-- #connect -->
 
 The language of the pages is that of your browser, if Slate Studio speaks it. Choose another one at the top; it counts for this browser only.
 
 “Put Slate Studio on the desktop” makes a shortcut there and in the Start menu. Press it again after you have moved the folder of Slate Studio.
 
 If Windows lacks something that the engines need, such as Microsoft’s C++ runtime or a newer driver for the graphics card, Setup says so at the top and leads you to it.
+
+## Copies of your films
+<!-- copies #/setup -->
+<!-- words: copy backup restore disk broke lost films nas share external usb drive another computer yedek yedekle kopya geri getir disk bozuldu kayıp film harici paylaşılan bilgisayar -->
+Setup, “Copies of your films”: choose a folder on another disk, or a shared folder of a NAS or another computer. Slate Studio copies everything you made there, a few minutes after it has changed and only while nothing is being made. What is there already is not copied again.
+
+Setup says when the last copy was made. It warns when the folder is not there, and when nothing was copied for more than three days. Connect the disk again, and the copying goes on by itself.
+
+Nothing is ever deleted in that folder: a film you delete here stays there, until you delete its files there yourself. All files of a film begin with the same twelve letters and digits.
+
+“Bring films back” lists what the folder holds. Bring back one film, or all that is missing here; what is on this computer stays as it is. On a new computer, choose the folder that already holds your copies, then do the same. Your library, brands and presets are not in it: save them with “Backup” on the same page.
 
 ## Updating Slate Studio
 <!-- renew #/setup -->

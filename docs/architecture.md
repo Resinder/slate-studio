@@ -13,7 +13,7 @@ backend/    (one short group per line: add a file to its group, so that two bran
             library.py, looks.py, faces.py
             webpage.py, screenplay.py, scriptfile.py
             projects.py, series.py, presets.py, stars.py, trash.py
-            filmfile.py, backup.py, report.py
+            filmfile.py, backup.py, copies.py, report.py
             models.py, suits.py, room.py, finds.py
             setup.py, place.py, awake.py, fresh.py
             help.py, flow.py
@@ -35,7 +35,7 @@ frontend/   (plain JavaScript, no build step)
             presets.js, serial.js, flow.js
             sheet.js, export.js, review.js, post.js, filmfile.js, parcel.js
             models.js, freeing.js, finds.js
-            setup.js, accounts.js, place.js, backup.js
+            setup.js, accounts.js, place.js, copies.js, backup.js
             phone.js, connect.js, help.js
             fonts/, examples/, viewer/ (model-viewer)
 docs/       roadmap, needs analysis and design docs; help.md, which the program shows to its users
@@ -163,6 +163,10 @@ docs/       roadmap, needs analysis and design docs; help.md, which the program 
 - **backup.py**: what is kept for every film (library, brands, presets, names, workflows) as one `.slatebackup` file, a zip with `kept.json` and the
   pictures and voices. Ids stay the same, because films, posters and presets refer to them. Bringing it back only adds what is missing or damaged; every field is read anew, and all
   files are written beside the data first, so that a damaged backup changes nothing. Keys, folders and models stay out.
+- **copies.py**: everything in `outputs/` that belongs to an id, as plain files in a folder on another disk (`<folder>/Slate Studio films`). A thread looks every two minutes while no job runs (`stop`), and compares sizes and times;
+  while nothing changes it leaves the other disk alone, except once a day. The notes of a film go last and only when they can be read, so the copy is always whole and a damaged note never takes the place of a good one. The later of two versions wins. Without
+  `about.json` in the folder the disk counts as not connected: an empty mount point must not be filled. Nothing is deleted there. `back` brings what is missing or damaged here under the same ids. `data/copies.json` knows the folder and the last time.
+  shortcut: a changed file whose size and time (to two seconds) are the same after a restart is not seen; compare contents if that ever happens. Which project a film belongs to is not copied.
 - **filmfile.py**: a film as a copy, or as one `.slate` file: a zip with the manifest (`film.json`) and the film's files. Every file name begins with
   the film's id, so with a new id in the names and the manifest the film stays finished. A `.slate` file may come from a stranger: only flat names with known
   endings are unpacked, text that is not the user's own words may hold no sign that means something in a page or a path (`checked`; a new manifest field
