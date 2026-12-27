@@ -1,6 +1,14 @@
 "use strict";
 // The rooms that make one thing without a film: a video, a picture, a logo, a poster, a 3D model, music, a voice. The form is on the left, the result on the right, the earlier ones below it.
 const Q={kind:"video",topic:""}, LEFT={};     // the open form; what was typed in the other rooms
+let leftAt="", waits={};                      // the address of the workflow that was open when the page was loaded again: what was typed over the settings of a result stays; choices that cannot be shown before the models are known
+// What was typed in the rooms is still there after the page is loaded again, in this tab.
+try{const {left,at}=JSON.parse(sessionStorage.getItem("slate.rooms")); Object.assign(LEFT,left); leftAt=at;}catch{}  // a browser may refuse
+window.addEventListener("pagehide",()=>{
+  if(page==="quick") LEFT[Q.kind]=typedIn(); if(page==="flow"&&flow){flowLeave(); leftAt=location.hash;}
+  try{sessionStorage.setItem("slate.rooms",JSON.stringify({left:LEFT,at:leftAt}));}catch{}
+});
+window.addEventListener("hashchange",()=>{leftAt="";});  // opened anew, a result has its own settings; a page that was just loaded can open twice
 const QUICK={video:["What do you want to see?","A red fox crossing a frozen lake at dawn, low sun"],image:["What do you want to see?","A ceramic coffee cup on wet stone, morning light"],
   logo:["What should the mark show?","A lighthouse, seen from the side. Leave empty for a logo of letters only."],
   poster:["What is it for?","The opening of a small coffee house in Kadıköy on Saturday. First cup free."],
@@ -22,7 +30,7 @@ function pickShape(form,v){
 }
 const PICTURES=[["1024x1024","Square"],["896x1120","Post 4:5"],["832x1216","Portrait 2:3"],["1216x832","Photo 3:2"],["1280x720","Wide 16:9"],["720x1280","Tall 9:16"],["1536x640","Banner 21:9"]];
 const picks=o=>Object.fromEntries(Object.keys(CHOICES).filter(k=>o[k]).map(k=>[k,o[k]]));
-const typedIn=()=>({...Object.fromEntries([...new FormData($("#quick"))].filter(([,v])=>typeof v==="string")),...picks(Q)});
+const typedIn=()=>({...Object.fromEntries([...new FormData($("#quick"))].filter(([,v])=>typeof v==="string")),...waits,...picks(Q)});
 function openRoom(kind,v=LEFT[kind]||{}){for(const k in CHOICES) delete Q[k]; Object.assign(Q,{kind,topic:v.topic||"",...picks(v)}); paintQuick(); fillForm(v);}
 function fillForm(v){
   const form=$("#quick"), usual=el=>el.type==="checkbox"?el.defaultChecked:el.tagName==="SELECT"?([...el.options].find(o=>o.defaultSelected)||el.options[0])?.value:el.defaultValue;
@@ -31,11 +39,12 @@ function fillForm(v){
     if(el.type==="checkbox") el.checked=!!v[el.name]; else if(el.tagName!=="SELECT"||[...el.options].some(o=>o.value===x)) el.value=x;
     if(el.type==="range") el.previousElementSibling.textContent=x+el.dataset.unit;
   }
+  waits=M.image_titles?{}:Object.fromEntries(Object.entries(v).filter(([k,x])=>{const el=form.elements[k]; return !(k in CHOICES)&&(!el||el.tagName==="SELECT"&&el.value!==String(x));}));
   formManners(form); paintBrushes();
   form.querySelectorAll("details").forEach(d=>{d.open=[...d.querySelectorAll("[name]")].some(el=>el.type!=="file"&&(el.type==="checkbox"?el.checked:el.value)!==usual(el));});
 }
 function refreshForm(){ // the models are known now, and some choices need one
-  const form=$("#quick"), a=document.activeElement, name=form.contains(a)&&a.name, at=a.selectionStart; if([...form.querySelectorAll("[type=file]")].some(f=>f.files.length)) return;
+  const form=$("#quick"), a=document.activeElement, name=form.contains(a)&&a.name, at=a.selectionStart; if([...form.querySelectorAll("[type=file]")].some(f=>f.files.length)){waits={}; return;}
   const v=typedIn(); paintQuick(); fillForm(v); if(name){const el=form.elements[name]; el?.focus(); if(el?.tagName==="TEXTAREA") el.setSelectionRange(at,at);}
 }
 const drop=(name,said,accept,more="",text=noMouse?said.replace(/: drop or paste .*/,""):said)=>`<div class="dropzone">${icon("upload")}<span>${text}</span><input type="file" name="${name}" aria-label="${text}" accept="${accept}"${more}><button type="button" class="quiet icon" data-act="nofile" title="Remove" aria-label="Remove the file">${icon("x")}</button></div>`;
