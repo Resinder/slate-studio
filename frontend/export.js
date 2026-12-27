@@ -36,7 +36,7 @@ function paintExport(){
     ${fold("review","For review","Your client's notes and yes",`<p class="dust">One page with the film for whoever has to approve it. They open it in a browser, write notes at the right second, and send you their answer.</p>
     <button type="button" data-act="export" data-v="review"${off}>Make the page</button>`)}
     ${fold("editor","For a video editor","Resolve, Premiere",`<p class="dust">A zip for DaVinci Resolve or Premiere Pro: every scene as its own clip, voice, music and effects on separate tracks, the subtitles, and a timeline with the same cuts and transitions.</p>
-    <button type="button" data-act="export" data-v="editor"${off}>Make the zip</button>`)}${postPart()}${parcelPart()}`;
+    <button type="button" data-act="export" data-v="editor"${off}>Make the zip</button>`)}${postPart()}${parcelPart()}${madePart()}`;
 }
 async function startExport(what,body){
   try{const v=await filmOrder("Starting…",fid=>api(`/film/${fid}/${what}`,body)); if(!v) return; F=v; stopping=false; goal="export"; $("#dialog").close(); paint(); paintFields(); poll();}catch(e){oops(e);}

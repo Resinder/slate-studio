@@ -17,8 +17,8 @@ function dubsPage(){
     ${field("New language",`<select name="to" required>${tongues("","Choose a language")}</select>`)}
     <div class="pair">${field("Spoken now",`<select name="lang">${tongues("","Find out")}</select>`)}${field("How many people speak",headcount(0))}</div>
     ${check(`name="sure" value="true" required`,false,"I may use these voices","They are copied to say the new words. Ask the people who speak.")}
-    <button class="primary submit">Listen and translate</button>
-    <p class="note small">You correct the words before anybody says them. Music and noises stay, but singing counts as a voice and is lost under the new lines.</p></form><div><div id="dublist"></div>${dubShown()}</div></div>`;
+    <p class="note small">You correct the words before anybody says them. Music and noises stay, but singing counts as a voice and is lost under the new lines.</p>
+    <div class="send"><button class="primary submit">Listen and translate</button></div></form><div><div id="dublist"></div>${dubShown()}</div></div>`;
   paintDubs(); unpack();
 }
 const dubHow=d=>d.step!==null?`<span class="live">${esc(d.step)}</span>`:d.error?`<span class="err">Stopped with an error</span>`:d.ready?`In ${esc(tongue(d.to))}`:d.lines?`${d.lines===1?"One line":d.lines+" lines"} to check`:"Not listened to yet";
@@ -67,7 +67,7 @@ function paintDub(){
   put($("#dubmore"),!ls.length?"":`<div class="btnrow"><button type="button" data-act="dubadd" title="At the moment where the player stands">${icon("plus")}Add a line here</button>${namesButton()}</div><h2>Who speaks</h2>${d.speakers.map(s=>`<input type="text" data-dub="name" data-who="${s.id}" data-k="${s.id}" maxlength="60" aria-label="Name of ${esc(s.name)}" value="${esc(s.name)}">`).join("")}
     <details><summary>Subtitles</summary><p class="dust small">What is said, as an SRT file for YouTube or a player.</p><div class="btnrow">${[["said",d.to],["text",d.lang]].filter(([f])=>ls.some(l=>l[f])).map(([f,t])=>`<a class="btn" data-dubsubs="${f}" href="/dub/${d.id}/subtitles.srt?of=${f}" download="${esc(`${d.title} (${tongue(t)}).srt`)}">${icon("download")}${esc(tongue(t))}</a>`).join("")}</div></details>
     <details><summary>Another language</summary>${field("New language",`<select name="to">${langs(d.to)}</select>`)}<button type="button" data-act="dubturn">Translate all lines again</button></details>
-    <details><summary>Heard wrong?</summary><div class="pair">${field("Spoken now",`<select name="lang">${tongues(d.lang,"Find out")}</select>`)}${field("How many people speak",headcount(d.people))}</div><button type="button" data-act="dublisten">Listen again from the beginning</button></details>`);
+    <details><summary>Heard wrong?</summary><div class="pair">${field("Spoken now",`<select name="lang">${tongues(d.lang,"Find out")}</select>`)}${field("How many people speak",headcount(d.people))}</div><button type="button" data-act="dublisten">Listen again from the beginning</button></details>${d.file?madeLine(d):""}`);
   put($("#dublines"),ls.length?`<ol>${ls.map(dubRow).join("")}</ol>`:busy?`<div class="empty">${icon("voice")}<h2>Slate Studio is listening</h2><p>The lines appear here. You can close this page meanwhile.</p></div>`:"");
   $("#dubmore").disabled=$("#dublines").disabled=busy;
 }

@@ -5,7 +5,7 @@ import engines, place
 import models as M
 import phones
 import pipeline as P
-import planner
+import made, planner
 import report
 from awake import awake
 from config import MIN_FREE_RAM
@@ -87,7 +87,8 @@ def start_job(jid, fn, failed=lambda msg:None, done=lambda:None, beside=False, *
             if not beside: threading.Thread(target=watch_memory,args=(j,),daemon=True).start()
             try:
                 if j["cancel"]: raise P.Cancelled()
-                name and report.say(f"{name}: started"); j["step"]="Starting"; j["result"]=fn(j); end="done"
+                name and report.say(f"{name}: started"); j["step"]="Starting"
+                with made.noting(): j["result"]=fn(j); end="done"
             except P.Cancelled:
                 if j.get("starved") and not j["cancel"]:
                     P.release("comfy"); j["error"]=f"Stopped at “{j['step']}”: this computer was almost out of memory.{hungry()} Close other programs, or choose a smaller format or shorter scenes, and render again. What is finished is kept."

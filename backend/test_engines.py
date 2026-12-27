@@ -56,7 +56,7 @@ def test_falls():
         e.stop(); before=e.old.read_text(); e.keep(); assert e.old.read_text()==before; e.command=lambda: [sys.executable,"-c",BAD]; e.wake()
         for _ in range(3): e.look(); e.proc.wait(); e.began=0
         e.look(); assert e.state=="failed" and e.old.read_text()==before  # one that does not even start does not push out the log of the one that fell at work
-        text=report.text(("a"*40,"git"),[]); assert "Fake.old.log" in text and "no room on the card" in text,text
+        text=report.text(("0.9","a"*40,"git"),[]); assert "Fake.old.log" in text and "no room on the card" in text,text
     finally: e.stop(); engines.watching.clear(); engines.ALL["voice"],P.VOICE=was,url
 
 if __name__=="__main__":

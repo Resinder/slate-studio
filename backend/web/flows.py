@@ -1,7 +1,7 @@
 """Slate Studio — HTTP: the user's own ComfyUI workflows."""
 import os, json, re, shutil, uuid, time
 from pathlib import Path
-import film, flow, rig, solid
+import film, flow, made, rig, solid
 import pipeline as P
 from config import OUTDIR
 from fastapi import APIRouter, Form, Body, File, UploadFile, HTTPException
@@ -78,7 +78,7 @@ def flow_run(id:str, values:str=Form("{}"), fields:list[str]=Form([]), files:lis
         for key,file in zip(fields,files): own[key]=flow_file(file,form[key]["kind"],jid,form[key]["label"])
     except BaseException: swept(jid); raise
     def work(j):
-        j["step"]=f"Running {d['name']}"; sent={}
+        j["step"]=f"Running {d['name']}"; sent={}; came=[e for key,(f,_) in own.items() for e in made.given(f,{"picture":"pictures","video":"video","sound":"effects"}.get(form[key]["kind"],"object"))]
         for key,(f,end) in own.items(): name=f.with_name(f.name+end) if end else f; f.replace(name); sent[key]=P.to_input(name,"flow")
         graph,used=flow.fill(d["graph"],said,given,sent); P.only("flow")
         got=[f for f in P.comfy_run(graph,3600,every=True) if f.suffix[1:].lower() in KINDS or f.suffix.lower() in PLAIN]
@@ -86,7 +86,7 @@ def flow_run(id:str, values:str=Form("{}"), fields:list[str]=Form([]), files:lis
         got.sort(key=lambda f: ("video","model","image","audio").index(KINDS[PLAIN.get(f.suffix.lower(),f.suffix.lower())[1:]]))  # the first stands for the run
         title=next((used[k].strip() for k,f in form.items() if f["main"] and f["kind"]=="words" and used[k].strip()),"")[:200] or d["name"]; ids=[jid]+[uuid.uuid4().hex[:12] for _ in got[1:]]; names=[]
         for i,f in reversed([*zip(ids,got)]):  # so the first is the newest, also when all are written within one tick of the clock
-            j["step"]="Saving the result"; P.check_stop(); end=f.suffix.lower(); note={"title":title,"asked":{"flow":id,"values":used,"files":bool(own)}}; new=OUTDIR/f"{i}{PLAIN.get(end,end)}"; part=OUTDIR/f"{jid}_{i}{new.suffix}"
+            j["step"]="Saving the result"; P.check_stop(); end=f.suffix.lower(); note={"title":title,"asked":{"flow":id,"values":used,"files":bool(own)},"credits":made.got(made.here(),"",*came)}; new=OUTDIR/f"{i}{PLAIN.get(end,end)}"; part=OUTDIR/f"{jid}_{i}{new.suffix}"
             if end in PLAIN: P.ff("-i",f,part)
             else: shutil.copy(f,part)
             kind={"audio":"music","model":"object"}.get(t:=KINDS[new.suffix[1:]],t)
