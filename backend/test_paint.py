@@ -71,7 +71,7 @@ def test_everywhere():
     order(400,png(mine),png(m*0),words="x"); order(400,b"nothing",png(m)); order(400,png(mine),b"nothing"); order(404,mask=png(m),name="../secret.png"); order(404,mask=png(m),name="nobody.png"); assert not list(OUT.glob("*_*")),"nothing of a refused order stays"
 
     # an uploaded picture, and into the Picture room
-    got=job(order(None,png(mine),png(m),words="a red scarf")); assert re.fullmatch(r"paint_[0-9a-f]{12}\.png",got) and [f.name for f in OUT.glob("*_*")]==[got] and "a red scarf" in asked[-1]["words"]
+    got=job(order(None,png(mine),png(m),words="a red scarf")); assert re.fullmatch(r"paint_[0-9a-f]{12}\.png",got) and sorted(f.name for f in OUT.glob("*_*"))==[got[:-3]+"json",got] and "a red scarf" in asked[-1]["words"]
     new=seen(fetch("/outputs/"+got)); assert (new[m==0]==mine[m==0]).all() and new[300,400].tolist()==list(NEW)
     assert api("GET","/gallery")["items"]==[],"nothing is kept before the user says so"
     x=api("POST","/paint/keep",{"file":got,"title":"Mara, painted over"}); all_=api("GET","/gallery")["items"]; assert [(i["id"],i["kind"],i["title"]) for i in all_]==[(x["id"],"image","Mara, painted over")]
@@ -79,7 +79,7 @@ def test_everywhere():
     # one that is here already, and one painted over twice: the first change stays
     again=job(order(mask=png(dab(800,600,100,100,40)),name=all_[0]["file"])); two=seen(fetch("/outputs/"+again)); assert two[300,400].tolist()==list(NEW)==two[100,100].tolist() and "scarf" not in asked[-1]["words"]
     for n in range(11): f=OUT/f"paint_{n:012x}.png"; f.write_bytes(b"old"); os.utime(f,(1000+n,1000+n))
-    last=job(order(None,png(mine),png(m))); left={f.name for f in OUT.glob("paint_*")}; assert len(left)==10 and {last,again,got}<=left and "paint_000000000000.png" not in left,left
+    last=job(order(None,png(mine),png(m))); left={f.name for f in OUT.glob("paint_*.png")}; assert len(left)==10 and {last,again,got}<=left and "paint_000000000000.png" not in left,left
 
     # the picture of a scene and of somebody in the cast; undo brings the old one back
     v=api("POST","/film",{"blank":True,"mode":"film","settings":{"fmt":"Custom","cw":320,"ch":192}}); to=f"/film/{v['fid']}/painted"; v=send(f"/film/{v['fid']}/upload",png(mine),scene=v["scenes"][0]["id"]); s=v["scenes"][0]

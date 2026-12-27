@@ -4,7 +4,7 @@ from pathlib import Path
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import config, scratch
 TMP=scratch.folder(); config.DATA=TMP/"data"; config.OUTDIR=TMP/"out"; config.COMFY_IN=TMP/"in"; config.COMFY_OUT=TMP/"back"; config.OUTDIR.mkdir(); config.COMFY_IN.mkdir()  # before the imports below copy them
-import cv2, numpy as np, engines, faces, film, library, models, pipeline as P, planner, posed, projects, reviewer, server, stills, trash, uvicorn
+import cv2, numpy as np, engines, faces, film, library, made, models, pipeline as P, planner, posed, projects, reviewer, server, stills, trash, uvicorn
 from web import quick as web_quick
 with socket.socket() as free: free.bind(("127.0.0.1",0)); PORT=free.getsockname()[1]  # several copies may be tested at once
 OUT=config.OUTDIR; CALLS=[]; SCORES=[]; LIKE=[]; MUSIC=[]; ASKED=[]; HAVE=set(); HOLD=threading.Event(); HOLD.set()
@@ -13,28 +13,28 @@ REAL=P.comfy_i2v,P.g_music  # what fake_engines() takes the place of
 def fake_engines():
     n=iter(range(10**6)); hue=lambda: f"hue=h={next(n)*47%360}"
     def image(prompt,model,w,h,tag,*lora):
-        w,h=stills.size(w,h); P.check_stop(); CALLS.append("image"); f=config.COMFY_IN/f"{tag}_{next(n)}.png"
+        w,h=stills.size(w,h); P.check_stop(); CALLS.append("image"); made.note("picture",7); f=config.COMFY_IN/f"{tag}_{next(n)}.png"
         P.ff("-f","lavfi","-i",f"testsrc=s={w}x{h}:d=1","-vf",hue(),"-frames:v","1",f); return f.name
     def klein(prompt,refs,w,h,part=None):
-        P.check_stop(); CALLS.append("klein"); ASKED.append((prompt,[Path(r).name for r in refs])); f=TMP/f"klein{next(n)}.png"
+        P.check_stop(); CALLS.append("klein"); made.note("references",7); ASKED.append((prompt,[Path(r).name for r in refs])); f=TMP/f"klein{next(n)}.png"
         P.ff("-f","lavfi","-i",f"testsrc=s={w}x{h}:d=1","-vf",hue(),"-frames:v","1",f); return f
     def talk(start,wav,prompt,sec,w,h,out,fps=32):
         if "TINY" in prompt: raise P.Wandered("too small")
-        CALLS.append(("talk",start)); ASKED.append((prompt,Path(wav).name)); d=max(sec,P.ff_dur(wav)+0.7)
+        CALLS.append(("talk",start)); made.note("lips",7); ASKED.append((prompt,Path(wav).name)); d=max(sec,P.ff_dur(wav)+0.7)
         P.ff("-loop","1","-i",config.COMFY_IN/start,"-vf",f"scale={w}:{h},setsar=1","-r",fps,"-t",d,"-pix_fmt","yuv420p",out); return Path(out)
     def clip(start,prompt,frames,w,h,fps=32,end=None,model="auto"):
         while not HOLD.is_set(): P.check_stop(); time.sleep(0.02)
-        P.check_stop(); CALLS.append(("clip",start)); ASKED.append((prompt,end)); up,nth=config.FPS[fps]; f=TMP/f"clip{next(n)}.mp4"
+        P.check_stop(); CALLS.append(("clip",start)); made.note("video",7); ASKED.append((prompt,end)); up,nth=config.FPS[fps]; f=TMP/f"clip{next(n)}.mp4"
         P.ff("-loop","1","-i",config.COMFY_IN/start,"-vf",f"scale={w}:{h},setsar=1","-r",fps,"-frames:v",str(frames*up//nth),"-pix_fmt","yuv420p",f); return f
     def tone(kind,sec):
-        CALLS.append(kind); f=OUT/f"voice_{next(n)}.wav" if kind=="voice" else TMP/f"{kind}{next(n)}.wav"
+        CALLS.append(kind); made.note({"voice":"speech","music":"music","sfx":"effects"}[kind],7); f=OUT/f"voice_{next(n)}.wav" if kind=="voice" else TMP/f"{kind}{next(n)}.wav"
         P.ff("-f","lavfi","-i",f"sine=frequency={300+next(n)}:duration={sec}",f); return f
-    def change(src,words,out,fps,refs=(),status=None): CALLS.append("change"); ASKED.append((words,[Path(r).name for r in refs])); P.ff("-i",src,"-vf","negate",out); return out
+    def change(src,words,out,fps,refs=(),status=None): CALLS.append("change"); made.note("change",7); ASKED.append((words,[Path(r).name for r in refs])); P.ff("-i",src,"-vf","negate",out); return out
     def follow(start,lead,words,sec,w,h,out,fps):
-        CALLS.append(("follow",Path(lead).name)); ASKED.append((words,sec)); P.ff("-loop","1","-i",config.COMFY_IN/start,"-vf",f"scale={w}:{h},setsar=1","-r",fps,"-t",sec,"-pix_fmt","yuv420p",out); return Path(out)
+        CALLS.append(("follow",Path(lead).name)); made.note("follow",7); ASKED.append((words,sec)); P.ff("-loop","1","-i",config.COMFY_IN/start,"-vf",f"scale={w}:{h},setsar=1","-r",fps,"-t",sec,"-pix_fmt","yuv420p",out); return Path(out)
     P.follow=follow; P.change=change; P.release=lambda engine: None; reviewer.unload=lambda: None  # the real engines may be running
     models.has=lambda sid: sid in HAVE or sid=="effects"; P.klein=klein; P.talk=talk
-    P.detail=lambda src,out,fps,status=None: CALLS.append("large") or P.upscale_video(src,out,P.LARGE) or out; P.first_frame=image; P.comfy_i2v=clip; P.image_models=lambda lora="":["m"]
+    P.detail=lambda src,out,fps,status=None: CALLS.append("large") or made.note("detail",7) or P.upscale_video(src,out,P.LARGE) or out; P.first_frame=image; P.comfy_i2v=clip; P.image_models=lambda lora="":["m"]
     def say(text,like=None,plain=None,lang="",**more):
         ASKED.append((text,more)); LIKE.append(like and like.name); f=tone("voice",len(text)/15)
         if plain: shutil.copy(f,plain)
@@ -95,7 +95,7 @@ def test_film():
         except OSError: time.sleep(0.2)
     small={"fmt":"Custom","cw":64,"ch":64,"sfx":True}
     v=api("POST","/film",{"synopsis":"a robot","settings":small}); fid=v["fid"]
-    assert (v["title"],v["status"],v["size"],states(v))==("Robot","draft",[64,64],["new"]*3) and v["estimate"]>0, v
+    assert (v["title"],v["status"],v["size"],states(v))==("Robot","draft",[64,64],["new"]*3) and v["estimate"]>0 and v["guessed"], v
     assert api("POST",f"/film/{v['fid']}",{"title":"half \ud83d"})["title"]=="half ?" and "half ?" in [f["title"] for f in api("GET","/films")["items"]]; api("POST",f"/film/{v['fid']}",{"title":"Robot"})
     # two windows: the one that is behind cannot write over the other
     at=f"/film/{fid}"; then=api("GET",at); more=api("POST",at,{"title":"From the phone","rev":then["rev"]}); assert more["rev"]!=then["rev"] and api("GET",at)["rev"]==more["rev"]
@@ -163,7 +163,7 @@ def test_film():
     s=v["scenes"]; s[2]["visual"]="a frog"; v=edit(v,scenes=s); v=run(v,"image",s[2]["id"]); pic=v["scenes"][2]["image"]; SCORES[:]=[90]; v=run(v); assert "image" not in CALLS and not SCORES and v["scenes"][2]["image"]==pic, CALLS
 
     # stop, then continue: what is finished stays; a failure is reported and does not cost the film
-    s=v["scenes"]; s[0]["visual"]="a cat"; v=edit(v,scenes=s); HOLD.clear(); api("POST",f"/film/{fid}/render",{"what":"film"})
+    s=v["scenes"]; s[0]["visual"]="a cat"; v=edit(v,scenes=s); assert v["estimate"]>0 and not v["guessed"] and film.times.NOTE.is_file(), v; HOLD.clear(); api("POST",f"/film/{fid}/render",{"what":"film"})
     assert api("GET",f"/film/{fid}")["job"]["eta"]>0
     api("POST",f"/film/{fid}",{"title":"x"},fail=409); api("POST",f"/film/{fid}/render",{},fail=409); api("DELETE",f"/item/{fid}",fail=409); api("POST",f"/item/{fid}/name",{"title":"x"},fail=409)
     assert api("POST",f"/cancel/{fid}")["ok"]; v=wait(fid); HOLD.set(); assert v["status"]=="changed" and v["file"] and not v["error"], v
@@ -173,7 +173,7 @@ def test_film():
     assert "out of memory" in v["error"] and v["failed"]=={"what":"film","scene":None} and (OUT/v["file"]).is_file(), v
     api("POST",f"/film/{fid}",{"settings":{"vidmodel":"gone"}}); api("POST",f"/film/{fid}/render",{"what":"take","scene":v["scenes"][0]["id"]},fail=400); api("POST",f"/film/{fid}",{"settings":{"vidmodel":"auto"}})
     assert edit(v,title="x")["error"] and not api("POST",f"/film/{fid}",{"error":None})["error"] and not api("GET",f"/film/{fid}")["error"]  # it stays until it is closed
-    c=film.load(fid); s=c["scenes"][0]; c["settings"].update(vidmodel="ltx-2",fmt="YouTube HD 16:9 (1280×720) — heavy"); assert film.cost(c,s)==s["seconds"]*film.QUICK  # LTX-2 draws at one size, so a larger frame takes no longer
+    c=film.load(fid); s=c["scenes"][0]; c["settings"].update(vidmodel="ltx-2",fmt="YouTube HD 16:9 (1280×720) — heavy"); assert film.cost(c,s)==s["seconds"]*film.FIRST["ltx-2"]  # LTX-2 draws at one size, so a larger frame takes no longer
     v=run(v); assert v["status"]=="done" and not v["error"], v
 
     # a new picture or take that fails before there is one leaves the scene the picture it had

@@ -25,6 +25,7 @@ def test_sheet():
     # what may be said of which scene
     say(v,"redo",b,fail=400); say(v,"change",b,text="x",fail=400); say(v,"change",a,fail=400); say(v,"fine","ffffff",fail=404); say(v,"great",a,fail=422)
     p=say(v,"fine",b); assert p["said"][b]["what"]=="fine" and not p["ready"], p  # it waits for the one it goes on from
+    assert next(x["undecided"] for x in api("GET","/films")["items"] if x["fid"]==fid)==2  # what a tile says of it
     p=say(v,"redo",c); assert p["make"]["again"]==1 and p["making"]>0, p
     old=[x["image"] for x in s]; t.HAVE.add("references"); say(v,"change",a,text="make it night"); v=run(v,"sheet"); s=v["scenes"]; p=see(v)
     assert s[0]["image"]!=old[0] and s[2]["image"]!=old[2] and any("make it night" in x[0] for x in t.ASKED) and list(p["said"])==[b] and s[0]["vet"]["image"]==s[0]["image"], (p,t.ASKED)
