@@ -1,7 +1,8 @@
 // Opens every page in the engines of Chrome, Firefox and Safari, on a computer and on a phone, and does the daily work in them. Fails on an error in a page, on something wider than the screen, and on work that does not get done.
 // It runs against the pretend studio (pretend.py). Once: npm install --no-save playwright && npx playwright install. Then: node tools/walk.js [chromium] [firefox] [webkit] [phone]
+// Two at a time on one computer: give each its own port, PORT=7901 node tools/walk.js
 const {spawn}=require("child_process"), path=require("path"), assert=require("assert"), {chromium,firefox,webkit,devices}=require("playwright");
-const PORT=7897, U=`http://127.0.0.1:${PORT}/`, DESK={viewport:{width:1440,height:830}}, FOUND=[];
+const PORT=process.env.PORT||7897, WALK=require("crypto").randomUUID(), U=`http://127.0.0.1:${PORT}/`, DESK={viewport:{width:1440,height:830}}, FOUND=[];
 const KINDS={chromium:[chromium,DESK],firefox:[firefox,DESK],webkit:[webkit,DESK],phone:[webkit,devices["iPhone 13"]]};
 const ROOMS=["film","ad","edit","video","picture","logo","poster","object","music","voice","dub","flow"].map(r=>"make/"+r);
 const get=async at=>(await fetch(U+at)).json(), pause=ms=>new Promise(r=>setTimeout(r,ms));
@@ -25,6 +26,10 @@ async function walk(name){
   await does("writes a storyboard",async()=>{
     await open("make/film"); await page.locator("textarea:visible").first().fill("A robot finds a flower."); await page.getByText("Write storyboard").first().click();
     await page.waitForURL(/film\/\w{12}/); fid=page.url().split("/").pop(); await until("three scenes",async()=>await page.locator(".card").count()===3);
+  });
+  await does("says which model Automatic takes, in a film and in a clip",async()=>{
+    await open("film/"+fid); const film=(await get("film/"+fid)).auto, button=k=>page.locator(`[data-k=b${k}] .named`).filter({visible:true}).first(); assert.equal(await button("vidmodel").innerText(),`Automatic: ${film.vidmodel.name}`);
+    await open("make/video"); await until("its name",async()=>/^Automatic: ./.test(await button("vidmodel").innerText()));
   });
   await does("says how long a new film gets, and keeps the rarer shapes under More",async()=>{
     await open("make/film"); const n=page.locator("[data-d=scenes]"), says=()=>page.locator("#roughly").innerText(), more=page.locator("[data-k='Feed 4:5 (560×704)']"), was=await n.inputValue();
@@ -103,7 +108,7 @@ async function walk(name){
     await shot.focus(); await page.keyboard.press("Delete"); assert.equal(await count(),2,"Delete on the timeline"); await page.keyboard.press("Control+z"); await until("saved",async()=>(await get("film/"+fid)).scenes.length===3);
   });
   await does("paints only the clip whose words are typed",async()=>{
-    await open("film/"+fid); await press("#vtabs [data-k=film]"); await press(".shot"); await page.locator("#side [data-f=visual]:visible").waitFor();
+    await open("film/"+fid); await press("[data-k=stepedit]"); await press(".shot"); await page.locator("#side [data-f=visual]:visible").waitFor();
     const r=await page.evaluate(()=>{const cols=()=>[...document.querySelectorAll("#clips .col")], was=cols(), e=document.querySelector("#side [data-f=visual]"), old=e.value, type=v=>{e.value=v; e.dispatchEvent(new Event("input",{bubbles:true}));};
       type("A lighthouse"); const now=cols(), html=$("#clips").innerHTML; redraw(); paintStrip(); const anew=$("#clips").innerHTML; type(old); return {kept:now.map((c,i)=>c===was[i]),said:now[0].textContent.includes("A lighthouse"),same:html===anew};});
     assert.deepEqual(r,{kept:[false,true,true],said:true,same:true});
@@ -261,11 +266,12 @@ async function walk(name){
   await browser.close();
 }
 (async()=>{
-  const names=process.argv.slice(2), studio=spawn(process.env.PYTHON||"python",["-X","utf8",path.join(__dirname,"pretend.py"),PORT],{stdio:["ignore","inherit","inherit"]});
+  const names=process.argv.slice(2), studio=spawn(process.env.PYTHON||"python",["-X","utf8",path.join(__dirname,"pretend.py"),PORT],{stdio:["ignore","inherit","inherit"],env:{...process.env,WALK}}); let ours=false, leaving=false;
+  const ended=why=>{if(!leaving){console.log(`The pretend studio of this walk ended (${why}). If port ${PORT} is taken, choose another: PORT=7901 node tools/walk.js`); process.exit(1);}};
+  studio.on("error",e=>ended(e.message)); studio.on("exit",(code,signal)=>ended(signal||"code "+code));
   try{
-    let ended=false; studio.on("error",e=>{console.log(e.message); ended=true;}); studio.on("exit",()=>{ended=true;});
-    await until("the pretend studio starts",async()=>{assert(!ended,"the pretend studio ended"); try{return (await fetch(U+"health")).ok;}catch{return false;}},60);
+    await until("the pretend studio starts",async()=>{try{const r=await fetch(U+"health"); return ours=r.ok&&r.headers.get("x-walk")===WALK;}catch{return false;}},60);  // another studio may answer at this port
     for(const n of names.length?names:Object.keys(KINDS)){console.log(n); await walk(n);}
-  }finally{await fetch(U+"quit",{method:"POST"}).catch(()=>{}); setTimeout(()=>studio.kill(),8000).unref();}
+  }finally{leaving=true; if(ours) await fetch(U+"quit",{method:"POST"}).catch(()=>{}); setTimeout(()=>studio.kill(),ours?8000:0).unref();}
   console.log(FOUND.length?`${FOUND.length} found:\n${FOUND.join("\n")}`:"ok"); process.exitCode=FOUND.length?1:0;
 })().catch(e=>{console.log(e); process.exitCode=1;});

@@ -1,7 +1,7 @@
 """Slate Studio — HTTP: logos."""
 import json, re, uuid, threading
 from urllib.parse import quote
-import film, logo, planner, titles
+import film, logo, made, planner, titles
 import models as M
 import pipeline as P
 from config import OUTDIR
@@ -45,7 +45,7 @@ def logo_new(topic:str=Form(""),name:str=Form(""),tagline:str=Form(""),mark:str=
         if not (src and keep) and (src or topic.strip()):
             j["step"]="Drawing the mark"; pic=P.klein(words,[pic] if pic else [],logo.SIDE,logo.SIDE) if M.has("references") else P.picture(words,planner.pick_model(words,P.image_models("")),logo.SIDE,logo.SIDE)
         j["step"]="Turning it into clean shapes" if pic else "Setting the letters"
-        l=logo.new(pic and cv2.imdecode(np.fromfile(pic,np.uint8),cv2.IMREAD_UNCHANGED),colours,name,tagline,font,layout); keep_logo(jid,l,{"asked":asked}); return f"{jid}.png"
+        l=logo.new(pic and cv2.imdecode(np.fromfile(pic,np.uint8),cv2.IMREAD_UNCHANGED),colours,name,tagline,font,layout); keep_logo(jid,l,{"asked":asked,"credits":made.got(made.here(),pic or "",*(made.given(src,"pictures") if src else ()))}); return f"{jid}.png"
     def clean():
         for f in OUTDIR.glob(f"{jid}_*"): f.unlink(missing_ok=True)
     return start_job(jid,work,done=clean,kind="logo",title=film.called(name.strip() or topic.strip()))

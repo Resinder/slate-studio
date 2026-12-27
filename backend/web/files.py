@@ -1,6 +1,6 @@
 """Slate Studio — HTTP: everything that was made: the files, the list, deleting and bringing back."""
 import json, os, re, shutil, uuid
-import brands, dub, film, flow, library, presets, projects, series, stars, trash
+import brands, dub, film, flow, library, made, presets, projects, series, stars, trash
 import pipeline as P
 from config import OUTDIR, mtime, read_note
 from fastapi import APIRouter, Body, HTTPException, Query
@@ -57,6 +57,11 @@ def name_item(id:str, title:str=Body(...,embed=True)):
             film.put(note,json.dumps({"kind":about(made)["kind"],**d,"title":title,"named":True}).encode())
     elif not whole: raise HTTPException(404,"This is not there any more.")
     return {"title":title}
+@router.get("/item/{id}/made")
+def item_made(id:str):
+    """What made a result, see film_made; with the seed of each. items is null when it was made before that was kept."""
+    if not re.fullmatch("[0-9a-f]{12}",id) or not (OUTDIR/f"{id}.json").is_file(): raise HTTPException(404,"This is not there any more.")
+    by=made.of(id); return {"items":by and sorted(made.told(by),key=lambda e: made.JOBS.index(e["job"])) if by is not None else None}
 @router.post("/item/{id}/copy")
 def copy_item(id:str):
     """A second logo or poster with everything it is made of, to change without touching the first. Films have /film/{fid}/copy."""
