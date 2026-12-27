@@ -6,7 +6,7 @@ import cv2, psutil
 import numpy as np
 from pathlib import Path
 from config import *
-import animate, draw, engines, finish, grade, made, models, motion, planner, remote, spoken, stills
+import animate, choice, draw, engines, finish, grade, made, models, motion, planner, remote, spoken, stills
 from draw import N
 
 # ---- HTTP helpers ----
@@ -223,11 +223,11 @@ def pause(f):
     return max(worst,2*run)
 
 OLD_MUSIC = "ace_step_v1_3.5b.safetensors"  # for who has not downloaded the new one
-def g_music(tags, seconds, song=None, change=0.5, tempo=0, key="", beat="4", lyrics="", language="en", ends=False):
+def g_music(tags, seconds, song=None, change=0.5, tempo=0, key="", beat="4", lyrics="", language="en", ends=False, seed=None):
     """Music from a description. With song (a file as long as wanted), change says how far to move away from it (0-1).
     tempo 0 and key "" are chosen from the description; nobody sings without lyrics. ends: a piece of its own, about as
     long as wanted, that comes to its end; without it the music plays all the time, to fade out with a film."""
-    seed=random.randint(1,2**31); best=None
+    seed=random.randint(1,2**31) if seed is None else seed; best=None
     if models.has("music"):
         # The model ends a piece about 5 seconds early, up to 10, and leaves silence. So it gets more time, and what is too much is cut off.
         # Recorded and planned seconds more than wanted; measured: under a film the music then played to the end in 28 of 28 pieces, before in 3 of 32.
@@ -238,6 +238,7 @@ def g_music(tags, seconds, song=None, change=0.5, tempo=0, key="", beat="4", lyr
            "zo":N("ConditioningZeroOut",conditioning=["te",0]),"la":N("EmptyAceStep1.5LatentAudio",seconds=float(seconds+more),batch_size=1),"ms":N("ModelSamplingAuraFlow",model=["ck",0],shift=3.0),
            "ks":N("KSampler",model=["ms",0],positive=["te",0],negative=["zo",0],latent_image=["la",0],seed=seed,steps=8,cfg=1.0,sampler_name="euler",scheduler="simple",denoise=1.0),
            "da":N("VAEDecodeAudio",samples=["ks",0],vae=["ck",2]),"sa":N("SaveAudio",audio=["da",0],filename_prefix="slate_music")}
+        if choice.used("music")=="music_xl": g["xl"]=N("UNETLoader",unet_name="acestep_v1.5_xl_turbo_bf16.safetensors",weight_dtype="default"); g["ms"]["inputs"]["model"]=["xl",0]  # its makers compose with the same settings
         if song: g["lo"]=N("LoadAudio",audio=to_input(song,"song")); g["la"]=N("VAEEncodeAudio",audio=["lo",0],vae=["ck",2]); g["ks"]["inputs"]["denoise"]=float(change)
         cut=["-af","areverse,silenceremove=start_periods=1:start_threshold=-50dB:start_silence=0.3,areverse"] if ends else ["-t",f"{seconds:.3f}"]
         for n in range(3):  # one in five of the longer pieces has a pause that sounds like an error
@@ -308,7 +309,7 @@ def engine_for(text, like, how="", lang="", words="", steady=True, acted_only=Fa
     if how.strip(" ,") and not acted_only and models.has("acting") and (steady or any(w.strip().lower() in ACTING for w in how.split(","))): return "acting"
     if how or acted_only or lang not in READS and re.search(r"\d",text): return "voice"
     return "natural" if lang in LANG_NAMES and (words if like else steady) and models.has("natural") else "steady" if steady and models.has("steady") else "voice"
-def composer(): return models.titled("music") if models.has("music") else "ACE-Step 1" if models.there(MODELS/"checkpoints"/OLD_MUSIC) else ""  # what g_music composes with
+def composer(): return models.titled(choice.used("music")) if models.has("music") else "ACE-Step 1" if models.there(MODELS/"checkpoints"/OLD_MUSIC) else ""  # what g_music composes with
 def g_voice(text, like=None, instruct="", how="", speed=0, effect_preset="", seed=0, plain=None, lang="", acted_only=False, steady=True, words=""):
     """A wav of somebody saying the text, in the language it is written in (lang, when it is known). like: a recording whose voice
     is copied; without one, instruct describes the voice. how: the way it is said (whispering, afraid). effect_preset: one of
@@ -703,7 +704,7 @@ def comfy_i2v(start_name, prompt, frames, w=640, h=640, fps=32, end=None, model=
     model: one of animate.usable(). LTX-2 has a graph of its own. A Wan model with the speed-up built in cannot do that first quarter without it."""
     own=animate.pick(model); seed=random.randint(1,2**31) if seed is None else seed
     if own==animate.QUICK: return quick_i2v(start_name,prompt,frames,w,h,fps,end,seed)
-    only("wan")
+    only("wan"); fast=choice.loras("video")
     g={"clip":{"class_type":"CLIPLoader","inputs":{"clip_name":"umt5_xxl_fp8_e4m3fn_scaled.safetensors","type":"wan","device":"default"}},
        "vae":{"class_type":"VAELoader","inputs":{"vae_name":"wan_2.1_vae.safetensors"}},
        "pos":{"class_type":"CLIPTextEncode","inputs":{"clip":["clip",0],"text":prompt}},
@@ -711,8 +712,8 @@ def comfy_i2v(start_name, prompt, frames, w=640, h=640, fps=32, end=None, model=
        "img":{"class_type":"LoadImage","inputs":{"image":start_name}},
        "mhi":{"class_type":"UNETLoader","inputs":{"unet_name":"wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors","weight_dtype":"default"}},
        "mlo":{"class_type":"UNETLoader","inputs":{"unet_name":"wan2.2_i2v_low_noise_14B_fp8_scaled.safetensors","weight_dtype":"default"}},
-       "lhi":{"class_type":"LoraLoaderModelOnly","inputs":{"model":["mhi",0],"lora_name":"wan2.2_i2v_lightx2v_4steps_lora_v1_high_noise.safetensors","strength_model":1.0}},
-       "llo":{"class_type":"LoraLoaderModelOnly","inputs":{"model":["mlo",0],"lora_name":"wan2.2_i2v_lightx2v_4steps_lora_v1_low_noise.safetensors","strength_model":1.0}},
+       "lhi":{"class_type":"LoraLoaderModelOnly","inputs":{"model":["mhi",0],"lora_name":fast[0],"strength_model":1.0}},
+       "llo":{"class_type":"LoraLoaderModelOnly","inputs":{"model":["mlo",0],"lora_name":fast[1],"strength_model":1.0}},
        "shi":{"class_type":"ModelSamplingSD3","inputs":{"model":["lhi",0],"shift":5.0}},
        "slo":{"class_type":"ModelSamplingSD3","inputs":{"model":["llo",0],"shift":5.0}},
        "i2v":{"class_type":"WanImageToVideo","inputs":{"positive":["pos",0],"negative":["neg",0],"vae":["vae",0],"width":int(w),"height":int(h),"length":int(frames),"batch_size":1,"start_image":["small",0]}},

@@ -106,13 +106,19 @@ SMOOTH = "film_net_fp16.safetensors"  # draws the pictures between two frames
 _WAN_PARTS = [(_WAN,"split_files/text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors","text_encoders",6735906897),
     (_WAN,"split_files/vae/wan_2.1_vae.safetensors","vae",253815318),
     ("Comfy-Org/frame_interpolation",f"frame_interpolation/{SMOOTH}","frame_interpolation",68882302)]
+_WAN_I2V = [(_WAN,"split_files/diffusion_models/wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors","diffusion_models",14294742832),
+    (_WAN,"split_files/diffusion_models/wan2.2_i2v_low_noise_14B_fp8_scaled.safetensors","diffusion_models",14294742832),
+    (_WAN,"split_files/loras/wan2.2_i2v_lightx2v_4steps_lora_v1_high_noise.safetensors","loras",1226977424),
+    (_WAN,"split_files/loras/wan2.2_i2v_lightx2v_4steps_lora_v1_low_noise.safetensors","loras",1226977424),
+    *_WAN_PARTS]
 _LTX_PARTS = [(_LTX,"ltx-2-19b-dev-fp8.safetensors","checkpoints",27078716018),
     (_LTX,"ltx-2-19b-distilled-lora-384.safetensors","loras",7674558424),
     ("Comfy-Org/ltx-2","split_files/text_encoders/gemma_3_12B_it_fp4_mixed.safetensors","text_encoders",9447702218)]
 _CUT = [("Comfy-Org/BiRefNet","background_removal/birefnet.safetensors","background_removal",444473596),
     ("Comfy-Org/BiRefNet","background_removal/lucida.safetensors","background_removal",884878856)]
 _FIRE = "FireRedTeam/FireRedTTS3"
-MODEL_SETS = [  # what Slate itself works with. about: the repository that describes it; files: repository, path in it, model folder, bytes; credit: the words its licence asks for
+_ACE_AIO = (_ACE,"checkpoints/ace_step_1.5_turbo_aio.safetensors","checkpoints",10025478736)
+MODEL_SETS = [  # what Slate itself works with. about: the repository that describes it; files: repository, path in it, model folder, bytes; credit: the words its licence asks for; instead: the set whose work it can do, for who chooses it (choice.py)
     {"id":"picture","name":"Z-Image Turbo","job":"Draws the first picture of every scene","about":"Tongyi-MAI/Z-Image-Turbo","ads":True,"licence":"Apache 2.0","files":[
         (_ZIT,"split_files/diffusion_models/z_image_turbo_bf16.safetensors","diffusion_models",12309866400),PARTS["qwen_3_4b"],PARTS["ae"]]},
     {"id":"references","name":"FLUX.2 klein","job":"Keeps characters and places the same, and changes pictures as you ask","about":"black-forest-labs/FLUX.2-klein-4B","ads":True,"licence":"Apache 2.0","files":[
@@ -124,11 +130,11 @@ MODEL_SETS = [  # what Slate itself works with. about: the repository that descr
         ("opencv/person_detection_mediapipe","person_detection_mediapipe_2023mar.onnx","poses",11990159),
         ("opencv/pose_estimation_mediapipe","pose_estimation_mediapipe_2023mar.onnx","poses",5557238)]},
     {"id":"video","name":"Wan 2.2 image to video","job":"Brings the pictures to life","about":"Wan-AI/Wan2.2-I2V-A14B","ads":True,"licence":"Apache 2.0","files":[
-        (_WAN,"split_files/diffusion_models/wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors","diffusion_models",14294742832),
-        (_WAN,"split_files/diffusion_models/wan2.2_i2v_low_noise_14B_fp8_scaled.safetensors","diffusion_models",14294742832),
-        (_WAN,"split_files/loras/wan2.2_i2v_lightx2v_4steps_lora_v1_high_noise.safetensors","loras",1226977424),
-        (_WAN,"split_files/loras/wan2.2_i2v_lightx2v_4steps_lora_v1_low_noise.safetensors","loras",1226977424),
-        *_WAN_PARTS]},
+        *_WAN_I2V]},
+    {"id":"video_1022","instead":"video","name":"Wan 2.2, speed-up 1022","job":"Brings the pictures to life with a newer speed-up for Wan 2.2","about":"Wan-AI/Wan2.2-I2V-A14B","ads":True,"licence":"Apache 2.0","files":[  # its own two add-ons first, high and low: choice.loras
+        ("lightx2v/Wan2.2-Distill-Loras","wan2.2_i2v_A14b_high_noise_lora_rank64_lightx2v_4step_1022.safetensors","loras",634645944),  # its 41 diff_m tensors are not known to ComfyUI, which leaves them out
+        ("lightx2v/Wan2.2-Distill-Loras","wan2.2_i2v_A14b_low_noise_lora_rank64_lightx2v_4step_1022.safetensors","loras",739472104),
+        *_WAN_I2V]},
     {"id":"quick","name":"LTX-2 video","job":"Brings pictures to life in less than half the time, sharp in HD too. It strays more from the picture than Wan 2.2","about":_LTX,"ads":True,"licence":"LTX-2 Community: free below $10 million yearly revenue","files":[
         (_LTX,"ltx-2-spatial-upscaler-x2-1.0.safetensors","latent_upscale_models",995765578),*_LTX_PARTS]},
     {"id":"change","name":"Bernini-R","job":"Changes a video as you say: its look, its light, or who is in it. The movement stays","about":"ByteDance/Bernini-R","ads":True,"licence":"Apache 2.0","files":[
@@ -158,7 +164,9 @@ MODEL_SETS = [  # what Slate itself works with. about: the repository that descr
         *((_FIRE,f"{d}/{f}","natural/"+d,size) for d,f,size in (("fireredtts3_base","model.safetensors",8482608484),("fireredtts3_base","config.json",420),("redae","model.safetensors",3775160672),("redae","config.json",853),
             ("campp","campplus_voxceleb.bin",29357703),("text_tokenizer","tokenizer.json",11422654),("text_tokenizer","tokenizer_config.json",9732)))]},
     {"id":"music","name":"ACE-Step 1.5","job":"Composes the music, with tempo, key and sung words","about":"ACE-Step/Ace-Step1.5","ads":True,"licence":"MIT","files":[
-        (_ACE,"checkpoints/ace_step_1.5_turbo_aio.safetensors","checkpoints",10025478736)]},
+        _ACE_AIO]},
+    {"id":"music_xl","instead":"music","name":"ACE-Step 1.5 XL","job":"Composes the music with a model twice as large","about":"ACE-Music/acestep-v15-xl-turbo","ads":True,"licence":"MIT","files":[  # what reads the words, and the VAE, come out of the other file
+        (_ACE,"split_files/diffusion_models/acestep_v1.5_xl_turbo_bf16.safetensors","diffusion_models",9974719892),_ACE_AIO]},
     {"id":"effects","name":"Stable Audio 3","job":"Makes the sound effects, from what is heard in each scene","about":"stabilityai/stable-audio-3-medium","ads":True,"licence":"Stability AI Community: free below $1 million yearly revenue","credit":"Powered by Stability AI","files":[
         (_SA,"checkpoints/stable_audio_3_medium.safetensors","checkpoints",9222116660),
         (_SA,"text_encoders/t5gemma_b_b_ul2.safetensors","text_encoders",1187264003)]},
