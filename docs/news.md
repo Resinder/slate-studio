@@ -13,4 +13,5 @@ The first number below is the version of this copy: the program shows it, and .g
 - The film page has four steps, with one main button for what comes next.
 - A newer speed-up for Wan 2.2 can be downloaded on the Models page and used in place of the usual one.
 - A larger music model, ACE-Step 1.5 XL, can be downloaded on the Models page and used in place of the usual one.
+- The newest music model of the same makers, ACE Music V1 Flash, can be downloaded there too. It needs ComfyUI 0.49 or newer.
 - Slate Studio begins to speak Turkish: choose the language at the top of Setup.

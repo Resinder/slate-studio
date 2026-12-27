@@ -225,6 +225,18 @@ def music_brief(**wish):
         if got["by"]!="writer": return got  # it may answer the next time
         _briefs[k]=got
     return dict(_briefs[k])
+def flash(caption, seconds, bpm, key, beat, lyrics, language, seed):
+    """The graph of ACE Music V1 Flash, as its makers draw it but without a score. Tempo, key and time are given as a plan, else it chooses its own."""
+    engines.ready("comfy",check_stop)
+    if not jget(COMFY+"/object_info/TextEncodeAceMusicFlash"): raise RuntimeError("ACE Music V1 Flash needs ComfyUI 0.49 or newer. Update ComfyUI, or switch this model off on the Models page.")
+    if not lyrics and not re.search("instrumental",caption,re.I): caption=caption.rstrip(". ")+". Instrumental."
+    caption=caption[:max(200,4000-len(lyrics))]; seconds=float(min(600,round(seconds)))  # it reads 4096 letters of both
+    plan="\n".join((f"bpm: {bpm}","caption: "+json.dumps(caption,ensure_ascii=False),f"duration: {seconds:g}","keyscale: "+re.sub("^([A-G])b",r"\1♭",key),"language: "+json.dumps(language if lyrics else "unknown"),f"timesignature: {beat}/{8 if beat=='6' else 4}"))
+    return {"ck":N("CheckpointLoaderSimple",ckpt_name="ace_music_v1_flash_int8_convrot.safetensors"),
+        "te":N("TextEncodeAceMusicFlash",clip=["ck",1],caption=caption,lyrics=lyrics,duration=seconds,seed=seed,use_abc=False,abc="",**{"plan_mode":"use supplied plan","plan_mode.plan":plan}),
+        "zo":N("ConditioningZeroOut",conditioning=["te",0]),"la":N("EmptyAceMusicFlashLatentAudio",seconds=["te",1],batch_size=1),
+        "ks":N("KSampler",model=["ck",0],positive=["te",0],negative=["zo",0],latent_image=["la",0],seed=seed,steps=15,cfg=1.0,sampler_name="ab3",scheduler="simple",denoise=1.0),
+        "da":N("VAEDecodeAudio",samples=["ks",0],vae=["ck",2]),"sa":N("SaveAudio",audio=["da",0],filename_prefix="slate_music")}
 def g_music(tags, seconds, song=None, change=0.5, tempo=0, key="", beat="4", lyrics="", language="en", ends=False, seed=None, course=""):
     """Music from a description, see music_brief. course: the sections of a piece without words. With song (a file as long as wanted), change says how far to move away from it (0-1).
     tempo 0 and key "" are chosen from the description; nobody sings without lyrics. ends: a piece of its own, about as
@@ -242,7 +254,10 @@ def g_music(tags, seconds, song=None, change=0.5, tempo=0, key="", beat="4", lyr
            "da":N("VAEDecodeAudio",samples=["ks",0],vae=["ck",2]),"sa":N("SaveAudio",audio=["da",0],filename_prefix="slate_music")}
         if choice.used("music")=="music_xl": g["xl"]=N("UNETLoader",unet_name="acestep_v1.5_xl_turbo_bf16.safetensors",weight_dtype="default"); g["ms"]["inputs"]["model"]=["xl",0]  # its makers compose with the same settings
         if song: g["lo"]=N("LoadAudio",audio=to_input(song,"song")); g["la"]=N("VAEEncodeAudio",audio=["lo",0],vae=["ck",2]); g["ks"]["inputs"]["denoise"]=float(change)
-        cut=["-af","areverse,silenceremove=start_periods=1:start_threshold=-50dB:start_silence=0.3,areverse"] if ends else ["-t",f"{seconds:.3f}"]
+        new=choice.used("music")=="music_flash" and not song  # it cannot start from a song
+        # shortcut: 10 seconds more under a film are a guess, for it may end early; measure when it runs on a card (T5472)
+        if new: g=flash(tags,seconds+(2 if ends else 10),int(tempo) or tune.tempo(tags),key or tune.key(tags),str(beat),lyrics.strip(),language,seed)
+        cut=["-af","areverse,silenceremove=start_periods=1:start_threshold=-50dB:start_silence=0.3,areverse"] if ends else [*(["-af",f"apad=whole_dur={seconds:.3f}"] if new else []),"-t",f"{seconds:.3f}"]  # what is too short is as long as the film all the same, and pause() hears the silence
         for n in range(3):  # one in five of the longer pieces has a pause that sounds like an error
             g["te"]["inputs"]["seed"]=g["ks"]["inputs"]["seed"]=seed+n
             a=comfy_run(g); out=a.with_name(a.stem+"_cut.flac"); ff("-i",a,*cut,out); gap=0 if ends or song else pause(out)
