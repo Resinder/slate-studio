@@ -124,6 +124,10 @@ docs/       roadmap, needs analysis and design docs; help.md, which the program 
   shortcut: the sound is tuned on 39 trial recordings, the words tried on 105 (87 Turkish, 18 English): no false alarm, every wrong word, missing end and added words found; other languages are untried.
   `picture` finds black and frozen parts of a take (kept as `flaws` on the take; `film.check` makes it again like any weak take), `whole` looks at the finished file: length, black parts,
   sound that ends early or clips. `film.examined` keeps both, with what was really looked at and made again, as the film's `checked`.
+  `covered` hears the voice, the music and the effects as they are in the mix (`P.master_mix(under=…)`) and says what to turn down under which line; what still covers one is in `checked.covered`.
+  `lips` compares how the mouth moves (`faces.mouth`) with the voice the take was made for, kept as `lips` on the take; it says nothing (None) unless the two match clearly.
+  `style` tells whether two pictures look alike: `film.try_addon` draws one with and one without the add-on from the same seed, kept in `data/addons.json` by add-on and model.
+  shortcut: the limit of `style` is tuned on filters laid over real pictures, that of `lips` on a drawn mouth; set them again after trials with real add-ons and real talking takes.
 - **reviewer.py**: scores a frame against its description (`verify_scene`) and decides about retries (`improve`). `describe` puts a picture into words.
   `missing` names what an action touches and the first picture does not show: `film.stills` draws it again with these things (`needs`) before anything is animated, because the video model
   would move the camera to bring them in. Nobody looks for a third

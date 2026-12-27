@@ -1,7 +1,7 @@
 """Slate Studio — faces: how much a person in a picture looks like their own picture, and what can be done when it is not enough.
 Finding and comparing is done on the processor by two small models that may be used for ads (YuNet and SFace, through OpenCV).
 Without OpenCV or the models everything here is off, and scenes are drawn as they come."""
-import functools, shutil, tempfile, threading, uuid
+import functools, shutil, subprocess, tempfile, threading, uuid
 from pathlib import Path
 import numpy as np
 import models
@@ -41,6 +41,27 @@ def find(im):
         look.setInputSize((small.shape[1],small.shape[0])); _,rows=look.detect(small)
         if rows is not None: rows[:,:14]/=k  # the box and the points; the last number is how sure it is
         return [(compare.feature(compare.alignCrop(im,r)).copy(),tuple(map(float,r[:4]))) for r in sorted([] if rows is None else rows,key=lambda r:-r[2]*r[3])]
+
+def mouth(video, rate=25):
+    """How much the mouth of the one person in a clip moves from picture to picture, rate times a second, beside what the head does; None when there is not one face that is seen well enough all the time."""
+    w,h=P.ff_size(video); k=min(1,640/max(w,h)); w,h=(round(x*k/2)*2 for x in (w,h)); at=[]; few=5  # every fifth picture is searched, between them a face goes straight
+    raw=subprocess.run([P.FFMPEG,"-v","error","-i",str(video),"-vf",f"fps={rate},scale={w}:{h}:flags=area","-f","rawvideo","-pix_fmt","bgr24","-"],capture_output=True,check=True).stdout
+    ims=np.frombuffer(raw,np.uint8).reshape(-1,h,w,3); looked=[*range(0,len(ims)-1,few),len(ims)-1] if len(ims)>few else []
+    for n in looked:
+        with lock: look=nets()[0]; look.setInputSize((w//2,h//2)); _,rows=look.detect(cv2.resize(ims[n],(w//2,h//2),interpolation=cv2.INTER_AREA))
+        rows=sorted([] if rows is None else rows[:,:14]*2,key=lambda r:-r[2]*r[3])
+        if not rows or rows[0][2]<SMALL[1] or len(rows)>1 and rows[1][2]>rows[0][2]/2: return None
+        at.append(rows[0][4:14])  # the eyes, the nose and the corners of the mouth
+    if not at: return None
+    at=np.pad(np.array(at),((1,1),(0,0)),"edge"); at=(at[:-2]+2*at[1:-1]+at[2:])/4  # the points tremble
+    pts=np.stack([np.interp(np.arange(len(ims)),looked,x) for x in at.T],1).reshape(-1,5,2); was=None; out=[]
+    for im,p in zip(ims,pts):
+        eyes,lips=p[:2].mean(0),p[3:].mean(0); turn=np.arctan2(*(p[1]-p[0])[::-1]); size=np.linalg.norm(lips-eyes); grey=cv2.cvtColor(im,cv2.COLOR_BGR2GRAY); now=[]
+        for mid in (lips+(lips-eyes)*.12,eyes):  # the mouth, and the eyes for what the whole head does
+            m=cv2.getRotationMatrix2D(tuple(map(float,mid)),float(np.degrees(turn)),float(32/size)); m[:,2]+=np.array([24,14])-mid; x=cv2.warpAffine(grey,m,(48,28),flags=cv2.INTER_AREA).astype(np.float32); now.append((x-x.mean())/(x.std()+4))
+        if was: d=[np.abs(a-b).mean() for a,b in zip(now,was)]; out.append(max(0,d[0]-.5*d[1]))
+        was=now
+    return np.array([out[0],*out])
 
 def alike(a, b): return float(np.dot(a.ravel(),b.ravel())/(np.linalg.norm(a)*np.linalg.norm(b)))
 

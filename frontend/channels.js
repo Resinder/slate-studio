@@ -69,13 +69,14 @@ const roomFor=()=>$("#time").clientWidth-$("#names").offsetWidth;  // pixels of 
 // ---------------- what the check of the recordings could not cure (backend/proof.py) ----------------
 const LINE_FAULTS={silent:()=>tr("Nothing is heard here."),other:x=>tr("Something else is said here: “{said}”",x),fit:()=>tr("This voice does not fit the person who speaks."),voice:()=>tr("This sounds like another person."),
   cut:x=>x.text?tr("The end is missing: “{text}”",x):tr("The end is cut off."),words:x=>x.said?tr("“{said}” is heard where “{text}” is written.",x):tr("“{text}” is not heard.",x),more:x=>tr("More is said than written: “{said}”",x),
-  noise:()=>tr("There is noise in it."),rest:()=>tr("There is a long silence in it.")};
+  noise:()=>tr("There is noise in it."),rest:()=>tr("There is a long silence in it."),
+  covered:x=>x.by==="music"?tr("The music is as loud as these words."):tr("The effects are as loud as these words."),lips:x=>x.sec>0?tr("The lips move about {n} s after the voice. A new take can cure it.",{n:x.sec.toFixed(1)}):tr("The lips move about {n} s before the voice. A new take can cure it.",{n:(-x.sec).toFixed(1)})};
 const faultWords=x=>esc(LINE_FAULTS[x.what](x));
 function lineNotes(s,only=null){ // one note for each line that is weak; only: the number of the line, in the panel of its block, whose own button says it again
   const l=s.line, run=busy()?" disabled":"", of=(list,n)=>(list||[]).filter(x=>x.n===n), several=linesOf(s).length>1; if(!l?.fresh) return "";
   return linesOf(s).map((x,n)=>{
-    if(only!==null&&n!==only) return ""; const weak=of(l.weak,n), odd=of(l.unsure,n), cast=weak.some(x=>x.what==="fit");
-    return (weak.length?`<div class="note warn"><b>${only===null&&several?tr("Line {n} is weak.",{n:n+1}):tr("This line is weak.")}</b> ${weak.map(faultWords).join(" ")}${cast?`<br><button data-act="panel" data-v="cast" data-k="faultcast${n}">${tr("Choose the voice")}</button>`:only===null?`<br><button data-act="sayline" data-n="${n}" data-k="sayline${n}"${run}>${tr("Say it again")}</button>`:""}</div>`:"")
+    if(only!==null&&n!==only) return ""; const weak=of(l.weak,n), odd=of(l.unsure,n), cast=weak.some(x=>x.what==="fit"), under=weak.find(x=>x.what==="covered"), said=weak.some(x=>!["covered","lips"].includes(x.what));  // said: the recording itself is weak
+    return (weak.length?`<div class="note warn"><b>${only===null&&several?tr("Line {n} is weak.",{n:n+1}):tr("This line is weak.")}</b> ${weak.map(faultWords).join(" ")}${cast?`<br><button data-act="panel" data-v="cast" data-k="faultcast${n}">${tr("Choose the voice")}</button>`:only===null&&said?`<br><button data-act="sayline" data-n="${n}" data-k="sayline${n}"${run}>${tr("Say it again")}</button>`:""}${under?`<br><button data-act="chvol" data-ch="${under.by==="music"?"music":"fx"}" data-k="faultvol${n}" aria-haspopup="dialog">${under.by==="music"?tr("Volume of the music"):tr("Volume of the effects")}</button>`:""}</div>`:"")
       +(odd.length?`<div class="note small">${odd.map(x=>esc(x.said?tr("Slate Studio hears “{said}” for “{text}” each time.",x):tr("Slate Studio does not hear “{text}”.",x))).join(" ")} ${tr("If it sounds wrong, write how it is said.")}<br><button data-act="names" data-k="faultnames${n}">${tr("How names are said")}</button></div>`:"");
   }).join("");
 }
@@ -83,9 +84,11 @@ function lineNotes(s,only=null){ // one note for each line that is weak; only: t
 const FILM_FAULTS={length:x=>tr("The film is {sec} s long, planned were {plan} s.",x),black:x=>tr("It is black from {a} to {b}.",{a:stamp(x.at),b:stamp(x.to)}),ends:()=>tr("The sound ends before the picture."),clip:()=>tr("The sound is too loud and distorts.")};
 function filmChecked(){
   const c=F.checked; if(!c) return "";
-  const did=[tr("length, black parts and sound of the film"),c.pictures&&tr("pictures: {n} of {all}",{n:c.pictures,all:c.scenes}),c.clips&&tr("movement: {n} of {all} scenes",{n:c.clips,all:c.scenes}),c.voices&&tr("voices: {n} of {all} lines",{n:c.voices,all:c.lines}),c.words&&tr("spoken words: {n} of {all} lines",{n:c.words,all:c.lines})].filter(Boolean);
+  const did=[tr("length, black parts and sound of the film"),c.pictures&&tr("pictures: {n} of {all}",{n:c.pictures,all:c.scenes}),c.clips&&tr("movement: {n} of {all} scenes",{n:c.clips,all:c.scenes}),c.voices&&tr("voices: {n} of {all} lines",{n:c.voices,all:c.lines}),c.words&&tr("spoken words: {n} of {all} lines",{n:c.words,all:c.lines}),c.clear&&tr("words under music and effects: {n} lines",{n:c.clear}),c.lips&&tr("lips and voice: {n} scenes",{n:c.lips}),c.addon&&tr("style add-on")].filter(Boolean);
+  const at=[...new Set([...c.covered||[],...c.late||[]].map(x=>F.scenes.findIndex(s=>s.id===x.scene)+1).filter(Boolean))].sort((a,b)=>a-b);
   return (c.faults.length?`<div class="note warn"><b>${tr("Something is wrong with the finished film.")}</b> ${c.faults.map(x=>esc(FILM_FAULTS[x.what](x))).join(" ")}<br><button data-act="film" data-k="checkfilm"${busy()?" disabled":""}>${tr("Put it together again")}</button></div>`:"")
-    +`<p class="note small"><b>${tr("Checked:")}</b> ${esc(did.join(", "))}. ${c.again?tr("Made again: {n}.",{n:c.again}):tr("Nothing had to be made again.")}</p>`;
+    +(at.length?`<div class="note warn">${tr("Words are hard to understand, or lips and voice are apart. Look at scene: {list}.",{list:at.join(", ")})}</div>`:"")
+    +`<p class="note small"><b>${tr("Checked:")}</b> ${esc(did.join(", "))}. ${c.again?tr("Made again: {n}.",{n:c.again}):tr("Nothing had to be made again.")}${c.lowered?` ${tr("Music or effects made quieter under words: {n} lines.",{n:c.lowered})}`:""}</p>`;
 }
 
 // ---------------- the panel ----------------
