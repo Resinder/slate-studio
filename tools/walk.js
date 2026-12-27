@@ -300,4 +300,5 @@ async function walk(name){
     for(const n of names.length?names:Object.keys(KINDS)){console.log(n); await walk(n);}
   }finally{leaving=true; if(ours) await fetch(U+"quit",{method:"POST"}).catch(()=>{}); setTimeout(()=>studio.kill(),ours?8000:0).unref();}
   console.log(FOUND.length?`${FOUND.length} found:\n${FOUND.join("\n")}`:"ok"); process.exitCode=FOUND.length?1:0;
+  if(process.env.GITHUB_ACTIONS) for(const f of FOUND) console.log("::error::"+f.replace(/%/g,"%25").replace(/\r/g,"%0D").replace(/\n/g,"%0A"));  // one line each: GitHub cuts the text at a line's end
 })().catch(e=>{console.log(e); process.exitCode=1;});
