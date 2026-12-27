@@ -37,6 +37,14 @@ async function walk(name){
     await open("film/"+fid); const film=(await get("film/"+fid)).auto, button=k=>page.locator(`[data-k=b${k}] .named`).filter({visible:true}).first(); assert.equal(await button("vidmodel").innerText(),`Automatic: ${film.vidmodel.name}`);
     await open("make/video"); await until("its name",async()=>/^Automatic: ./.test(await button("vidmodel").innerText()));
   });
+  await does("keeps the place of the sample pictures in the text panel until they come",async()=>{
+    let come; const held=new Promise(r=>come=r), pics=U+"film/*/text/*.jpg*", color=()=>page.evaluate(()=>{const top=k=>document.querySelector(k).getBoundingClientRect().top; return Math.round(top("[data-k=scard_color]")-top("#fields"));});
+    await page.route(pics,async r=>{await held; await r.continue();});
+    try{
+      await open("film/"+fid); await page.evaluate(()=>{sel=null; panel="text"; F.settings.card=true; paint(); paintFields();}); const was=await color(); come();
+      await until("the samples are there",()=>page.evaluate(()=>[...document.querySelectorAll("[data-sample]")].every(i=>i.hidden||i.naturalWidth))); assert.equal(await color(),was);
+    }finally{come(); await page.unroute(pics);}
+  });
   await does("says how long a new film gets, and keeps the rarer shapes under More",async()=>{
     await open("make/film"); const n=page.locator("[data-d=scenes]"), says=()=>page.locator("#roughly").innerText(), more=page.locator("[data-k='Feed 4:5 (560×704)']"), was=await n.inputValue();
     assert.equal(await says(),"about 20 s"); await n.fill("18"); assert.equal(await says(),"about 1:30 min"); await n.fill(was);
