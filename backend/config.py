@@ -287,6 +287,7 @@ ACTING = {  # the same words for the model that acts: how, and the sounds before
     "whispering":("whispering very quietly, only breath, no voice",[],[],[]),"shouting":("shouting at the top of the lungs",[],["shouting"],[]),"excited":("thrilled, bright, fast, bursting with energy",["gasps"],[],["laughs"]),
     "laughing":("laughing so hard they can barely talk",["laughs"],["laughing"],["laughs"]),"sad":("deeply sad, quiet, voice full of grief",["sighs"],["sighs"],[]),
     "angry":("screaming in rage, furious",[],["angry breathing","shouting"],[]),"afraid":("terrified, voice shaking, hyperventilating",["gasps"],["whimpers"],[])}
+LOUDER = {"whispering":-6, "sad":-2, "sleepy":-2, "angry":2, "shouting":4}  # dB from a line that is just said; chosen by reason, not by ear yet
 SAMPLE = {  # what a narrator made for a film says first, when the film's own lines are too short to hear a melody in
     "en":"Every evening, just before the lamps are lit, somebody comes down to the quay and waits. Who is it? Nobody in the town has ever dared to ask.",
     "tr":"Her akşam, lambalar yanmadan hemen önce, biri rıhtıma iner ve bekler. Kim bu? Kasabada kimse sormaya cesaret edemedi.",

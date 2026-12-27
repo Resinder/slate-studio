@@ -80,6 +80,39 @@ def test_asked():
     finally: P.models.has=has; P.post,P.engines.ready,P.release=real
     [f.unlink() for f in OUT.glob("voice_*") if f.name.count("_")==1]; assert not list(OUT.glob("voice_*")),list(OUT.glob("voice_*"))
 
+def test_levels():
+    """How loud a line is depends on how it is said, not on how long it is or how loud the engine gave it."""
+    has=P.models.has; P.models.has=lambda sid: False; real=P.post,P.engines.ready,P.release,planner.in_english; P.engines.ready=lambda *a: None; P.release=lambda e: None; planner.in_english=lambda x: x; ref=spoken("ref.wav",2); made=[]
+    def level(sec, by=1, how="", **k):  # of the voice itself, between the rests, in dB
+        f=spoken("said.wav",-.1,sec,-.1); P.write_wav(f,P.read_wav(f)*by); P.post=lambda *a: f.read_bytes(); made.append(P.g_voice("x"*max(1,round(sec*14)),like=ref,how=how,**k)); a=P.read_wav(made[-1]); a=a[round(.15*RATE):round((.05+sec)*RATE)]; return 10*np.log10((a**2).mean())
+    try:
+        usual=level(3)
+        for sec in (.2,.3,.39,.5,1): assert abs(level(sec)-usual)<1,(sec,level(sec),usual)
+        assert abs(level(.3,.2)-usual)<1 and abs(level(3,.2)-usual)<1  # one that the engine gave quietly
+        at={how:level(3,how=how)-usual for how in ("whispering","sad","slower","angry","shouting","ill, Whispering","screaming at the sea")}
+        assert at["whispering"]<at["sad"]<at["slower"]<at["angry"]<at["shouting"] and at["shouting"]-at["whispering"]>8 and abs(at["slower"])<.5,at
+        assert abs(at["ill, Whispering"]-at["whispering"])<1.5 and at["screaming at the sea"]>3 and all(-8<x<5 for x in at.values()),at
+        plain=OUT/"plain.wav"; level(3,how="shouting",plain=plain); a=P.read_wav(plain)[RATE:2*RATE]; assert abs(10*np.log10((a**2).mean())-usual)<1; plain.unlink()  # the voice to copy is as loud as ever
+    finally: P.models.has=has; P.post,P.engines.ready,P.release,planner.in_english=real; [f.unlink(missing_ok=True) for f in made]
+
+def test_gaps():
+    """Between the lines of a scene the room of the recordings goes on."""
+    def hiss(name, by, sec=1.5):  # a voice in a room that is as loud under the words as between them
+        a=np.random.default_rng(len(name)).normal(0,by,round(sec*RATE)); a[RATE//4:-RATE//4]+=.2*np.sin(2*np.pi*200*np.arange(len(a)-RATE//4*2)/RATE); P.write_wav(OUT/name,a); return {"wav":name,"sec":P.ff_dur(OUT/name),"key":[name]}
+    db=lambda a: 10*np.log10((a**2).mean()+1e-12); ctx=film.create("x","film","",{"lang":"en"},{"scenes":[{"visual":"sea","narration":"One."}]}); s=ctx["scenes"][0]; before=set(OUT.iterdir())
+    def join(*parts):
+        n=film.together(ctx,s,parts); a=P.read_wav(OUT/n["wav"]); assert abs(n["sec"]-sum(p["sec"] for p in parts)-film.ANSWER*(len(parts)-1))<.01,n
+        return [a[round((p["at"]-film.ANSWER)*RATE):round(p["at"]*RATE)] for p in n["parts"][1:]],a,n
+    a,b=hiss("a.wav",.002),hiss("bb.wav",.004); (one,two),whole,n=join(a,b,a)
+    for gap,left,right in ((one,.002,.004),(two,.004,.002)):
+        for piece,by in ((gap[:2400],left),(gap[-2400:],right)): assert abs(db(piece)-20*np.log10(by))<2,(db(piece),by)
+        assert min(db(x) for x in gap[:len(gap)//480*480].reshape(-1,480))>-57 and abs(gap).max()<.03  # nowhere silent, and no click
+    at=round(n["parts"][1]["at"]*RATE); assert abs(whole[at+RATE//2:at+RATE]).max()>.15
+    # recordings without a room of their own: silent as before, and nothing of a voice is repeated
+    c=hiss("c.wav",0); (gap,),_,_=join(c,c); assert abs(gap).max()<1e-4
+    P.write_wav(OUT/"d.wav",.2*np.sin(2*np.pi*200*np.arange(RATE)/RATE)); d={"wav":"d.wav","sec":1.0,"key":["d"]}; (gap,),_,_=join(d,d); assert abs(gap[480:-480]).max()<1e-3
+    assert {f.name for f in set(OUT.iterdir())-before}<={"a.wav","bb.wav","c.wav","d.wav"}|{f.name for f in OUT.glob("*_voice.wav")},"a gap was left behind"
+
 def test_film():
     """The narrator of a film: a voice made for its tone, one breath for lines that follow each other, and what a change costs."""
     said=[]; n=iter(range(999)); real=P.g_voice,P.g_lines,P.release; P.release=lambda e: None

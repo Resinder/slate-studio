@@ -257,7 +257,7 @@ Look here first, then at the module below. The largest files have parts, each un
   so drawing, words, face check and stage follow by themselves; `film.acted` adds how somebody speaks who looks like that. `planner.who_wears` asks the writer after the storyboard who looks how in which scene, and offers only looks that are still the person.
 - **keeper.py**: whom a film draws or gives a voice is in the library by itself. `after` goes around every job of a film (`web/films.py`, `api.py`), also one that is stopped or fails, and
   `keep` looks at the whole cast: who has no `saved` gets an entry with `from` (`{fid, title, cid}`), found again by that when the film could not note it (a full disk). A new picture or voice goes to the entry while `from` is this
-  film and nobody else names the entry; else `asks` has the film ask, as it does for the same name and kind (`planner.known_as`). An entry that the user changes by hand loses `from` and is theirs. A deleted one is not made again:
+  film and nobody else names the entry; else `asks` has the film ask, as it does for the same name and kind (`planner.known_as`). An entry that the user changes by hand loses `from` and is theirs. A voice that is missing is the exception: the first film that gives them one puts it in any entry without asking, else the next episode would make up another; an entry that has a voice is only asked about. A deleted one is not made again:
   `saved` still names it. `kept` in a cast member is what this film put there, so that undo (`film.go_back`) does not cut the tie. Locks: `film.lock`, then `library.lock`. `keeper_off` in the settings turns it off.
 - **library.py** (what it grows into: [library.md](library.md)): people, places, things and voices for every film, one folder each in `data/library/`, shaped like cast
   members. A film gets copies (`to_film`), so the library can change without changing a film. `lib:<id>` is a voice id
@@ -415,6 +415,8 @@ memory.
   beside it, which keep their recordings. When a line's end cannot be told, `g_lines` gives None and each line is said alone; so it is with an effect on the voice, which fills the rests.
 - **Versions of a line**: a line said again keeps the recordings before it (`voices` of the scene: single lines, the last `VERSIONS` of each `narr_key`). `/render` `voice` with `text` says one line of a
   conversation again, by its number. The view offers what fits the take (`line.versions`, one list per line), and an edit with `spoken` (one file name per line) puts them into the film; no picture is made for it.
+- **Levels**: `g_voice` measures the voice alone and brings each line to -18 LUFS, plus what `LOUDER` in config.py says for how it is said (a whisper lies 10 dB under a shout). The recording that a voice is copied from stays at -18.
+  Between the lines of a scene `film.together` lays the quietest moment of the recordings (`P.between`), so the room does not stop.
 - **Rests**: `P.rests` puts the rests of a recording beside the marks in the text. `breathe` brings each to the length its mark asks for (`rest`), and leaves it alone when it is already between the shortest and the
   longest. A long rest without a mark is a reason for another take. Not for acted lines, and not for dubs, which have times of their own.
   A line with a `how` is Drama 3's when it is installed: `script()` writes the sounds of the body into it (`ACTING` in config.py), so

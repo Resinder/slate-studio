@@ -72,7 +72,7 @@ let serBack="";
 
 // ---- newer in the library: the film keeps its copies, and the user decides ----
 let NEWER={key:"",items:[],who:[],changed:[]};  // who, changed: what the film asks (keeper.py)
-const newerKey=()=>F.fid+JSON.stringify(F.cast.map(c=>[c.id,c.name,c.kind,c.another,c.apart,c.saved,c.image,c.sample?.wav,c.looks?.map(l=>l.file)]));
+const newerKey=()=>F.fid+JSON.stringify([F.cast.map(c=>[c.id,c.name,c.kind,c.another,c.apart,c.saved,c.image,c.sample?.wav,c.voice,c.manner,c.aside,c.looks?.map(l=>l.file)]),F.scenes.map(s=>s.line?.wav)]);
 async function lookNewer(){
   const key=newerKey(), f=F.fid; if(NEWER.key===key||pending||saving||!F.cast.some(c=>c.saved||c.name)) return; NEWER={key,items:[],who:[],changed:[]};  // what is typed has to be saved first
   try{const got=await api(`/film/${f}/newer`); if(F?.fid===f&&NEWER.key===key){Object.assign(NEWER,got); if(got.items.length+got.who.length+got.changed.length&&!$("#side").contains(document.activeElement?.closest("input,textarea"))) paintFields();}}catch{NEWER.key="";}
@@ -88,13 +88,16 @@ function whoNote(x,c){  // somebody of this name is in the library: nothing is p
 const changedNote=(x,c)=>`<div class="note warn asked" role="status"><b>${tr("{name} has a new picture here.",{name:esc(nameless(c))})}</b> ${tr("The library keeps the one from before, because it is your own or others use it too.")}
     <ul><li>${peek(c.image,c.kind)}<span class="small">${tr("In this film")}</span></li><li>${peek(x.image,c.kind)}<span class="small">${tr("In the library")}</span></li></ul>
     <button type="button" data-act="keptsay" data-id="${x.id}" data-v="update" data-k="up${x.id}">${tr("Update in the library")}</button><button type="button" class="quiet" data-act="keptsay" data-id="${x.id}" data-v="apart" data-k="apart${x.id}">${tr("Only in this film")}</button></div>`;
+const voiceNote=(x,c)=>`<div class="note warn asked" role="status"><b>${tr("{name} has another voice here.",{name:esc(nameless(c))})}</b> ${tr("The next film takes the one from the library.")}
+    <ul><li>${listen(x.here,tr("Hear the one in this film"))}<span class="small">${tr("In this film")}</span></li><li>${listen(x.voice,tr("Hear the one in the library"))}<span class="small">${tr("In the library")}</span></li></ul>
+    <button type="button" data-act="keptsay" data-id="${x.id}" data-v="voice" data-k="voice${x.id}">${tr("Update in the library")}</button><button type="button" class="quiet" data-act="keptsay" data-id="${x.id}" data-v="aside" data-k="aside${x.id}">${tr("Only in this film")}</button></div>`;
 async function keptSay(id,say,entry){ // entry: they are this one of the library
   const {fid}=F, name=nameless(F.cast.find(c=>c.id===id));
   try{await settle(); const v=await api(`/film/${fid}/${entry?"bring":"kept"}`,entry?{entry,member:id}:{member:id,say}); if(F?.fid!==fid) return; NEWER.key="";
-    took(v,say==="update"?tr("{name} has this picture in the library now.",{name}):say==="apart"?tr("The library keeps its picture of {name}.",{name}):entry?tr("{name} is the one from the library now.",{name}):tr("{name} is somebody else.",{name}));}catch(e){oops(e);}
+    took(v,say==="update"?tr("{name} has this picture in the library now.",{name}):say==="apart"?tr("The library keeps its picture of {name}.",{name}):say==="voice"?tr("{name} has this voice in the library now.",{name}):say==="aside"?tr("The library keeps its voice of {name}.",{name}):entry?tr("{name} is the one from the library now.",{name}):tr("{name} is somebody else.",{name}));}catch(e){oops(e);}
 }
 function newerNotes(){
-  lookNewer(); const N=NEWER.key===newerKey()?NEWER:{items:[],who:[],changed:[]}, done=F.status==="done", here=[...N.who.map(x=>[whoNote,x]),...N.changed.map(x=>[changedNote,x]),...N.items.map(x=>[null,x])];
+  lookNewer(); const N=NEWER.key===newerKey()?NEWER:{items:[],who:[],changed:[]}, done=F.status==="done", here=[...N.who.map(x=>[whoNote,x]),...N.changed.map(x=>[x.voice?voiceNote:changedNote,x]),...N.items.map(x=>[null,x])];
   return here.slice(0,3).map(([note,x])=>{const c=F.cast.find(c=>c.id===x.id); return c&&note?note(x,c):c?`<div class="note warn" role="status"><b>${esc(nameless(c))} is newer in the library:</b> ${newerSaid(x)}. ${done?"This film is finished and stays as it is, unless you take it over.":"This film still has the one from before."}<br><button type="button" data-act="newer" data-id="${x.id}" data-k="newer${x.id}" aria-haspopup="dialog">Compare</button><button type="button" class="quiet" data-act="newerno" data-id="${x.id}">Leave it as it is</button></div>`:"";}).join("")+(here.length>3?`<p class="dust small">And ${here.length-3} more, after these.</p>`:"");
 }
 function newerDialog(id){

@@ -1082,7 +1082,11 @@ def together(ctx, s, parts):
     if len(parts)==1: return parts[0]
     at=0; laid=[]
     for p in parts: laid.append({**p,"at":round(at,3)}); at+=p["sec"]+ANSWER
-    wav=voice_file(ctx,s); P.build_track([x for p in parts for x in ((OUTDIR/p["wav"],p["sec"]),(None,ANSWER))], at-ANSWER, wav)
+    wav=voice_file(ctx,s); heard=[P.read_wav(OUTDIR/p["wav"]) for p in parts]; rests=[wav.with_suffix(f".{i}.wav") for i in range(len(parts)-1)]
+    try:
+        for f,a,b in zip(rests,heard,heard[1:]): P.write_wav(f,P.between(a,b,ANSWER))  # in digital silence the room of the recordings would stop
+        P.build_track([x for p,r in zip(parts,[*rests,None]) for x in ((OUTDIR/p["wav"],p["sec"]),(r,ANSWER))], at-ANSWER, wav)
+    finally: [P.rid(f) for f in rests]
     return {"key":narr_key(ctx,s),"wav":wav.name,"sec":P.ff_dur(wav),"parts":laid,**({"again":True} if any(p.get("again") for p in parts) else {})}
 def room(ctx, s):
     """Seconds that may be said in the scene without another take."""
