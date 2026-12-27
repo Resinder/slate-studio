@@ -496,7 +496,7 @@ function paintEngines(){
 
 // ================= events =================
 const together=(...parts)=>parts.reduce((all,p)=>{for(const k in p){if(k in all) throw new Error(`Two buttons are called ${k}`); all[k]=p[k];} return all;},{});
-const acts=together(finishActs,craftActs,brushActs,panelActs,mentionActs,getsActs,homeActs,worksActs,keptActs,quickActs,logoActs,posterActs,brandActs,solidActs,dubActs,flowActs,libraryActs,lookActs,trimActs,toneActs,channelActs,timelineActs,boardActs,sheetActs,nightActs,insertActs,stretchActs,tidyActs,betterActs,captionActs,writerActs,presetActs,namesActs,pictureActs,castActs,scriptActs,exportActs,reviewActs,postActs,fileActs,parcelActs,stageActs,tellActs,trashActs,paintActs,{
+const acts=together(finishActs,craftActs,brushActs,panelActs,mentionActs,getsActs,homeActs,worksActs,keptActs,quickActs,logoActs,posterActs,brandActs,solidActs,dubActs,flowActs,libraryActs,lookActs,intakeActs,trimActs,toneActs,channelActs,timelineActs,boardActs,sheetActs,nightActs,insertActs,stretchActs,tidyActs,betterActs,captionActs,writerActs,presetActs,namesActs,pictureActs,castActs,scriptActs,exportActs,reviewActs,postActs,fileActs,parcelActs,stageActs,tellActs,trashActs,paintActs,{
   skip:intoPage, tryagain:()=>route(), example:b=>{DRAFT.synopsis=b.textContent.trim(); paintBrief(); $("#synopsis").focus();}, 
   penstop:b=>{b.disabled=true; if(pen) api("/cancel/"+pen,{}).catch(oops);},
   blank:()=>DRAFT.mode==="edit"?startEdit([]):newFilm(true),
@@ -532,7 +532,7 @@ const words=s=>Object.fromEntries(Object.keys(WORDS).map(k=>[k,structuredClone(s
 const blankScene=f=>({...words(WORDS),seconds:5,continues:false,...f,id:newId(),takes:[],take:null,stale:false,state:"new",broken:false,meets:false,image:null,own:false,end:null,end_own:false,follow:null,line:null,effect:null});
 
 document.addEventListener("click",e=>{const b=e.target.closest("[data-act]"); if(b&&!b.disabled&&document.readyState!=="loading") acts[b.dataset.act](b,e);});  // before that some acts are not there yet
-document.addEventListener("submit",e=>{if(e.target.method==="dialog") return; e.preventDefault(); ({sheetform:sheetChange,getsform:()=>reword($("#getsform").dataset.gets,$("#getsword").value),brief:()=>newFilm(false),quick:quickGo,dubform:dubGo,flowadd:flowAdd,flowform:flowGo,find:()=>find(),keys:saveKeys,unlock:saveKeys,places:savePlaces,filmsto:moveFilms,copiesto:()=>copiesTo($("#copiesto [name=folder]").value.trim()),entry:saveEntry,pageform:usePage,siteform:useSite,helpform:askSlate,namesform:keepNames})[e.target.id](e.target);});
+document.addEventListener("submit",e=>{if(e.target.method==="dialog") return; e.preventDefault(); ({sheetform:sheetChange,getsform:()=>reword($("#getsform").dataset.gets,$("#getsword").value),brief:()=>newFilm(false),quick:quickGo,dubform:dubGo,flowadd:flowAdd,flowform:flowGo,find:()=>find(),keys:saveKeys,unlock:saveKeys,places:savePlaces,filmsto:moveFilms,copiesto:()=>copiesTo($("#copiesto [name=folder]").value.trim()),entry:saveEntry,intake:takeIn,pageform:usePage,siteform:useSite,helpform:askSlate,namesform:keepNames})[e.target.id](e.target);});
 document.addEventListener("input",e=>{
   if(e.target.dataset.trim) return trimmed(+e.target.dataset.trim,+e.target.value);
   const el=e.target, d=el.dataset, v=el.type==="checkbox"?el.checked:el.type==="number"||el.type==="range"||el.type==="radio"||d.d==="fps"?+el.value:el.value;
@@ -616,10 +616,10 @@ document.addEventListener("dragleave",e=>{if(!e.relatedTarget) undrop();});
 function arrive(files,e){ // files that were dropped, or pasted: then without e
   const saved=files.find(isFilm), backup=files.find(isBackup); if(saved) return openFilm(saved); if(backup) return bringBack(backup);
   if(page==="film"){if(e?.target.closest?.("#strip")) addClips(files,slot(e.clientX),place2(e)); else if(!e||e.target.closest?.("#screen")) dropped(files,e);}
-  else if(page==="films"){if(writing) return; DRAFT.mode==="edit"?startEdit(files):isScript(files[0])?scriptTake(files[0]):addPics(files.filter(f=>!isSound(f)));} else if(page==="flows") flowTake(files[0]); else if(["home","work","quick","library"].includes(page)) offer(files);
+  else if(page==="films"){if(writing) return; DRAFT.mode==="edit"?startEdit(files):isScript(files[0])?scriptTake(files[0]):addPics(files.filter(f=>!isSound(f)));} else if(page==="flows") flowTake(files[0]); else if(["home","work","quick"].includes(page)) offer(files); else if(page==="library") intake(files);
 }
 document.addEventListener("drop",e=>{
-  undrop(); if(e.target.matches?.("input[type=file]")||!e.dataTransfer.files.length) return; e.preventDefault(); arrive([...e.dataTransfer.files],e);
+  undrop(); if(e.target.matches?.("input[type=file]")||!e.dataTransfer.files.length) return; e.preventDefault(); const {items}=e.dataTransfer; if(page==="library"&&[...items].some(isFolder)) return unfolded(items).then(arrive,oops); arrive([...e.dataTransfer.files],e);
 });
 document.addEventListener("paste",e=>{
   const c=e.clipboardData; if(!c?.files.length||c.types.includes("text/plain")) return;  // words from an office program bring a picture of themselves along

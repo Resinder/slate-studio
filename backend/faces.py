@@ -1,7 +1,7 @@
 """Slate Studio — faces: how much a person in a picture looks like their own picture, and what can be done when it is not enough.
 Finding and comparing is done on the processor by two small models that may be used for ads (YuNet and SFace, through OpenCV).
 Without OpenCV or the models everything here is off, and scenes are drawn as they come."""
-import functools, tempfile, threading
+import functools, shutil, tempfile, threading, uuid
 from pathlib import Path
 import numpy as np
 import models
@@ -18,6 +18,7 @@ SMALL = (28, 64)    # pixels: narrower faces come out wrong when they are redraw
 SEEN = 832          # pixels: YuNet gets the picture this large at most. It was made for faces up to about 300 wide, and above 500 it hardly knows them
 REDRAW = ("Replace the face of the person in image 1 with the face of the person in image 2. Same head pose, same expression, "
           "same lighting, same background, same film look.")
+LOOKS = 9           # pictures of a video that are searched for a face
 TMP = Path(tempfile.gettempdir())
 lock = threading.Lock()  # the detector keeps the size of the picture between two calls
 
@@ -45,6 +46,17 @@ def alike(a, b): return float(np.dot(a.ravel(),b.ravel())/(np.linalg.norm(a)*np.
 def known(pic):
     """The face in a cast member's picture, or None. A changed picture always gets a new name."""
     return next(iter(find(read(pic))),None)
+
+def shown(video, out, person=True):
+    """One picture of a video, as a file: where a face is largest, or without a person or a face the one in the middle."""
+    sec=P.ff_dur(video,seen=True); best=0; name=TMP/f"slate_shown_{uuid.uuid4().hex[:8]}.png"
+    P.frame_at(video,sec/2,out)
+    try:
+        for n in range(LOOKS if person and ready() else 0):
+            im=read(P.frame_at(video,sec*(n+.5)/LOOKS,name)); size=max((b[2]*b[3] for _,b in find(im)),default=0)
+            if size>best: best=size; shutil.copy(name,out)
+    finally: name.unlink(missing_ok=True)
+    return out
 
 def square(im, box, size):
     """The square around a face, size times as large, inside the picture: x, y, side"""
