@@ -20,7 +20,7 @@ const FITSORT={popular:["Popular this month"],likes:["Most liked",falling(c=>c.l
 function fitsHtml(){
   if(!finds) return findsError?`<div class="fail" role="alert">${esc(findsError)}</div><button type="button" data-act="lookagain" data-k="lookagain">Try again</button>`:`<p class="dust" style="margin-top:22px">Asking Civitai and Hugging Face what fits your card…</p>`;
   const at=new Map(finds.items.map((c,n)=>[c,n])), all=inTurn(finds.items,FITSORT,"fits").filter(c=>!LISTED.hide||!isHere(c));
-  return listBar(`What people on Civitai and Hugging Face download most this month, of every model family some, ${I?.hardware.vram?`as far as it is small enough for your ${Math.round(I.hardware.vram/2**30)} GB card`:"ready to use"}. Search above for anything else.`,finds.items,"fits",FITSORT,
+  return listBar(`What people on Civitai and Hugging Face download most this month, of every model family some, ${I?.hardware.vram?`as far as it is small enough for your ${Math.round(I.hardware.vram/2**30)} GB card`:"ready to use"}. Search above for more.`,finds.items,"fits",FITSORT,
       `<button type="button" class="quiet" data-act="lookagain" data-k="lookagain"${findsBusy?" disabled":""}>${icon("redo")}${findsBusy?"Looking…":"Look again"}</button>`)
     +(findsError?`<div class="fail" role="alert">${esc(findsError)}</div>`:finds.part?`<p class="note small">One of the sites did not answer everything, so there may be more. Look again later.</p>`:"")
     +(Object.entries(FITS).map(([k,[title,note]])=>{const r=all.filter(c=>c.kind===k), more=wider.has(k)?0:r.length-FEW;
