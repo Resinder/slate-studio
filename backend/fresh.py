@@ -1,10 +1,10 @@
-"""Slate Studio — its own updates: which version this is, what has come to GitHub since, and getting it. A copy made with git is updated with git, an
+"""Slate Studio — its own updates: which version this is, what is new in it, what has come to GitHub since, getting it, and going back. A copy made with git is updated with git, an
 unpacked ZIP file by putting the new files in the place of the old ones. data/ and backend/outputs/ are not in either, so they stay as they are."""
-import filecmp, os, re, shutil, subprocess, sys, urllib.error
+import filecmp, os, re, shutil, subprocess, sys, time, urllib.error
 import models as M, setup
 from config import *
 
-# shortcut: everybody gets main, which only takes what passed the tests; use releases when there are versions to choose from
+# everybody gets main, which only takes what passed the tests: a fix does not wait for a release
 SOURCE="https://github.com/Resinder/slate-studio"; NEWS="https://api.github.com/repos/Resinder/slate-studio/compare/"; HOME=HERE.parent
 
 def git(*args):
@@ -18,6 +18,19 @@ def version():
         if (HOME/".git").exists(): return git("rev-parse","HEAD"),"git"
         return re.match(r"[0-9a-f]{40}",(HOME/"backend/version.txt").read_text())[0],"zip"
     except (M.Problem,OSError,TypeError): return "",""
+
+def story():
+    """docs/news.md: what is new in each version, the newest first. Its first number is the one of this version."""
+    try: t=(HOME/"docs/news.md").read_text(encoding="utf-8")
+    except OSError: return []
+    return [{"version":v,"text":re.findall(r"(?m)^- (.+?)\s*$",body)} for v,body in re.findall(r"(?ms)^## (\d+(?:\.\d+)+)\s*$(.*?)(?=^## |\Z)",t)]
+STORY=story(); NUMBER=STORY[0]["version"] if STORY else ""  # of the program that runs, whatever happens to its files
+def unseen():
+    """What nobody has read yet (settings: news). Who comes from a copy without numbers sees only the newest."""
+    order=lambda v: [*map(int,v.split("."))]; seen=SETTINGS.get("news")
+    return [x for x in STORY if order(x["version"])>order(seen)] if seen else STORY[:1]
+def seen():
+    if unseen(): setup.save(news=NUMBER)
 
 OWN="This copy has changes of its own, so Slate Studio does not update it. Do it yourself with git."
 IMAGE="This Slate Studio came as a container image, which does not change itself. Build or get the new image, then start the container again: docs/docker.md says how."
@@ -41,19 +54,8 @@ def packages(wanted):
     r=subprocess.run([sys.executable,"-I","-m","pip","install","--no-warn-script-location",*(x for x in map(str.strip,wanted.splitlines()) if x and x[0] not in "#-")],capture_output=True,text=True,errors="replace")
     if r.returncode: print("update:",r.stderr[-900:]); raise M.Problem("The packages that the new version needs could not be installed. Slate Studio has not changed. Check your internet connection and try again.")
 
-def get(step=lambda s:None):
-    """Bring this copy to the newest version. When something goes wrong, it stays what it was. Slate has to start again afterwards."""
-    if os.environ.get("SLATE_IMAGE"): raise M.Problem(IMAGE)
-    how=version()[1]; step("Getting the new version")
-    if how=="git": git("fetch",SOURCE+".git","main"); packages(git("show","FETCH_HEAD:requirements.txt")); git("merge","--ff-only","FETCH_HEAD"); return
-    if how!="zip": raise M.Problem("This copy does not know which version it is.")
-    DATA.mkdir(exist_ok=True); part=DATA/"update.zip"; new=DATA/"update.new"; old=DATA/"update.before"
-    try:
-        with M.ask(SOURCE+"/archive/refs/heads/main.zip") as r, open(part,"wb") as f: shutil.copyfileobj(r,f)
-    except OSError as e: raise M.Problem(f"The new version could not be downloaded, and nothing has changed: {e}")
-    setup.unpack(part,new); root=next((d for d in new.iterdir() if (d/"backend/server.py").is_file()),None)
-    if not root: setup.damaged(part,new)
-    packages((root/"requirements.txt").read_text(encoding="utf-8")); step("Putting the new files in place")
+def swap(root, old):
+    """Put the files of root in the place of those here, which go to old. When one cannot be replaced, all go back. -> those that were not here before."""
     files=[f.relative_to(root) for f in root.rglob("*") if f.is_file()]; files=[f for f in files if not ((HOME/f).is_file() and filecmp.cmp(root/f,HOME/f,False))]
     files.sort(key=lambda f: f.name=="version.txt"); shutil.rmtree(old,ignore_errors=True); done=[]  # the version last: until then it is the old one
     try:
@@ -65,4 +67,48 @@ def get(step=lambda s:None):
             if (old/f).is_file(): shutil.copy2(old/f,HOME/f)
             else: (HOME/f).unlink()
         raise M.Problem(f"A file could not be replaced, so everything is as it was: {e}")
-    part.unlink(); shutil.rmtree(new,ignore_errors=True)  # update.before keeps the files that were replaced, until the next update
+    return [f.as_posix() for f in files if not (old/f).is_file()]
+
+BEFORE=DATA/"update.before"  # the files that the last update replaced
+def before():
+    """What the last update replaced, or None: there was none, or this copy has changed in another way since."""
+    b=M.stored("update.json")
+    if not b or os.environ.get("SLATE_IMAGE") or version()!=(b["to"],b["how"]): return None
+    return b if (git("rev-parse","--abbrev-ref","HEAD")=="main" if b["how"]=="git" else BEFORE.is_dir()) else None
+def note(was, number, added=()):
+    v,how=version()
+    if v==was: return
+    try: M.store("update.json",{"from":was,"to":v,"how":how,"number":number,"at":time.time(),"added":list(added)})
+    except OSError as e: print("update: no way back,",e)  # the update itself is there
+def back(step=lambda s:None):
+    """Bring this copy to the version before the last update. When something goes wrong, it stays what it was. Slate has to start again afterwards."""
+    b=before(); step("Going back to the version before")
+    if not b: raise M.Problem("There is no version before this one to go back to.")
+    if b["how"]=="git": packages(git("show",b["from"]+":requirements.txt")); git("reset","--keep",b["from"])  # --keep: what somebody changed stays, or git refuses
+    else:
+        if (BEFORE/"requirements.txt").is_file(): packages((BEFORE/"requirements.txt").read_text(encoding="utf-8"))
+        new=DATA/"update.new"; undone=DATA/"update.undone"
+        try: shutil.rmtree(new,ignore_errors=True); shutil.copytree(BEFORE,new)  # a copy: when it fails, one can try again
+        except OSError as e: raise M.Problem(f"The files of the version before could not be copied, and nothing has changed: {e}")
+        swap(new,undone)
+        for f in b["added"]:
+            try: (HOME/f).unlink(missing_ok=True)
+            except OSError as e: print("update:",e)  # nothing uses it any more
+        for d in (new,undone,BEFORE): shutil.rmtree(d,ignore_errors=True)
+    (DATA/"update.json").unlink(missing_ok=True)
+
+def get(step=lambda s:None):
+    """Bring this copy to the newest version. When something goes wrong, it stays what it was. Slate has to start again afterwards."""
+    if os.environ.get("SLATE_IMAGE"): raise M.Problem(IMAGE)
+    was,how=version(); number=next((x["version"] for x in story()),""); step("Getting the new version")
+    if how=="git": git("fetch",SOURCE+".git","main"); packages(git("show","FETCH_HEAD:requirements.txt")); git("merge","--ff-only","FETCH_HEAD"); note(was,number); return
+    if how!="zip": raise M.Problem("This copy does not know which version it is.")
+    DATA.mkdir(exist_ok=True); part=DATA/"update.zip"; new=DATA/"update.new"
+    try:
+        with M.ask(SOURCE+"/archive/refs/heads/main.zip") as r, open(part,"wb") as f: shutil.copyfileobj(r,f)
+    except OSError as e: raise M.Problem(f"The new version could not be downloaded, and nothing has changed: {e}")
+    setup.unpack(part,new); root=next((d for d in new.iterdir() if (d/"backend/server.py").is_file()),None)
+    if not root: setup.damaged(part,new)
+    packages((root/"requirements.txt").read_text(encoding="utf-8")); step("Putting the new files in place")
+    (DATA/"update.json").unlink(missing_ok=True); added=swap(root,BEFORE)
+    part.unlink(); shutil.rmtree(new,ignore_errors=True); note(was,number,added)

@@ -156,7 +156,9 @@ def dress(ctx, c, e, again=True):
 def air_to_film(ctx, c, e):
     """The sound of a place, copied when it is another one than the film has. None: it is quiet."""
     s=e["sample"]; f=s and folder(e["id"])/s["wav"]; was=c["sample"] or {}
-    if not (s and was.get("of")==f.name and (film.OUTDIR/was["wav"]).is_file()): c["sample"]=s and {**s,"of":f.name,"wav":film.keep_picture(ctx,"air",f)}
+    if not (s and was.get("of")==f.name and (film.OUTDIR/was["wav"]).is_file()): 
+        c["sample"]=s and {**{k:v for k,v in s.items() if k!="credits"},"of":f.name,"wav":film.keep_picture(ctx,"air",f)}
+        if s and s.get("credits"): film.keep_credit(ctx,c["sample"]["wav"],s["credits"])
 def looks_to_film(ctx, cid):
     """The looks that somebody from the library has there now, and the sound of a place; nothing else about them changes."""
     c=film.member(ctx,cid)

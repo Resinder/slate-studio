@@ -2,39 +2,46 @@
 // The way in: the rooms of the studio and the menu that leads to them, the first page, a tile for whatever was made (all of them: works.js), and what a file can be used for.
 // A room makes one kind of thing. mode: what the writer plans (a film has its pages in app.js); kind: what /generate calls it (quick.js); page: it has its own.
 const ROOMS=[
-  {id:"film",name:"Film",pic:"scenes",mode:"film",line:"From an idea to a finished film with voices and music",door:"looks/modern-cinema"},
-  {id:"ad",name:"Ad",pic:"ad",mode:"ad",line:"A spot with your product, logo and call to action",door:"looks/commercial"},
-  {id:"edit",name:"Edit",pic:"cut",mode:"edit",line:"Your own videos, photos and music on a timeline",door:"looks/35-mm-film"},
-  {id:"video",name:"Video",pic:"motion",kind:"video",line:"One clip, a photo that moves, or a new look for your own",door:"looks/science-fiction"},
-  {id:"picture",name:"Picture",pic:"picture",kind:"image",line:"Draw one, or change one you have",door:"looks/watercolour"},
-  {id:"logo",name:"Logo",pic:"logo",kind:"logo",line:"A mark and a name that stay sharp at any size",door:"logos"},
-  {id:"poster",name:"Poster",pic:"poster",kind:"poster",line:"One design in every size, for print and social",door:"posters"},
-  {id:"object",name:"3D",pic:"object",kind:"object",line:"An object to turn around, from words or a photo",door:"objects"},
-  {id:"music",name:"Music",pic:"music",kind:"music",line:"A song or a score, with or without singing"},
-  {id:"voice",name:"Voice",pic:"voice",kind:"voice",line:"A text, spoken by any voice, also by your own"},
-  {id:"dub",name:"Dubbing",pic:"globe",kind:"dub",page:id=>id?dubPage(id):dubsPage(),line:"Your video or recording in another language"},
-  {id:"flow",name:"Workflow",pic:"flow",kind:"flow",page:id=>flowPage(id),line:"Your own ComfyUI workflows, as simple forms",draw:()=>wired()},
+  {id:"film",name:tr("Film"),pic:"scenes",mode:"film",line:tr("From an idea to a finished film with voices and music"),door:"looks/modern-cinema"},
+  {id:"ad",name:tr("Ad"),pic:"ad",mode:"ad",line:tr("A spot with your product, logo and call to action"),door:"looks/commercial"},
+  {id:"edit",name:tr("Edit"),pic:"cut",mode:"edit",line:tr("Your own videos, photos and music on a timeline"),door:"looks/35-mm-film"},
+  {id:"video",name:tr("Video"),pic:"motion",kind:"video",line:tr("One clip, a photo that moves, or a new look for your own"),door:"looks/science-fiction"},
+  {id:"picture",name:tr("Picture"),pic:"picture",kind:"image",line:tr("Draw one, or change one you have"),door:"looks/watercolour"},
+  {id:"logo",name:tr("Logo"),pic:"logo",kind:"logo",line:tr("A mark and a name that stay sharp at any size"),door:"logos"},
+  {id:"poster",name:tr("Poster"),pic:"poster",kind:"poster",line:tr("One design in every size, for print and social"),door:"posters"},
+  {id:"object",name:tr("3D"),pic:"object",kind:"object",line:tr("An object to turn around, from words or a photo"),door:"objects"},
+  {id:"music",name:tr("Music"),pic:"music",kind:"music",line:tr("A song or a score, with or without singing")},
+  {id:"voice",name:tr("Voice"),pic:"voice",kind:"voice",line:tr("A text, spoken by any voice, also by your own")},
+  {id:"dub",name:tr("Dubbing"),pic:"globe",kind:"dub",page:id=>id?dubPage(id):dubsPage(),line:tr("Your video or recording in another language")},
+  {id:"flow",name:tr("Workflow"),pic:"flow",kind:"flow",page:id=>flowPage(id),line:tr("Your own ComfyUI workflows, as simple forms"),draw:()=>wired()},
 ];
-const MENU=[["Make",ROOMS.map(r=>["#/make/"+r.id,r.name,r.pic])],["Keep",[["#/work","Your work","work"],["#/library","Library","story"],["#/brands","Brands","look"]]],["Studio",[["#/models","Models","models"],["#/setup","Setup","mix"]]]];
+const toRoom=r=>["#/make/"+r.id,r.name,r.pic], WHOLE=ROOMS.slice(0,3).map(toRoom), TOOLS=ROOMS.slice(3).map(toRoom);  // what people come to make, and the tools for one thing: these fold
+const KEPT_AT=[["#/work",tr("Your work"),"work"],["#/library",tr("Library"),"story"],["#/brands",tr("Brands"),"look"]], STUDIO=[["#/models",tr("Models"),"models"],["#/setup",tr("Setup"),"mix"]];
 const roomOf=kind=>ROOMS.find(r=>r.kind===kind), madeIn=mode=>ROOMS.find(r=>r.mode===mode)||ROOMS[0];
 function paintMenu(){
-  const at=location.hash.split("/").slice(0,3).join("/")||"#/", link=([to,name,pic])=>`<a href="${to}" data-k="${to}"${to===at||at.startsWith(to+"/")?` aria-current="page"`:""}>${icon(pic)}<span>${name}</span></a>`;
-  put($("#lookup"),icon("search")); $("#lookup").title=keysHere("Search (Ctrl+K)"); put($("#rooms"),`<button type="button" class="lookup" data-act="lookup" data-k="lookup" aria-keyshortcuts="Control+K Meta+K">${icon("search")}<span>Search</span><kbd aria-hidden="true">${keysHere("Ctrl K").replace("⌘ ","⌘")}</kbd></button>`+link(["#/","Home","home"])+MENU.map(([name,list])=>`<div class="${name.toLowerCase()}" role="group" aria-label="${name}"><b aria-hidden="true">${name}</b>${list.map(link).join("")}</div>`).join(""));
+  const at=location.hash.split("/").slice(0,3).join("/")||"#/", on=([to])=>to===at||at.startsWith(to+"/"), link=x=>`<a href="${x[0]}" data-k="${x[0]}"${on(x)?` aria-current="page"`:""}>${icon(x[2])}<span>${x[1]}</span></a>`;
+  const group=(id,name,inside)=>`<div class="${id}" role="group" aria-label="${name}"><b aria-hidden="true">${name}</b>${inside}</div>`, open=LISTED.tools;  // folded, the tool that is open still stands there
+  const bar=(v,name,pic,list)=>`<button type="button" class="onbar" popovertarget="deeds" data-act="barmenu" data-v="${v}" data-k="bar${v}" aria-haspopup="menu"${list.some(on)?` aria-current="true"`:""}>${icon(pic)}<span>${name}</span></button>`;  // only on a phone, where the menu is a bar
+  put($("#lookup"),icon("search")); $("#lookup").title=keysHere("Search (Ctrl+K)"); put($("#rooms"),`<button type="button" class="lookup" data-act="lookup" data-k="lookup" aria-keyshortcuts="Control+K Meta+K">${icon("search")}<span>${tr("Search all")}</span><kbd aria-hidden="true">${keysHere("Ctrl K").replace("⌘ ","⌘")}</kbd></button>`+link(["#/",tr("Home"),"home"])
+    +group("make",tr("Make"),WHOLE.map(link).join("")+`<button type="button" class="toolfold" data-act="foldtools" data-k="foldtools" aria-expanded="${open}">${icon("left")}<span>${tr("Single tools")}</span></button>`+TOOLS.filter(x=>open||on(x)).map(link).join(""))
+    +group("keep",tr("Keep"),link(KEPT_AT[0])+bar("make",tr("Make"),"plus",[...WHOLE,...TOOLS])+KEPT_AT.slice(1).map(link).join(""))+group("studio",tr("Studio"),STUDIO.map(link).join("")+bar("more",tr("More"),"more",[KEPT_AT[2],...STUDIO])));
   const menu=$(".menu"); if(menu.scrollHeight>menu.clientHeight) $("#rooms [aria-current]")?.scrollIntoView({block:"nearest"});
 }
 const go=to=>{if(location.hash===to) route(); else location.hash=to;};
 
 // ================= what was made: films and everything else as one kind of tile =================
+// what a film waits for, in the words of its own page
+const nextOf=f=>f.status==="running"?`<span class="live">${tr("Rendering")}</span>`:f.mode==="edit"&&f.status!=="done"?tr("Not finished yet"):!/draft|partial/.test(f.status)?STATUS[f.status]:!f.thumb?tr("No pictures yet"):f.undecided?tr("{n} of {all} scenes to decide",{n:f.undecided,all:f.scenes}):tr("Ready to shoot");
 const filmWork=f=>({id:f.fid,room:madeIn(f.mode).id,file:f.file,href:"#/film/"+f.fid,title:f.title,at:f.mtime,brand:f.brand,about:f.about,starred:f.starred,project:f.project,running:f.status==="running",open:f.status!=="done",badge:clock(f.seconds),thumb:f.thumb,seen:!!(f.thumb||f.file),
-  line:`${f.status==="running"?`<span class="live">Rendering</span>`:f.mode==="edit"&&f.status!=="done"?"Not finished yet":STATUS[f.status]}, ${f.scenes} ${f.mode==="edit"?"clip":"scene"}${f.scenes===1?"":"s"}`,
-  media:f.file?`<video src="${url(f.file)}" poster="${f.thumb?url(f.thumb):""}" preload="none" muted loop playsinline></video>`:f.thumb?`<img src="${url(f.thumb)}" alt="" loading="lazy">`:icon("scenes")});
+  line:/draft|partial/.test(f.status)&&f.mode!=="edit"&&f.thumb&&f.undecided?nextOf(f):nextOf(f)+", "+(f.mode==="edit"?f.scenes===1?tr("1 clip"):tr("{n} clips",{n:f.scenes}):f.scenes===1?tr("1 scene"):tr("{n} scenes",{n:f.scenes})),
+  media:f.file?`<video src="${url(f.file)}" poster="${f.thumb?url(f.thumb):""}" preload="none" muted loop playsinline></video>`:f.thumb?`<img src="${url(f.thumb)}" alt="" loading="lazy">`:f.about?`<p class="words">${esc(f.about.slice(0,160))}</p>`:icon("scenes")});
 const madeOn=at=>new Date(at*1000).toLocaleString("en-GB",{day:"numeric",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"});  // the name of what has none
 const clipWork=x=>{const r=roomOf(x.kind), clear=x.asked?.cutout?` class="clear"`:""; return {...x,clear,nameless:!x.title,room:r.id,href:`#/make/${r.id}/${x.id}`,title:x.title||`${r.name}, ${madeOn(x.at)}`,line:r.name,thumb:x.type==="model"?x.id+".view.png":x.type==="image"&&x.kind!=="logo"?x.file:"",seen:true,
   media:x.kind==="logo"?`<img class="paper" src="${logoFile(x,"colour","svg")}" alt="" loading="lazy">`:x.kind==="poster"?`<img class="allbill" src="/poster/${x.id}/wide.jpg?w=640&v=${x.at}" alt="" loading="lazy">`:x.type==="model"?standing(x):x.type==="video"?`<video data-near src="${url(x.file)}#t=0.5" preload="none" muted loop playsinline></video>`:x.type==="image"?`<img${clear} src="${url(x.file)}" alt="" loading="lazy">`:`<img class="wave" src="/wave/${encodeURIComponent(x.file)}" alt="" loading="lazy">`};};
 const dubWork=d=>({id:d.id,room:"dub",file:d.file,href:"#/make/dub/"+d.id,title:d.title,at:d.at,starred:d.starred,project:d.project,running:d.step!==null,seen:true,line:dubHow(d),media:d.sound?`<img class="wave" src="/wave/${encodeURIComponent(d.file||d.src)}?v=${d.at}" alt="" loading="lazy">`:`<video data-near src="${url(d.file||d.src)}#t=0.5" preload="none" muted loop playsinline></video>`});
-const dayOf=at=>{const d=new Date(at*1000), now=new Date(); return d.toDateString()===now.toDateString()?"today":d.toLocaleDateString("en-GB",{day:"numeric",month:"short",...(d.getFullYear()===now.getFullYear()?{}:{year:"numeric"})});};
+const dayOf=at=>{const d=new Date(at*1000), now=new Date(); return d.toDateString()===now.toDateString()?tr("today {time}",{time:d.toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"})}):d.toLocaleDateString(SPEAKS.lang==="en"?"en-GB":SPEAKS.lang,{day:"numeric",month:"short",...(d.getFullYear()===now.getFullYear()?{}:{year:"numeric"})});};
 const tiled=new Map();                   // what the tiles on the page show, for their menu
-const workTile=(x,line=x.line,now=false)=>tiled.set(x.id,x)&&(line=[line,!(page==="work"&&inProject)&&esc(x.project||""),page==="work"&&!x.nameless&&dayOf(x.at)].filter(Boolean).join(", "),`<article class="tile"><a href="${x.href}" data-k="w${x.id}"${now?` aria-current="true"`:""}><div class="pic">${x.media}${x.starred?`<span class="badge fave">${icon("star")}<span class="sr">Favourite</span></span>`:""}${x.badge?`<span class="badge">${x.badge}</span>`:""}</div>
+const workTile=(x,line=x.line,now=false)=>tiled.set(x.id,x)&&(line=[line,!(page==="work"&&inProject)&&esc(x.project||""),["home","work","films"].includes(page)&&!x.nameless&&dayOf(x.at)].filter(Boolean).join(", "),`<article class="tile"><a href="${x.href}" data-k="w${x.id}"${now?` aria-current="true"`:""}><div class="pic">${x.media}${x.starred?`<span class="badge fave">${icon("star")}<span class="sr">Favourite</span></span>`:""}${x.badge?`<span class="badge">${x.badge}</span>`:""}</div>
   <h3>${esc(x.title)}</h3>${line?`<p class="dust small">${line}</p>`:""}</a>${/\.(wav|mp3|flac)$/.test(x.file||"")?`<div class="onpic">${listen(x.file,"Listen to "+esc(x.title.slice(0,60)))}</div>`:""}${page==="work"?pickButton(x):""}<button class="icon" popovertarget="deeds" data-act="tilemenu" data-id="${x.id}" data-k="t${x.id}" aria-haspopup="menu" title="Rename, download, project, delete" aria-label="More for ${esc(x.title.slice(0,60))}">${icon("more")}</button></article>`);
 // A list can hold thousands of tiles: they come onto the page a stretch at a time, as its end comes near (put() watches the button), or by the button. A page has one such list.
 const STRETCH=60; let tilesUpTo=STRETCH, longList=null;  // how many tiles stand there; {list, draw}
@@ -79,15 +86,15 @@ async function paintWork(){
 const humming=n=>`<svg class="wave" viewBox="0 0 90 100" preserveAspectRatio="none" aria-hidden="true"><path d="${Array.from({length:90},(_,i)=>{const h=48*Math.max(.04,Math.abs(Math.sin(i*.9+n)*Math.cos(i*.23+n*2))*(.35+.65*Math.sin(Math.PI*i/90))); return `M${i+.5} ${(50-h).toFixed(1)}V${(50+h).toFixed(1)}`;}).join("")}"/></svg>`;
 function homePage(){
   page="home"; document.title="Slate Studio";
-  app.innerHTML=`<div class="page home"><div class="glow"></div><div class="mhead"><h1>What do you want to make?</h1><button type="button" data-act="start">${icon("upload")}Start from a file</button></div><div id="night"></div><div id="tonight"></div><div id="latest">${onItsWay()}</div><div id="doors"></div></div>`;
-  loadNight(); loadTonight(); if(work.length) paintHome(); paintWork();  // else the doors wait for the answer: the latest work stands above them and would push them away
+  app.innerHTML=`<div class="page home"><div class="glow"></div><div class="mhead"><h1>${tr("What do you want to make?")}</h1><button type="button" data-act="start">${icon("upload")}${tr("Start from a file")}</button></div><div id="news"></div><div id="night"></div><div id="tonight"></div><div id="latest">${onItsWay()}</div><div id="doors"></div></div>`;
+  loadNews(); loadNight(); loadTonight(); if(work.length) paintHome(); paintWork();  // else the doors wait for the answer: the latest work stands above them and would push them away
 }
 function paintHome(){
   const door=(r,i)=>{const last=work.find(x=>x.room===r.id&&x.seen);
-    return `<a class="door to${r.id}" href="#/make/${r.id}" data-k="d${r.id}">${last?last.media:r.door?`<img src="/static/examples/${r.door}.webp" alt="">`:r.draw?r.draw():humming(i)}<span><b>${r.name}</b>${r.line}</span></a>`;};
-  put($("#doors"),ROOMS.map(door).join(""));
+    return `<a class="door to${r.id}" href="#/make/${r.id}" data-k="d${r.id}">${last?last.media:r.door?`<img src="/static/examples/${r.door}.webp" alt="">`:r.draw?r.draw():humming(i)}<span><b>${r.name}</b><small>${r.line}</small></span></a>`;};
+  $("#doors").className=work.length?"few":""; put($("#doors"),(work.length?`<h2>${tr("Start something new")}</h2>`:"")+ROOMS.map(door).join(""));  // small below your own work, large as long as there is none
   glow($(".glow"),work.find(x=>x.thumb)?.thumb);
-  put($("#latest"),work.length?`<div class="shelf"><h2>Pick up where you left off</h2><a href="#/work" class="dust small">See all ${work.length}</a></div><div class="grid">${work.slice(0,4).map(x=>workTile(x)).join("")}</div>`:"");
+  put($("#latest"),work.length?`<div class="shelf"><h2>${tr("Pick up where you left off")}</h2><a href="#/work" class="dust small">${tr("See all {n}",{n:work.length})}</a></div><div class="grid">${work.slice(0,4).map(x=>workTile(x)).join("")}</div>`:"");
 }
 
 // ================= what a file can be used for =================
@@ -145,6 +152,8 @@ async function fetched(x){ // something made here, as a file
   const r=await fetch(x.kind==="logo"?`/logo/${x.id}/paper.png`:url(x.file)); if(!r.ok) throw new Error("This file is not there any more."); const blob=await r.blob(); return new File([blob],saveAs(x),{type:blob.type});
 }
 const homeActs={
+  foldtools:()=>{relist("tools",!LISTED.tools); paintMenu();},
+  barmenu:b=>fillActs(b,(b.dataset.v==="make"?[...WHOLE,...TOOLS]:[KEPT_AT[2],...STUDIO]).map(([to,name,pic])=>`<a role="menuitem" href="${to}">${icon(pic)}${name}</a>`).join("")),
   showmore:grow,
   start:()=>{const f=document.createElement("input"); Object.assign(f,{type:"file",accept:ACCEPT.clips+",.slate,.slatebackup,.json",multiple:true,onchange:()=>offer([...f.files])}); f.click();},
   offered:async b=>{const [files,uses]=offered, u=uses[b.dataset.n]; await closed(); await carry(files,u).catch(oops);},

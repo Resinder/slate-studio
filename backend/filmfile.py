@@ -2,7 +2,7 @@
 Every file of a film begins with the film's id, and so does its name in the manifest: with another id in both, nothing has to be made again.
 A .slate file may come from a stranger, so nothing in it is believed: see checked()."""
 import datetime, json, re, shutil, uuid, zipfile
-import captions, film, improve, library, moved, projects, review
+import captions, film, improve, library, made, moved, projects, review
 from config import *
 
 KNOWN = 1  # raise it when an older Slate Studio could not work with the file
@@ -11,6 +11,7 @@ LEFT = ("laid_by","removed","removed_sounds","removed_cast","error","failed","be
 # What people and the writer wrote. The page escapes these; nothing else can hold a sign that means something in a page or in a path.
 WORDS = {"title","style","synopsis","cta","name","own","look","text","visual","narration","how","action","acted","blocking","ending","sound","music_mood","changed","depicts","issues","title_text","card_text",
          "lyrics","musicstyle","music","fmt","imgmodel","vidmodel","lora","auto_model","built","key","endkey","tags","of","said","words","translated","english","line","about","what","looks","noted","clash","by","manner","made"}
+BY = ("credits","credited")  # what made it, see made.py: beside the film in the file, because an older Slate Studio refuses what it does not know in the film itself
 SAFE = re.compile(r"(?![A-Za-z]:)[^<>\"'`&/\\]*")
 class Problem(ValueError):
     """What went wrong, in words for the user."""
@@ -71,9 +72,9 @@ def pour(z, out, f, name):
         while data:=src.read(1<<20): dst.write(data); yield out.take()
 def pack(ctx):
     """The .slate file, piece by piece."""
-    ctx={k:v for k,v in ctx.items() if k not in LEFT}; more=film.beside(ctx["fid"]); out=Out()
+    by={k:ctx[k] for k in BY if k in ctx}; ctx={k:v for k,v in ctx.items() if k not in (*LEFT,*BY)}; more=film.beside(ctx["fid"]); out=Out()
     with zipfile.ZipFile(out,"w") as z:
-        z.writestr("film.json",json.dumps({"slate":KNOWN,"film":ctx,"beside":more},ensure_ascii=False).encode("utf-8","replace"))
+        z.writestr("film.json",json.dumps({"slate":KNOWN,"film":ctx,"beside":more,**by},ensure_ascii=False).encode("utf-8","replace"))
         for f in files({**ctx,"beside":more}): yield from pour(z,out,f,f.name)
     yield out.take()
 
@@ -123,6 +124,7 @@ def unpack(src):
             try: c.get("saved") and library.get(c["saved"])
             except KeyError: del c["saved"]; c.pop("base",None)  # another computer's library: here they are new
             if "looks" in c: c["looks"]=[{"id":l["id"],"file":l["file"],**{k:str(l.get(k) or "")[:n] for k,n in (("name",60),("look",1000),("how",120),("of",40))}} for l in c["looks"][:40] if re.fullmatch("[0-9a-f]{6}",l["id"]) and re.fullmatch(own(new),l["file"])]
+        ctx.update(credits={k:made.checked(v) for k,v in (d.get("credits") or {}).items() if re.fullmatch(r"\w{1,60}",k)},credited=made.checked(d.get("credited") or []))
         film.edit(ctx,{k:ctx[k] for k in ("title","style","synopsis","settings","cast","scenes","sounds") if k in ctx})  # the same bounds as for what the page sends
         if "heard" in ctx: ctx["heard"]=captions.checked(ctx["heard"])
         film.save(ctx); film.beside(new,**renamed(more,old,new)); film.card(ctx)  # what cannot be shown must not get into the list of films
