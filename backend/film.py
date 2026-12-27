@@ -561,14 +561,12 @@ def rests(s):
     """Does a clip in which somebody speaks end as it began? Not when the user says how it ends, or says in other words what happens in it."""
     return not (s["ending"].strip(" .,") or s["stage_end"] or "spoken" in s.get("reworded",{}))
 def spoken(ctx, s, log=None):
-    """The words for a clip in which somebody speaks: the people, and the light and look that their picture has already. No thing or place: LTX-2 goes looking for it.
+    """The words for a clip in which somebody speaks: only the people. No thing, place, light or look: LTX-2 goes looking for it, and with the look of the film it cut to a close-up of its own.
     Somebody alone goes without a name: a "Lighthouse Keeper" made the camera look for a lighthouse. "how" alone was heard as the voice: the face has to be told too."""
     who=dressed(s,speaker(ctx,s)); how=acted(ctx,s); all_=people(ctx,s); look=who["look"].rstrip(" ."); names=[c["name"]+(f": {c['look'].rstrip(' .')}" if c["look"] else "") for c in all_]
     soft=bool(GENTLE.search(how)); face="The face stays calm and nearly still, with small movements of the lips, the brows and the eyes" if soft else "The face shows just this and nothing bigger" if how else "The face stays calm and natural"
-    said=wording(s,"spoken",(f"{len(all_)} people stay together in the picture. {'. '.join(names)}. {who['name']} speaks" if len(all_)>1 else f"{look}. This person speaks" if look else "The person speaks")+(f" ({how})" if how else "")+(
+    return wording(s,"spoken",(f"{len(all_)} people stay together in the picture. {'. '.join(names)}. {who['name']} speaks" if len(all_)>1 else f"{look}. This person speaks" if look else "The person speaks")+(f" ({how})" if how else "")+(
         f", the lips {'softly' if soft else 'clearly'} forming "+("the words: "+json.dumps(s["narration"],ensure_ascii=False) if s["narration"] else "every word"))+f". {face}. "+(f"In the end: {s['ending'].rstrip(' .,')}" if s["ending"].strip(" .,") else "After the last word the lips close and the face comes to rest"),log)
-    seen_in=", ".join(x for x in (wording(s,"light",LIGHTS.get(s["light"]),log),wording(s,"style",ctx["style"].rstrip(" .,"),log)) if x)
-    return ". ".join(x for x in (said,seen_in and f"The light and the colours stay as they are: {seen_in}") if x)
 def music_prompt(ctx):
     return ctx["settings"]["musicstyle"] or ", ".join(dict.fromkeys(s["music_mood"] for s in ctx["scenes"] if s["music_mood"])) or ctx["synopsis"] or "cinematic"
 def music_key(ctx):

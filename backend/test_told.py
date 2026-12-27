@@ -23,12 +23,12 @@ c=ctx(scene()); got=film.tells(c,0); assert got["picture"]["after"]==P.FINE.stri
 # what is on Automatic is on the list without words: the model decides
 assert parts(c,"picture")["lens"]["slate"]=="" and parts(c,"picture")["light"]["text"]
 
-# somebody who speaks: the face does what the voice does, the film's light and look are said, and nothing that the model would go looking for
+# somebody who speaks: the face does what the voice does, and nothing is said that the model would go looking for, the film's light and look included
 def says(**k): s=scene(**{"speaker":"aaaaaa","narration":"Come.","ending":"","blocking":"at a table",**k}); return film.spoken(ctx(s),s),film.rests(s)
-t,back=says(how="moved, soft and slow"); assert back and "(moved, soft and slow), the lips softly" in t and "nearly still" in t and "face comes to rest" in t and t.endswith(film.LIGHTS["neon"]+", ink") and "table" not in t and "ring" not in t.replace("forming",""),t
+t,back=says(how="moved, soft and slow"); assert back and "(moved, soft and slow), the lips softly" in t and "nearly still" in t and "face comes to rest" in t and t.endswith("comes to rest") and film.LIGHTS["neon"] not in t and "ink" not in t and "table" not in t and "ring" not in t.replace("forming",""),t
 t,back=says(how="shouting"); assert back and "nearly still" not in t and "the lips clearly" in t and "just this" in t,t
-t,back=says(ending="he falls."); assert not back and "In the end: he falls. The light" in t and "to rest" not in t,t
-t,back=says(reworded=own(spoken=("Kaya sings.","x"),light=("",""))); assert not back and t=="Kaya sings. The light and the colours stay as they are: ink",t
+t,back=says(ending="he falls."); assert not back and t.endswith("In the end: he falls") and "to rest" not in t,t
+t,back=says(reworded=own(spoken=("Kaya sings.","x"),light=("",""))); assert not back and t=="Kaya sings",t
 
 # said differently, left out, and what it stood in for has changed since
 s=scene(reworded=own(visual=("Kaya lands a punch on the chin.","Kaya in the ring"),look_aaaaaa=("","x"))); c=ctx(s)
