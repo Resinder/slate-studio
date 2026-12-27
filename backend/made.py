@@ -8,7 +8,7 @@ import models, planner
 from config import *
 
 JOBS = ("writer","pictures","video","voice","music","effects","object")
-WORK = {"picture":"pictures","references":"pictures","cutout":"pictures","speech":"voice","steady":"voice","acting":"voice","natural":"voice","dub":"voice","music":"music","music_xl":"music","effects":"effects","solid":"object"}  # the others: what their file is
+WORK = {"picture":"pictures","references":"pictures","cutout":"pictures","speech":"voice","steady":"voice","acting":"voice","natural":"voice","dub":"voice","music":"music","music_xl":"music","music_flash":"music","effects":"effects","solid":"object"}  # the others: what their file is
 KINDS = {"png":"pictures","jpg":"pictures","jpeg":"pictures","webp":"pictures","mp4":"video","webm":"video","glb":"object","wav":"effects","flac":"effects","mp3":"effects"}
 ENDS = (".safetensors",".gguf",".ckpt",".pth",".pt",".onnx",".bin")
 BESIDE = ("text_encoders","vae","clip_vision","frame_interpolation","latent_upscale_models")  # they come with a model, and are not named beside it
@@ -33,7 +33,7 @@ def add(entry, out=""):
 def named(sid, job=""):
     """One of Slate's own models as an entry."""
     s=next(s for s in MODEL_SETS if s["id"]==sid); main=next(p for _,p,folder,_ in s["files"] if folder not in (*BESIDE,"loras"))
-    return {"job":job or WORK.get(sid,"video"),"name":s["name"],"file":Path(main).name,"by":s["about"].split("/")[0],"licence":s.get("licence",""),"ads":s.get("ads"),"url":"https://huggingface.co/"+s["about"],"credit":s.get("credit",""),"addons":[]}
+    return {"job":job or WORK.get(sid,"video"),"name":s["name"],"file":Path(main).name,"by":s["about"].split("/")[0],"licence":s.get("licence",""),"ads":s.get("ads"),"url":s.get("url") or "https://huggingface.co/"+s["about"],"credit":s.get("credit",""),"addons":[]}
 def theirs(name, folders=models.MAIN):
     """A model or an add-on that the user chose, by its name in its folder."""
     i=models.known(name,folders); return {"name":i.get("name") or models.stem(base(name)),"file":base(name),"by":i.get("by") or "","licence":i.get("licence") or "","ads":i.get("ads"),"url":i.get("url") or ""}

@@ -118,7 +118,7 @@ _CUT = [("Comfy-Org/BiRefNet","background_removal/birefnet.safetensors","backgro
     ("Comfy-Org/BiRefNet","background_removal/lucida.safetensors","background_removal",884878856)]
 _FIRE = "FireRedTeam/FireRedTTS3"
 _ACE_AIO = (_ACE,"checkpoints/ace_step_1.5_turbo_aio.safetensors","checkpoints",10025478736)
-MODEL_SETS = [  # what Slate itself works with. about: the repository that describes it; files: repository, path in it, model folder, bytes; credit: the words its licence asks for; instead: the set whose work it can do, for who chooses it (choice.py)
+MODEL_SETS = [  # what Slate itself works with. about: the repository that describes it; files: repository, path in it, model folder, bytes; credit: the words its licence asks for; url: where its name leads in the credits, else to about; instead: the set whose work it can do, for who chooses it (choice.py)
     {"id":"picture","name":"Z-Image Turbo","job":"Draws the first picture of every scene","about":"Tongyi-MAI/Z-Image-Turbo","ads":True,"licence":"Apache 2.0","files":[
         (_ZIT,"split_files/diffusion_models/z_image_turbo_bf16.safetensors","diffusion_models",12309866400),PARTS["qwen_3_4b"],PARTS["ae"]]},
     {"id":"references","name":"FLUX.2 klein","job":"Keeps characters and places the same, and changes pictures as you ask","about":"black-forest-labs/FLUX.2-klein-4B","ads":True,"licence":"Apache 2.0","files":[
@@ -167,6 +167,8 @@ MODEL_SETS = [  # what Slate itself works with. about: the repository that descr
         _ACE_AIO]},
     {"id":"music_xl","instead":"music","name":"ACE-Step 1.5 XL","job":"Composes the music with a model twice as large","about":"ACE-Music/acestep-v15-xl-turbo","ads":True,"licence":"MIT","files":[  # what reads the words, and the VAE, come out of the other file
         (_ACE,"split_files/diffusion_models/acestep_v1.5_xl_turbo_bf16.safetensors","diffusion_models",9974719892),_ACE_AIO]},
+    {"id":"music_flash","instead":"music","name":"ACE Music V1 Flash","job":"Composes the music with the newest model of the same makers. A song of your own is still changed by ACE-Step 1.5","about":"ACE-Music/ACE-Music-V1-Flash","url":"https://acemusic.ai","ads":True,"licence":"ACE Music Community: free below $500,000 yearly revenue, not for a music service you offer to others","credit":"ACE Music: https://acemusic.ai","files":[  # url: its licence wants a link there where music is made and in the credits
+        ("Comfy-Org/ACE-Music-V1-Flash","checkpoints/ace_music_v1_flash_int8_convrot.safetensors","checkpoints",6916029163),_ACE_AIO]},
     {"id":"effects","name":"Stable Audio 3","job":"Makes the sound effects, from what is heard in each scene","about":"stabilityai/stable-audio-3-medium","ads":True,"licence":"Stability AI Community: free below $1 million yearly revenue","credit":"Powered by Stability AI","files":[
         (_SA,"checkpoints/stable_audio_3_medium.safetensors","checkpoints",9222116660),
         (_SA,"text_encoders/t5gemma_b_b_ul2.safetensors","text_encoders",1187264003)]},
@@ -293,6 +295,7 @@ ACTING = {  # the same words for the model that acts: how, and the sounds before
     "whispering":("whispering very quietly, only breath, no voice",[],[],[]),"shouting":("shouting at the top of the lungs",[],["shouting"],[]),"excited":("thrilled, bright, fast, bursting with energy",["gasps"],[],["laughs"]),
     "laughing":("laughing so hard they can barely talk",["laughs"],["laughing"],["laughs"]),"sad":("deeply sad, quiet, voice full of grief",["sighs"],["sighs"],[]),
     "angry":("screaming in rage, furious",[],["angry breathing","shouting"],[]),"afraid":("terrified, voice shaking, hyperventilating",["gasps"],["whimpers"],[])}
+LOUDER = {"whispering":-6, "sad":-2, "sleepy":-2, "angry":2, "shouting":4}  # dB from a line that is just said; chosen by reason, not by ear yet
 SAMPLE = {  # what a narrator made for a film says first, when the film's own lines are too short to hear a melody in
     "en":"Every evening, just before the lamps are lit, somebody comes down to the quay and waits. Who is it? Nobody in the town has ever dared to ask.",
     "tr":"Her akşam, lambalar yanmadan hemen önce, biri rıhtıma iner ve bekler. Kim bu? Kasabada kimse sormaya cesaret edemedi.",

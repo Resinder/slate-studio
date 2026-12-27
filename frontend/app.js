@@ -333,7 +333,7 @@ function paintInfo(){ // the selected scene's takes and actions
     +(pic?`<button class="take" data-act="next" data-k="next" aria-pressed="${seen}" title="The picture for the next take"><img src="${url(pic)}" alt=""><span>Next</span></button>`:"")+`</div>`;
   if(s.state==="stale"&&!s.photo) h+=`<div class="note warn">You changed this scene after take ${s.take+1}. Updating the film renders it again.<br><button data-act="keep" data-k="keep"${run}>Keep this take</button></div>`;
   if(done&&t?.small&&!pic) h+=`<div class="note warn">The lips do not move in this take: the speaker is too small in the picture. For moving lips choose a closer shot, such as Medium or Close-up.</div>`;
-  if(s.broken) h+=`<div class="note bad">${ends(t)[0]?`The start of this take is left out, so it does not go on from scene ${i}`:`Scene ${i} has changed`}, so there is a jump where this scene starts.<br><button data-act="rest" data-k="rest"${run}>${F.scenes[i+1]?.continues?"Redo from here to the end of the shot":"Redo this scene"}</button>${F.scenes[i-1].meets?`<button data-act="meet" data-k="meet"${run} title="A new take of scene ${i} that ends on the first picture of this one, which stays">Redo scene ${i} to end here</button>`:""}</div>`;
+  if(s.broken) h+=`<div class="note bad">${ends(t)[0]?`The start of this take is left out, so it does not go on from scene ${i}`:`Scene ${i} has changed`}, so there is a jump where this scene starts.<br><button data-act="rest" data-k="rest"${run}>${F.scenes[i+1]?.continues?"Make it again from here to the end of the shot":"Make this scene again"}</button>${F.scenes[i-1].meets?`<button data-act="meet" data-k="meet"${run} title="A new take of scene ${i} that ends on the first picture of this one, which stays">Make scene ${i} again to end here</button>`:""}</div>`;
   const none=/^none\b/i.test(q?.issues), stray=done&&!pic&&s.strays;
   if(stray) h+=strayed(s,run);
   if(done&&q&&(q.match<70||(q.issues&&!none))&&!(stray&&none&&(q.picture??100)>=70)) h+=`<div class="note ${q.match<F.settings.qc_threshold?"bad":""}"><b>${q.match}% match.</b> ${esc(/^none\b/i.test(q.issues)?q.depicts:q.issues||q.depicts)}</div>`;
@@ -349,12 +349,12 @@ function paintInfo(){ // the selected scene's takes and actions
   if(sheet) h+=`<div class="do">${tool("left","left","Move earlier","",i?"":" disabled")}${tool("right","right","Move later","",i<F.scenes.length-1?"":" disabled")}${tool("moveto","join","Move to…","",F.scenes.length>1?"":" disabled")}${tool("copy","copy","Duplicate","")}${tool("drop","trash","Delete","")}</div>`;
   if(!ai||aiOpen) h+=`<div class="do">`+(sheet?"":make)
     +(!pic&&done&&!chained&&!s.own&&!s.photo&&!t.source?tool("animate","motion","New motion","Keep the first picture, only the movement changes"):"")
-    +tool("image","picture",s.image||done?"New picture":"Draw picture","Only draw a new first picture; quick")+tool("upload","upload","Use my file","Start from your own picture, or use your own video",` data-use="picture"`)
-    +(s.own&&!(t?.source&&s.image===t.image)?tool("disown","x","Remove mine","Remove your picture from this scene"):"")
+    +tool("image","picture",s.image||done?"New picture":"Draw picture","Only draw a new first picture; quick")+tool("upload","upload","Use your file","Start from your own picture, or use your own video",` data-use="picture"`)
+    +(s.own&&!(t?.source&&s.image===t.image)?tool("disown","x","Remove yours","Remove your picture from this scene"):"")
     +(thumb(s)&&!chained&&!t?.source&&can("references")?tool("retouch","pen","Change picture","Say what should be different; the rest stays"):"")
     +(s.image&&!chained&&!t?.source&&can("references")?tool("paintscene","brush","Paint over a part","Only what you paint over is drawn anew"):"")
     +(done&&!pic&&!s.photo?tool("change","look","Change video","Another look, light or person; the movement stays"):"")
-    +(done&&!pic&&after&&!s.broken?tool("rest","join","Redo the shot from here","This scene and those that go on from it, one after the other"):"")
+    +(done&&!pic&&after&&!s.broken?tool("rest","join","Make the shot again from here","This scene and those that go on from it, one after the other"):"")
     +tool("rewrite","spark","Ask the writer","Say what should be different in this scene; the writer changes the words")+tool("between","plus","Add scene after","The writer adds a scene that fits between this one and the next")+`</div>`;
   const ending=!after||!done?"":s.meets?`Scene ${i+2} goes on from this one: a new take ends on its first picture, so that the two still fit.`:after.state!=="ok"||s.photo||t.source?"":`Scene ${i+2} goes on from this one. A new take ${s.talks?"in which the lips move cannot end on its first picture":s.follow?"that follows your video cannot end on its first picture":"ends the way you chose"}, so scene ${i+2} has to be made again after it.`;
   if(chained||ending) h+=`<p class="note small">${[chained?`One shot with scene ${i}: it starts from that scene's last frame. A picture of its own turns it into a cut.`:"",ending].filter(Boolean).join("<br>")}</p>`;
@@ -399,7 +399,7 @@ function flush(){
   },async e=>{
     const later=!e.status||e.status>=500; if(later||e.status===409) for(const [o,was] of once) Object.assign(o,{...was,...o});
     unkept=later; if(later) pending=true;  // no answer, or the server fell over it: keep it and send it again, on reconnect, with the next change or before the page is left
-    else if(e.status===409&&F===f&&await catchUp(true).catch(()=>false)&&!busy()) Object.assign(e,{act:"undo",label:"Use mine instead"});
+    else if(e.status===409&&F===f&&await catchUp(true).catch(()=>false)&&!busy()) Object.assign(e,{act:"undo",label:"Use yours instead"});
     throw e;}).finally(()=>{saving=null; if(F===f) showKept();});
 }
 // The same film is open in another window or on a phone, and was changed there: show the newest. What was here is one step of undo.
@@ -533,7 +533,7 @@ const words=s=>Object.fromEntries(Object.keys(WORDS).map(k=>[k,structuredClone(s
 const blankScene=f=>({...words(WORDS),seconds:5,continues:false,...f,id:newId(),takes:[],take:null,stale:false,state:"new",broken:false,meets:false,image:null,own:false,end:null,end_own:false,follow:null,line:null,effect:null});
 
 document.addEventListener("click",e=>{const b=e.target.closest("[data-act]"); if(b&&!b.disabled&&document.readyState!=="loading") acts[b.dataset.act](b,e);});  // before that some acts are not there yet
-document.addEventListener("submit",e=>{if(e.target.method==="dialog") return; e.preventDefault(); ({sheetform:sheetChange,getsform:()=>reword($("#getsform").dataset.gets,$("#getsword").value),brief:()=>newFilm(false),quick:quickGo,keepvoice:keepVoice,dubform:dubGo,flowadd:flowAdd,flowform:flowGo,find:()=>find(),keys:saveKeys,unlock:saveKeys,places:savePlaces,filmsto:moveFilms,copiesto:()=>copiesTo($("#copiesto [name=folder]").value.trim()),entry:saveEntry,intake:takeIn,pageform:usePage,siteform:useSite,helpform:askSlate,namesform:keepNames})[e.target.id](e.target);});
+document.addEventListener("submit",e=>{if(e.target.method==="dialog") return; e.preventDefault(); ({sheetform:sheetChange,getsform:()=>reword($("#getsform").dataset.gets,$("#getsword").value),brief:()=>newFilm(false),quick:quickGo,another:anotherGo,keepvoice:keepVoice,dubform:dubGo,flowadd:flowAdd,flowform:flowGo,find:()=>find(),keys:saveKeys,unlock:saveKeys,places:savePlaces,filmsto:moveFilms,copiesto:()=>copiesTo($("#copiesto [name=folder]").value.trim()),entry:saveEntry,intake:takeIn,pageform:usePage,siteform:useSite,helpform:askSlate,namesform:keepNames})[e.target.id](e.target);});
 document.addEventListener("input",e=>{
   if(e.target.dataset.trim) return trimmed(+e.target.dataset.trim,+e.target.value);
   const el=e.target, d=el.dataset, v=el.type==="checkbox"?el.checked:el.type==="number"||el.type==="range"||el.type==="radio"||d.d==="fps"?+el.value:el.value;

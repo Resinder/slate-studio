@@ -278,9 +278,25 @@ async function walk(name){
     await open("brands"); await press("[data-act=brandnew]"); await page.locator("#dialog input").fill("  "); await page.keyboard.press("Enter"); await pause(300); assert(await isOpen(),"closed without a word");
     await page.locator("#dialog input").fill("Kahve"); await page.keyboard.press("Enter"); const name=page.locator("[data-r=name]"); await name.waitFor(); await name.fill("K"); await pause(900); await name.fill(""); await name.blur(); assert(await name.inputValue(),"the name is empty");
   });
+  await does("offers the colours of a brand and the last ones used in every colour field, also by keyboard",async()=>{
+    const [b,id]=await page.evaluate(async()=>{const make=async(to,f)=>{const fd=new FormData(); for(const k in f) fd.set(k,f[k]); return api(to,fd);}, b=await make("/brands",{name:"Green"}); await api("/brands/"+b.id,{ground:"#2f7d4f",ink:"#ffffff"}); return [b.id,(await make("/poster",{head:"Sale",style:"words"})).job_id];});
+    await until("the poster",async()=>(await get("status/"+id)).status==="done"); await open("make/poster/"+id); const ground=page.locator("[data-k=bcground]"), saved=(k,v)=>until(k+" is saved",async()=>(await get("poster/"+id))[k]===v), box=page.locator("#hues");
+    await until("the brands are there",()=>page.evaluate(()=>brandList().some(b=>b.name==="Green"))); await ground.focus(); await page.keyboard.press("Enter"); const green=box.locator("[role=group][aria-label=Green] [data-v='#2f7d4f']"); await green.focus(); await page.keyboard.press("Enter"); await saved("ground","#2f7d4f");
+    await page.keyboard.press("Escape"); await until("the focus is back on the field",()=>ground.evaluate(e=>e===document.activeElement)); assert(/#2f7d4f/.test(await ground.getAttribute("aria-label")));
+    await press("[data-k=bcink]"); await box.locator("[data-hue=code]").fill("#3a8a5a"); await box.locator("[role=status] .warn").waitFor(); await box.locator("[data-hue=code]").fill("fff"); await page.keyboard.press("Enter"); await saved("ink","#ffffff"); assert(!await box.isVisible()); await until("no warning",async()=>await page.locator("#edit .hard .warn").count()===0);
+    await open("film/"+fid); await page.evaluate(()=>{sel=null; panel="text"; F.settings.card=true; paint(); paintFields();}); await press("[data-k=scard_color]"); await press("#hues [aria-label='Last used'] [data-v='#2f7d4f']"); await page.keyboard.press("Escape"); await until("the end card is saved",async()=>(await get("film/"+fid)).settings.card_color==="#2f7d4f");
+    await page.evaluate(b=>api("/brands/"+b,undefined,"DELETE").catch(()=>{}),b);
+  });
   await does("keeps the keyboard's place when something is deleted and comes back",async()=>{
     await open("work"); await press("#all [data-act=tilemenu]"); await press("#deeds [data-act=remove]"); await says("#toast",/deleted/); await until("the focus is on the page",held);
     await press("#toast [data-act=undelete]"); await says("#toast",/back/); await until("the focus is on the page again",held);
+  });
+  await does("renames and deletes a preset by its three dots, in the dialog",async()=>{
+    const preset=async n=>(await get("presets")).items.some(p=>p.name===n), dots=n=>press(`#dialog .tile:has-text("${n}") [data-act=keptmenu]`);
+    await fetch(U+"presets",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({fid,name:"Walk one"})}); await open("make/film"); await press("[data-act=presets]"); await dots("Walk one"); await page.keyboard.press("Escape"); assert(await isOpen(),"Escape closed more than the menu");
+    await dots("Walk one"); await press("#deeds [data-act=namepreset]"); await page.locator("#dialog input[type=text]").fill("Walk two"); await page.keyboard.press("Enter"); await until("renamed",()=>preset("Walk two"));
+    await dots("Walk two"); await press("#deeds [data-act=droppreset]"); await until("deleted",async()=>!await preset("Walk two")); await press("#dialog [aria-label=Close]");
+    await open("work"); await press("#all [data-act=tilemenu]"); assert(await page.locator("#deeds [data-act=remove]").isVisible(),"the menu did not come back to the page"); await page.keyboard.press("Escape");
   });
   await does("shows the part of the help that the search found",async()=>{
     await open(""); await press("[data-act=lookup]"); await page.locator("#hunt").fill("qqqq"); await says("#hitcount",/^0 /); await page.locator("#hunt").fill("exporting"); await press("#hits [role=option]:has-text('Exporting')"); await says("#guidereply",/Export/); await press("#helpme");

@@ -69,6 +69,7 @@ the material to someone else. From that follows what matters most, in this order
 | FLUX.2 klein 4B | the cast, changing pictures | Apache-2.0 | yes |
 | ACE-Step 1.5 (or v1) | music | MIT (v1: Apache-2.0) | yes |
 | ACE-Step 1.5 XL turbo | music, for those who choose it | MIT | yes |
+| ACE Music V1 Flash | music, for those who choose it | ACE Music Community License | yes, below 500,000 US dollars of revenue a year; not for a music service for others; not to imitate a real singer; shows a link "ACE Music" to acemusic.ai where music is made, in the credits and in the README |
 | VoxCPM2 | the narrator, voices from words, dubbing, every line when the next two are missing | Apache-2.0 | yes |
 | ZONOS3-Mini | calm lines of characters, and the narrator for who picks it | Apache-2.0 | yes |
 | Drama 3 | lines that are acted | Fish Audio Community License | yes, below 500,000 US dollars of revenue a year; not for a voice service for others; name it: "Built with Fish Audio" |

@@ -22,7 +22,7 @@ function paintMenu(){
   const at=location.hash.split("/").slice(0,3).join("/")||"#/", on=([to])=>to===at||at.startsWith(to+"/"), link=x=>`<a href="${x[0]}" data-k="${x[0]}"${on(x)?` aria-current="page"`:""}>${icon(x[2])}<span>${x[1]}</span></a>`;
   const group=(id,name,inside)=>`<div class="${id}" role="group" aria-label="${name}"><b aria-hidden="true">${name}</b>${inside}</div>`, open=LISTED.tools;  // folded, the tool that is open still stands there
   const bar=(v,name,pic,list)=>`<button type="button" class="onbar" popovertarget="deeds" data-act="barmenu" data-v="${v}" data-k="bar${v}" aria-haspopup="menu"${list.some(on)?` aria-current="true"`:""}>${icon(pic)}<span>${name}</span></button>`;  // only on a phone, where the menu is a bar
-  put($("#lookup"),icon("search")); $("#lookup").title=keysHere("Search (Ctrl+K)"); put($("#rooms"),`<button type="button" class="lookup" data-act="lookup" data-k="lookup" aria-keyshortcuts="Control+K Meta+K">${icon("search")}<span>${tr("Search all")}</span><kbd aria-hidden="true">${keysHere("Ctrl K").replace("⌘ ","⌘")}</kbd></button>`+link(["#/",tr("Home"),"home"])
+  put($("#lookup"),icon("search")); put($("#guide .shead button"),icon("x")); $("#lookup").title=keysHere("Search (Ctrl+K)"); put($("#rooms"),`<button type="button" class="lookup" data-act="lookup" data-k="lookup" aria-keyshortcuts="Control+K Meta+K">${icon("search")}<span>${tr("Search all")}</span><kbd aria-hidden="true">${keysHere("Ctrl K").replace("⌘ ","⌘")}</kbd></button>`+link(["#/",tr("Home"),"home"])
     +group("make",tr("Make"),WHOLE.map(link).join("")+`<button type="button" class="toolfold" data-act="foldtools" data-k="foldtools" aria-expanded="${open}">${icon("left")}<span>${tr("Single tools")}</span></button>`+TOOLS.filter(x=>open||on(x)).map(link).join(""))
     +group("keep",tr("Keep"),link(KEPT_AT[0])+bar("make",tr("Make"),"plus",[...WHOLE,...TOOLS])+KEPT_AT.slice(1).map(link).join(""))+group("studio",tr("Studio"),STUDIO.map(link).join("")+bar("more",tr("More"),"more",[KEPT_AT[2],...STUDIO])));
   const menu=$(".menu"); if(menu.scrollHeight>menu.clientHeight) $("#rooms [aria-current]")?.scrollIntoView({block:"nearest"});
@@ -55,12 +55,16 @@ function grow(b){
   farther.unobserve(b); if(list.length>tilesUpTo) farther.observe(b); else row.remove();  // watched anew, it says at once whether it is still near
   paintPicked();
 }
-// One menu for all tiles, outside the page, so that it stays while the page paints itself again. The browser opens and closes it (popovertarget); before that the click fills it.
+// One menu for all tiles, outside the page, so that it stays while the page paints itself again; for a tile in a dialog it stands in the dialog, because nothing outside an open one can be used. The browser opens and closes it (popovertarget); before that the click fills it.
 const actsItem=(act,pic,name,id,more="")=>`<button type="button" class="quiet" role="menuitem" data-act="${act}" data-id="${id}"${more}>${icon(pic)}${name}</button>`;
 const titled=x=>` data-title="${esc(x.title.slice(0,120))}"`;
-function fillActs(b,html){
-  const m=$("#deeds"), r=b.getBoundingClientRect(), low=r.top>innerHeight-r.bottom, wide=r.right>280; m.innerHTML=html; [...m.children].find(x=>!x.disabled).autofocus=true;
+function dock(m,b){ // m, a popover, beside the button b
+  const home=b.closest("dialog")||document.body, r=b.getBoundingClientRect(), low=r.top>innerHeight-r.bottom, wide=r.right>280; if(m.parentElement!==home) home.append(m);
   Object.assign(m.style,{top:low?"auto":r.bottom+4+"px",bottom:low?innerHeight-r.top+4+"px":"auto",left:wide?"auto":"8px",right:wide?document.documentElement.clientWidth-r.right+"px":"auto",maxHeight:(low?r.top:innerHeight-r.bottom)-12+"px"});
+}
+let deeds;  // held here: a dialog that is emptied takes it off the page
+function fillActs(b,html){
+  const m=deeds??=$("#deeds"); m.innerHTML=html; [...m.children].find(x=>!x.disabled).autofocus=true; dock(m,b);
   document.querySelector("[data-open]")?.removeAttribute("data-open"); b.dataset.open="";
 }
 const kitOf=x=>x.kind==="logo"||x.kind==="poster"?`/${x.kind}/${x.id}.zip`:x.file&&url(x.file);  // what Download gets
@@ -160,7 +164,7 @@ const homeActs={
   offered:async b=>{const [files,uses]=offered, u=uses[b.dataset.n]; await closed(); await carry(files,u).catch(oops);},
   tilemenu:b=>{const x=tiled.get(b.dataset.id), file=kitOf(x);
     fillActs(b,actsItem("rename","pen","Rename",x.id,titled(x))+(file?`<a role="menuitem" href="${esc(file)}" download="${file.endsWith(".zip")?"":esc(saveAs(x))}">${icon("download")}Download</a>`:"")
-      +actsItem("starone","star",x.starred?"Remove from favourites":"Add to favourites",x.id,` data-v="${x.starred?"":1}"`)+actsItem("fileone","work",x.project?"Move to another project":"Put in a project",x.id,' aria-haspopup="dialog"')+(x.href.startsWith("#/film/")||x.kind==="logo"||x.kind==="poster"?actsItem("duplicate","copy","Make a copy",x.id,titled(x)):"")+(x.open?actsItem("tonightone","moon",tr("Render tonight"),x.id):"")+(page==="work"?actsItem("pickthis","check","Choose several",x.id):"")+actsItem("remove","trash","Delete",x.id,titled(x)));},
+      +actsItem("starone","star",x.starred?"Remove from favourites":"Add to favourites",x.id,` data-v="${x.starred?"":1}"`)+actsItem("fileone","work",x.project?"Move to another project":"Put in a project",x.id,' aria-haspopup="dialog"')+(x.href.startsWith("#/film/")||x.kind==="logo"||x.kind==="poster"?actsItem("duplicate","copy","Make a copy",x.id,titled(x)):"")+(x.kind==="poster"?actsItem("likethis","poster",tr("Another like this"),x.id,' aria-haspopup="dialog"'):"")+(x.open?actsItem("tonightone","moon",tr("Render tonight"),x.id):"")+(page==="work"?actsItem("pickthis","check","Choose several",x.id):"")+actsItem("remove","trash","Delete",x.id,titled(x)));},
   filmmenu:b=>{const x={title:F.title}, off=busy()?" disabled":"";
     fillActs(b,actsItem("copydialog","copy","Copy or save…",F.fid,' aria-haspopup="dialog"')+actsItem("fileone","work","Put in a project",F.fid,' aria-haspopup="dialog"')+(F.status==="done"?"":actsItem("tonightone","moon",tr("Render tonight"),F.fid))+actsItem("clearfilm","models","Free up space…",F.fid,off+' aria-haspopup="dialog"')+actsItem("remove","trash","Delete",F.fid,titled(x)+off));},
   usemenu:b=>{const x=library.find(x=>x.id===b.dataset.id); fillActs(b,usesOf([x.kind]).map((u,i)=>actsItem("use",u.pic,u.name,x.id,` data-n="${i}"`)).join("")+(x.type==="video"?actsItem("cover","picture","Take a picture from it",x.id,' aria-haspopup="dialog"'):""));},

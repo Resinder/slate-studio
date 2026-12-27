@@ -12,7 +12,7 @@ const partName=k=>PARTED[k]?.[0]||`How ${esc(nameless(F.cast.find(c=>"look_"+c.i
 function partRow(x){
   const k=x.part, name=partName(k), b=(act,ic,label)=>`<button type="button" class="quiet icon" data-act="${act}" data-v="${k}" data-k="${act}${k}" title="${label}" aria-label="${label}: ${name}"${busy()?" disabled":""}>${icon(ic)}</button>`;
   if(!x.slate) return "";
-  if(GETS.edit===k) return `<li class="open"><form id="getsform" data-gets="${k}"><label for="getsword">${name}</label><textarea id="getsword" maxlength="2000">${esc(x.text||x.slate)}</textarea><div class="btnrow"><button class="primary">Use my words</button><button type="button" data-act="getsshut">Cancel</button></div></form></li>`;
+  if(GETS.edit===k) return `<li class="open"><form id="getsform" data-gets="${k}"><label for="getsword">${name}</label><textarea id="getsword" maxlength="2000">${esc(x.text||x.slate)}</textarea><div class="btnrow"><button class="primary">Use your words</button><button type="button" data-act="getsshut">Cancel</button></div></form></li>`;
   return `<li${x.mine?` class="own"`:""}><button type="button" class="from" data-act="getsfrom" data-v="${k}">${name}</button><span class="tools">${b("getsedit","pen","Say it differently")}${x.mine?b("getsback","undo","Take it back"):b("getsout","x","Leave it out")}</span>
     <p>${x.text?esc(x.text):`<span class="dust">Left out</span>`}</p>${x.mine?`<p class="dust small"><b>${x.text?"Your words":"Left out by you"}.</b> ${x.moved?"What Slate Studio would say has changed since: ":"Slate Studio would say: "}${esc(x.slate)}</p>`:x.text!==x.slate?`<p class="dust small">In English, from: ${esc(x.slate)}</p>`:""}</li>`;
 }
