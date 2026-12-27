@@ -90,7 +90,7 @@ def test_film():
         return out
     P.g_voice,P.g_lines=voice,lines; works=[True]
     def new(*words, **settings):
-        ctx=film.create("x","film","",{"lang":"tr","music":False,**settings},{"scenes":[{"visual":"sea","narration":w} for w in words]}); return ctx
+        ctx=film.create("x","film","",{"lang":"tr","music":False,"qc_check":False,**settings},{"scenes":[{"visual":"sea","narration":w} for w in words]}); return ctx
     def speak(ctx): said.clear(); film.narrations({},ctx,ctx["scenes"]); return said
     long="Her akşam, lambalar yanmadan hemen önce, biri rıhtıma iner ve bekler."
     try:

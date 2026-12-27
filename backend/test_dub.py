@@ -17,6 +17,16 @@ def test_lines():
     assert [l[3] for l in dub.lines([("No.",0,1),("Three",1,3),("four.",3,4.5)],[(0,4.5,0)])]==["No. Three four."]   # one word alone is hard to say
     d={"to":"en","seconds":12,"lines":[{"start":1,"end":3},{"start":5,"end":6},{"start":5.5,"end":7}]}; assert [round(dub.room(d,l),2) for l in d["lines"]]==[3.88,1,6.38]
 
+def test_asked():
+    """What whisper.cpp is started with: separate lines are heard without the text of the one before, everything else as ever."""
+    told=[]; wav=TMP/"asked.wav"; wav.write_bytes(b""); real=dub.run,dub.tool,dub.MODELS; dub.MODELS=TMP; (TMP/"dub").mkdir(exist_ok=True); dub.tool=lambda what: what
+    def run(cmd,tell,part,home): told.append((home/cmd[1][1:]).read_text("utf-8").split("\n")); (home/"asked.words.json").write_text('{"result":{"language":"tr"},"transcription":[]}')
+    dub.run=run
+    try:
+        assert dub.listen(wav,"tr",print)==("tr",[]); dub.listen(wav,"tr",print,"Eee"); dub.listen(wav,"tr",print,"",True)
+    finally: dub.run,dub.tool,dub.MODELS=real
+    plain,before,apart=told; assert "-mc" not in plain+before and before[before.index("--prompt")+1]=="Eee" and apart[apart.index("-mc")+1]=="0" and [x for x in apart if x not in ("-mc","0")]==plain,told
+
 def fakes():
     fake_engines(); HAVE.update({"dub","speech"}); engines.comfy_python=lambda: Path("python")
     def separate(src,out,tell):  # the voices are what is on the left side only: see video()
@@ -28,7 +38,7 @@ def fakes():
         WRITER.append((lang,shorter,lines))
         if DOWN: raise RuntimeError("The writer did not answer.")
         return [(t[:max(4,n)] if shorter else "x"*min(20,n)) for _,t,n in lines]
-    dub.separate=separate; dub.speakers=speakers; dub.listen=lambda wav,lang,tell: (lang or "en",[(w,([0]+[e for _,e in SAID])[i],e) for i,(w,e) in enumerate(SAID)]); planner.dub=writer
+    dub.separate=separate; dub.speakers=speakers; dub.listen=lambda wav,lang,tell,before="",apart=False: (lang or "en",[(w,([0]+[e for _,e in SAID])[i],e) for i,(w,e) in enumerate(SAID)]); planner.dub=writer
     lay=dub.lay
     def spy(d,sound,mix): lay(d,sound,mix); MIXES.append((sound[0].copy(),sound[1].copy(),np.fromfile(mix,np.float32).reshape(-1,2)))
     dub.lay=spy
@@ -155,4 +165,4 @@ def test_writer():
 
 REAL=planner.dub
 if __name__ == "__main__":
-    test_words(); test_lines(); test_writer(); test_dub(); shutil.rmtree(TMP,ignore_errors=True); print("dub self-check OK")
+    test_words(); test_lines(); test_asked(); test_writer(); test_dub(); shutil.rmtree(TMP,ignore_errors=True); print("dub self-check OK")

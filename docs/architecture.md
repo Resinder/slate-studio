@@ -114,6 +114,16 @@ docs/       roadmap, needs analysis and design docs; help.md, which the program 
   comes closer also moves the place behind. A camera that does less than asked is no fault. `film.check` counts such a take as weak, animates it again from the same picture with
   `PLAINLY` added to the camera's words, and keeps the way in the take's `qc` (`way`; `picture` is the score without it). `film.strays` compares it with the storyboard of now, so the note goes
   when the move is changed; `filmed` in an edit writes the way into the storyboard (`named`).
+- **proof.py**: is a recording what was written, said by whom it should be? Faults (`{what, …}`) come from the sound (`sound`: silent, cut off, a long rest, noise), from how high it is
+  (`person` against the voice it copies, `unfit` against sex and age of who has none yet) and from whisper (`words`, `noise`). `film.tested` looks at the sound as soon as a line is said, while the
+  engine is loaded and before another line copies it; `film.listened` compares the words of all new lines in one go. A weak line is said again, `qc_retries` times in all, and the take with the least
+  `worth` stays. Kept with the recording: `proof: {looked, weak, unsure, again}`. `looked` names what was really checked, so nothing counts as right that nobody heard. `unsure`: whisper hears the same
+  other word in two takes, so it may not know it. Recordings without `proof` are from before and are never judged. When lips already move with a line, it is only named.
+  All lines go to whisper in one sound, so it is told to forget the text of one before the next
+  (`apart`, whisper.cpp's `-mc 0`): without that it wrote the line before once more. A whisper server (`SLATE_WHISPER`) has no such switch in its API, so there a good line may be said again without need.
+  shortcut: the sound is tuned on 39 trial recordings, the words tried on 105 (87 Turkish, 18 English): no false alarm, every wrong word, missing end and added words found; other languages are untried.
+  `picture` finds black and frozen parts of a take (kept as `flaws` on the take; `film.check` makes it again like any weak take), `whole` looks at the finished file: length, black parts,
+  sound that ends early or clips. `film.examined` keeps both, with what was really looked at and made again, as the film's `checked`.
 - **reviewer.py**: scores a frame against its description (`verify_scene`) and decides about retries (`improve`). `describe` puts a picture into words.
   `missing` names what an action touches and the first picture does not show: `film.stills` draws it again with these things (`needs`) before anything is animated, because the video model
   would move the camera to bring them in. Nobody looks for a third
@@ -197,7 +207,7 @@ docs/       roadmap, needs analysis and design docs; help.md, which the program 
   take with files of its own and `better: {of: {source, sound}, kinds, strength}`. It always starts from the user's file, never from a copy, and does every piece of the same recording together. No kinds: the way
   back. Sound: `sift` learns the noise where nobody speaks and takes noise, late echo and sharp S out in one pass; ffmpeg does hum, clipping and loudness; a very noisy voice goes through `dub.separate`
   when that model is there. Picture: ffmpeg, vid.stab when the build has it, SeedVR2 for detail. shortcut: the limits were set on made recordings (`test_improve.py`), not on many real ones.
-- **captions.py**: when each word is said. whisper (`dub.listen`) hears a recording of the film once (`words` in the scene's `narr`), all new ones in one go; `align` puts its times on the words that are known, and
+- **captions.py**: when each word is said. whisper (`dub.listen`) hears a recording of the film once (`words` in the scene's `narr`), all new ones in one go (`listen`, which the check of the recordings uses too); `align` puts its times on the words that are known, and
   gives up when less than half of them were heard, so that `titles.timed` guesses. Rests are taken out with `enhance.hear` (`mend`). For the user's own videos (`/render` `hear`) the words come from it too: `heard` of
   the film, by the sound as it was brought, so every clip cut from it, slowed down or improved shares them. `GET` and `POST /film/{fid}/heard/{scene}` read and correct them.
   shortcut: measured with one English voice, not yet with other languages or songs; look at those, and at two people at once, when somebody complains.
@@ -475,8 +485,8 @@ else it happens twice.
 **What the models are told.** `film.prompt` (and `film.spoken`, when lips move) sends every part through `film.wording`, which puts in what the user wants to say instead: `reworded` on a scene,
 `{part: {"text", "of"}}`. An empty `text` leaves the part out; `of` is what it stood in for, so the page can say when that has changed. `film.tells` runs the same functions and collects their parts for
 `GET /film/<id>/told/<scene>`, so the page (`gets.js`) cannot show anything else than what is sent. A new part needs its name in `planner.PART`, and in `film.STILL` when the picture is drawn from it.
-Pictures are drawn from English words: from others the picture model leaves out much of what is said (22 scenes measured, Turkish against English). `film.to_english` has the writer translate look, scene, pose, looks and ending in one go,
-before the first picture, and the film keeps them (`english`, `{the user's words: English}`). `film.english` finds them when the words are put together. They are not part of what makes a picture out of date, names of the cast stay, words in `reworded` go as they are,
+Pictures are drawn from English words: from others the picture model leaves out much of what is said (22 scenes measured, Turkish against English). `film.to_english` has the writer translate look, scene, pose, looks and ending in one go (one question for the scenes, one for each set of names that stays in looks; the writer stays loaded in between, and `planner.unload` takes it out at the end, also after an error or Stop),
+before the first picture, and the film keeps them (`english`, `{the user's words: English}`, a look under `name: look`). `film.english` finds them when the words are put together. They are not part of what makes a picture out of date, names of the cast stay (in a look only those of others, with a capital: `film.kept`, since a name like Shadow may be a plain word there), words in `reworded` go as they are,
 and without an answer the user's own words go. The page marks a part that is still to be translated (`later`). The video model and the scene checker get the user's words: that was not measured.
 
 **The time of day and the weather are the scene's.** The picture of a place shows a time and a weather of its own, and beside it words for another one lose: a snowy night came out as the dawn of the library's picture. So before the first picture `film.skies` asks the writer,

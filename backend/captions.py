@@ -47,12 +47,12 @@ def mend(words, talk):
         if min(b,y)-max(a,x)>.03: a,b=max(a,x),min(b,y)
         out.append([w,round(a,3),round(max(a,b),3)])
     return out
-def heard_in(sound, tag, lang, tell):
-    """(language, [[word, from, to]]) of a sound as enhance.read gives it."""
+def heard_in(sound, tag, lang, tell, apart=False):
+    """(language, [[word, from, to]]) of a sound as enhance.read gives it. apart: see dub.listen."""
     f=OUTDIR/f"{tag}_{uuid.uuid4().hex[:6]}_16.wav"
     try:
         with wave.open(str(f),"wb") as w: w.setnchannels(1); w.setsampwidth(2); w.setframerate(enhance.RATE); w.writeframes((np.clip(sound,-1,1)*32767).astype("<i2").tobytes())
-        lang,words=dub.listen(f,lang,tell); return lang,mend(words,enhance.hear(sound)[0])
+        lang,words=dub.listen(f,lang,tell,"",apart); return lang,mend(words,enhance.hear(sound)[0])
     finally:
         for x in (f,f.with_suffix(".words.json")): x.unlink(missing_ok=True)
 
@@ -110,13 +110,15 @@ def mark(ctx):
 def times(j, ctx, voices):
     """Listen to the recordings of the film that nobody listened to yet, all in one go: starting whisper takes longer than most lines."""
     new=[s["narr"] for s,(_,sec) in zip(ctx["scenes"],voices) if sec and "words" not in s["narr"]]
-    if not new or not dub.hears(): return
-    j["step"]="Joining the scenes: when each word is said"; quiet=np.zeros(int(APART*enhance.RATE),np.float32); parts=[]; at=[]; long=0
+    if new and dub.hears(): j["step"]="Joining the scenes: when each word is said"; listen(j,ctx,new)
+def listen(j, ctx, new):
+    """Note in each of these recordings the words that are heard in it. False when whisper does not answer."""
+    quiet=np.zeros(int(APART*enhance.RATE),np.float32); parts=[]; at=[]; long=0
     for n in new: a=enhance.read(OUTDIR/n["wav"]); at.append((long/enhance.RATE,(long+len(a))/enhance.RATE)); parts+=[a,quiet]; long+=len(a)+len(quiet)
-    try: _,words=heard_in(np.concatenate(parts),ctx["fid"],ctx["settings"]["lang"],lambda k:None)
-    except RuntimeError as e: print("captions: the times of the words are guessed:",repr(e)[:300]); return  # a film without exact times is better than none
+    try: _,words=heard_in(np.concatenate(parts),ctx["fid"],ctx["settings"]["lang"],lambda k:None,apart=True)
+    except RuntimeError as e: print("captions: the times of the words are guessed:",repr(e)[:300]); return False  # a film without exact times is better than none
     for n,(lo,hi) in zip(new,at): n["words"]=[[w,round(a-lo,3),round(b-lo,3)] for w,a,b in words if lo-APART/2<=(a+b)/2<hi+APART/2]
-    film.save(ctx)
+    film.save(ctx); return True
 def said(j, ctx, takes, secs, voices, starts):
     """(what the captions show: [(start, seconds, text) and, where they are known, the (from, to) of each word], the same lines as they were spoken: {lang, words}, the language of the captions)"""
     st=ctx["settings"]; into=st["captions"] and st["captions_lang"]; rows=[]; at0=0
