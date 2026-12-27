@@ -9,7 +9,7 @@ What a person expects to be able to do with anything they made or keep, whatever
 3. **A download**, with that name.
 4. **Deleting that can be undone**: no question first, "Undo" at once, and 30 days in "Recently deleted". A question is only for what is gone for good.
 5. **Finding it again**: search, a filter, an order; and in the search of the whole studio (Ctrl+K, `search.js`).
-6. **The same place for all of this**: the three dots on its tile.
+6. **The same place for all of this**: the three dots on its tile, also in a dialog.
 7. **Doing it with many at once**, where there can be many.
 8. **Keeping together what belongs together**: what is made goes into a project (`projects.py`), and a copy goes where the first one is.
 9. **A choice that needs no knowledge**: a model or a style is chosen by an example and a few words on what it is good at. Only what works with the rest is offered, and Automatic stands first and says what it takes (`brushes.js`).
@@ -46,6 +46,10 @@ The words on buttons, in every room. `backend/test_words.py` refuses the old one
 | Something is taken from it | From your library, Add from your library | | Take from, Add from the library |
 | A scene, a clip or a sound twice in one film | Duplicate | copy | |
 | A whole film, brand or entry twice | Make a copy | copy | |
+| The page where a voice is made and changed opens | Voice studio | sliders | Make a voice, Change this voice |
+| What the user has, on a button, a switch or a heading | your, yours | | my, mine; only what the user names is “My voice” |
+| The list of a room, of what was made or brought there | Your … (Your films, Your pictures, Your workflows) | | Made here |
+| What one workflow or brand has made | Made with this … | | |
 | A list with nothing in it | No … yet, Nothing … yet | | a slogan |
 | A list on its way; one that could not be read | Loading…; “This cannot be shown now” with Try again | | (`onItsWay`, `failed` in `app.js`) |
 

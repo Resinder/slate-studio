@@ -68,7 +68,7 @@ When a scene goes on from the one before without a cut, you can still make eithe
 
 Every render of a scene is kept as a take, and you choose which one is in the film. The writer can change one scene, add a scene, or go through the whole script: say what should be different, for example “make it night”.
 
-Under Voice, “Use my voice” sounds most natural. Or say how the film is told, and Slate Studio makes a narrator for it. “Who tells the film” gives the narration to somebody of the cast, in the voice of their own lines. How a character sounds, for example “male, elderly, deep and hoarse”, stands under Cast: change the words, and their lines get another voice.
+Under Voice, “Use your own voice” sounds most natural. Or say how the film is told, and Slate Studio makes a narrator for it. “Who tells the film” gives the narration to somebody of the cast, in the voice of their own lines. How a character sounds, for example “male, elderly, deep and hoarse”, stands under Cast: change the words, and their lines get another voice.
 
 “Try other openings”, in the step Story, suggests three other first scenes. Each one you choose becomes a film of its own beside this one, and only its first scene is made new. Show them to different people, and keep the one they stay for.
 
@@ -135,7 +135,7 @@ One clip from words, from a picture that starts to move, or from a video of your
 3. **Start from your own file.** A picture is brought to life. A video stays as it is and gets a voice, music or effects. <!-- .dropzone -->
 4. **Make it.** You can order several versions at once. The result appears on this page. <!-- .send -->
 
-“Change my video” keeps the movement and the camera and changes the look, the light or who is in it (model Bernini-R). A person's lips follow the words when you start from a picture with a clear face and write what is said (model LTX-2).
+“Change your video” keeps the movement and the camera and changes the look, the light or who is in it (model Bernini-R). A person's lips follow the words when you start from a picture with a clear face and write what is said (model LTX-2).
 
 ## Picture
 <!-- picture #/make/picture -->
@@ -212,7 +212,7 @@ The writer turns your words into a description for the composer, with a tempo, a
 A text, spoken in a voice you describe or keep in your library.
 
 1. **Write what should be said.** <!-- [name=topic] -->
-2. **Choose who says it.** Take a voice from your library, or describe one: “a tired old sailor, hoarse”. “Make a voice” opens the voice studio; “Use your own voice” records yours, or takes a recording. <!-- [name=voice] -->
+2. **Choose who says it.** Take a voice from your library, or describe one: “a tired old sailor, hoarse”. “Voice studio” is where you make one and compare; “Use your own voice” records yours, or takes a recording. <!-- [name=voice] -->
 3. **Say how.** Whispering, excited, afraid: a few words are enough. <!-- [name=how] -->
 4. **Make it.** Listen, and make another version if it is not right yet. <!-- .send -->
 
@@ -307,10 +307,10 @@ What you delete can be brought back for 30 days: press Undo at once, or open “
 <!-- words: import export folder several video aktar klasör toplu taşı character person people place room night rain light side view back ambience clothes hair older ill look reuse series karakter kişi insan mekan yer oda gece yağmur ışık arka taraf ortam sesi eşya kıyafet elbise saç yaşlı hasta görünüm kütüphane tekrar kullan dizi -->
 People, places, things and voices to use again, in any film.
 
-1. **Add someone or something.** A photo and a description; for a voice, a recording. You can record up to 29 seconds here. “Make up a voice” and “Change the voice” open the voice studio. From a video Slate Studio takes the face, and the voice too. For many at once, drop the files or a folder on this page: each picture becomes an entry, and a recording with the same name is its voice. <!-- [data-act=entry] -->
+1. **Add someone or something.** A photo and a description; for a voice, a recording. You can record up to 29 seconds here. “Voice studio” makes a voice up, or changes the one that is there. From a video Slate Studio takes the face, and the voice too. For many at once, drop the files or a folder on this page: each picture becomes an entry, and a recording with the same name is its voice. <!-- [data-act=entry] -->
 2. **Use it again.** Open an entry to change it. “Sort this into fields” lets you change only the hair. “Another look” draws the same person with short hair, in a coat, ill or older; a place at night, in the rain or from the other side; the back of a thing. Each scene says which, under Picture. Tags help to find it. Choose “From your library” when you start a film or an ad. In an open film, choose “Add from your library” under Cast. The three dots rename, copy, delete or mark it, or choose several. “Save as a file” takes one or all that you chose to another computer: drop the file on any page there. <!-- #kept -->
 
-**From your films.** Everybody and everything a film draws comes here by itself, with the voice that was made up for them. They stand apart from your own, and each says which film it is from. Save a change, or mark one as a favourite, and it is your own. When the library has the name already, the film asks under Cast: “Is this your Ayşe?” Say yes and it takes the one from the library; say no and both are kept. A new picture in the film also goes to the library, but the film asks first when the entry is your own or something else uses it. Deleting a film keeps its people here, and deleting them here keeps the film. “Keep the cast of my films here”, below the list, turns this off.
+**From your films.** Everybody and everything a film draws comes here by itself, with the voice that was made up for them. They stand apart from your own, and each says which film it is from. Save a change, or mark one as a favourite, and it is your own. When the library has the name already, the film asks under Cast: “Is this your Ayşe?” Say yes and it takes the one from the library; say no and both are kept. A new picture in the film also goes to the library, but the film asks first when the entry is your own or something else uses it. Deleting a film keeps its people here, and deleting them here keeps the film. “Keep the cast of your films here”, below the list, turns this off.
 
 A place can have a sound of its own, under “Sound of this place”: it runs on under every scene there. “Made up by Slate” marks a side that no picture shows; it is made once and then stays.
 
@@ -358,7 +358,7 @@ A download goes on after a restart.
 <!-- words: install begin language dil türkçe backup phone mobile network laptop computer desktop shortcut disk move key api connect kur kurulum yedek telefon cep ağ bilgisayar masaüstü kısayol taşı bağla hesap -->
 What Slate Studio needs to work: the picture engine (ComfyUI), models, and the writer (Ollama).
 
-1. **Choose what to download.** “For my first film” is about 72 GB, “Everything” that suits your card up to 215 GB. <!-- #start -->
+1. **Choose what to download.** “For your first film” is about 72 GB, “Everything” that suits your card up to 215 GB. <!-- #start -->
 2. **Go from top to bottom.** Each line says whether it is ready. Only Ollama you install yourself, from ollama.com; then Slate Studio gets its model. A film from sentences needs it. <!-- #sheet -->
 3. **Connect your accounts.** Paste the free keys of Civitai and Hugging Face here once. The page says whether they work, and then looks for more models that fit your card. Everything else works without them. <!-- #accounts -->
 4. **Use another disk.** Move your films to it here. Below you can say where programs and models are. <!-- #filmsat -->

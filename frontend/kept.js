@@ -1,5 +1,5 @@
 "use strict";
-// ================= the three dots on what is kept: the library, brands and workflows =================
+// ================= the three dots on what is kept: the library, brands, presets and workflows =================
 // The same menu as on what was made (home.js: fillActs). data-what is the first part of the address on the server.
 const keptDots=(what,x)=>`<button type="button" class="icon" popovertarget="deeds" data-act="keptmenu" data-what="${what}" data-id="${x.id}" data-title="${esc(x.name)}" data-k="t${x.id}" aria-haspopup="menu" title="Rename, delete" aria-label="More for ${esc(x.name)}">${icon("more")}</button>`;
 const binButton=()=>`<button type="button" class="quiet" data-act="trash" data-k="trash" title="Recently deleted">${icon("trash")}Recently deleted</button>`;
@@ -12,6 +12,7 @@ async function dropKept(what,id,title){
 }
 const keptActs={
   keptmenu:b=>{const {what,id,title}=b.dataset, item=(act,pic,name)=>actsItem(act,pic,name,id,` data-what="${what}" data-title="${esc(title)}"`);
+    if(what==="presets") return fillActs(b,item("namepreset","pen","Rename")+item("droppreset","trash","Delete"));  // their dialog draws itself again
     fillActs(b,item("keptname","pen","Rename")+(what==="flows"?"":item("keptcopy","copy","Make a copy"))+(what==="library"?item("keptstar","star",kept.find(e=>e.id===id)?.liked?"Remove from favourites":"Add to favourites")+item("keptfile","download",tr("Save as a file"))+item("pickthis","check","Choose several"):"")+item("keptdrop","trash","Delete"));},
   keptname:async b=>{const {what,id,title}=b.dataset, name=(await askText("Rename","","Rename",false,title)); if(!name||name===title) return;
     try{if(what==="library") await sendEntry({...kept.find(e=>e.id===id),name,without:[]}); else await api(`/${what}/${id}`,{name}); toast("Renamed."); await repaint();}catch(e){oops(e);}},

@@ -58,7 +58,7 @@ const loadTime=n=>{const h=n*8/1e8/3600, half=Math.round(h*2)/2; return h<.9?Mat
 function packsHtml(){
   const open=I.sets.filter(s=>wanted.has(s.id)&&lacks(s)).map(s=>s.id), packs=["first","all"].map(k=>[k,packOf(k),packOf(k).filter(lacks)]); if(!packs[1][2].length) return "";
   const on=packs.find(([,,left])=>left.length===open.length&&left.every(s=>wanted.has(s.id)))?.[0];
-  const says={first:["For my first film",`Picture, video${packs[0][1].some(s=>s.id==="music")?", voice and music":" and voice"}. You can add the rest at any time.`],all:["Everything","Every model set that suits your graphics card."]};
+  const says={first:["For your first film",`Picture, video${packs[0][1].some(s=>s.id==="music")?", voice and music":" and voice"}. You can add the rest at any time.`],all:["Everything","Every model set that suits your graphics card."]};
   return `<div class="packs" role="radiogroup" aria-label="What to download">${packs.map(([k,all,left])=>{const n=sumOf(toGet(new Set(all.map(s=>s.id))));
     return `<label><input type="radio" name="pack" value="${k}" data-act="pack" data-k="pack${k}"${on===k?" checked":""}><span><b>${says[k][0]}</b><small>${says[k][1]}</small></span><span class="size">${n?gb(n):left.length?"On its way":k==="first"&&farNeeds().length?"See step 2":"Ready"}</span></label>`;}).join("")}</div>`;
 }
