@@ -46,6 +46,7 @@ The words on buttons, in every room. `backend/test_words.py` refuses the old one
 | Something is taken from it | From your library, Add from your library | | Take from, Add from the library |
 | A scene, a clip or a sound twice in one film | Duplicate | copy | |
 | A whole film, brand or entry twice | Make a copy | copy | |
+| The same design with new words and a new picture | Another like this | poster | Make a copy, Reuse settings |
 | A list with nothing in it | No … yet, Nothing … yet | | a slogan |
 | A list on its way; one that could not be read | Loading…; “This cannot be shown now” with Try again | | (`onItsWay`, `failed` in `app.js`) |
 

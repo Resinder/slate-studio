@@ -40,7 +40,7 @@ function fillForm(v){
     if(el.type==="range") el.previousElementSibling.textContent=x+el.dataset.unit;
   }
   waits=M.image_titles?{}:Object.fromEntries(Object.entries(v).filter(([k,x])=>{const el=form.elements[k]; return !(k in CHOICES)&&(!el||el.tagName==="SELECT"&&el.value!==String(x));}));
-  formManners(form); paintBrushes();
+  formManners(form); paintBrushes(); paintLook();
   form.querySelectorAll("details").forEach(d=>{d.open=[...d.querySelectorAll("[name]")].some(el=>el.type!=="file"&&(el.type==="checkbox"?el.checked:el.value)!==usual(el));});
 }
 function refreshForm(){ // the models are known now, and some choices need one
@@ -96,13 +96,12 @@ function paintQuick(){
         +`<div class="field"><span class="lab">Start from your own (optional)</span>${drop("file","A sketch or a logo you have: drop or paste it, or click",ACCEPT.image)}</div>`
         +`<div class="ifown">`+field("What to do with it",`<select name="keep">${can("references")?opt("false","Draw it again as a clean mark",""):""}${opt("true","Keep it as it is, as sharp shapes","")}</select>`)+(can("references")?"":needs("Drawing your sketch again","FLUX.2 klein"))+`</div>`
         +`<p class="note small">You choose lettering, layout and exact colours when you see it.</p>`,
-      poster:()=>`<p class="note small">The writer makes the words of it, in your language. You can change everything when you see it.</p>
+      poster:()=>(brandList().length?field("Brand",`<select name="brand">${brandOptions("")}</select>`)+`<div id="yourlook"></div>`:"")+`<p class="note small">The writer makes the words of it, in your language. You can change everything when you see it.</p>
         ${field("Pictures in the post",`<select name="pages">${Array.from({length:10},(_,i)=>opt(i+1,i?`${i+1}, to swipe through`:"One",1)).join("")}</select><p class="dust small">With more than one, the first is the cover and the writer spreads what you say over the others.</p>`)}
         <details><summary>Write the words yourself</summary>${BILLWORDS.map(([w,n,most])=>field(n,`<input type="text" name="${w}" maxlength="${most}">`)).join("")}</details>
         <div class="field"><span class="lab">Your picture (optional)</span>${drop("file","A product, a person, a place: drop or paste it, or click",ACCEPT.image)}</div>`
         +`<div class="ifown">`+field("What to do with it",`<select name="keep">${opt("true","Use it as it is","")}${can("references")?opt("false","Put what it shows into a new picture",""):""}</select>`)+(can("references")?"":needs("Putting it into a new picture","FLUX.2 klein"))+`</div>`
         +field("What the picture shows",`<input type="text" name="picture" maxlength="300" placeholder="Automatic">`)
-        +(brandList().length?field("Brand",`<select name="brand">${brandOptions("")}</select>`):"")
         +`<div class="pair">${field("Layout",`<select name="style">${Object.entries(O.poster_styles).filter(([s])=>s!=="cut"||can("cutout")).map(([s,n])=>opt(s,n,"photo")).join("")}</select>`)}${field("Lettering",`<select name="font">${opts(O.lettering,"Heavy")}</select>`)}</div>`
         +`<div class="field"><span class="lab">Your logo (optional)</span>${drop("logo","A logo: drop or paste it, or click",ACCEPT.image)}<button type="button" class="quiet" data-act="ourlogo" data-to="form">${icon("logo")}Take one you made here</button></div>`,
       object:()=>(can("solid")?"":needs("A 3D model","TRELLIS.2"))
@@ -186,7 +185,7 @@ const IDEAS={video:["A red fox crossing a frozen lake at dawn, low sun, breath i
   voice:["Welcome back. Tonight we walk along the old harbour.","Fresh bread, every morning from five. Come in while it is warm.","Nobody had opened that door for forty years. Until today."]};
 async function paintLibrary(){clearTimeout(pollTimer); try{library=(await api("/gallery")).items;}catch(e){if(page==="quick"&&!$("#result").firstChild&&!$("#edit").firstChild) failed($("#result"),e); if(page==="quick"||page==="flow") pollTimer=setTimeout(paintLibrary,4000); return;} if(page==="quick") paintResult(); else if(page==="flow") flowResult();}
 const penButton=(x,name="")=>`<button type="button" class="quiet${name?"":" icon"}" data-act="rename" data-id="${x.id}" data-title="${esc(x.title)}" title="Rename" aria-label="Rename ${esc(x.title.slice(0,60))}">${icon("pen")}${name}</button>`;
-const moreActs=x=>`${usesOf([x.kind]).length?`<button type="button" popovertarget="deeds" data-act="usemenu" data-id="${x.id}" data-k="usemenu" aria-haspopup="menu">${icon("spark")}Go on with it</button>`:""}${x.asked?`<button type="button" class="quiet" data-act="reuse" data-id="${x.id}" title="Put its words and settings back into the form">${icon("undo")}Reuse settings</button>`:""}
+const moreActs=x=>`${x.kind==="poster"?`<button type="button" data-act="likethis" data-id="${x.id}" aria-haspopup="dialog">${icon("poster")}${tr("Another like this")}</button>`:""}${usesOf([x.kind]).length?`<button type="button" popovertarget="deeds" data-act="usemenu" data-id="${x.id}" data-k="usemenu" aria-haspopup="menu">${icon("spark")}Go on with it</button>`:""}${x.asked?`<button type="button" class="quiet" data-act="reuse" data-id="${x.id}" title="Put its words and settings back into the form">${icon("undo")}Reuse settings</button>`:""}
       ${x.kind==="logo"||x.kind==="poster"?penButton(x,"Rename"):""}<button type="button" class="quiet" data-act="remove" data-id="${x.id}" data-title="${esc(x.title.slice(0,60))}">${icon("trash")}Delete</button>`;
 const madeFigure=x=>{const u=url(x.file); return `<figure class="made">${x.type==="video"?`<video src="${u}" controls loop playsinline aria-label="${esc(x.title)}"></video>`:x.type==="image"?`<img${x.clear} src="${u}" alt="${esc(x.title)}">`:x.type==="model"?solidHtml(x):`<div class="sounding">${x.media}</div><audio src="${u}" controls aria-label="${esc(x.title)}"></audio>`}
       <figcaption><div class="flowname"><h2>${esc(x.title)}</h2>${penButton(x)}</div>${x.asked?.topic&&!x.title.startsWith(x.asked.topic.trim())?`<p class="dust small asked">${esc(x.asked.topic)}</p>`:""}${x.told?`<details class="brief"><summary>${tr("What the composer is told")}</summary><p class="small">${esc(x.told.caption)}</p><p class="dust small">${esc(toldFacts(x.told))}</p><button type="button" class="quiet" data-act="rebrief" data-id="${x.id}">${icon("pen")}${tr("Change these words")}</button></details>`:""}<div class="btnrow"><a class="btn" href="${u}" download="${esc(saveAs(x))}">${icon("download")}Download</a>${x.type==="model"?`<button type="button" data-act="solidsave" data-id="${x.id}" title="A PNG without a background, from the side you see">${icon("picture")}Save this view</button><button type="button" data-act="solidturn" data-id="${x.id}" aria-haspopup="dialog">${icon("motion")}Turntable video</button>`:""}${x.kind==="image"&&!x.clear?paintButton("paintmade",`data-id="${x.id}"`):""}${moreActs(x)}</div>${madeLine(x)}</figcaption></figure>`;};
@@ -195,7 +194,7 @@ function paintResult(){
   const r=roomOf(Q.kind), list=library.filter(x=>x.kind===Q.kind).map(clipWork), x=list.find(x=>x.id===onShow)||list[0], own=x&&(x.kind==="logo"||x.kind==="poster");  // these stay open for changes: logo.js, poster.js
   put($("#result"),!x?`<div class="empty">${icon(r.pic)}<h2>${r.line}</h2><p>Describe it on the left, or begin with one of these.</p><div class="examples">${IDEAS[Q.kind].map(e=>`<button type="button" data-act="idea">${icon("spark")}<span>${esc(e)}</span></button>`).join("")}</div></div>`:own?""
     :madeFigure(x)); showLogo(x?.kind==="logo"?x:null); showPoster(x?.kind==="poster"?x:null);
-  putMade(list,x);
+  putMade(list,x); paintLook();
 }
 // the drawn sound shows where it is, and a click on it goes there; the player below it does the same for the keyboard
 document.addEventListener("timeupdate",e=>{const w=e.target.previousElementSibling; if(w?.matches(".sounding")) w.style.setProperty("--at",e.target.currentTime/(e.target.duration||1));},true);
