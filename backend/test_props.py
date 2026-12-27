@@ -81,6 +81,13 @@ assert "In the picture as well" not in film.prompt(c,s) and "iron crank" not in 
 c,s=picture_scene(); film.stills({},c,[s],vet=True); assert len(DRAWN)==1
 c,s=picture_scene(); MISS[:]=[["iron crank"]]*2; film.stills({},c,[s],vet=True); assert len(DRAWN)==2 and s["image"]=="p1.png"
 
+# an answer nobody can read: no further question follows, so the checker leaves the card before the animation, and stays for the next picture
+FREED=[]; reviewer.unload=lambda: FREED.append(1); real=reviewer.verify_scene; reviewer.verify_scene=lambda *a: None
+c,s=picture_scene(); film.stills({},c,[s],vet=True); assert len(FREED)==1,FREED
+FREED.clear(); c,s=picture_scene(); t=picture_scene()[1]; t["id"]="second"; c["scenes"].append(t); film.stills({},c,[s,t],vet=True); assert len(FREED)==1,FREED
+reviewer.verify_scene=real; reviewer.unload=lambda: None
+
+assert "than two hands can, and say what each does" in planner.SCENE
 assert "from the first picture on" in planner.SCENE
 assert all(w in planner.SCENE for w in ("one action","stays closed","age and sex"))
 print("ok: notes, changes, the second try, the writer's rules")
