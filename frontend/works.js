@@ -62,7 +62,7 @@ async function projectDialog(ids){
   d.innerHTML=`<div class="shead"><h2>${names.length?"Put in which project?":"Put in a project"}</h2><form method="dialog"><button class="icon quiet" aria-label="Close">${icon("x")}</button></form></div>
     ${names.length?`<div class="uses">${names.map(p=>`<button type="button" data-act="fileinto" data-v="${esc(p)}"${now.size===1&&now.has(p)?" disabled":""}>${icon("work")}<span>${esc(p)}</span><small class="dust">${now.size===1&&now.has(p)?"It is in here":things(work.filter(x=>x.project===p).length)}</small></button>`).join("")}</div>`:`<p class="dust">A project keeps together what belongs together: the film, the poster and the music of one client or campaign.</p>`}
     <form method="dialog" id="newproject">${field(names.length?"Or a new one":"Its name",`<input type="text" name="project" required maxlength="60" autocomplete="off" placeholder="Spring campaign">`)}
-    <div class="end">${[...now].some(Boolean)?`<button type="button" class="quiet" data-act="fileinto" data-v="">Take out of ${now.size===1?"the project":"their projects"}</button>`:""}<button${names.length?"":' class="primary"'}>Make the project</button></div></form>`;
+    <div class="end">${[...now].some(Boolean)?`<button type="button" class="quiet" data-act="fileinto" data-v="">Remove from ${now.size===1?"the project":"their projects"}</button>`:""}<button${names.length?"":' class="primary"'}>Make the project</button></div></form>`;
   $("#newproject").onsubmit=e=>{const name=e.target.elements.project.value.trim(); if(name) fileInto(name); else e.preventDefault();}; d.showModal(); (d.querySelector(".uses button:enabled")||$("#newproject input")).focus();
 }
 async function fileInto(name){

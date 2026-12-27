@@ -27,6 +27,30 @@ What a person expects to be able to do with anything they made or keep, whatever
 
 Of brands, presets and workflows there are few, so nobody needs to choose many at once there.
 
+## One word for one thing
+
+The words on buttons, in every room. `backend/test_words.py` refuses the old ones.
+
+| What happens | Word | Picture | Not |
+|---|---|---|---|
+| It goes to “Recently deleted”, or is gone after a question | Delete | trash can | Remove |
+| It is only taken away from here, and stays where it came from | Remove | cross | Take out, Take off; no trash can |
+| A stretch of time or a part of a picture goes | Take out | scissors, trash can | |
+| Something deleted, copied or saved in a backup comes back | Bring back | turned arrow | Restore |
+| The last change is taken back, and made after all | Undo, Redo | turned arrows | Redo for making something again |
+| A scene or a picture is made again | Make … again, Draw again, New take | redo | Redo |
+| A line is spoken again | Say it again | redo | |
+| Music, an effect, the sound of a place: one more, the old one can be chosen again or is replaced | Another version | redo | Compose another version |
+| Something of a film goes into the library | Add to the library | | Save to, Put in |
+| What the library already has gets the picture of this film instead of its own | Update in the library | | Add to the library |
+| Something is taken from it | From your library, Add from your library | | Take from, Add from the library |
+| A scene, a clip or a sound twice in one film | Duplicate | copy | |
+| A whole film, brand or entry twice | Make a copy | copy | |
+| A list with nothing in it | No … yet, Nothing … yet | | a slogan |
+| A list on its way; one that could not be read | Loading…; “This cannot be shown now” with Try again | | (`onItsWay`, `failed` in `app.js`) |
+
+The heading of a room is its name in the menu; only Film, Ad and Edit begin with a question. A question before something is lost comes from `ask` in `app.js`, a name from `askText`.
+
 ## Rules that came out of it
 
 - State what is going on, not how the program works: "Ready, starts when needed", not "resting".
