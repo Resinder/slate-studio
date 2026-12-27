@@ -5,7 +5,7 @@ One dub is <id>_dub.json in OUTDIR with files beside it; the finished video is <
 import contextlib, copy, json, os, re, shutil, subprocess, threading, time, traceback, uuid
 import numpy as np
 from pathlib import Path
-import config, engines, planner, remote, reviewer
+import config, engines, made, origin, planner, remote, reviewer
 import pipeline as P
 from config import *
 
@@ -210,6 +210,9 @@ def room(d, l):
     after=min((x["start"] for x in d["lines"] if x["start"]>=l["start"] and x is not l),default=d["seconds"])
     return max(l["end"]-l["start"],after-AIR-l["start"])
 def most(d, l, seconds): return max(6,round(seconds*LETTERS.get(d["to"],14)))
+def credited(d, *more):
+    """Note what has worked on the dub. shortcut: it names every voice that ever spoke in it, also of a line that was said again by another one."""
+    d["credits"]=made.got(made.here(),"",*d.get("credits",[made.lost("voice")]),*more)
 def translate(d, which, tell=lambda t:None):
     """Fill in "said" for these lines. The writer sees them in order and in groups, so it knows what is talked about."""
     which=[l for l in which if l["text"]]  # a line that the user added may have only new words
@@ -222,6 +225,7 @@ def translate(d, which, tell=lambda t:None):
             tell(f"Translating, line {n+1} of {len(which)}"); P.check_stop(); some=which[n:n+25]
             new=planner.dub([(l["who"],l["text"],most(d,l,min(room(d,l),span(l)+.5))) for l in some],LANG_NAMES[d["to"]])
             for l,said in zip(some,new): l.update(said=said,own=False)
+        credited(d,made.writer())
     finally: reviewer.unload()
 
 # ---------------- the two jobs ----------------
@@ -241,10 +245,10 @@ def analyse(j, did, to=""):
         for f in (a,b,mono): f.unlink(missing_ok=True)
     found=lines(heard,turns)
     if not found: raise RuntimeError("Slate Studio hears somebody speak, but does not understand a word.")
-    order=list(dict.fromkeys(l[0] for l in found)); d.update(lang=lang,voices=voices)
+    order=list(dict.fromkeys(l[0] for l in found)); d.update(lang=lang,voices=voices,credits=[made.named("dub")])
     d["speakers"]=[{"id":f"s{i+1}","name":f"Speaker {i+1}","sample":None} for i in range(len(order))]
     d["lines"]=[blank(f"s{order.index(who)+1}",a,b,t) for who,a,b,t in found]
-    def keep(x): x.update({k:d[k] for k in ("lang","to","voices","speakers","lines")})
+    def keep(x): x.update({k:d[k] for k in ("lang","to","voices","speakers","lines","credits") if k in d})
     change(did,keep)  # what was heard is kept, also when the writer does not answer
     translate(d,d["lines"],step); change(did,keep); return did
 
@@ -279,7 +283,7 @@ def say(d, l):
 
 def make(j, did, what="all", line="", to=""):
     """what: all (what is missing, then the video), say (one line again, in another way), translate (one line or all of them again; to: into this language)."""
-    d=load(did); step=lambda t: j.__setitem__("step",t); one=next((l for l in d["lines"] if l["id"]==line),None); keep=lambda: change(did,lambda x: x.update(speakers=d["speakers"],lines=d["lines"],to=d["to"])); d["to"]=to or d["to"]
+    d=load(did); step=lambda t: j.__setitem__("step",t); one=next((l for l in d["lines"] if l["id"]==line),None); keep=lambda: (credited(d),change(did,lambda x: x.update(speakers=d["speakers"],lines=d["lines"],to=d["to"],credits=d["credits"]))); d["to"]=to or d["to"]
     if what=="translate": translate(d,[one] if one else d["lines"],step); keep(); return did
     todo=[one] if what=="say" else [l for l in d["lines"] if l["said"] and not fresh(d,l)]
     src=OUTDIR/d["src"]; raw=(wav_of(did,"all.f32"),wav_of(did,"voices.f32")); mix=wav_of(did,"mix.f32"); sound=()
@@ -302,12 +306,12 @@ def make(j, did, what="all", line="", to=""):
             for l,t in shorter: l["said"]=t
         if what=="all":
             step("Putting the voices in their place"); lay(d,sound,mix); keep()
-            out=result(d); step(f"Saving the {'video' if out.suffix=='.mp4' else 'recording'}"); new=wav_of(did,"new"+out.suffix); made=("-f","f32le","-ar",RATE,"-ac","2","-i",mix)
+            out=result(d); step(f"Saving the {'video' if out.suffix=='.mp4' else 'recording'}"); new=wav_of(did,"new"+out.suffix); laid=("-f","f32le","-ar",RATE,"-ac","2","-i",mix)
             if out.suffix==".mp4":
                 same=not (more:=P.even(src)) and re.search(r" Video: (h264|hevc|av1)\b",P.ff("-i",src,"-frames:v","1","-an","-f","null","-")); P.check_stop()
-                P.ff("-i",src,*made,"-map","0:v:0","-map","1:a","-c:v",*(["copy"] if same else ["libx264","-vf",more+(P.sdr(src) or "null"),"-pix_fmt","yuv420p","-crf","18"]),"-c:a","aac","-b:a","256k","-movflags","+faststart",new)
-            else: P.ff(*made,*(["-b:a","320k"] if out.suffix==".mp3" else []),new)
-            os.replace(new,out); out.with_suffix(".json").write_text(json.dumps({"title":f"{d['title']} ({LANG_NAMES[d['to']]})","kind":"dub"}),encoding="utf-8")
+                P.ff("-i",src,*laid,"-map","0:v:0","-map","1:a","-c:v",*(["copy"] if same else ["libx264","-vf",more+(P.sdr(src) or "null"),"-pix_fmt","yuv420p","-crf","18"]),"-c:a","aac","-b:a","256k","-movflags","+faststart",new)
+            else: P.ff(*laid,*(["-b:a","320k"] if out.suffix==".mp3" else []),new)
+            origin.put(new,origin.source(origin.who(src)|{"ai"}),origin.named()); os.replace(new,out); out.with_suffix(".json").write_text(json.dumps({"title":f"{d['title']} ({LANG_NAMES[d['to']]})","kind":"dub","credits":[made.own("voice" if out.suffix!=".mp4" else "video"),*d["credits"]]}),encoding="utf-8")
             change(did,lambda x: x.update(done={"at":time.time(),"of":state_of(d)}))
             used={l["wav"] for l in d["lines"]}|{s["sample"] for s in d["speakers"]}
             for f in OUTDIR.glob(f"{did}_??????_*.wav"):  # of lines that are gone

@@ -89,7 +89,7 @@ With the engines elsewhere, the NAS plans, mixes and joins the film, keeps it, a
 ## Good to know
 
 - **What is kept.** All of it is in the volume `slate`, in the container `/slate`: films in `outputs`, settings in `data`, and ComfyUI with its models. `docker compose down` keeps it, `docker compose down -v` deletes it. For a folder of your own, write `/path/on/the/server:/slate` instead of `slate:/slate`, and give it to the user of the container first: `sudo chown 1000:1000 /path/on/the/server`.
-- **Update.** `git pull`, then the same command as at the start. Slate Studio does not update itself in a container.
+- **Update.** `git pull`, then the same command as at the start. Slate Studio does not update itself in a container. For a numbered version, also an older one: `git checkout v0.9`, then the same command; `git checkout main` leads back to the newest.
 - **Another port.** Set `SLATE_PORT`, for example to 7980, in `.env`.
 - **Stop it** with `docker compose stop`. “Shut down Slate Studio” in the program only starts it again.
 - **The API** works from other computers with a key, which you make in Setup.

@@ -203,9 +203,9 @@ def test_comfy_run():
                 if len(tries)<=falls: raise ConnectionResetError(10054,"closed by the remote host")
                 return {"prompt_id":"p"}
             server.jpost=falling
-            try: assert server.comfy_run({"1":"x"}).name=="a.png" and falls==1
+            try: assert server.comfy_run({"1":{"inputs":{}}}).name=="a.png" and falls==1
             except server.engines.Fell as e: assert falls==9 and "ComfyUI" in str(e) and "10054" not in str(e),e
-            assert len(tries)==want and tries==[{"prompt":{"1":"x"}}]*want,tries
+            assert len(tries)==want and tries==[{"prompt":{"1":{"inputs":{}}}}]*want,tries
         # it lost the graphics card but still answers: it is stopped, and a new one gets the same graph once more, and no more than that
         E=server.engines; e=E.ALL["comfy"]; was=E.ready,e.stop,e.proc,e.fell
         class Program:
@@ -217,13 +217,13 @@ def test_comfy_run():
             for falls,want in ((1,2),(9,2)):
                 e.proc=None; stops=[]; tries=[]; server.jpost=lambda url,body,**k: {} if url.endswith("/free") else tries.append(body) or {"prompt_id":"p"}
                 server.jget=lambda *a: done() if len(tries)>falls else {"p":{"status":{"status_str":"error","messages":[["execution_error",{"node_type":"KSampler","exception_type":"RuntimeError","exception_message":"CUDA error: unknown error\n"}]]}}}
-                try: assert server.comfy_run({"1":"x"}).name=="a.png" and falls==1
+                try: assert server.comfy_run({"1":{"inputs":{}}}).name=="a.png" and falls==1
                 except E.Fell as x: assert falls==9 and "lost the graphics card" in str(x) and "unknown error" in str(x),x
-                assert tries==[{"prompt":{"1":"x"}}]*want and len(set(stops))==len(stops)==min(falls,want),(tries,stops)
+                assert tries==[{"prompt":{"1":{"inputs":{}}}}]*want and len(set(stops))==len(stops)==min(falls,want),(tries,stops)
             e.proc=Program(); stops=[]; E.lost("comfy",None,""); E.lost("comfy",Program(),""); assert not stops  # not the one that was asked, or not ours
         finally: E.ready,e.stop,e.proc,e.fell=was
         # the memory runs out: the graph is interrupted, ComfyUI gives its memory back, and the same graph runs once more; the second time it stays
-        asked=[]; graph={"1":"the same"}; room=server.MIN_FREE_RAM; free=server.release; server.MIN_FREE_RAM=0; server.release=lambda e: asked.append(e)
+        asked=[]; graph={"1":{"inputs":{}}}; room=server.MIN_FREE_RAM; free=server.release; server.MIN_FREE_RAM=0; server.release=lambda e: asked.append(e)
         def post(url,body,**k): asked.append(url.rsplit("/",1)[1]); asked[-1]=="prompt" and (runs.append(body["prompt"]),len(runs)==1 and (server.LOW.set() if low else server.STOP.set())); return {"prompt_id":"p"}
         server.jpost=post; server.jget=lambda *a: {"p":{"status":{"completed":True},"outputs":{"1":{"images":[{"filename":"a.png","type":"output"}]}}}}
         try:

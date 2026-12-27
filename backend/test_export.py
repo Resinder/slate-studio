@@ -4,7 +4,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from test_film import *
 import base64, io, re, uuid, zipfile
 import xml.etree.ElementTree as ET
-import export, faces, review
+import export, faces, origin, review
 from test_titles import grey
 
 def moving(start, prompt, frames, w, h, fps=32, end=None, model="auto"):
@@ -47,7 +47,7 @@ def test_editor():
     # only cuts: the scenes themselves, untouched, and nothing above them
     CALLS.clear(); v=make(v,"editor"); assert not CALLS and v["status"]=="done" and [x["to"] for x in v["exports"]]==["editor"], CALLS
     d,above=played(v); assert not above and sorted(x.name for x in d.iterdir())==["effects.wav","film.xml","music.wav","read me.txt","scene-01.mp4","scene-02.mp4","scene-03.mp4","subtitles.srt","voice.wav"]
-    ctx=film.load(fid); assert all((d/f"scene-{i+1:02}.mp4").read_bytes()==(OUT/film.take(ctx,s)["clip"]).read_bytes() for i,s in enumerate(ctx["scenes"]))
+    ctx=film.load(fid); assert all(pictures(d/f"scene-{i+1:02}.mp4",24)==pictures(OUT/film.take(ctx,s)["clip"],24) and origin.who(d/f"scene-{i+1:02}.mp4")=={"ai"} for i,s in enumerate(ctx["scenes"]))
     at,sec,_=ctx["said"][0]; vol=lambda a,b: loud(d/"voice.wav",a,b); assert vol(0,at-.05)<-60<-30<vol(at,at+sec) and vol(at+sec+.1,6)<-60, (vol(0,at-.05),vol(at,at+sec))
 
     # trimmed at both ends: the files stay whole, and the timeline leaves out what the film leaves out
