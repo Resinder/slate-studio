@@ -2,6 +2,7 @@
 a render brings the film up to date with it, and nothing is lost when the server stops.
 Every render of a scene is kept as a "take"; the scene's `take` index says which one is in the film."""
 import copy, hashlib, json, os, re, shutil, threading, time, uuid
+from collections import Counter
 from pathlib import Path
 import cv2
 import numpy as np
@@ -734,19 +735,21 @@ def one_look(j, ctx, name, sid):
 
 def view(ctx, job=None, brief=False):
     """What the UI shows. The status is derived, never stored, so it cannot be wrong after a crash. brief: without the times, which take longest to find out."""
-    scenes=[]; have=recordings(ctx); kept_=long_enough(ctx,have) if not brief else {}
+    scenes=[]; have=recordings(ctx); kept_=long_enough(ctx,have) if not brief else {}; auto=None
+    if not brief:
+        with models.once(): auto,autos=automatic(ctx)
     for i,s in enumerate(ctx["scenes"]):
         t=take(ctx,s); n=s.get("narr"); x=have[i]
         scenes.append({**{k:v for k,v in s.items() if k not in ("narr","sfx","noises","voices","endkey","likeness","before")}, "recording":(recording(s) or {}).get("own"),
             "line":n and {"wav":n["wav"],"sec":n["sec"],"fresh":bool(recording(s)) or n["key"]==narr_key(ctx,s),"parts":[{"at":p["at"],"sec":p["sec"],"wav":p["wav"]} for p in n.get("parts",[])],"versions":[] if brief else line_versions(ctx,s)}, "on":goes_on(ctx,i), "effect":{"wav":x[0]["wav"],"at":x[1],"sec":x[0]["sec"],"fresh":True,"from":ctx["scenes"][x[2]]["id"],"versions":kept_.get(x[2],[])} if x else {"wav":s["sfx"]["wav"],"fresh":False} if (s.get("sfx") or {}).get("of") else None, "air":(x:=air(ctx,s)) and {k:x[k] for k in ("wav","sec","name")}, "talks":bool(mouth(ctx,s)) and not own_take(s), "still":not glides(s) and s["motion"] not in ("static","handheld"), "strangers":strangers(ctx,s), "strays":strays(ctx,s),
             "state":"new" if not t else "stale" if s["stale"] or outdated(ctx,s) else "ok",
-            "broken":jumps(ctx,i), "meets":meets(ctx,i), "lost":lost(ctx,i), "whole":whole(ctx,s), "written":bool(captions.entry(ctx,s)), "films":None if brief else filmed(ctx,s)})
+            "broken":jumps(ctx,i), "meets":meets(ctx,i), "lost":lost(ctx,i), "whole":whole(ctx,s), "written":bool(captions.entry(ctx,s)), "films":None if brief else filmed(ctx,s),"auto":None if brief else autos[i]})
     states=[s["state"] for s in scenes]; f=ctx.get("file"); f=f if f and (OUTDIR/f).is_file() else None
     kept=beside(ctx["fid"])
     built=bool(f and set(states)<={"ok"} and ctx.get("built")==signature(ctx))  # the file has every change in it, also while a job makes something from it
     status=("running" if job else "done" if built else "changed" if f else "partial" if set(states)-{"new"} else "draft")
     return {**{k:ctx.get(k) for k in ("fid","title","synopsis","mode","cta","style","settings","error","failed","brand")},"sounds":ctx.get("sounds",[]),**{k:(ctx.get(k) or {}).get("name") for k in ("song","narrator")},"narrator_file":(ctx.get("narrator") or {}).get("wav"),"teller":None if ctx["settings"]["voice"] or ctx.get("narrator") else (teller(ctx) or {}).get("wav"),"logo":ctx.get("logo"),"music":(m if (m:=ctx.get("score")) and m["tags"]==music_key(ctx) else None) or ctx.get("song"),"subtitles":list(subtitles(ctx)) if f else [],**{k:kept.get(k) for k in ("post","cover","review")},"file":f,"built":built,"exports":[x for x in ctx.get("exports",[]) if x["film"]==f],"status":status,"interrupted":None if job else interrupted(ctx,status,states),
-            "cast":[{**c,"fits":first_voice(c["look"])} for c in ctx["cast"]],"tunes":[{"wav":t["wav"],"sec":t["sec"],"used":t["wav"]==(ctx.get("score") or {}).get("wav")} for t in ctx["tunes"]],"references":with_klein(ctx),"same":compared(ctx),
+            "cast":[{**c,"fits":first_voice(c["look"])} for c in ctx["cast"]],"tunes":[{"wav":t["wav"],"sec":t["sec"],"used":t["wav"]==(ctx.get("score") or {}).get("wav")} for t in ctx["tunes"]],"references":with_klein(ctx),"auto":auto,"same":compared(ctx),
             "size":frame_size(ctx),**({} if brief else {"change_time":round(change_time(ctx)),"estimate":round(estimate(ctx)),"rev":mark(ctx)}),"scenes":scenes,
             "job":job and {"what":job.get("what"),"part":job.get("part"),"step":job["step"],"scene":job.get("scene"),"eta":left(ctx,job)}}
 def interrupted(ctx, status, states):
@@ -1148,6 +1151,52 @@ def tells(ctx, i):
     else: put("movement",lambda log: prompt(ctx,s,log=log),"",tail(ctx,s))
     return out
 
+def picks(ctx, s):
+    """(the picture model for a scene that is drawn from words alone, "" while the writer still has to choose; the add-on; the models to choose from). draw() and the page both ask here."""
+    mdl,lora=drawer(ctx,s),addon(ctx,s)
+    if mdl!="auto": return mdl,lora,[]
+    had=ctx.get("auto_model"); fits=P.image_models(lora) if lora or not had else [had]
+    if had in fits: return had,lora,fits
+    best=P.draw.best(fits); return best[0] if len(best)==1 else "",lora,fits
+def by_words(ctx, s):
+    """The part of will_draw() that is the same for every scene with this choice of a model."""
+    try: mdl,lora,_=picks(ctx,s)
+    except RuntimeError: here=P.draw.usable(); return {"name":"","why":"addon" if here else "","lacks":"" if here else models.titled("picture")}  # no model is here, or none that goes with the add-on
+    st=ctx["settings"]; auto=drawer(ctx,s)=="auto"; name=rig.title(mdl) if mdl.startswith(rig.MARK) else P.draw.titles().get(mdl,mdl)
+    return {"name":name,"why":"chosen" if not auto else "later" if not mdl else "addon" if lora else "look" if len(P.draw.best(P.draw.usable()))>1 else "words","lacks":models.titled("references") if auto and ctx["cast"] and st["consistent"] and not lora and not models.has("references") else ""}
+def will_draw(ctx, s, by_words=by_words):
+    """Which model draws the scene's first picture, for the page: {name, why, lacks: a model set that is not here}, or None when nothing is drawn. Why is a word that brushes.js has the sentence for."""
+    if own_take(s) or s["own"] or s["continues"] and ctx["scenes"] and ctx["scenes"][0]["id"]!=s["id"]: return None
+    staged,_,here=shown(ctx,s)
+    if here is not None: return {"name":models.titled("references"),"why":"stage" if staged else "cast","lacks":""}
+    return by_words(ctx,s)
+def will_animate(ctx, s):
+    """The same for the model that animates it, see filmed()."""
+    if s["photo"] or own_take(s): return None
+    x=filmed(ctx,s); return {"name":x[0],"why":x[1],"lacks":""} if x else {"name":"","why":"","lacks":models.titled("video")}
+def will_read(ctx):
+    """And for the narrator whom nobody chose: the engine for each line."""
+    lang=ctx["settings"]["lang"]; even=steady(ctx); lines=[(x["narration"],acted(ctx,x)) for s in ctx["scenes"] if not recording(s) for x in turns(s) if not says(ctx,x)] or [("","")]
+    return [{"name":models.titled({"voice":"speech"}.get(me,me)),"why":"","lacks":"" if models.has("speech") else models.titled("speech")} for text,how in lines for me in [P.engine_for(P.aloud(text,lang),True,how,lang,not even,even)]]
+def summed(found):
+    """One answer for many scenes: that of most of them, and [name, how many] of the others."""
+    n=Counter(x["name"] for x in found); top=next(x for x in found if x["name"]==n.most_common(1)[0][0]); return {**top,"lacks":next((x["lacks"] for x in found if x["lacks"]),""),"others":[[k,c] for k,c in n.most_common()[1:]]}
+def automatic(ctx):
+    """What Automatic takes: ({imgmodel, vidmodel, voice} for the film, {imgmodel, vidmodel} for each scene), also where a model is chosen now, so that the page can say what Automatic would be."""
+    known={}
+    def once(c, s):  # it looks through the folders of the models
+        k=c["settings"]["imgmodel"],s["imgmodel"]
+        if k not in known: known[k]=by_words(c,s)
+        return dict(known[k])
+    ways={"imgmodel":lambda c,s: will_draw(c,s,once),"vidmodel":will_animate}; film={"voice":summed(will_read(ctx))}; each=[{} for _ in ctx["scenes"]]
+    for k,tell in ways.items():
+        c={**ctx,"settings":{**ctx["settings"],k:"auto"}}; found=[]
+        for s,out in zip(ctx["scenes"],each):
+            x=out[k]=tell(c,s if not s[k] else {**s,k:"auto"})
+            if x and not s[k]: found.append(x)
+        film[k]=summed(found or [tell({**c,"scenes":[]},new_scene(""))])
+    return film,each
+
 def draw(j, ctx, s):
     """Draw a new start image for the scene; returns its file name."""
     P.check_stop(); j["scene"]=s["id"]; staged,placed,here=shown(ctx,s)
@@ -1163,15 +1212,13 @@ def draw(j, ctx, s):
         try: pic,like=faces.likest(lambda: drawn(lambda w,h: P.klein(who+prompt(ctx,s,still=True),refs,w,h),*frame_size(ctx)),people)
         finally: plan and rid(plan)
         img=keep_picture(ctx,s["id"],pic); s["likeness"]={"image":img,"who":like}; return img
-    st=ctx["settings"]; mdl=drawer(ctx,s); lora=addon(ctx,s)
-    if mdl!="auto" and (not lora or mdl.startswith(rig.MARK)):
+    st=ctx["settings"]; mdl,lora,fits=picks(ctx,s); auto=drawer(ctx,s)=="auto"
+    if not auto and (not lora or mdl.startswith(rig.MARK)):
         j["step"]="Drawing the first image"; return keep_picture(ctx,s["id"],COMFY_IN/_retry(lambda: P.first_frame(prompt(ctx,s,still=True),mdl,*frame_size(ctx),f"{ctx['fid']}{s['id']}",lora,st.get("lora_weight",0.8))))
-    fits=P.image_models(lora) if lora or not ctx.get("auto_model") else [ctx["auto_model"]]
-    if mdl=="auto":
-        if ctx.get("auto_model") not in fits:
-            j["step"]="Choosing an image model"; P.release("comfy"); ctx["auto_model"]=planner.pick_model(ctx["style"] or ctx["synopsis"], fits)
-        mdl=ctx["auto_model"]
-    elif lora and mdl not in fits: raise RuntimeError(f"The style add-on “{lora}” does not work with the picture model “{mdl}”. Set the picture model to Auto, or choose another add-on.")
+    if auto:
+        if not mdl: j["step"]="Choosing an image model"; P.release("comfy"); mdl=planner.pick_model(ctx["style"] or ctx["synopsis"], fits)
+        ctx["auto_model"]=mdl
+    elif lora and mdl not in P.image_models(lora): raise RuntimeError(f"The style add-on “{lora}” does not work with the picture model “{mdl}”. Set the picture model to Auto, or choose another add-on.")
     j["step"]="Drawing the first image"
     src=COMFY_IN/_retry(lambda: P.first_frame(prompt(ctx,s,still=True), mdl, *frame_size(ctx), f"{ctx['fid']}{s['id']}", lora, st.get("lora_weight",0.8)))
     return keep_picture(ctx,s["id"],src)

@@ -26,6 +26,10 @@ async function walk(name){
     await open("make/film"); await page.locator("textarea:visible").first().fill("A robot finds a flower."); await page.getByText("Write storyboard").first().click();
     await page.waitForURL(/film\/\w{12}/); fid=page.url().split("/").pop(); await until("three scenes",async()=>await page.locator(".card").count()===3);
   });
+  await does("says which model Automatic takes, in a film and in a clip",async()=>{
+    await open("film/"+fid); const film=(await get("film/"+fid)).auto, button=k=>page.locator(`[data-k=b${k}] .named`).filter({visible:true}).first(); assert.equal(await button("vidmodel").innerText(),`Automatic: ${film.vidmodel.name}`);
+    await open("make/video"); await until("its name",async()=>/^Automatic: ./.test(await button("vidmodel").innerText()));
+  });
   await does("says how long a new film gets, and keeps the rarer shapes under More",async()=>{
     await open("make/film"); const n=page.locator("[data-d=scenes]"), says=()=>page.locator("#roughly").innerText(), more=page.locator("[data-k='Feed 4:5 (560×704)']"), was=await n.inputValue();
     assert.equal(await says(),"about 20 s"); await n.fill("18"); assert.equal(await says(),"about 1:30 min"); await n.fill(was);

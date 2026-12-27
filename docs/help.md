@@ -418,7 +418,7 @@ Click a name to go to where that part comes from. The pen says a part in your ow
 
 You can write in any language. Picture models follow English best, so the writer puts the words for a picture into English before it is drawn, and the list shows both. Names and words you said with the pen stay exactly as they are.
 
-What stands on Automatic is not said at all: there the model decides.
+What stands on Automatic is not said at all: there the model decides. A picture or video model on Automatic says on its button which one it takes, and why.
 
 ## Text, captions, title and end card
 <!-- text #/make/film -->

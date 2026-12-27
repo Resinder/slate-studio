@@ -101,6 +101,9 @@ docs/       roadmap, needs analysis and design docs; help.md, which the program 
   is changed, confirmed (`fits`), or the description comes back. `SLATE_MOTION_WORDS=0` is the old way; `tools/compare_motion.py` makes both with the same seeds.
   `animate.films` picks the model for a scene's camera move: with Automatic, a move up into the air goes to LTX-2 when it is there and the
   picture is wide. `motion.begins` gives the first picture the shot and angle such a move needs (wide; down begins high up), unless a closer shot was chosen. `film.filmed` tells the page who films a scene and why.
+  What Automatic takes is said on the buttons by `film.automatic`: for the film, with the scenes that differ counted, and for each scene. It asks what the render asks: `picks` and `shown`
+  (`film.draw` uses both), `filmed`, and `pipeline.engine_for`, which `g_voice` speaks with. `POST /automatic` does it for a single clip and `POST /automatic/film` for a film that is not written yet.
+  No page repeats a rule; `test_automatic.py` compares every name with the engine that is then called. The page has the sentences for the reasons (`BECAUSE` in `brushes.js`).
 - **props.py**: whether the things in a scene stay the same while somebody handles them. The vision model notes each thing (open or closed, colour) in three pictures
   of the clip, each alone; code decides what is a change: open or closed only once and only when the words say so, the colour never (one clean change that all three pictures agree on; dark colours count as one, so do pale ones). `film.check` then
   counts the take as weak, and animates it again from the same picture when that was good.
