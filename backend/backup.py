@@ -13,6 +13,9 @@ WITH_FILES = {"library":library, "brands":brands}
 def kept():
     """All of it, or a ValueError in words when a list cannot be read: a backup without it would look whole."""
     return {**{k:m.entries() for k,m in WITH_FILES.items()},"presets":presets.read(),"names":spoken.names(),"flows":[flow.get(f["id"]) for f in flow.entries()],"series":series.whole()}
+def only(some):
+    """What pack needs for these entries of the library alone. Which film they came from means nothing on another computer."""
+    return {**{k:[] for k in (*WITH_FILES,"presets","names","flows","series")},"library":[{**e,"from":None} for e in some]}
 def files(e): return [n for n in (e.get("image"),e.get("logo"),*((e.get(k) or {}).get("wav") for k in ("sample","voice") if not isinstance(e.get(k),str)),*library.extras(e)) if n]
 
 def themes(all): return [s["theme"]["wav"] for s in all if s["theme"]]

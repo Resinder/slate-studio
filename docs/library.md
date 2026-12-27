@@ -108,4 +108,4 @@ Three things to mind in the code of today:
 3. **Kept by themselves**: what a film makes goes to the library.
 4. **Places and things**: light, views, ambience (done).
 5. **Series**: cast and state story so far, and "newer in the library" (done).
-6. **Voices**, and the **starter cast** with fields, tags and more ways in: both can run beside 2 to 5 once 1 is there.
+6. **Voices**, and the **starter cast**: both can run beside 2 to 5 once 1 is there. More ways in and out (many files, a folder, a video, some entries as one file): done.

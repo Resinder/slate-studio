@@ -221,6 +221,14 @@ async function walk(name){
     await page.evaluate(()=>history.back()); await pause(600); assert(await isOpen()&&page.url().endsWith("#/library"),"gone at Back");
     await press("#dialog [data-act=leavenow]"); await until("it closes",async()=>!await isOpen());
   });
+  await does("takes many files into the library at once, and what fails stays with the reason",async()=>{
+    await open("library"); await page.evaluate(async()=>{
+      const c=document.createElement("canvas"); c.width=c.height=64; c.getContext("2d").fillRect(0,0,64,64); const png=await new Promise(r=>c.toBlob(r,"image/png")), t=new DataTransfer();
+      for(const [name,data] of [["walk_one.png",png],["walk two.png",png],["broken.png","no"]]) t.items.add(new File([data],name,{type:"image/png"})); document.querySelector("#kept").dispatchEvent(new DragEvent("drop",{dataTransfer:t,bubbles:true,cancelable:true}));});
+    assert.deepEqual(await page.locator("#intake [data-of=name]").evaluateAll(l=>l.map(i=>i.value)),["Walk one","Walk two","Broken"]); await press("[data-act=intakeall][data-v=place]"); await press("#intake .primary");
+    await says("#intake .bad",/no picture/); await says("#kept",/Walk one[^]*Walk two|Walk two[^]*Walk one/); assert.equal(await page.locator("#intake li").count(),1); await press("#dialog .shead button");
+    for(const e of (await get("library")).items) if(e.name.startsWith("Walk ")) await fetch(U+"library/"+e.id,{method:"DELETE"});
+  });
   await does("says it when a page cannot be read or takes long",async()=>{
     await fails("setup"); await open("setup"); await says("#pc",/500/); await page.unroute(U+"setup"); await says("#pc",/^(?!.*500)/);
     await fails("models/installed"); await open("models"); await says("#mbody",/cannot be shown/); await page.unroute(U+"models/installed");

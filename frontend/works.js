@@ -83,6 +83,7 @@ function paintPicked(){
     <button type="button" data-act="fileall" data-k="fileall" aria-haspopup="dialog">${icon("work")}Project</button>`:""}
     ${chosen.some(x=>x.open)?`<button type="button" data-act="tonightall" data-k="tonightall">${icon("moon")}${tr("Render tonight")}</button>`:""}
     ${made&&files.length?`<a class="btn" href="${files.length===1?esc(kitOf(files[0])):`/works.zip?ids=${files.map(x=>x.id)}`}" download="${files.length===1&&!kitOf(files[0]).endsWith(".zip")?esc(saveAs(files[0])):""}"${files.length<n?` title="${things(n-files.length)} without a finished file stay${n-files.length===1?"s":""} out"`:""}>${icon("download")}Download</a>`:""}
+    ${page==="library"?`<a class="btn" href="/library/file?ids=${chosen.map(x=>x.id)}" download data-k="packall">${icon("download")}${tr("Save as a file")}</a>`:""}
     <button type="button" data-act="removeall" data-k="removeall">${icon("trash")}Delete</button>
     <button type="button" class="quiet icon" data-act="pickno" data-k="pickno" title="Choose nothing" aria-label="Choose nothing">${icon("x")}</button>`:"");
 }
