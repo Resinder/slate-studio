@@ -30,7 +30,8 @@ async function walk(name){
   await does("tells once what is new",async()=>{
     await page.route(U+"news",async r=>{const j=await (await r.fetch()).json(); await r.fulfill({json:{...j,new:r.request().method()==="GET"?j.all.slice(0,1):[],back:{number:"0.8",at:1790000000}}});});
     await open(""); await page.locator("#news li").first().waitFor(); await press("[data-act=newsread]"); await until("read",async()=>await page.locator("#news section").count()===0);
-    await open("setup"); await press("#versions summary"); await page.locator("#versions li").first().waitFor(); await press("[data-act=goback]"); await press("#dialog button[value='']"); await page.unroute(U+"news");
+    await open("setup"); await until("what is above has come",()=>page.evaluate(()=>!!document.querySelector("#version").textContent&&!/^Looking/.test(document.querySelector("#pc").textContent)));  // else it moves away under the press
+    await press("#versions summary"); await page.locator("#versions li").first().waitFor(); await press("[data-act=goback]"); await press("#dialog button[value='']"); await page.unroute(U+"news");
   });
   await does("says how long a new film gets, and keeps the rarer shapes under More",async()=>{
     await open("make/film"); const n=page.locator("[data-d=scenes]"), says=()=>page.locator("#roughly").innerText(), more=page.locator("[data-k='Feed 4:5 (560×704)']"), was=await n.inputValue();
