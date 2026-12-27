@@ -71,6 +71,13 @@ def test_killed():
     p=subprocess.Popen([sys.executable,"-X","utf8","-c",code,str(ROOT/"tools"),str(trial.PORT),str(trial.ENGINES),*map(str,(TMP/"own",TMP/"theirs",TMP/"app"))],stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True)
     tree=[psutil.Process(int(n)) for n in p.stdout.readline().split()]; assert len(tree)>1; p.kill(); p.wait(); _,left=psutil.wait_procs(tree,timeout=30); assert not [x for x in left if x.status()!=psutil.STATUS_ZOMBIE],left
 
+def test_no_git():
+    """The film is made by then: a computer without git still gets its verdict."""
+    path=os.environ["PATH"]; os.environ["PATH"]=str(TMP)
+    try: assert trial.build()=="unknown"
+    finally: os.environ["PATH"]=path
+    assert trial.build()
+
 def test_verdict():
     scene=lambda speaker: {"speaker":speaker,"take":0,"takes":[{"said":speaker and ["x"],"flaws":[],"qc":{"match":90,"issues":"none"}}],"line":{"weak":[],"unsure":[]},"effect":{"wav":"x"}}
     good={"status":"done","error":None,"settings":{"qc_threshold":40},"scenes":[scene(""),scene("a")],"music":{},"checked":{"faults":[],"scenes":2,"pictures":2,"clips":2,"lines":2,"voices":2,"words":2}}; good["music"]={"wav":"x"}
@@ -85,4 +92,4 @@ def test_verdict():
     made=[{"name":"Z-Image","addons":[{"file":"ink.safetensors"}]}]; assert of(lambda v: None,made=made,addon="ink")==([],[]) and "ink2" in of(lambda v: None,made=made,addon="ink2")[0][0]
 
 if __name__=="__main__":
-    for t in (test_links,test_folder,test_others,test_server,test_killed,test_verdict): t(); print("ok:",t.__name__,flush=True)
+    for t in (test_links,test_folder,test_others,test_server,test_killed,test_no_git,test_verdict): t(); print("ok:",t.__name__,flush=True)

@@ -166,6 +166,9 @@ class Studio:
             except psutil.Error: pass
         psutil.wait_procs(all_,timeout=10)
 
+def build():
+    try: return subprocess.run(["git","-C",ROOT,"log","-1","--format=%h %s"],capture_output=True,text=True,encoding="utf-8").stdout.strip() or "unknown"
+    except OSError: return "unknown"  # no git here: that must not cost the verdict
 def last_words(f):
     try: return " / ".join(f.read_text(encoding="utf-8",errors="replace").strip().splitlines()[-4:])[-500:]
     except OSError: return ""
@@ -226,7 +229,7 @@ def main():
     finally:
         if s: s.end(); unlink(home/"models")
     if s:
-        print("build:   ",subprocess.run(["git","-C",ROOT,"log","-1","--format=%h %s"],capture_output=True,text=True,encoding="utf-8").stdout.strip() or "unknown")
+        print("build:   ",build())
         print("seconds: ",f"{sum(s.steps.values()):.0f}:",", ".join(f"{k} {n:.0f}" for k,n in sorted(s.steps.items(),key=lambda x:-x[1])))
         print("memory:  ",f"card {s.card/1024:.1f} of {s.of/1024:.1f} GB ({s.card_before/1024:.1f} before it began)," if s.of else "card unknown,",f"RAM {s.ram/2**30:.1f} GB")
         print("made by: ","; ".join(dict.fromkeys(m["name"] for m in made if m.get("name"))) or "nothing")
