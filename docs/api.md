@@ -31,7 +31,7 @@ curl http://127.0.0.1:7860/api/v1/jobs -H "Content-Type: application/json" -d "{
 - `fmt` (or `"fmt": "Custom"` with `cw` and `ch`), `fps`, `seconds` (video 1 to 60, music 5 to 240)
 - `look`, `shot`, `angle`, `lens`, `light`, `motion` (in `/options`: `looks`, `shots`, `angles`, `lenses`, `lights`, `cameras`), `imgmodel`, `vidmodel`, `lora` (`image_models`, `video_models`, `loras`; your own workflows that you tried as a model are in `flows`)
 - `voicetext` (what is said in a video), `voice`, `instruct` (a voice in words), `how` (how it is said: words from `voice_how` in `/options`, such as `ill, whispering`, or your own), `speed`, `music`, `sfx`, `lips`
-- `musicstyle`, `tempo`, `key`, `beat`, `lyrics`, `lyrics_lang`
+- `musicstyle`, `musicbrief`, `tempo`, `key`, `beat`, `lyrics`, `lyrics_lang`
 - `upscale` (`1080p`, `4K`), `detail`
 - `start`, `refs`, `change`, `restyle`: see [Your own files](#your-own-files)
 

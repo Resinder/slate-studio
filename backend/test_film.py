@@ -44,7 +44,7 @@ def fake_engines():
         return f
     P.g_voice=say; P.g_lines=lambda *a,**k: None  # each line alone; test_voice.py has several in one breath
     P.g_music=lambda tags,sec,song=None,change=None,**more: ASKED.append((tags,more)) or MUSIC.append((song and round(P.ff_dur(song)),change)) or tone("music",sec); P.g_sfx=lambda words,sec: ASKED.append((words,sec)) or tone("sfx",sec+1)
-    planner.voice_for=lambda *a: ""; planner.seen_in_english=lambda texts,names,more=False: {}; planner.unload=lambda: None; film.props.look=lambda *a,**k: ""; reviewer.arrived=lambda *a,**k: ""; reviewer.verify_scene=lambda *a: {"match":SCORES.pop(0) if SCORES else 90,"depicts":"x","issues":"none"}; reviewer.notes=lambda pic,more=False: []; reviewer.compare=lambda scenes,cast=(),more=False: []; reviewer.missing=lambda *a: []; reviewer.happens=lambda *a: ""
+    planner.music=lambda *a: None; planner.voice_for=lambda *a: ""; planner.seen_in_english=lambda texts,names,more=False: {}; planner.unload=lambda: None; film.props.look=lambda *a,**k: ""; reviewer.arrived=lambda *a,**k: ""; reviewer.verify_scene=lambda *a: {"match":SCORES.pop(0) if SCORES else 90,"depicts":"x","issues":"none"}; reviewer.notes=lambda pic,more=False: []; reviewer.compare=lambda scenes,cast=(),more=False: []; reviewer.missing=lambda *a: []; reviewer.happens=lambda *a: ""
     plan={"title":"Robot","style":"ink","scenes":[{"visual":"a robot","seconds":2,"narration":"Hello there."},
         {"visual":"it walks","seconds":2,"narration":"","continues":True},{"visual":"a flower","seconds":2,"narration":""}]}
     planner.plan_film=lambda *a,**k: planner.normalize_plan(plan)
@@ -490,7 +490,10 @@ def test_direction():
     # versions of the music
     had=len(v["tunes"]); first=v["tunes"][-1]["wav"]; v=run(v,"score"); assert len(v["tunes"])==had+1 and v["tunes"][-1]["used"] and CALLS==["music"] and v["status"]=="changed", v
     v=edit(v,tune=first); assert v["tunes"][-2]["used"]; v=run(v); assert not CALLS and v["status"]=="done", CALLS; api("POST",f"/film/{fid}",{"tune":"x"},fail=400)
-    v=run(edit(v,settings={"tempo":90,"key":config.KEYS[0],"lyrics":"la la"})); assert CALLS==["music"] and ASKED[0][1]=={"tempo":90,"key":config.KEYS[0],"lyrics":"la la","language":"tr"} and len(v["tunes"])==had+2, ASKED
+    v=run(edit(v,settings={"tempo":90,"key":config.KEYS[0],"lyrics":"la la"})); assert CALLS==["music"] and ASKED[0][1]=={"tempo":90,"key":config.KEYS[0],"beat":"4","course":"","lyrics":"la la","language":"tr"} and len(v["tunes"])==had+2, ASKED
+    # what the composer is told is kept, and the user's own words are used as they are
+    told=v["tunes"][-1]["told"]; assert ASKED[0][0]==told["caption"] and told["by"]=="rule" and (told["tempo"],told["key"])==(90,config.KEYS[0]) and "of" not in told,told
+    v=run(edit(v,settings={"musicbrief":" Solo harp, dry "})); assert CALLS==["music"] and ASKED[0][0]=="Solo harp, dry" and v["tunes"][-1]["told"]["by"]=="user"; v=run(edit(v,settings={"musicbrief":""})); assert v["tunes"][-1]["told"]["by"]=="rule"
     # without the models: words only, no lip sync, and the finished film stays finished
     # with the face check: a close-up of the face as another reference, except in wide shots, and a word about who came out wrong
     HAVE.add("faces"); up=TMP/"up.png"; shutil.copy(OUT/v["cast"][0]["image"],up); real=(faces.cv2,faces.close_up,faces.likest); faces.cv2=True; faces.close_up=lambda pic: up

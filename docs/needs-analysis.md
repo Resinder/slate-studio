@@ -146,17 +146,32 @@ outputs may not be shown there (V.4), and whoever offers a product with it must 
 | zoom out | hardly moves | the place changes |
 | tilt up, from a wide picture | does not happen | goes to the sky and comes back |
 
-So Automatic gives aerial and crane up to LTX-2 when it is installed and the picture is wide, and everything else to Wan. When the scene names no shot, the first picture is drawn wide for these
+So LTX-2 films aerial and crane up from a wide picture when it is installed and no last picture can be drawn (see below), and Wan films everything else. When the scene names no shot, the first picture is drawn wide for these
 moves. Words alone do not cure the others, so with Automatic these moves get a first and a last picture, and the model films the way between them (`config.ENDS`, `film.lands`):
 
 | Camera move | First picture | Last picture, drawn from the first by FLUX.2 klein |
 |---|---|---|
 | crane down | from high above, when the shot is wide or open | low, just over the ground |
 | zoom out | as the scene says | much wider, the subject small |
-| tilt up | as the scene says | mostly the sky (or the ceiling) above the same place |
-| aerial, crane up, when Wan films them | as the scene says | from high above, the subject tiny |
+| tilt up | as the scene says | mostly the sky (or the ceiling) above the same place, whoever stood there at the bottom edge |
+| aerial, crane up | as the scene says | from high above, the subject tiny |
 
-The checker looks at the last picture: is the camera there, is it the same place, are they the same people? When two do not fit, the scene is filmed without one. What Wan makes of these pairs is not measured yet:
+The checker says from where the last picture is seen, and the code compares that with the move (`config.SEEN_FROM`, `reviewer.arrived`); a zoom out is told by how small the people became. It asks who they are only where they
+stay large enough. When two drawings do not fit, the scene is filmed without a last picture. How often this checker is right is not measured yet.
+
+What the models make of it, measured on 27 December 2026: one clip of 5 seconds for each move and way, one seed, one scene. The number says how far the end of the clip is from the drawn last picture (mean difference of the blurred
+pictures, 0 to 255); a low one means that the camera arrived:
+
+| Camera move | Wan 2.2, words only | LTX-2, words only | Wan 2.2 with the last picture |
+|---|---|---|---|
+| crane down | 35.7 | 111.1 | 2.4 |
+| zoom out | 22.6 | 51.9 | 2.9 |
+| tilt up | 79.2 | 84.1 | 1.4 |
+| crane up | 62.4 | 39.0 | 2.8 |
+| aerial | 50.3 | 76.3 | 3.6 |
+
+With its last picture Wan arrives each time, in the same time (about 127 s, LTX-2 60 s). LTX-2 lost the place or the light in crane down, zoom out, crane up and aerial, and in aerial it did not rise. In tilt up the first drawing lost the
+man and the clip dissolved into it, so the words for that picture were changed afterwards; the new ones are not measured yet.
 `tools/compare_motion.py moves` films each move without and with its last picture. Without FLUX.2 klein the scene still says that the camera hardly goes down.
 
 **5. Two of the three engines could go, and are gone (December 2026).** SwarmUI only passed work on to ComfyUI, and of

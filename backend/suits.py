@@ -1,7 +1,7 @@
 """Slate Studio — which version of a model, and which of its files, suits this computer. The user need not know what "fp8" means: the page gets one answer and the reason for it."""
 import re, time
 from datetime import datetime
-from families import BASES, FAMILIES
+from families import BASES, FAMILIES, HF_BASES, OF_BASE
 
 GB = 2**30
 FITS = ["fits","slow","large","unknown"]
@@ -11,6 +11,35 @@ def fit(size, hw):
     if not hw["vram"]: return "unknown"
     need=size+2*GB
     return "fits" if need<=hw["vram"] else "slow" if not hw.get("shared") and need<=hw["vram"]+0.6*hw["ram"] else "large"
+
+# ---------------- what is in a file ----------------
+def recognise(tensors):
+    """{tensor name: shape} of a model -> (its family or None, does it bring its own text encoders and VAE)."""
+    s={k.removeprefix("model.diffusion_model."):v for k,v in tensors.items()}
+    has=lambda *p: any(k.startswith(p) for k in tensors)
+    whole=has("text_encoders.","conditioner.","cond_stage_model.") and has("vae.","first_stage_model."); fits=lambda k,n: k in s and (n is None or (*s[k],0,0)[1]==n)
+    return next((n for n,f in FAMILIES.items() if (whole or "text" in f) and all(fits(*x) for x in f["file"].items())),None),whole
+
+def recognise_lora(tensors):
+    """The family an add-on was made for, or None: then it is for video, or for a model Slate cannot draw with."""
+    s={k.replace(".","_"):v for k,v in tensors.items()}
+    top=lambda rx: max((int(m[1]) for k in s if (m:=re.search(rx,k))),default=-1)
+    single,double=top(r"single_(?:transformer_)?blocks_(\d+)_"),top(r"double_blocks_(\d+)_")
+    if single>=0: double=max(double,top(r"(?<!single_)transformer_blocks_(\d+)_"))
+    # shortcut: told by the number of blocks, so an add-on that touches only the first blocks of Flux.1 looks like one for klein, unless Civitai knows it (all_loras asks there first)
+    if single>=0 or double>=0: return next((n for n,f in FAMILIES.items() if "blocks" in f and double<f["blocks"][0] and single<f["blocks"][1]),None)
+    return next((n for n,f in FAMILIES.items() for rx,wide in f.get("lora",()) if any(re.search(rx,k) and (wide is None or wide in v) for k,v in s.items())),None)
+
+def animates(tensors):
+    """Takes noise, a mask and a picture (36 channels), and no separate look at the picture as Wan 2.1 does: half of Wan 2.2 image to video."""
+    s={k.removeprefix("model.diffusion_model."):v for k,v in tensors.items()}
+    return s.get("patch_embedding.weight",[])[:2]==[5120,36] and not any(k.startswith("img_emb.") for k in s)
+
+def settled(family, base, name):
+    """The base model of a file of this family: the one its page says, else the one its name tells, else the usual one."""
+    x=FAMILIES[family]; said=FAMILIES.get(OF_BASE.get(base),{})
+    if OF_BASE.get(base)==family or "blocks" in x and said.get("blocks",(0,))>x["blocks"]: return base  # an add-on for a part of the blocks looks like one for a smaller model
+    return next((b for rx,b in HF_BASES if OF_BASE[b]==family and re.search(rx,name,re.I)),None) or next((b for b,i in x["bases"].items() if "named" in i and re.search(i["named"],name,re.I)),next(iter(x["bases"])))
 
 # ---------------- files ----------------
 # how a file keeps its numbers. Makers write it into the name; what they tell the site is often wrong, so the name counts first
@@ -37,7 +66,8 @@ def cardage(gpu):
     """Which small formats the card counts with: 50 (RTX 50), 40 (RTX 40) or 0. The others run them too, only without the speed-up."""
     m=re.search(r"RTX\s*(\d0)\d\d(?!\d)",gpu or "",re.I); return int(m[1]) if m and m[1] in ("40","50") else 50 if re.search(r"blackwell",gpu or "",re.I) else 40 if re.search(r"\bada\b",gpu or "",re.I) else 0
 BEST = {50:("full","fp32","mxfp8","fp8","int8","nvfp4","int4"),40:("full","fp32","fp8","int8","mxfp8","int4","nvfp4"),0:("full","fp32","int8","fp8","mxfp8","int4","nvfp4")}
-ODD = re.compile(r"in-?paint|out-?paint|refiner|(?<![a-z])fill(?![a-z])",re.I)  # for a special job, not for making pictures
+ODD = re.compile(r"in-?paint|out-?paint|refiner|kontext|canny|(?<![a-z])(fill|edit)(?![a-z])|control[-_ ]?(net|lora|union)|(fun|dev)[-_ ]control|dev[-_ ]depth|(?<![a-z])depth[-_ ]?(dev|lora|map|control)|training[-_ ]?adapter",re.I)  # for a special job, not for making pictures
+ALIKE = re.compile(r"ming[-_ ]?image",re.I)  # inside like a kind that Slate draws with (Z-Image), but it reads the words with a text encoder of its own
 
 def key(f, hw):
     """The best file has the smallest key: what fits in the best quality; when nothing fits, the smallest."""
@@ -105,7 +135,8 @@ def unused(kind, base, name):
     if not lora and has(r"ace[-_ ]?step|stable[-_ ]?audio|seedvr"): return says("Slate Studio has its own","It already has a model for this job, and works with that one. These are other versions of it.")
     video=kind=="video" or has(r"\bwan|wan[-_ ]?\d|ltx|hunyuan[-_ ]?video|lightx2v")
     if lora and video: return says("Add-ons for speed","They make a video model finish in fewer steps. Slate Studio brings its own for that.") if has(r"lightx2v|lightning|turbo|distil|causvid|accvid|\d[-_ ]?steps?") else says("Add-ons for videos","Slate Studio uses add-ons for pictures only. Its videos start from a picture and keep the style of that.")
-    if base in BASES: return says("Add-ons that wait for a model","Slate Studio can use them, once you have a picture model of the kind they are made for.") if lora else says("The kind is right, the file is not","Slate Studio works with this kind of model, but not with this file: it is made for a special job such as retouching, or parts of it are missing.")
+    if not lora and not video and ODD.search(name): return says("Models for special jobs","They fill, edit or steer a picture that is there already. Slate Studio lists models that draw new ones, and brings its own for changing a picture.")
+    if base in BASES: return says("Add-ons for special jobs","They repair, edit or steer a picture in a way that Slate Studio does not use.") if lora and ODD.search(name) else says("Add-ons that wait for a model","Slate Studio can use them, once you have a picture model of the kind they are made for.") if lora else says("The kind is right, the file is not","Slate Studio works with this kind of model, but not with this file: it is made for a special job such as retouching, or parts of it are missing.")
     if video:
         if has(r"(?<!i)t2v"): return says("Videos from words alone","Slate Studio makes a picture first and lets it move, so that people and places stay the same. These models cannot start from a picture.")
         if has("i2v-a14b"): return says("Half a model","This kind of video model comes in two files that belong together, and one of them is missing.")
