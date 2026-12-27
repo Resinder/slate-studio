@@ -944,10 +944,11 @@ def follow(start, lead, words, sec, w, h, out, fps, masks=None, kept=None):
 
 def rejoined(old, new, a, b, over, w, h, out, fps):
     """The clip old with the pictures a..b (None: to its end) from the clip new, which begins at the same second. In the last ones before b it goes over into old again."""
-    even_="fps={},settb=AVTB,format=yuv420p,setpts=PTS-STARTPTS".format(fps); parts=[f"[0:v]{even_},split=2[o][p]",f"[1:v]{fill(w,h)},{even_}[n]",f"[n]trim=start_frame={a}"+(f":end_frame={b}" if b else "")+",setpts=PTS-STARTPTS[y]"]; got="[y]"
+    even_=f"setpts=PTS-STARTPTS,fps={fps},settb=AVTB,format=yuv420p"  # fps after setpts, which forgets it in ffmpeg 7, and xfade wants to know it
+    parts=[f"[0:v]{even_},split=2[o][p]",f"[1:v]{fill(w,h)},{even_}[n]",f"[n]trim=start_frame={a}"+(f":end_frame={b}" if b else "")+f",{even_}[y]"]; got="[y]"
     parts.append(f"[o]trim=end_frame={a},setpts=PTS-STARTPTS[x]" if a else "[o]nullsink")
     if a: parts.append(f"[x][y]concat=n=2:v=1,{even_}[z]"); got="[z]"
-    if b: parts.append(f"[p]trim=start_frame={b-over},setpts=PTS-STARTPTS,{even_}[q]"); parts.append(f"{got}[q]xfade=transition=fade:duration={over/fps:.5f}:offset={(b-over)/fps:.5f}[v]"); got="[v]"
+    if b: parts.append(f"[p]trim=start_frame={b-over},{even_}[q]"); parts.append(f"{got}[q]xfade=transition=fade:duration={over/fps:.5f}:offset={(b-over)/fps:.5f}[v]"); got="[v]"
     else: parts.append("[p]nullsink")
     ff("-i",old,"-i",new,"-filter_complex",";".join(parts),"-map",got,"-an","-frames:v",str(frames_in(old)),*finish.encode(False,16),out); return out
 
