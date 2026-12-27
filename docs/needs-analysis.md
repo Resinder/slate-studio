@@ -154,11 +154,11 @@ moves. Words alone do not cure the others, so with Automatic these moves get a f
 |---|---|---|
 | crane down | from high above, when the shot is wide or open | low, just over the ground |
 | zoom out | as the scene says | much wider, the subject small |
-| tilt up | as the scene says | mostly the sky (or the ceiling) above the same place, whoever stood there at the bottom edge |
 | aerial, crane up | as the scene says | from high above, the subject tiny |
 
 The checker says from where the last picture is seen, and the code compares that with the move (`config.SEEN_FROM`, `reviewer.arrived`); a zoom out is told by how small the people became. It asks who they are only where they
-stay large enough. When two drawings do not fit, the scene is filmed without a last picture. How often this checker is right is not measured yet.
+stay large enough. When two drawings do not fit, the scene is filmed without a last picture. Asked about 22 pictures from this trial
+(28 December 2026, five moves) it kept all 5 good ones and refused 15 of 17 wrong ones, in about 4 seconds each. It missed a camera that had not moved (crane down) and another street at night (zoom out).
 
 What the models make of it, measured on 27 December 2026: one clip of 5 seconds for each move and way, one seed, one scene. The number says how far the end of the clip is from the drawn last picture (mean difference of the blurred
 pictures, 0 to 255); a low one means that the camera arrived:
@@ -171,8 +171,12 @@ pictures, 0 to 255); a low one means that the camera arrived:
 | crane up | 62.4 | 39.0 | 2.8 |
 | aerial | 50.3 | 76.3 | 3.6 |
 
-With its last picture Wan arrives each time, in the same time (about 127 s, LTX-2 60 s). LTX-2 lost the place or the light in crane down, zoom out, crane up and aerial, and in aerial it did not rise. In tilt up the first drawing lost the
-man and the clip dissolved into it, so the words for that picture were changed afterwards; the new ones are not measured yet.
+With its last picture Wan arrives each time, in the same time (about 127 s, LTX-2 60 s). LTX-2 lost the place or the light in crane down, zoom out, crane up and aerial, and in aerial it did not rise. These are five cases with one
+seed, and the words were tuned on them.
+
+**Tilting up has no last picture.** In the first drawing the man was gone, and the clip dissolved into it. With words that kept him, and that named "the sky, or the ceiling of the same room", the picture model drew the ceiling of
+a room over a harbour in four of four drawings, and the checker let two of them pass. Named alone, the sky or the ceiling came out right in 6 of 8 drawings (four places, two each; the street with a tower did not tilt), but the checker refused
+the good ones too, for the people at the edge are too small for it. So Slate Studio would have to know whether a scene is outside, and the checker to count small people, before this move can have one.
 `tools/compare_motion.py moves` films each move without and with its last picture. Without FLUX.2 klein the scene still says that the camera hardly goes down.
 
 **5. Two of the three engines could go, and are gone (December 2026).** SwarmUI only passed work on to ComfyUI, and of

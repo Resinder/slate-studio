@@ -64,7 +64,7 @@ assert clip(motion="aerial",vidmodel="mine")["model"]=="mine" and high not in cl
 # a move that words alone do not bring about gets a last picture, drawn from the first; only with Automatic and when nobody said otherwise
 ENDS=config.ENDS; HAVE.clear(); HAVE.update({"video","quick","references"}); film.save=lambda c: None
 def lands(put=(), have=None, st=(), **k): s={**scene(**k),**dict(put)}; return film.lands(ctx(s,**dict(st)),s)
-assert all(lands(motion=m)==ENDS[m] for m in ("crane down","zoom out","tilt up")) and not any(lands(motion=m) for m in ("static","orbit","truck left","dolly in"))
+assert all(lands(motion=m)==ENDS[m] for m in ("crane down","zoom out")) and not any(lands(motion=m) for m in ("tilt up","static","orbit","truck left","dolly in"))
 assert lands(motion="aerial",shot="medium")==ENDS["aerial"]  # Wan films that one
 for put in ({"end_own":True,"end":"e.png"},{"vidmodel":"ltx-2"},{"photo":True},{"stage_end":[{"id":"a","pose":"stand"}]},{"reworded":{"camera":{"text":"It sinks a little","of":"x"}}}): assert not lands(put,motion="crane down"),put
 assert not lands(st={"vidmodel":"mine"},motion="zoom out") and lands(motion="zoom out",ending="the door is open")
@@ -83,7 +83,7 @@ assert end(s)==pic and not drew; s["image"]="b.png"; assert end(s)!=pic and len(
 odd[:]=["It is another place"]; s["image"]="c.png"; assert end(s) and len(drew)==2 and not odd
 odd[:]=["x","x"]; s["image"]="d.png"; had=set(config.OUTDIR.iterdir()); assert end(s) is None and len(drew)==2 and set(config.OUTDIR.iterdir())==had  # filmed as before, and nothing is left lying about
 odd[:]=["x","x"]; s.update(image="e.png",ending="the lamp is out"); assert end(s) and len(drew)==3 and ENDS["crane down"] in drew[1][0] and "the lamp is out" in drew[1][0] and ENDS["crane down"] not in drew[2][0]  # then only what the user said
-s={**scene(motion="tilt up",cast=["cccccc"]),"image":"a.png"}; assert end(s,qc_check=False) and not looked and drew[0][1]==["start.png"]  # nobody is asked back into the sky
+s={**scene(motion="crane up",cast=["cccccc"]),"image":"a.png"}; assert end(s,qc_check=False) and not looked and drew[0][1]==["start.png"]  # nobody is asked back into a picture where they are tiny
 odd[:]=["x"]; assert end(s,True) and len(drew)==1 and not looked; odd.clear()  # the user asked for it and looks at it
 c=ctx({**s,"takes":[{"clip":"c.mp4","image":"a.png","thumb":"a.png","ending":["",[],"old.png"]},{"clip":"d.mp4","image":"a.png","thumb":"a.png","ending":["",[],"new.png"]}],"take":1,"end":"new.png"})
 film.edit(c,{"scenes":[{**c["scenes"][0],"take":0}]}); assert c["scenes"][0]["end"]=="old.png"; film.edit(c,{"scenes":[{**c["scenes"][0],"motion":"static"}]}); assert c["scenes"][0]["end"] is None  # it goes with its take and its move
@@ -94,10 +94,10 @@ def man(tall, looks="grey hair, black coat"): return {"kind":"person","what":"ma
 pier={"kind":"place","what":"pier","looks":"wood","height":100,"clear":True}; pics={"a":[man(85),pier],"tiny":[man(4),pier],"near":[man(75),pier],"heads":[man(10),man(8),pier],"empty":[pier]}
 reviewer.notes=lambda p,more=False: pics.get(p); reviewer._ask=lambda content,form,pics=(),more=False,**k: asked.append(form["properties"]) or answers.get("view" if pics else "same")
 def arrived(last, move, camera=None, first="a", **same): asked.clear(); answers.clear(); answers.update({"view":{"camera":camera}}|{"same":same} if camera or same else {}); return reviewer.arrived(first,last,move)
-lost="The camera is not where it should arrive"; assert not any(arrived(p,m) for p in ("tiny","near","nobody answers") for m in ENDS if (p,m) not in (("tiny","crane down"),("tiny","tilt up"),("near","zoom out")))
+lost="The camera is not where it should arrive"; assert not any(arrived(p,m) for p in ("tiny","near","nobody answers") for m in ENDS if (p,m) not in (("tiny","crane down"),("near","zoom out")))
 assert set(ENDS)==set(config.SEEN_FROM)|{"zoom out"} and not arrived("near","crane down","eye level",place=True,people=True) and arrived("near","crane down","high above")==lost
 assert not arrived("tiny","crane up","high above",place=True) and "people" not in asked[-1] and arrived("near","crane up","eye level")==lost  # too small to be told
 assert not arrived("tiny","zoom out",place=True) and arrived("near","zoom out",place=True)==lost and not arrived("empty","zoom out",place=True)
-assert arrived("heads","tilt up","looking up",place=True)=="Nobody is left of the people" and not arrived("near","tilt up","looking up",place=True,people=True) and not arrived("empty","tilt up","looking up",first="empty",place=True)
+assert arrived("heads","crane down","low",place=True)=="Nobody is left of the people" and not arrived("empty","crane down","low",first="empty",place=True)
 assert arrived("near","crane down","high above",place=False,people=False)==lost+". It is another place. It is somebody else"
 print("ok: who films a move, where it begins and arrives, what the page says")
