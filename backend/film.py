@@ -6,7 +6,7 @@ from collections import Counter
 from pathlib import Path
 import cv2
 import numpy as np
-import captions, faces, finish, grade, made, models, motion, moved, planner, props, reviewer, rig, stage, times, titles
+import captions, faces, finish, grade, made, models, motion, moved, origin, planner, props, reviewer, rig, stage, times, titles
 import stills as sizes  # stills() here gives scenes their first picture
 import pipeline as P
 from config import *
@@ -402,6 +402,36 @@ def clip_sound(t, s): return t.get("sound") if t and not s.get("mute") else None
 def speech(t, s):
     """The sound of the user's video when somebody speaks in it: it is mixed like narration, so the music goes down."""
     return clip_sound(t,s) if s.get("speech") else None
+def seen_from(ctx, s, t):
+    """Who made the pictures of a take: a set of "ai" (a model) and "own" (the user). An upload that says by its own mark that AI made it counts as that."""
+    if t.get("changed"): return {"ai",*t.get("of",("own",))}  # see alter(); before 2026-12-27 it did not say of whose
+    if t.get("source"): return origin.who(OUTDIR/t["source"])|({"ai"} if redraws(ctx,t) else set())
+    own=origin.who(OUTDIR/t["image"]) if t.get("image") and t.get("mine",s["own"]) else set()
+    return own if own and t.get("photo") and (t.get("small") or not t.get("said")) else own|{"ai"}
+def origins(ctx):
+    """The same for everything that is in the film: {id of a scene, "voice", "music", "effects": the set}. What the user only wrote, chose or set is not counted, and neither is the logo."""
+    st=ctx["settings"]; out={}; put=lambda k,who: out.setdefault(k,set()).update(who)
+    for s in ctx["scenes"]:
+        if not (t:=take(ctx,s)): continue
+        put(s["id"],seen_from(ctx,s,t))
+        if clip_sound(t,s): put("voice" if speech(t,s) else "effects",set(t.get("of",("own",))) if t.get("changed") else origin.who(OUTDIR/t["source"]) if t.get("source") else {"ai"})
+        if st["narrate"] and s.get("narr"): put("voice",origin.who(OUTDIR/s["narr"]["wav"]) if recording(s) else {"ai"})
+        if x:=air(ctx,s): put("effects",origin.who(OUTDIR/x["wav"]))
+    if st["music"]: song=ctx.get("song"); put("music",(origin.who(OUTDIR/song["wav"]) if song else set())|({"ai"} if not song or st.get("remix") else set()))
+    if st["sfx"] and any(recordings(ctx)): put("effects",{"ai"})
+    for x in ctx.get("sounds",[]): put("voice" if x["talk"] else "effects",origin.who(OUTDIR/x["wav"]))
+    return out
+PEOPLE=re.compile(r"\b(?:man|woman|men|women|person|people|boys?|girls?|child|children|crowd|faces?|adam|kadın|çocuk|insan)",re.I)
+def holds(ctx):
+    """What the places where films are put online ask about: "people" who look real and were made by a model, a "voice" copied from a recording. From the storyboard, so it is only a hint."""
+    st=ctx["settings"]; drawn=finish.suits(ctx["style"])=="none"
+    shown=not drawn and any((people(ctx,s) or PEOPLE.search(s["visual"])) and not s["photo"] and not (own_take(s) and not s["takes"][s["take"]].get("changed")) for s in ctx["scenes"])
+    said=[s for s in ctx["scenes"] if st["narrate"] and s["narration"] and not recording(s)]
+    copied=any((c:=says(ctx,s)) and (c["voice"].startswith("lib:") or (c["sample"] or {}).get("wav") and not c["sample"].get("air")) or not c and (st["voice"].startswith("lib:") or ctx.get("narrator")) for s in said)
+    return ["people"]*bool(shown)+["voice"]*bool(copied)
+def marked(ctx, *parts):
+    """What a file made of the film, or of these parts of it, says about itself, as origin.put takes it."""
+    all_=origins(ctx); return origin.source(set().union(*(all_.get(k,()) for k in parts or all_))), ctx.get("models",[])
 def heard(s): return s["sound"] or s["visual"]
 AIR = .5  # how loud the sound of a place is beside the effects
 def air(ctx, s):
@@ -822,7 +852,7 @@ def view(ctx, job=None, brief=False):
     kept=beside(ctx["fid"])
     built=bool(f and set(states)<={"ok"} and ctx.get("built")==signature(ctx))  # the file has every change in it, also while a job makes something from it
     status=("running" if job else "done" if built else "changed" if f else "partial" if set(states)-{"new"} else "draft")
-    return {**{k:ctx.get(k) for k in ("fid","title","synopsis","mode","cta","style","settings","error","failed","brand")},"sounds":ctx.get("sounds",[]),**{k:(ctx.get(k) or {}).get("name") for k in ("song","narrator")},"narrator_file":(ctx.get("narrator") or {}).get("wav"),"teller":None if ctx["settings"]["voice"] or ctx.get("narrator") else (teller(ctx) or {}).get("wav"),"logo":ctx.get("logo"),"music":(m if (m:=ctx.get("score")) and m["tags"]==music_key(ctx) else None) or ctx.get("song"),"subtitles":list(subtitles(ctx)) if f else [],**{k:kept.get(k) for k in ("post","cover","review")},"file":f,"built":built,"exports":[x for x in ctx.get("exports",[]) if x["film"]==f],"status":status,"interrupted":None if job else interrupted(ctx,status,states),
+    return {**{k:ctx.get(k) for k in ("fid","title","synopsis","mode","cta","style","settings","error","failed","brand")},"sounds":ctx.get("sounds",[]),**{k:(ctx.get(k) or {}).get("name") for k in ("song","narrator")},"narrator_file":(ctx.get("narrator") or {}).get("wav"),"teller":None if ctx["settings"]["voice"] or ctx.get("narrator") else (teller(ctx) or {}).get("wav"),"logo":ctx.get("logo"),"music":(m if (m:=ctx.get("score")) and m["tags"]==music_key(ctx) else None) or ctx.get("song"),"subtitles":list(subtitles(ctx)) if f else [],"holds":holds(ctx),**{k:kept.get(k) for k in ("post","cover","review")},"file":f,"built":built,"exports":[x for x in ctx.get("exports",[]) if x["film"]==f],"status":status,"interrupted":None if job else interrupted(ctx,status,states),
             "cast":[{**c,"fits":first_voice(c["look"])} for c in ctx["cast"]],"tunes":[{"wav":t["wav"],"sec":t["sec"],"used":t["wav"]==(ctx.get("score") or {}).get("wav")} for t in ctx["tunes"]],"references":with_klein(ctx),"auto":auto,"same":compared(ctx),
             "size":frame_size(ctx),**({} if brief else {"change_time":round(change_time(ctx)),"estimate":round(estimate(ctx)),"guessed":guessed(ctx,[s for s in ctx["scenes"] if to_render(ctx,s) or job and job.get("what") in ("take","animate","rest") and s["id"]==job.get("scene")]),"rev":mark(ctx)}),"scenes":scenes,
             "job":job and {"what":job.get("what"),"part":job.get("part"),"step":job["step"],"scene":job.get("scene"),"eta":left(ctx,job)}}
@@ -863,17 +893,17 @@ def prepare(ctx, use, raw, name):
     kind=P.probe(raw)[0]; by=made.given(raw,{"music":"music","sound":"effects","voice":"voice","recording":"voice"}.get(use) or ("video" if kind=="video" else "pictures"))  # before the file is moved
     return {**prepared(ctx,use,raw,name),"credits":by}
 def prepared(ctx, use, raw, name):
-    fid=ctx["fid"]; tag=f"{fid}_{uuid.uuid4().hex[:6]}"; name=(name or "your file")[:120]; kind,sound=P.probe(raw)
+    fid=ctx["fid"]; tag=f"{fid}_{uuid.uuid4().hex[:6]}"; name=(name or "your file")[:120]; kind,sound=P.probe(raw); src=origin.source(origin.who(raw))  # the file is written anew, and what it says about itself goes with it
     if use=="follow":
         if kind!="video": raise ValueError("There is no video in this file.")
         clip=OUTDIR/f"{tag}_follow.mp4"; P.ff("-i",raw,"-t","30","-an","-vf",P.even(raw)+"scale='trunc(min(1280,iw)/2)*2':-2,setsar=1,"+(P.sdr(raw) or "null"),"-c:v","libx264","-pix_fmt","yuv420p","-preset","fast","-crf","18",clip)  # no scene is longer
         sec=P.ff_dur(clip); return {"clip":clip.name,"name":name,"sec":sec,"thumb":P.frame_at(clip,sec/2,OUTDIR/f"{tag}_follow.jpg").name}
     if use not in ("picture","end","cast","logo"):
         if not sound: raise ValueError("There is no sound in this file.")
-        wav=(P.own_voice if use=="voice" else P.own_sound)(raw, OUTDIR/f"{tag}_{use}.wav")
+        wav=(P.own_voice if use=="voice" else P.own_sound)(raw, OUTDIR/f"{tag}_{use}.wav"); src and origin.put(wav,src)
         return {"wav":wav.name,"name":name,"sec":P.ff_dur(wav)}
     size=P.ff_size(raw) if kind in ("image","video") else (1,1)
-    if kind=="image": return {"image":P.own_photo(raw, OUTDIR/f"{tag}.png",clear=use=="logo").name,"shape":size[0]/size[1],**({"name":name} if use=="logo" else {})}
+    if kind=="image": pic=P.own_photo(raw, OUTDIR/f"{tag}.png",clear=use=="logo"); src and origin.put(pic,src); return {"image":pic.name,"shape":size[0]/size[1],**({"name":name} if use=="logo" else {})}
     if kind!="video" or use!="picture": raise ValueError("There is no picture in this file." if kind!="video" else "Choose a picture here, not a video.")
     snd=P.own_sound(raw, OUTDIR/f"{tag}_sound.wav") if sound else None
     t={"source":f"{tag}_source","sound":snd and snd.name,"follows":None,"qc":None,"lines":min(size),"shape":size[0]/size[1]}
@@ -890,6 +920,7 @@ def still(ctx, sid, at, out):
     for src,sec in ([(t["source"],at*t.get("speed",1))] if t.get("source") else [])+[(t["clip"],at)]:
         P.ff("-ss",f"{max(0,sec):.5f}","-i",OUTDIR/src,"-map","0:v:0","-vf",P.even(OUTDIR/src)+(P.sdr(OUTDIR/src) or "null"),"-frames:v","1",out)
         if out.is_file(): break  # the user's video can be shorter than its clip, which holds the last picture
+    if who:=origin.source(seen_from(ctx,s,t)): origin.put(out,who)
     return {"of":sid,"fit":t.get("fit","")}
 
 def fit(ctx, t, src, sec=0):
@@ -1380,7 +1411,9 @@ def image_changed(s):
 def retouch(j, ctx, x, text):
     """Change the picture of a scene or a cast member with words; the rest of it stays."""
     scene="takes" in x; j["step"]="Changing the picture"
+    own=x["own"] and origin.who(OUTDIR/x["image"])|{"ai"}
     x["image"]=pictured(ctx,x["id"],lambda: drawn(lambda w,h: P.klein(f"{text.rstrip(' .')}. Keep everything else exactly as it is in image 1.",[OUTDIR/x["image"]],w,h),*(frame_size(ctx) if scene else POSES[x["kind"]][1:])),*(drawn_by(ctx,x,x["image"]) if scene else ()))
+    if own: origin.put(OUTDIR/x["image"],origin.source(own))
     image_changed(x) if scene else redrawn(ctx,x)
 
 def number(s):
@@ -1429,7 +1462,7 @@ def new_take(j, ctx, i, chain=True, meet=True):
     if s["motion"]=="handheld" and not still: P.handheld(clip,bool(follows),bool(leads))
     sec=P.ff_dur(clip); thumb=P.frame_at(clip, sec/2, OUTDIR/f"{name}.jpg")
     if not still: keep_credit(ctx,clip.name,made.got(by,"",*(drawn_by(ctx,s,image) if image else []),*last))
-    s["takes"].append({"clip":clip.name,"thumb":thumb.name,"image":image,"follows":follows,"size":[w,h],"sec":sec,"qc":None,"fps":fps,"said":said,"lead":lead,"small":small,"ending":ending(s),**still,**brought,**({"follows_cut":left_out} if left_out else {}),**({"leads":leads} if leads else {})})
+    s["takes"].append({"clip":clip.name,"thumb":thumb.name,"image":image,"follows":follows,"size":[w,h],"sec":sec,"qc":None,"fps":fps,"said":said,"lead":lead,"small":small,"ending":ending(s),"mine":bool(image and s["own"]),**still,**brought,**({"follows_cut":left_out} if left_out else {}),**({"leads":leads} if leads else {})})
     s["take"]=n; s["stale"]=False; save(ctx)
 
 TAKES_PLACE = {"person":"the main person","place":"the place around them","object":"the main object"}
@@ -1447,7 +1480,7 @@ def alter(j, ctx, s, text, who):
     try:
         with made.noting() as by: clip=P.change(cut,words,OUTDIR/f"{name}.mp4",fps,[OUTDIR/c["image"] for c in cast],lambda part: j.__setitem__("step","Changing the video"+(f", {part}" if part else "")))
     finally: rid(cut)
-    keep_credit(ctx,clip.name,made.got(by,"",*was)); new={k:t.get(k) for k in ("image","said","small")}|{"clip":clip.name,"source":clip.name,"changed":text or words,"follows":None,"qc":None,"size":[w,h],"sec":P.ff_dur(clip),"fps":fps,"lead":round((t.get("lead") or 0)-a,3) if t.get("lead") else 0,"sound":None}
+    keep_credit(ctx,clip.name,made.got(by,"",*was)); new={k:t.get(k) for k in ("image","said","small")}|{"clip":clip.name,"source":clip.name,"of":sorted(seen_from(ctx,s,t)),"changed":text or words,"follows":None,"qc":None,"size":[w,h],"sec":P.ff_dur(clip),"fps":fps,"lead":round((t.get("lead") or 0)-a,3) if t.get("lead") else 0,"sound":None}
     new["length"]=new["sec"]; new["thumb"]=P.frame_at(clip,new["sec"]/2,OUTDIR/f"{name}.jpg").name
     if t.get("sound"): P.ff("-ss",f"{a:.4f}","-i",OUTDIR/t["sound"],"-t",f"{sec:.4f}",OUTDIR/f"{name}_sound.wav"); new["sound"]=f"{name}_sound.wav"
     s["takes"].append(new); s["take"]=len(s["takes"])-1; s["stale"]=False; save(ctx)
@@ -1522,7 +1555,13 @@ def workflows_ready(j, ctx, what, sid):
         try: rig.ready(model,as_,l if as_=="picture" and rig.takes(model,l:=ctx["settings"].get("lora","")) else "")
         except RuntimeError as e: raise RuntimeError(f"Scene {', '.join(map(str,where))}: {e}")
 
-def render(j, ctx, what="film", sid=None, text="", who=()):
+def render(j, ctx, *what, **more):
+    """See work(). The models that worked on the film are written down, also when it is stopped.
+    shortcut: one list for the whole film, so a model whose take was replaced is still named; keep them with each take when somebody needs it exactly."""
+    try: work(j,ctx,*what,**more)
+    finally:
+        if (now:=sorted({*ctx.get("models",[]),*origin.named()}))!=ctx.get("models",[]): ctx["models"]=now; save(ctx)
+def work(j, ctx, what="film", sid=None, text="", who=()):
     """film: render what is missing or edited, check, mix. take (new image) / animate (same image) / image: one scene.
     rest: this scene and those that continue its shot. stills: preview images. end: the picture a scene arrives at.
     voice: record one scene's line, or say it again when there is a recording that fits (text: the number of the line that is said again, when there are several). sound: other sound effects for one scene. score: compose another version of the music. cast: draw a cast member anew, or all that have no
@@ -1800,12 +1839,14 @@ def mix(j, ctx):
         m=ctx.get("score") or {}
         if m.get("tags")!=music_key(ctx) or m["sec"]<dur-1 or not (OUTDIR/m["wav"]).is_file(): m=compose(j,ctx,dur)
         music=OUTDIR/m["wav"]
+    ctx["models"]=sorted({*ctx.get("models",[]),*origin.named()})
     P.check_stop(); j["step"]="Mixing the sound"; mixed=P.master_mix(silent, voice, music, sfx, out("mixed.mp4"), [st[k]/100 for k in ("vol_voice","vol_music","vol_sfx")], any(map(speech,takes,ctx["scenes"])) or any(x["talk"] for x in ctx.get("sounds",[])))
     final=OUTDIR/f"{fid}_film{uuid.uuid4().hex[:8]}.mp4"  # a new name each time: the browser may still be playing the old file
     pic=logo(ctx); pic=pic and OUTDIR/pic
     if text: j["step"]="Adding the text"; titles.finish(mixed, final, short, st, lang, said, pic, st["fps"], st["fade"], words)
     elif grows: j["step"]=f"Upscaling to {st['upscale']}"; P.upscale_video(mixed, final, short)
     else: shutil.copy(mixed, final)
+    rid(silent); origin.put(final,*marked(ctx))
     old=[ctx.get("file"),*(x["file"] for x in ctx.get("exports",[]))]; ctx["file"]=final.name; ctx["exports"]=[]; ctx["said"]=said; ctx["spoke"]=spoke; ctx["words"]=words; ctx["built"]=signature(ctx); ctx["credited"]=made.rows(uses(ctx)); save(ctx)
     for f in tmp+[OUTDIR/x for x in old if x]:
         try: f.unlink(missing_ok=True)

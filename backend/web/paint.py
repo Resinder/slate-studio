@@ -1,6 +1,6 @@
 """Slate Studio — HTTP: paint over a part of a picture and have only that drawn anew. The result is a picture to look at first; the page then puts it where the old one was."""
 import json, re, shutil, uuid
-import film, made, paint, projects
+import film, made, origin, paint, projects
 import models as M
 import pipeline as P
 from config import OUTDIR, mtime
@@ -23,14 +23,14 @@ def paint_over(mask:UploadFile=File(...), words:str=Form(""), name:str=Form(""),
     name: the picture as the page knows it, a name in outputs or /library/<entry>/<name>; or file, one that is uploaded. A job; its result is the name of a new picture in outputs, one of the last ten: nothing else has changed yet."""
     if not M.has("references"): raise HTTPException(400,"Painting over a picture needs FLUX.2 klein. You can download it on the Models page.")
     jid=uuid.uuid4().hex[:12]
-    try: im,m=paint.opened(picture_in(file,jid,"own") if file and file.filename else picture_at(name),picture_in(mask,jid,"mask"))
+    try: pic=picture_in(file,jid,"own") if file and file.filename else picture_at(name); who=origin.who(pic); im,m=paint.opened(pic,picture_in(mask,jid,"mask"))
     except ValueError as e: raise HTTPException(400,str(e))
     finally: swept(jid)
     def work(j):
         said=words.strip()[:1000]
         if said: j["step"]="Reading your words"; said=P.in_english(said)
         j["step"]="Drawing the part"; new=paint.over(im,m,said,OUTDIR/jid); P.check_stop()
-        old=sorted(OUTDIR.glob("paint_*.png"),key=mtime)[:-9]; film.put(OUTDIR/f"paint_{jid}.png",cv2.imencode(".png",new)[1].tobytes()); film.put(OUTDIR/f"paint_{jid}.json",json.dumps({"credits":made.got(made.here())}).encode())
+        old=sorted(OUTDIR.glob("paint_*.png"),key=mtime)[:-9]; film.put(OUTDIR/f"paint_{jid}.png",origin.picture(cv2.imencode(".png",new)[1].tobytes(),origin.source(who|{"ai"}),origin.named())); film.put(OUTDIR/f"paint_{jid}.json",json.dumps({"credits":made.got(made.here())}).encode())
         for f in old: film.discard(f.name); film.discard(f.stem+".json")
         return f"paint_{jid}.png"
     return start_job(jid,work,done=lambda: swept(jid))

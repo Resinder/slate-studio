@@ -498,6 +498,13 @@ Everything else has a download button under its result, and it is also under You
 
 The three dots beside the film's title have “Copy or save”. “Make a copy” gives a second film with the same scenes, takes, voices and music, for example for another format; the first one stays as it is. Choose a language there and the writer translates what is said and what is written on the picture. Read the lines of the copy, then press “Update film”: only the voices and the words are made again, and a scene is animated again only when its new line is longer than its take, or when lips move in it. Lines you recorded yourself stay in the old language. “Save the file” puts the whole film in one .slate file, as a backup or for another computer. To open such a file, drop it on any page or choose “Start from a file” on the first page. The models are not in it.
 
+## Saying that AI made it
+<!-- madeby #/work -->
+<!-- words: ai label mark metadata made with ai generated disclose iptc xmp yapay zeka etiket işaret belirt -->
+Every picture, video and sound says inside the file that AI made it, or a part of it, and with which models. You do not see it; programs and platforms can read it. It holds nothing about you: no name, no title, and the place that a phone wrote into a video is taken out. Some places remove such notes when you upload, and a screenshot does not have them. To say it in the picture too, open Text among the settings of the film and choose under “Made with AI” whether it stands there all the time or at the beginning and the end.
+
+YouTube, TikTok and Instagram have a switch for it where you upload. The text for the post tells you when your film has people who look real, or a voice copied from a recording.
+
 ## Which models made it
 <!-- madewith #/work -->
 <!-- words: made with credit credits which model ai licence attribution künye neyle yapıldı hangi model yapay zeka lisans atıf -->

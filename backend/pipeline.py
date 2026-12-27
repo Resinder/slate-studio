@@ -71,6 +71,7 @@ def image_models(lora=""):
     raise RuntimeError(f"No installed picture model works with the style add-on “{lora}”. Download one from the same family on the Models page, or choose another add-on.")
 
 # ---- ComfyUI ----
+USED=set()  # the files of the models, and the ids of the voices, that the running job has worked with: origin.py names them in what is made
 def comfy_run(graph, timeout=1200, every=False):
     """Run a graph and return the file it saved (every: a list of all), which stays in COMFY_OUT until the job ends.
     timeout: seconds without a sign of life. A slow card may take as long as it needs.
@@ -93,6 +94,7 @@ def comfy_run(graph, timeout=1200, every=False):
 # what CUDA, ROCm and Windows say when the card is gone for this program: every later graph fails too
 LOST = re.compile(r"\b(CUDA|HIP)( \w+)? error|(CUDA|HIP)_ERROR|cudnn|illegal state|\bdevice\b.{0,40}\b(lost|removed|suspended)",re.I)
 def run_graph(graph, timeout, every):
+    USED.update(v for n in graph.values() for v in n["inputs"].values() if isinstance(v,str) and v.endswith((".safetensors",".gguf")))
     engines.ready("comfy",check_stop); program=engines.ALL["comfy"].proc
     with engines.asked("comfy"): remote.send(graph); pid = jpost(COMFY+"/prompt", {"prompt":graph}, timeout=120)["prompt_id"]
     log=engines.ALL["comfy"].log; size=quiet=lost=0; last=time.monotonic()
@@ -359,6 +361,7 @@ def _say(said, letters, like, seed, out, me="voice", lang="", text="", words="")
     """One request to one of engines.VOICES. Now and then the engine repeats itself, stops early, or rests where the text (when it is given) has no mark: then another try with the next seed; the best one stays.
     A copied voice sometimes comes out as somebody else, which is heard by its height: more than 3 semitones from like is another person
     (the lines of one breath lie that far apart). Asked of the natural voice, and of VoxCPM2 where nothing but the text is said: a mood lifts a voice."""
+    USED.add(me)
     url={"voice":VOICE,"steady":STEADY,"acting":ACTED,"natural":NATURAL}[me]; most=letters/6+5 if me=="acting" else letters/3+2  # seconds. Acted lines took up to 15 for 84 letters; beyond that it only made noises
     for other in engines.VOICES:  # voice and steady need up to 15 GB together, beside what the screen takes; acting 12.5 alone, natural 8.5
         if other!=me and engines.ALL[other].state!="stopped" and models.hardware()["vram"]<(30 if {"acting","natural"}&{me,other} else 20)*models.GB: engines.ALL[other].stop()

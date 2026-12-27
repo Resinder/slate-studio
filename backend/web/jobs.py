@@ -82,7 +82,7 @@ def start_job(jid, fn, failed=lambda msg:None, done=lambda:None, beside=False, *
             if not beside:
                 with begin:
                     if j["cancel"]: return  # cancel() has ended it already, and the id may belong to a new job by now
-                    WAITS.pop(jid); P.STOP.clear(); j["active"]=True
+                    WAITS.pop(jid); P.STOP.clear(); P.USED.clear(); j["active"]=True
             mine.j=j; began=time.time(); j["active"]=True
             if not beside: threading.Thread(target=watch_memory,args=(j,),daemon=True).start()
             try:

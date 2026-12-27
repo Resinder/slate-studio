@@ -5,7 +5,7 @@ One dub is <id>_dub.json in OUTDIR with files beside it; the finished video is <
 import contextlib, copy, json, os, re, shutil, subprocess, threading, time, traceback, uuid
 import numpy as np
 from pathlib import Path
-import config, engines, made, planner, remote, reviewer
+import config, engines, made, origin, planner, remote, reviewer
 import pipeline as P
 from config import *
 
@@ -311,7 +311,7 @@ def make(j, did, what="all", line="", to=""):
                 same=not (more:=P.even(src)) and re.search(r" Video: (h264|hevc|av1)\b",P.ff("-i",src,"-frames:v","1","-an","-f","null","-")); P.check_stop()
                 P.ff("-i",src,*laid,"-map","0:v:0","-map","1:a","-c:v",*(["copy"] if same else ["libx264","-vf",more+(P.sdr(src) or "null"),"-pix_fmt","yuv420p","-crf","18"]),"-c:a","aac","-b:a","256k","-movflags","+faststart",new)
             else: P.ff(*laid,*(["-b:a","320k"] if out.suffix==".mp3" else []),new)
-            os.replace(new,out); out.with_suffix(".json").write_text(json.dumps({"title":f"{d['title']} ({LANG_NAMES[d['to']]})","kind":"dub","credits":[made.own("voice" if out.suffix!=".mp4" else "video"),*d["credits"]]}),encoding="utf-8")
+            origin.put(new,origin.source(origin.who(src)|{"ai"}),origin.named()); os.replace(new,out); out.with_suffix(".json").write_text(json.dumps({"title":f"{d['title']} ({LANG_NAMES[d['to']]})","kind":"dub","credits":[made.own("voice" if out.suffix!=".mp4" else "video"),*d["credits"]]}),encoding="utf-8")
             change(did,lambda x: x.update(done={"at":time.time(),"of":state_of(d)}))
             used={l["wav"] for l in d["lines"]}|{s["sample"] for s in d["speakers"]}
             for f in OUTDIR.glob(f"{did}_??????_*.wav"):  # of lines that are gone

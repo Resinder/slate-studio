@@ -5,6 +5,7 @@
 backend/    (one short group per line: add a file to its group, so that two branches seldom meet on a line)
             config.py, engines.py, families.py, draw.py, stills.py, paint.py, animate.py, pipeline.py
             planner.py, props.py, pens.py, writer.py, reviewer.py
+            origin.py
             film.py, times.py, sheet.py, night.py, tonight.py, motion.py, stage.py, posed.py
             titles.py, grade.py, finish.py, export.py, review.py (with review.html)
             logo.py, poster.py, brands.py
@@ -122,6 +123,10 @@ docs/       roadmap, needs analysis and design docs; help.md, which the program 
   `film.one_look` puts what differs into the cast, with a picture from a scene that is right, and marks the other scenes to be made again.
   Ollama vision model, changeable with `SLATE_VLM_*`.
 - **film.py**: film projects, see below.
+- **origin.py**: what a finished file says about who made it: IPTC's Digital Source Type (`trainedAlgorithmicMedia`, `compositeSynthetic` with the user's own material in it, `compositeWithTrainedAlgorithmicMedia`
+  for a picture that was changed) and the models, as XMP, and in the comment, which is still there after a copy with ffmpeg. `put` is called where a result gets its final name; it copies the streams and takes out all other metadata, such as
+  the place a phone wrote. A new kind of result needs it too. `who` reads it back, also from other programs: an upload that AI made counts as such, and posters ask their own picture. `film.origins` says it for each scene, the voice, the music and the effects;
+  `pipeline.USED` collects the models of a job. There is no switch. What it does not do: the mark can be removed, and it is not signed (C2PA) and no watermark. SVG and PNG of a logo have it, 3D models (GLB) do not.
 - **times.py**: how long this graphics card takes to animate, per model and size class (a class ends where the picture has twice the pixels): the middle one of the last five renders, in `data/times.json`.
   Another card starts anew, and a damaged file is ignored. A size that was not measured is taken from the others of that model. Until there is something, `film.cost` takes an RTX 5070 Ti's numbers and `guessed` has the page say so.
   A workflow has the time of its trial (`rig.pace`).
