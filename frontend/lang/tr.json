@@ -600,5 +600,20 @@
 "Another colour": "Başka bir renk",
 "Colour behind it": "Arkasındaki renk",
 "Colour of the spoken word": "Söylenen kelimenin rengi",
-"Background": "Arka plan"
+"Background": "Arka plan",
+"A picture: drop or paste it, or click": "Bir resim: bırak, yapıştır ya da tıkla",
+"Another like this": "Bunun gibi bir tane daha",
+"Another like “{title}”": "“{title}” gibi bir tane daha",
+"Choose a picture": "Bir resim seç",
+"It fills the same fields. Off: they are empty, and you fill them in.": "Aynı alanları doldurur. Kapalıyken alanlar boş kalır, sen doldurursun.",
+"Layout, colours, lettering, sizes and logo stay, and so do the {n} pictures to swipe through. The words and what they show are new. This post stays as it is.": "Düzen, renkler, yazı tipi, boyutlar ve logo kalır; kaydırılan {n} resim de öyle. Sözler ve resimlerde görünenler yeni olur. Bu gönderi olduğu gibi kalır.",
+"Layout, colours, lettering, sizes and logo stay. The words and the picture are new. This poster stays as it is.": "Düzen, renkler, yazı tipi, boyutlar ve logo kalır. Sözler ve resim yeni olur. Bu afiş olduğu gibi kalır.",
+"Leave empty to keep the picture": "Resim kalsın istersen boş bırak",
+"Make it": "Yap",
+"Or your own picture": "Ya da kendi resmin",
+"Small print": "Küçük yazı",
+"The writer writes the words": "Sözleri yazar yazsın",
+"What is the new one for?": "Yenisi ne için?",
+"What should the picture show?": "Resimde ne görünsün?",
+"Your look": "Senin tarzın"
 }
