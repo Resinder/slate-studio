@@ -59,4 +59,7 @@ same(vm.runInContext(`["d","b","h","i"].reduce(lately,["a","b","c","d","e","f","
 same(vm.runInContext(`[["#ffffff","#000000"],["#2f7d4f","#ffffff"],["#ffcb3d","#101012"],["#777777","#ffffff"]].map(([a,b])=>+apart(a,b).toFixed(2))`,page),[21.0, 5.04, 12.55, 4.48],"contrast");
 same(vm.runInContext(`[["#777777","#ffffff"],["#ffffff","#777777"],["#767676","#ffffff"],["#101012"],["#00aa00"],["#f6f2ea"],[undefined,"#ffffff"]].map(x=>!!hard(...x))`,page),[true,true,false,false,true,false,false],"hard to read");
 same(vm.runInContext(`flowField({key:"3.color",kind:"colour",label:"Paint"},"#2F7D4F").match(/<input[^>]*>/)[0]`,page),`<input type="hidden" name="3.color" value="#2f7d4f">`,"the colour of a workflow");
+// a size of a poster: ready or one's own, and what is refused (the numbers are those of poster.sized)
+same(vm.runInContext(`(()=>{O={...O,poster_sizes:[{id:"a3",name:"x",w:3508,h:4961,mm:[297,420]}],poster_own:{px:[250,8000],mm:[40,3000],aspect:3,sizes:12,pixels:18e6}}; return ["a3","210x100mm","1000x500px"].map(shapeOf).map(s=>[s.w,s.h,sizeSays(s)]);})()`,page),[[3508,4961,"297 × 420 mm"],[2100,1000,"210 × 100 mm"],[1000,500,"1000 × 500"]],"the sizes of a poster");
+same(vm.runInContext(`[[210,100,"mm"],[600,200,"px"],[601,200,"px"],[1000,333,"px"],[20,20,"mm"],[0,0,"px"],[300.5,300,"px"],[8000,7000,"px"],[NaN,300,"px"]].map(x=>!!sizeWrong(...x))`,page),[false,true,true,true,true,true,true,true,true],"sizes that are refused");
 setImmediate(()=>{if(tooSoon) throw tooSoon; console.log("ok:",names.length,"scripts");});

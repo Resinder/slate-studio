@@ -3,7 +3,7 @@ import os, uuid, threading, time
 import api, copies, dub, engines, film, filmfile, fresh, help, pens, phones, place, report, setup, trash
 import models as M
 import pipeline as P
-from config import FRONTEND, HERE, OUTDIR, broken
+from config import FRONTEND, HERE, LANG_NAMES, OUTDIR, broken
 from fastapi import APIRouter, Body, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
 from web.common import about, ask_site
@@ -178,8 +178,8 @@ def outdated():
 
 def named(id, j):
     """What a page says about a job: its kind (none for a small task), what it does, the mode of a film, a title."""
-    f=film.load(id); note=f or dub.load(id); kind="film" if f else "dub" if note else j.get("kind")
-    return {"id":id,"kind":kind,"what":j.get("what"),"mode":(note or {}).get("mode"),"title":j.get("title") or (note or (about(m) if (m:=api.made(id)) else {})).get("title","")}
+    f=film.load(id); note=f or dub.load(id); kind="film" if f else "dub" if note else j.get("kind"); told=f"{note['title']} ({LANG_NAMES[note['to']]})" if kind=="dub" else ""
+    return {"id":id,"kind":kind,"what":j.get("what"),"mode":(note or {}).get("mode"),"title":told or j.get("title") or (note or (about(m) if (m:=api.made(id)) else {})).get("title","")}
 
 def at_work():
     """The jobs that run or wait, the running one first."""

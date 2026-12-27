@@ -154,6 +154,46 @@ def test_dub():
     for i in (did,w["id"]): assert api("DELETE",f"/item/{i}")["ok"] and not parts(i)
     assert not api("GET","/dubs")["items"]
 
+def test_languages():
+    """Several languages of one video: heard once, each a dub of its own, and a correction of the original reaches the others."""
+    clip=(TMP/"talk.mov").read_bytes(); listened=[]; heard=dub.listen; dub.listen=lambda *a,**k: listened.append(1) or heard(*a,**k); fake=planner.dub; get=lambda i: api("GET",f"/dub/{i}")
+    def writer(lines,lang,shorter=False):
+        if lang=="German" and DOWN: raise RuntimeError("The writer did not answer.")
+        return [f"{lang} {t}" for _,t,_ in lines]
+    planner.dub=writer; send("/dub",clip,400,to=["de","xx"],sure="true"); assert not api("GET","/dubs")["items"]
+    # German fails: the others are made all the same, and nobody listens twice
+    DOWN.append(1); GO.clear(); a=send("/dub",clip,to=["tr","de","ar","tr"],sure="true"); assert a["to"]=="tr" and [x["to"] for x in a["also"]]==["de","ar"],a
+    de,ar=(x["id"] for x in a["also"]); assert sorted(x["title"] for x in api("GET","/health")["jobs"])==["mine (Arabic)","mine (German)","mine (Turkish)"]; GO.set()
+    a=done(a["id"]); w=done(de,False); r=done(ar); DOWN.clear(); assert len(listened)==1 and w["error"]=="The writer did not answer." and rows(a)==rows(w)==rows(r) and [l["id"] for l in a["lines"]]==[l["id"] for l in r["lines"]],(listened,w)
+    assert a["lines"][0]["said"]=="Turkish Good morning to you." and r["lines"][0]["said"]=="Arabic Good morning to you." and [x["to"] for x in r["also"]]==["tr","de"] and not any(x["behind"] for x in r["also"])
+    w=make(w,what="translate"); assert all(l["said"].startswith("German") for l in w["lines"])
+    # a correction: the others are behind, but not where somebody wrote the words or took them out
+    s=a["lines"]; e=lambda i,*lines: api("POST",f"/dub/{i}",{"lines":list(lines)}); e(de,{"id":s[1]["id"],"said":"Schon spät?"}); e(ar,{"id":s[1]["id"],"said":""}); e(de,{"id":s[2]["id"],"start":7.3})
+    a=e(a["id"],*({"id":l["id"],"text":t} for l,t in zip(s,("Good evening.","Is it early?","Nearly one.")))); assert [(x["to"],x["behind"]) for x in a["also"]]==[("de",2),("ar",2)] and a["behind"]==0,a["also"]
+    api("POST",f"/dub/{a['id']}/make",{"what":"follow"},400); assert get(de)["behind"]==2; w=make(get(de),what="follow"); assert [l["said"] for l in w["lines"]]==["German Good evening.","Schon spät?","German Nearly one."] and [l["text"] for l in w["lines"]]==["Good evening.","Is it early?","Nearly one."] and w["lines"][2]["start"]==7.3 and not w["behind"],w["lines"]
+    DOWN.append(1); e(a["id"],{"id":s[0]["id"],"text":"Good night."}); assert make(w,False,what="follow")["behind"]==1; DOWN.clear(); make(w,what="follow"); r=make(r,what="follow"); assert [l["said"] for l in r["lines"]]==["Arabic Good night.","","Arabic Nearly one."] and [x["behind"] for x in r["also"]]==[0,0],r
+    # the last correction counts, wherever it was made; a line that was split is another one
+    e(de,{"id":s[2]["id"],"text":"Almost noon."}); assert get(a["id"])["behind"]==1 and [x["behind"] for x in get(ar)["also"]]==[1,0]
+    api("POST",f"/dub/{a['id']}/lines",{"what":"split","line":s[2]["id"]}); a=get(a["id"]); assert a["behind"]==0 and [x["behind"] for x in a["also"]]==[0,1],a
+    # one more language later. Each is finished and deleted without the others, and listening again writes into no file of theirs
+    api("POST",f"/dub/{a['id']}/also",{"langs":["de"]},400); api("POST",f"/dub/{a['id']}/also",{"langs":["xx"]},400); a=api("POST",f"/dub/{a['id']}/also",{"langs":["de","fr"]}); fr=next(x["id"] for x in a["also"] if x["to"]=="fr"); f=done(fr)
+    assert len(listened)==1 and len(f["lines"])==4 and f["title"]=="mine" and f["lines"][0]["said"]=="French Good night.",f
+    voices=(OUT/f"{de}_voices.flac").read_bytes(); make(a,what="listen"); assert len(listened)==2 and (OUT/f"{de}_voices.flac").read_bytes()==voices and not list(OUT.glob("*_new.flac"))
+    assert api("DELETE",f"/item/{a['id']}")["ok"] and [x["to"] for x in get(fr)["also"]]==["de","ar"]; v=make(get(de)); assert v["ready"] and v["file"]==de+".mp4"
+    # stopped while it listens: the next one listens itself
+    GO.clear(); listened.clear(); b=send("/dub",clip,to=["tr","de"],sure="true")
+    for _ in range(600):
+        if any("who speaks" in j["step"] for j in api("GET","/health")["jobs"]): break
+        time.sleep(.05)
+    first=next(j["id"] for j in api("GET","/health")["jobs"] if j["active"]); other=next(i for i in (b["id"],b["also"][0]["id"]) if i!=first); api("POST",f"/cancel/{first}",{}); done(first); GO.set(); assert done(other)["lines"] and not get(first)["lines"] and len(listened)==1
+    make(get(first),what="listen"); assert get(first)["lines"] and len(listened)==1   # and then the first takes what that one heard
+    # a full disk: none of them is there
+    before=sorted(f.name for f in OUT.iterdir()); share=dub.share
+    def full(*a): raise OSError(28,"No space left on device")
+    dub.share=full; send("/dub",clip,507,to=["tr","de"],sure="true"); dub.share=share; assert sorted(f.name for f in OUT.iterdir())==before
+    for x in api("GET","/dubs")["items"]: assert api("DELETE",f"/item/{x['id']}")["ok"]
+    planner.dub=fake; dub.listen=heard
+
 def test_writer():
     """The writer answers in more than one shape."""
     said=[]; planner._llm_chat=lambda m,as_json: said.append(m[1]["content"]) or ANSWERS.pop(0); ask=lambda: REAL([("s1","Good morning.",20),("s2","Yes.",9)],"Turkish")
@@ -165,4 +205,4 @@ def test_writer():
 
 REAL=planner.dub
 if __name__ == "__main__":
-    test_words(); test_lines(); test_asked(); test_writer(); test_dub(); shutil.rmtree(TMP,ignore_errors=True); print("dub self-check OK")
+    test_words(); test_lines(); test_asked(); test_writer(); test_dub(); test_languages(); shutil.rmtree(TMP,ignore_errors=True); print("dub self-check OK")

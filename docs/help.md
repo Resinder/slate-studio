@@ -163,21 +163,25 @@ The download is a zip with SVG and PNG, in colour, white and black. A film can t
 
 ## Poster
 <!-- poster #/make/poster -->
-<!-- words: flyer social post carousel print afiş poster broşür gönderi kaydırmalı sosyal medya instagram -->
-Posters and pictures for social media: words, picture and layout as one design in six sizes.
+<!-- words: flyer social post carousel print size bleed cut marks business card a3 a5 banner afiş boyut matbaa baskı kartvizit el ilanı taşma payı kesim poster broşür gönderi kaydırmalı sosyal medya instagram -->
+Posters and pictures for social media: words, picture and layout as one design in every size you need.
 
 1. **Say what it is for.** The writer finds the words and the picture. Or write the words yourself. <!-- [name=topic] -->
 2. **One picture or several.** A post to swipe through has up to ten: a cover, and one thought on each picture after it. <!-- [name=pages] -->
-3. **Make it.** The same design comes in all six sizes, from a square post to A4. <!-- .send -->
+3. **Make it.** The same design comes in six sizes, from a square post to A4, and in others if you like. <!-- .send -->
 4. **Change what you like.** Words, colours, font, layout and the place of the picture: you see every size at once. <!-- #edit -->
 
 Under the open poster, “Add a picture to swipe to” makes a post of any poster. Each picture has its own words, layout and, if you like, its own photo or drawing; colours, font and logo are shared. Earlier and Later change the order.
+
+**More sizes.** The poster begins with six. “More sizes”, at the end of their row, has more for the screen (YouTube cover, page header) and for print (A3, A4 lying, A5 flyer, business card, 2 × 1 m banner), and takes a size of your own in pixels or mm. A side has 250 to 8000 pixels or 40 to 3000 mm, and the longer one is at most three times the shorter one, because the words would not fit otherwise. A poster has up to 12 sizes, and you can take out those you do not need. A brand can have its own sizes too: choose them on its page, and its new posters come in them.
+
+**For a print shop.** “PDF to print” has the real size in mm: that of the size on show, or else the first one for print. Up to A3 it has 300 dots per inch; larger ones have fewer, because they are seen from further away. “3 mm bleed and cut marks” lets the picture go on 3 mm over each edge, as in a mirror, and shows where to cut. The colours are RGB, not CMYK: ask the print shop whether it takes that.
 
 **The same design again.** “Another like this”, under the open poster or in its three dots, makes the next one of a series: say what it is for, and the writer fills the same fields. Layout, colours, font, logo and the number of pictures stay. A new picture is drawn, or you bring your own; in a post, all pictures then show yours. Without the writer the fields are empty and wait for you. The first poster stays as it is. When you choose a brand in the form, “Your look” offers the last poster of this brand, or the newest one you marked as a favourite.
 
 When you have replaced or painted over a picture, “Bring back the picture before” gets the old one again. Press it once more to return to the new one.
 
-Downloads are a PNG for each size, a PDF for printing, or everything as a zip. In the zip of a post to swipe through, the square, portrait and story sizes are folders with the pictures in their order. LinkedIn takes such a post as one PDF: “PDF for LinkedIn”.
+Downloads are a PNG for each size, a PDF for printing, or all chosen sizes as a zip. In the zip of a post to swipe through, the square, portrait and story sizes and your own in pixels are folders with the pictures in their order. LinkedIn takes such a post as one PDF: “PDF for LinkedIn”.
 
 ## 3D
 <!-- object #/make/object -->
@@ -244,7 +248,7 @@ Below a kept voice you hear it sad, whispering, shouting and in other moods. In 
 A video or a recording in another language, in the voices of the people who speak in it: a film, a podcast, a radio spot.
 
 1. **Choose the file.** It needs speech that can be understood. Music and sounds behind the voices stay. <!-- #dubform .dropzone -->
-2. **Choose the new language.** <!-- [name=to] -->
+2. **Choose the new languages.** One or several: Slate Studio listens once, and each language becomes a dub of its own with a line of its own in the queue. One that fails does not stop the others. <!-- #dubform .tongues -->
 3. **Confirm the voices.** Dub only voices you may use. <!-- [name=sure] -->
 4. **Listen and translate.** Slate Studio writes down who says what and translates it. Then you can correct every line. <!-- #dubform .submit -->
 
@@ -259,6 +263,8 @@ The lines of one video or recording, with their translation.
 2. **Put the lines right.** Split a line where the cursor is, join it with the next, or take it out. Choose Somebody else when Slate Studio mixed two people up. <!-- #dublines .shapers -->
 3. **Add what was not heard.** Stop the player there and press Add a line here. <!-- [data-act=dubadd] -->
 4. **Make it.** Only then the new voices are put in. You can correct lines afterwards and make it again. <!-- #dubnow -->
+
+“Also in” leads to the same video in its other languages, and “More languages” adds some without listening again. When you correct an original line, Slate Studio offers to translate it again in the others; what you corrected there by hand stays.
 
 Under Subtitles you get what is said as an SRT file, in both languages. When a name is read wrongly, open “How names are said”.
 
@@ -542,7 +548,7 @@ Under Subtitles you get what is said as a file (SRT) for YouTube or a player. Ch
 
 Everything else has a download button under its result, and it is also under Your work.
 
-The three dots beside the film's title have “Copy or save”. “Make a copy” gives a second film with the same scenes, takes, voices and music, for example for another format; the first one stays as it is. Choose a language there and the writer translates what is said and what is written on the picture. Read the lines of the copy, then press “Update film”: only the voices and the words are made again, and a scene is animated again only when its new line is longer than its take, or when lips move in it. Lines you recorded yourself stay in the old language. “Save the file” puts the whole film in one .slate file, as a backup or for another computer. To open such a file, drop it on any page or choose “Start from a file” on the first page. The models are not in it.
+The three dots beside the film's title have “Copy or save”. “Make a copy” gives a second film with the same scenes, takes, voices and music, for example for another format; the first one stays as it is. Choose one or several languages there: each becomes a film of its own, and the writer translates what is said and what is written on the picture. The films know each other: “Also in” above the settings leads from one to the next, and when you change a line in the first film, it offers to translate that line again in the others, but none you corrected by hand. Read the lines of the copy, then press “Update film”: only the voices and the words are made again, and a scene is animated again only when its new line is longer than its take, or when lips move in it. Lines you recorded yourself stay in the old language. “Save the file” puts the whole film in one .slate file, as a backup or for another computer. To open such a file, drop it on any page or choose “Start from a file” on the first page. The models are not in it.
 
 ## Saying that AI made it
 <!-- madeby #/work -->
