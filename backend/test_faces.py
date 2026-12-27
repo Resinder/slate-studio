@@ -70,6 +70,11 @@ assert tries(double,once)==(once,2) and tries(double,triple,once)==(once,3) and 
 # no false alarm: two people of the cast, somebody else beside them, a face too small to tell, and somebody whose face is not known
 other=picture("other",(100,100,150,ADA),(500,100,120,TOM)); assert tries(other,who=people)==(other,1) and tries(other)==(other,1)
 tiny=picture("tiny",(100,100,150,ADA),(500,100,20,ADA)); assert tries(tiny)==(tiny,1) and tries(double,who={"x":picture("empty")})==(double,1)
+# only one person belongs into the picture: a second large face is theirs, whatever it scores; a small one is not (something in the back), and with others in the scene nothing is said
+side=picture("side",(100,100,150,ADA),(500,100,40,TOM)); back=picture("back",(100,100,150,ADA),(500,100,30,TOM))
+def alone(*pics): asked.clear(); drawn[:]=pics; return faces.likest(draw,{"a":ada},True)[0],len(asked)
+assert alone(side,once)==(once,2) and alone(back)==(back,1) and tries(side)==(side,1) and alone(double,double,once)==(once,3)
+half=picture("half",(50,50,75,ADA),(250,50,20,TOM),size=(240,416)); assert alone(half,once)==(once,2)  # large is meant for the size of the picture
 # a stranger is drawn again as before, but not at the price of somebody who is there twice
 assert tries(bad,double)==(bad,2)
 print("ok: who is who, close-ups, small faces, strangers")

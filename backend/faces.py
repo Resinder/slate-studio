@@ -19,6 +19,7 @@ SEEN = 832          # pixels: YuNet gets the picture this large at most. It was 
 REDRAW = ("Replace the face of the person in image 1 with the face of the person in image 2. Same head pose, same expression, "
           "same lighting, same background, same film look.")
 TMP = Path(tempfile.gettempdir())
+LARGE = .04         # of the longer side of the picture: as wide is a face that people notice. Measured on 30 pictures of klein (1664 wide): the second face of the same person 84 to 100 pixels, once 47; heads in a crowd up to 54
 AGAIN = 2           # times a picture is drawn anew that shows somebody twice
 lock = threading.Lock()  # the detector keeps the size of the picture between two calls
 
@@ -64,13 +65,15 @@ def who(people, seen):
         if p not in got and n not in taken: got[p]=(score,seen[n][1]); taken.add(n)
     return got
 
-def doubles(people, seen, got):
-    """How many faces show somebody who is in the picture already. got: see who(). shortcut: a double without a face, turned away or tiny, is not seen; count bodies when that is common."""
+def doubles(people, seen, got, large=None):
+    """How many faces show somebody who is in the picture already. got: see who(). large: only one person belongs into the picture, so every further face at least this wide is theirs too.
+    Likeness does not tell it: measured, a double seen from the side scores -0.14 to 0.29 with their own picture, somebody else 0.00 to 0.24.
+    shortcut: a double without a face, turned away or tiny, is not seen; count bodies when that is common."""
     ours={p:k[0] for p,pic in people.items() if (k:=known(pic))}; mine={box:p for p,(_,box) in got.items()}; times=dict.fromkeys(ours,0)
     for f,box in seen if ours else []:
         p=mine.get(box) or max(ours,key=lambda p:alike(ours[p],f))
         if box[2]>=SMALL[0] and (box in mine or alike(ours[p],f)>=SAME): times[p]+=1
-    return sum(max(0,n-1) for n in times.values())
+    return max(sum(max(0,n-1) for n in times.values()),sum(box[2]>=large for _,box in seen)-1 if large else 0)
 
 def at(im, point, reach, pic):
     """How much the largest face within reach of this point looks like the person's own picture; 0 when there is none."""
@@ -84,12 +87,12 @@ def redrawn(im, box, pic):
     new=cv2.resize(new,(n,n),interpolation=cv2.INTER_AREA); edge=max(2,round(n*.11)); m=np.zeros((n,n),np.float32); m[edge:-edge,edge:-edge]=1
     m=cv2.GaussianBlur(m,(0,0),edge/2)[...,None]; out=im.copy(); out[y:y+n,x:x+n]=np.rint(new*m+part*(1-m)).astype(np.uint8); return out
 
-def likest(draw, people):
-    """Draw a picture and make sure of the faces -> its file, {person: likeness}. people: {person: their picture}.
+def likest(draw, people, alone=False):
+    """Draw a picture and make sure of the faces -> its file, {person: likeness}. people: {person: their picture}. alone: nobody else is meant to be in it.
     One that shows somebody twice is drawn again first, and the one with the fewest doubles stays. Small faces are drawn anew one by one; when a larger one is a stranger's, the whole picture is drawn once more."""
     pic=draw()
     if not people: return pic,{}
-    def judged(pic): im=read(pic); seen=find(im); got=who(people,seen); return pic,im,got,(-doubles(people,seen,got),sum(s for s,_ in got.values()))
+    def judged(pic): im=read(pic); seen=find(im); got=who(people,seen); return pic,im,got,(-doubles(people,seen,got,alone and LARGE*max(im.shape[:2])),sum(s for s,_ in got.values()))
     pic,im,got,good=judged(pic); changed=False
     for _ in range(AGAIN):
         if not good[0]: break

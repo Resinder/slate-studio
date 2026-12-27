@@ -485,7 +485,7 @@ def test_direction():
     # without the models: words only, no lip sync, and the finished film stays finished
     # with the face check: a close-up of the face as another reference, except in wide shots, and a word about who came out wrong
     HAVE.add("faces"); up=TMP/"up.png"; shutil.copy(OUT/v["cast"][0]["image"],up); real=(faces.cv2,faces.close_up,faces.likest); faces.cv2=True; faces.close_up=lambda pic: up
-    faces.likest=lambda draw,people: (draw(),{p:0.05 for p in people}); draft=[dict(s) for s in v["scenes"]]
+    faces.likest=lambda draw,people,alone: (draw(),{p:0.05 for p in people}); draft=[dict(s) for s in v["scenes"]]
     for shot,refs in (("medium",3),("wide",2)):
         v=edit(v,scenes=[{**v["scenes"][0],"shot":shot},v["scenes"][1]]); v=run(v,"image",v["scenes"][0]["id"]); a=v["scenes"][0]
         assert len(ASKED[0][1])==refs and ("Image 3 shows the face of Mara up close. " in ASKED[0][0])==(shot=="medium") and a["strangers"]==["Mara"] and "likeness" not in a, (ASKED,a)

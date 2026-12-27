@@ -552,6 +552,16 @@ def prompt(ctx, s, still=False, before=False, log=None, plainly=False):
     style=ctx["style"].rstrip(" .,"); whole=", ".join(x for x in [wording(s,"style",style,log,put(style)), say("shot",seen_as[0]), say("angle",seen_as[1]), describe(ctx,s,still or before,log,put), still and needs(s) and "In the picture as well, clearly to be seen: "+needs(s), say("light",LIGHTS.get(s["light"])), say("lens",LENSES.get(s["lens"]))] if x); end="" if still or before else ends_()
     if end and not act: whole=", ".join(x for x in (whole,f"in the end: {end}") if x)
     return motion.words(camera,act,end,whole) if act else camera+" "*bool(camera)+whole
+# Somebody besides the cast, or a second picture of them. shortcut: a list of words; one that is missing costs up to two more drawings, one too many only leaves a double unseen.
+MORE_PEOPLE = re.compile(r"\b(?:(?:wo)?m[ae]n|boys?|girls?|child(?:ren)?|kids?|bab(?:y|ies)|people|persons?|crowd(?:s|ed)?|audience|spectators?|onlookers?|passers?-?by|strangers?|guests?|visitors?|customers?|friends?|famil(?:y|ies)|couples?|"
+    r"mother|father|parents?|brothers?|sisters?|sons?|daughters?|wife|husband|twins?|neighbou?rs?|opponents?|rivals?|enem(?:y|ies)|partners?|team(?:s|mates?)?|trainers?|coach(?:es)?|referees?|players?|fighters?|boxers?|dancers?|soldiers?|guards?|police(?:m[ae]n)?|officers?|"
+    r"doctors?|nurses?|patients?|teachers?|students?|pupils?|workers?|colleagues?|waiters?|drivers?|passengers?|figures?|faces|group|others|another|each other|someone|somebody|everyone|everybody|they|them|"
+    r"mirror(?:s|ed)?|reflect\w*|posters?|portraits?|photos?|photographs?|paintings?|statues?|screens?)\b",re.I)
+def alone(ctx, s, here):
+    """Only this one person is meant to be in the picture. Words that are not in English cannot be read for that, so they say no."""
+    who=[c for c in here if c["kind"]=="person"]
+    if len(who)!=1 or any(english(ctx,x) is None for x in drawn_words(ctx,s) if x not in (ctx["style"],who[0]["look"])): return False
+    log=[]; prompt(ctx,s,still=True,log=log); return not any(MORE_PEOPLE.search(x["text"]) for x in log if x["part"] not in ("style","look_"+who[0]["id"]))
 def people(ctx, s): return [c for c in members(ctx,s) if c["kind"]=="person"]
 def glides(s):
     """Can the camera make this move while somebody speaks? One that begins closer would jump when the scene goes on from the last picture."""
@@ -1160,7 +1170,7 @@ def draw(j, ctx, s):
         people={c["id"]:OUTDIR/c["image"] for c in here if c["kind"]=="person"} if faces.ready() else {}
         for c in here if s["shot"] not in ("extreme wide","wide","full") else []:  # there a close-up makes the person appear twice
             if len(refs)<5 and c["id"] in people and c["id"] not in turned and (up:=faces.close_up(people[c["id"]])): refs.append(up); who+=f"Image {len(refs)} shows the face of {c['name']} up close. "
-        try: pic,like=faces.likest(lambda: drawn(lambda w,h: P.klein(who+prompt(ctx,s,still=True),refs,w,h),*frame_size(ctx)),people)
+        try: pic,like=faces.likest(lambda: drawn(lambda w,h: P.klein(who+prompt(ctx,s,still=True),refs,w,h),*frame_size(ctx)),people,alone(ctx,s,here))
         finally: plan and rid(plan)
         img=keep_picture(ctx,s["id"],pic); s["likeness"]={"image":img,"who":like}; return img
     st=ctx["settings"]; mdl=drawer(ctx,s); lora=addon(ctx,s)

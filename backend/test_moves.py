@@ -21,6 +21,13 @@ HAVE.discard("quick"); assert by("aerial")=="auto" and not film.quick(c,s) and "
 HAVE.clear(); HAVE.add("quick"); assert by("truck left")=="auto" and film.quick(ctx(scene()),scene())  # the only one there is
 mine.append("mine"); assert by("aerial")=="ltx-2" and by("truck left")=="auto" and not film.quick(ctx(scene()),scene()); mine.clear()
 
+# whether the picture is meant to show one person and nobody else: then a second large face in it is theirs, see faces.doubles
+kaya,hoca,gym={**film.new_member(kind="person",name="Kaya",look="the boy with a white shirt"),"id":"cccccc"},{**film.new_member(kind="person",name="Hoca"),"id":"bbbbbb"},{**film.new_member(kind="place",name="Gym",look="an old gym with a big window"),"id":"eeeeee"}
+def alone(words, *cast, **k): s=scene(visual=words,cast=[x["id"] for x in cast],**k); return film.alone({**ctx(s),"style":"A photo of real people","cast":[kaya,hoca,gym]},s,list(cast))
+assert alone("Kaya hits the punching bag",kaya,gym) and not alone("Kaya hits the punching bag",gym) and not alone("Kaya looks at the corner",kaya,hoca)
+assert not any(alone(x,kaya,gym) for x in ("Kaya boxes in front of a crowd","Kaya looks into the mirror","Kaya hits the bag, a man watches","Kaya kum torbasına vuruyor"))
+gym["look"]="a crowded hall with a ring"; assert not alone("Kaya hits the punching bag",kaya,gym)
+
 # a move down begins high: the first picture shows it from above, and the words for the video only say down
 high=config.STARTS["crane down"]; s=scene(motion="crane down"); c=ctx(s); still=film.prompt(c,s,still=True); assert high in still and wide in still and config.ANGLES["eye level"] not in still and "above" not in config.MOTION_EN["crane down"]
 assert high not in film.prompt(c,scene(),still=True) and config.ANGLES["eye level"] in film.prompt(c,scene(),still=True)
