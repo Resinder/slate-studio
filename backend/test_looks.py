@@ -56,6 +56,27 @@ def test_looks():
     refused(404,lambda: kept.look_change(eid,"ffffff",{"name":"x"})); refused(400,lambda: kept.look_change(eid,lid,{"name":5})); assert len(kept.look_drop(eid,lid)["looks"])==n+1; refused(404,lambda: kept.look_drop(eid,lid))
     planner._llm_chat=chat
 
+def test_unsorted():
+    """Somebody whom a film kept has only a text: it is sorted before a look is drawn, so that new clothes replace the old ones in the words. The text itself stays."""
+    config.DATA=TMP/"unsorted"; fake_engines(); faces.ready=lambda: False; base=TMP/"kaya.png"; base.write_bytes(b"kaya"); n=iter(range(99)); chat=planner._llm_chat; sorts=[]
+    def klein(prompt,refs,w,h): f=TMP/f"kaya{next(n)}.png"; f.write_bytes(f.name.encode()); return f
+    def writer(m,**k):
+        if "Sort this description" in m[1]["content"]: sorts.append(1); return json.dumps({"who":"boksör","age":"27 yaşında","hair":"kısa siyah saç","clothes":"kırmızı şort, kırmızı boks eldiveni"})
+        return json.dumps({"clothes":"grey T-shirt"})
+    def down(*a,**k): raise OSError("no Ollama")
+    P.klein=klein; text="27 yaşında bir boksör, kısa siyah saç, kırmızı şort, kırmızı boks eldiveni"; eid=library.put(image=base,name="Kaya",kind="person",look=text)["id"]
+    go=lambda **k: looks.make({"step":""},eid,**k)["looks"]; told=lambda i: library.worded(e:=library.get(eid),e["looks"][i])
+    # no writer: as it was
+    planner._llm_chat=down; go(words="grey T-shirt"); before=told(0); assert before==text+". Now different: grey T-shirt" and library.get(eid)["sorted"] is None,before
+    planner._llm_chat=writer; go(words="ev hali"); assert "grey T-shirt" in told(1) and "eldiven" not in told(1) and "şort" not in told(1) and "boksör" in told(1) and "kısa siyah saç" in told(1),told(1)
+    go(ideas=["Short hair"]); assert "eldiven" in told(2) and "cut very short" in told(2) and "kısa siyah" not in told(2) and sorts==[1],told(2)  # sorted once
+    e=library.get(eid); assert e["look"]==text and e["facts"]=={}
+    # one from before keeps its words until it is drawn again
+    assert told(0)==before; go(lid=e["looks"][0]["id"]); assert "eldiven" not in told(0) and sorts==[1],told(0)
+    # another text: the fields of the old one do not count, and are made anew with the next look
+    library.put(eid,look="a tall man in a blue coat"); assert told(1)=="a tall man in a blue coat. Now different: grey T-shirt"; go(ideas=["Ill"]); assert sorts==[1,1] and "eldiven" in told(3)
+    planner._llm_chat=chat
+
 def test_worn():
     """A scene says which look it shows: its picture, its words and its way of speaking are used there and nowhere else."""
     config.DATA=TMP/"worn"; pic=lambda n: (f:=TMP/f"{n}.png").write_bytes(n.encode()) and f; faces.ready=lambda: False
@@ -145,4 +166,4 @@ def test_places():
     assert len(asked)==2 and '"Kiosk"' not in asked[0] and '"Ada"' not in asked[1] and sorted(plan["scenes"][0]["wears"].values())==sorted([ada["looks"][0]["id"],night["id"]]),plan["scenes"]
     P.ff_size=size; library.faces.known=was
 
-if __name__=="__main__": test_looks(); test_worn(); test_places(); shutil.rmtree(TMP,ignore_errors=True); print("looks self-check OK")
+if __name__=="__main__": test_looks(); test_unsorted(); test_worn(); test_places(); shutil.rmtree(TMP,ignore_errors=True); print("looks self-check OK")

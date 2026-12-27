@@ -42,6 +42,13 @@ def sight(j, e, whole=False):
         j["step"]="Looking at the place"; P.release("comfy")
         if got:=reviewer.place(str(library.file(e["id"],e["image"])),", ".join(x for x in (e["name"],e["look"]) if x)): got=library.put(e["id"],sight={**got,"of":e["image"]})["sight"]
     return {**(got or {}),**({"inside":room} if room!=out else {})}
+def usual(j, e):
+    """The entry with its look in fields. One that a film kept has only the text: the writer sorts it once, beside the look, which stays as it is. Without the writer it stays unsorted."""
+    if e["look"].strip() and not library.usual(e):
+        j["step"]="Reading the description"; P.release("comfy")
+        try: e=library.put(e["id"],sorted={"of":e["look"],"facts":planner.sorted_out(e["look"][:1000],e["kind"],library.FACTS[e["kind"]])})
+        except RuntimeError as x: print("looks: not sorted:",repr(x)[:200])
+    return e
 def changes(e, ideas, words, inside=False):
     """-> ({what: how it looks then}, how they speak then) from ready ideas and the user's own words."""
     out={}; how=[]
@@ -140,8 +147,8 @@ def make(j, eid, ideas=(), words="", name="", lid="", after=""):
     """Draw a look and keep it -> the entry. lid: this look again, from what is different in it, unless ideas or words say it anew. after: see checked()."""
     old=one(library.get(eid),lid) if lid else {}; after=after or old.get("after",""); e=checked(eid,lid,ideas,after); new,how=old.get("changes"),old.get("how","")
     turn=new["view"].startswith(OTHER) if new and "view" in new and not ideas and not words else "The other side" in ideas
-    here=sight(j,e,turn) if e["kind"]=="place" else {}
-    if ideas or words or not new: j["step"]="Reading what is different"; new,how=changes(e,ideas,words if ideas or words else old.get("words",""),here.get("inside"))
+    e=usual(j,e); known=library.usual(e); here=sight(j,e,turn) if e["kind"]=="place" else {}
+    if ideas or words or not new: j["step"]="Reading what is different"; new,how=changes({**e,"facts":known},ideas,words if ideas or words else old.get("words",""),here.get("inside"))
     if not new: raise RuntimeError("Say first what is different.")
     if after: new={k:v for k,v in new.items() if k!="view"} or new  # its side is said already
     if turn: new={**new,"view":": ".join(x for x in (OTHER,here.get("opposite")) if x)[:200]}
@@ -152,7 +159,7 @@ def make(j, eid, ideas=(), words="", name="", lid="", after=""):
         else:
             pic=turned(j,e,YAW[new["view"]],Path(tmp)) if set(new)=={"view"} and new["view"] in YAW and e["kind"]=="object" and M.has("solid") else None
             made=not pic and "view" in new; pic=pic or view(j,base,e,new,here,after)
-        return keep(eid,lid,changes=new,how=how,file=Path(pic),of=of,after=after,made=made,alike=like,still=still,agreed=False,words=said,name=name)
+        return keep(eid,lid,changes=new,how=how,file=Path(pic),of=of,after=after,made=made,alike=like,still=still,agreed=False,words=said,name=name,sorted=bool(known))
 def photo(eid, lid, pic, painted=False):
     """The user's own picture of a look. painted: it is the picture of the look with a part drawn anew, so what is known about that one stays, and only the face is compared again."""
     e=library.get(eid); old=one(e,lid); base=e["image"] and library.file(eid,e["image"]); like=likeness(base,pic) if base and e["kind"]=="person" else None
