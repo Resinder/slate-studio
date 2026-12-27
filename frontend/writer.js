@@ -39,7 +39,7 @@ async function askWriter(text,wish,id="",add=false){
   if(busy()) return toast("The film is rendering now, so the writer changed nothing. Ask again when it is done.");
   wished={}; let m; change(()=>{
     m=merged(F.scenes,was,got,blankScene); F.scenes=m.scenes; rewritten=new Set([...m.touched.keys(),...m.fresh]);
-    if(!scene()) sel=null; if(add) sel=m.fresh[0]; else if(!id){sel=null; board=true;}
+    if(!scene()) sel=null; if(add) sel=m.fresh[0]; else if(!id){sel=null; board=true; phase="";}
   });
   const no=id=>F.scenes.findIndex(s=>s.id===id)+1, list=new Intl.ListFormat("en"), many=n=>`${n} scene${n===1?"":"s"}`;
   if(!rewritten.size&&!m.gone&&!m.moved){past.pop(); return toast("You changed this yourself meanwhile, so your words stay.");}

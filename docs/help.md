@@ -55,10 +55,10 @@ Your own videos, photos and music on a timeline. No model is needed.
 <!-- words: undo redo scene take character cast consistent same geri al sahne çekim karakter oyuncu kadro aynı görün tutarlı açılış yeniden çiz kendiliğinden kaydet -->
 The storyboard and the timeline of a film or an ad. Changes are saved by themselves; Ctrl+Z takes them back.
 
-1. **Storyboard, check or timeline.** The storyboard shows every scene as a card, Check shows them large before they are animated, the timeline shows the film. <!-- #vtabs -->
+1. **Four steps.** Story holds the words and the cast, Storyboard the pictures, Shoot shows how far the scenes are, Edit is the timeline. Each says how far it is, and you can go to any of them at any time. <!-- #steps -->
 2. **Choose a scene.** Click its card, or its clip on the timeline. Drag it to move it; on the timeline, pull its edges to trim it. On a phone it opens in a sheet, with the rest under More. <!-- .board,#strip -->
-3. **Change it.** With a scene chosen, its picture, movement, sound and text are here. Without one, these are the settings of the whole film: look, cast, voice, music, text, finish and story. <!-- #side -->
-4. **Look first, then render.** “Check first” draws the pictures and records the lines, which is quick, and you say what is fine. “Render film” makes the whole film at once. When it is finished, “Export” is here. <!-- #acts -->
+3. **Change it.** With a scene chosen, its picture, movement, sound and text are here. Without one, these are the settings of the whole film: look, voice, music, text and finish. <!-- #side -->
+4. **Press the yellow button.** It always names what comes next, and how long that takes: “Draw the pictures”, then “All fine, shoot”, and “Export” at the end. “Render film”, beside it, makes everything at once. <!-- #acts -->
 
 A changed scene is marked “Edited”, and “Update film” renders only what changed. You can stop at any time: what is finished is kept, and “Continue” goes on from there.
 
@@ -68,25 +68,25 @@ Every render of a scene is kept as a take, and you choose which one is in the fi
 
 Under Voice, “Use my voice” sounds most natural. Or say how the film is told, and Slate Studio makes a narrator for it. “Who tells the film” gives the narration to somebody of the cast, in the voice of their own lines. How a character sounds, for example “male, elderly, deep and hoarse”, stands under Cast: change the words, and their lines get another voice.
 
-“Try other openings”, under Story, suggests three other first scenes. Each one you choose becomes a film of its own beside this one, and only its first scene is made new. Show them to different people, and keep the one they stay for.
+“Try other openings”, in the step Story, suggests three other first scenes. Each one you choose becomes a film of its own beside this one, and only its first scene is made new. Show them to different people, and keep the one they stay for.
 
 The cast holds people, places and things that come back. Slate Studio draws each one once and builds the scenes from that picture, so they stay the same. This needs the model FLUX.2 klein.
 
-“Do they look the same?”, under Cast, shows every person, thing and place that is seen in several scenes, side by side, and says where one looks different: another coat, another colour, a boy instead of a girl. Slate Studio checks this after each render. “Make scene 4 match” puts the right look into the cast and marks the scene; update the film to make it again. What comes from the library has “match the library” there: its picture counts. If the difference is meant, open the scene and press “It is fine like this”.
+“Do they look the same?”, in the step Story under Cast, shows every person, thing and place that is seen in several scenes, side by side, and says where one looks different: another coat, another colour, a boy instead of a girl. Slate Studio checks this after each render. “Make scene 4 match” puts the right look into the cast and marks the scene; update the film to make it again. What comes from the library has “match the library” there: its picture counts. If the difference is meant, open the scene and press “It is fine like this”.
 
 ## Check a film before it is animated
 <!-- check #/make/film -->
 <!-- words: approve approval check preview picture fine redo before animate onay onayla kontrol önizle resim beğen yeniden canlandır -->
-Drawing a picture takes seconds, animating it takes minutes. “Check first”, above a new film, draws the first picture of every scene, records the lines and shows all of it large on one page. If you want the film in one click, press “Render film” instead.
+Drawing a picture takes seconds, animating it takes minutes. “Draw the pictures”, above a new film, draws the first picture of every scene and records the lines; you see them on the storyboard. If you want the film in one click, press “Render film” instead.
 
-1. Look at a scene, listen to its line, and read what the checker says about the picture.
-2. Press “Fine”, “New picture”, or “Change” and say what should be different, for example “make it night”. Changing needs the model FLUX.2 klein.
+1. Look at a scene. “Large”, over the storyboard, shows the pictures big, plays the lines, and says what the checker thinks of each picture.
+2. Press “Fine” or “New picture” on its card. On a large card you can also press “Change” and say what should be different, for example “make it night”. Changing needs the model FLUX.2 klein.
 3. “Make 2 pictures again” does what you asked for. The old picture stays until the new one is there.
-4. “Animate 5 scenes” makes only what is fine, and says about how long that takes. When nothing else is left, the film is finished as well.
+4. “Only what is fine” makes those scenes and leaves the others. “All fine, shoot” takes the rest as fine too, makes every scene that is missing and finishes the film. Both say about how long that takes.
 
 A scene that goes on from the one before has no picture of its own: it starts with the last picture of that scene, and can be animated once that scene is fine. A picture that you called fine stays, also when its clip has to be made again. If you change a scene afterwards, look at it once more.
 
-On a keyboard: the arrows go from scene to scene, Space is “Fine”, R “New picture”, C “Change”, and P plays the line. With more than six scenes you can list only those to decide or the weak ones, and “All are fine” takes all that are left. You can go on choosing while Slate Studio works.
+On the large cards, by keyboard: the arrows go from scene to scene, Space is “Fine”, R “New picture”, C “Change”, and P plays the line. With more than six scenes you can list only those to decide or the weak ones, and “All are fine” takes all that are left. You can go on choosing while Slate Studio works.
 
 ## The storyboard of a film
 <!-- cards #/make/film -->
@@ -95,7 +95,7 @@ The storyboard shows every scene as a card. Click a card and the scene opens in 
 
 Name somebody or something from the cast in a scene’s words, also with a Turkish ending (Kaya’nın), and it is in the scene a moment later. Whoever you take off a scene stays off. Words under Sound that begin with a name, like “Kaya: Come on!”, offer “Kaya says this”.
 
-A card says who is in the scene and where it is, how the camera moves, how long it lasts, whether it is rendered, and how many notes and pictures it has. “Pictures” shows only the pictures, so that more fit on the screen.
+A card says who is in the scene and where it is, how the camera moves, how long it lasts, whether it is rendered, and how many notes and pictures it has. “Small” shows only the pictures, so that more fit on the screen; “Large” is for looking closely.
 
 To move a scene, drag its card; on a phone, hold it first. With the keyboard, Alt and an arrow moves it, and the arrows alone go from card to card. “Move to…”, beside the scene's name, puts it at a place far away. Ctrl or Shift and a click chooses several, which move together. A picture or video dropped on a card is for that scene; beside the cards it becomes a new one.
 
@@ -439,7 +439,7 @@ Look of the whole film, under Finish, gives all scenes one tone: natural, warm, 
 ## Voices and moving lips in a film
 <!-- lips #/make/film -->
 <!-- words: narrator dialogue speak talk lip mouth emotion pronounce own voice dudak ağız anlatıcı diyalog konuş replik duygu telaffuz ses -->
-A scene is spoken by the narrator or by someone from the cast. Under Voice you choose the narrator and the language, under Cast the voice of every person, and in the scene, under Sound, the words and how they are said. In a film with dialogue the writer sets this from the story: who is ill, eats, runs or cries sounds like it, and a narrator stays steady. Click a word to change it, and press play below the words to hear an example. You can also use your own recording. With Drama 3 from the Models page they really sob, gasp, cough, shout and laugh; every recording is a little different, so record a line again if you do not like it. With ZONOS3-Mini, the narrator and every line without such a word sound clearer. If a voice sample in another language sounds slow or unclear, choose a word for how the line is said: then the other voice model speaks it.
+A scene is spoken by the narrator or by someone from the cast. Under Voice you choose the narrator and the language, in the step Story, under Cast, the voice of every person, and in the scene, under Sound, the words and how they are said. In a film with dialogue the writer sets this from the story: who is ill, eats, runs or cries sounds like it, and a narrator stays steady. Click a word to change it, and press play below the words to hear an example. You can also use your own recording. With Drama 3 from the Models page they really sob, gasp, cough, shout and laugh; every recording is a little different, so record a line again if you do not like it. With ZONOS3-Mini, the narrator and every line without such a word sound clearer. If a voice sample in another language sounds slow or unclear, choose a word for how the line is said: then the other voice model speaks it.
 
 When people talk to each other in one scene, press Add an answer under the first line. Every line has its own speaker, words and way of being said, and only a line you change is recorded again. A scene holds up to eight lines. Lips do not move yet in such a scene; for moving lips, give every speaker a scene of their own.
 

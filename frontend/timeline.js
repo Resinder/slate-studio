@@ -39,19 +39,26 @@ function paintRuler(){
   for(const n of todo()){const t=noteAt(n); if(t!=null) h+=`<i class="pin" style="left:${t*pps}px"></i>`;}
   put($("#ruler"),h); $("#ruler").setAttribute("aria-valuemax",all.toFixed(1));
 }
+function putClips(cols){ // only the clips that changed are written again: in a long film the browser lays out all of them otherwise, for each letter typed
+  const box=$("#clips"), lane=box.firstElementChild, was=box._html&&box._cols;
+  if(!was||was.length!==cols.length){put(box,`<div class="lane">${cols.join("")}</div>`); box._cols=cols; return;}
+  const a=document.activeElement, k=box.contains(a)&&a.dataset.k, now=[...lane.children];
+  cols.forEach((html,i)=>{if(html!==was[i]) now[i].outerHTML=html;}); box._cols=cols;
+  if(k&&!a.isConnected) box.querySelector(`[data-k="${k}"]`)?.focus();
+}
 function paintStrip(){
   const box=$("#lanes"); if(!box||grab?.on||onBoard()) return; const written=F.scenes.some(s=>s.text);
   const run=busy(), st=F.settings, all=planned(), edit=F.mode==="edit", wide=roomFor(), fits=(wide-(edit?250:170))/all;
   pps=zoom>0?zoom:Math.max(zoom?1:edit&&wide>600?14:26,Math.min(120,fits)); box.style.setProperty("--z",pps); box.style.setProperty("--all",Math.max(all,tonesEnd())); box.style.setProperty("--film",all);
   const lane=(cls,act,k,s,text,title,label,on)=>`<button class="say${cls}${on?" on":""}" data-act="${act}" data-id="${s.id}" data-k="${k}${s.id}" title="${title}"${text?"":` aria-label="${label}"`}>${text?`<span class="sr">${label}: </span>${text}`:""}</button>`;
-  put($("#clips"),`<div class="lane">`+F.scenes.map((s,i)=>{
+  putClips(F.scenes.map((s,i)=>{
     const t=plays(s), p=thumb(s), n=i+1, now=run&&F.job?.scene===s.id, fx=s.enter&&!s.continues;
     const link=i?`<button class="link${s.broken?" broken":""}${fx?" fx":""}" data-act="link" data-id="${s.id}" data-k="l${s.id}"${joint(s)?` aria-haspopup="dialog"`:` aria-pressed="${s.continues}"`}${run?" disabled":""}
       title="${joint(s)?(s.enter?`Starts with: ${s.enter}`:"A cut")+". Click to choose a transition.":s.broken?`${clipName(i-1)} has changed since: this one no longer starts where it ends. Make a new take to repair it.`:s.continues?"One continuous shot with the clip before. Click to cut instead.":s.enter?`Starts with: ${s.enter}. Click to continue the shot before without a cut.`:"A cut. Click to continue the shot before without a cut."}" aria-label="${joint(s)?`Transition to ${clipName(i).toLowerCase()}`:`${clipName(i)} continues the one before`}">${fx||joint(s)?icon(fx?"mix":"cut"):LINK(s.continues)}</button>`:"";
     const wave=t?.sound&&!s.mute?`<img class="wave" src="/wave/${encodeURIComponent(t.sound)}" alt="" draggable="false">`:"";
     return `<div class="col${s.id===sel||also.has(s.id)?" held":""}" data-id="${s.id}" style="--sec:${span(s,i)};--in:${t?first(t,i):0};--full:${t?t.sec:0};--mix:${mixOf(s,i)}${i&&thumb(F.scenes[i-1])?`;--was:url('${url(thumb(F.scenes[i-1]))}')`:""}">${link}${run?"":plusAt(i)+(i===F.scenes.length-1?plusAt(n,true):"")}<button class="shot ${s.state}${now?" busy":""}${p?"":" plain"}" data-act="clip" data-id="${s.id}" data-k="${s.id}" aria-current="${s.id===sel}"${p?` style="--pic:url('${url(p)}')"`:""}><span class="sr">${clipName(i)}: ${esc((s.visual||(s.photo?"photo":t?"video":"empty")).slice(0,80))}${["",secs(span(s,i)),flag(s).replace(/<[^>]+>/g,"")].filter((x,n)=>!n||x).join(", ")}</span>
       ${p?"":`<span class="txt" aria-hidden="true">${esc(s.visual)||(edit?"Empty":"Empty scene")}</span>`}${i?`<i class="blend"></i>`:""}${wave}<span class="no" aria-hidden="true">${n}</span><span class="meta" aria-hidden="true"><span>${lengthOf(span(s,i))}</span>${flag(s)}</span></button>${run?"":`${chained(s,i)&&!ends(t)[0]?"":`<i class="edge" data-edge="0"></i>`}<i class="edge" data-edge="1"></i>${mixOf(s,i)*pps>=26?`<i class="edge" data-edge="2" title="Pull to make the transition longer or shorter"></i>`:""}`}${written?lane(" put","title","i",s,esc(s.text),esc(s.text)||"Put words on this clip",`Words on the picture of ${clipName(i).toLowerCase()}`,!!s.text):""}</div>`;
-  }).join("")+`</div>`);
+  }));
   put($("#adds"),run?"":edit?`<button class="add" data-act="addfiles" data-k="addfiles">${icon("upload")}Files</button><button class="add" data-act="fromwork" data-k="fromwork">${icon("work")}Your work</button><button class="add" data-act="add" data-k="add">${icon("spark")}AI scene</button>`
     :`<button class="add" data-act="add" data-k="add">${icon("plus")}Scene</button><button class="add" data-act="addfiles" data-k="addfiles">${icon("upload")}Files</button>`);
   T=Math.min(T,all); paintRuler(); paintRows(); paintTools(); follow();

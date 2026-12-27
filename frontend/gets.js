@@ -39,6 +39,6 @@ document.addEventListener("toggle",e=>{if(e.target.id==="gets"&&GETS.open!==e.ta
 const getsActs={
   getsedit:b=>{GETS.edit=b.dataset.v; $("#getsword")?.form.remove(); paintGets(); $("#getsword").focus();}, getsshut:()=>{const k=GETS.edit; GETS.edit=""; paintGets(); $(`[data-k="getsedit${k}"]`)?.focus();},
   getsout:b=>reword(b.dataset.v,""), getsback:b=>reword(b.dataset.v,null),
-  getsfrom:b=>{const k=b.dataset.v, to=PARTED[k]; if(k==="style"||!to){panel=to?"look":"cast"; if(!to) member=k.slice(5); return pick(null);}
+  getsfrom:b=>{const k=b.dataset.v, to=PARTED[k]; if(k==="style"||!to){if(!to) member=k.slice(5); return acts.panel({dataset:{v:to?"look":"cast"}});}
     side=to[1]; paintInfo(); paintFields(); const at=document.querySelector(to[2]); at?.scrollIntoView({block:"center"}); at?.focus();},
 };
