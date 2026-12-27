@@ -2,12 +2,13 @@
 Run it while Slate Studio does nothing: python -X utf8 tools/compare_motion.py [folder, else motion_compared] [seed, else 7] [seconds, else 5]
 It does so with every video model that is installed, prints the words and the seconds, and saves each clip and, for each pair, one video: before on the left, now on the
 right. With the word moves first (compare_motion.py moves [folder] [seed] [seconds]) it tries camera moves instead: one scene with each move,
-Wan on the left, LTX-2 on the right; it needs both. A whole film the old way: start Slate Studio with SLATE_MOTION_WORDS=0."""
+Wan on the left, LTX-2 on the right; it needs both, and FLUX.2 klein. A move that has a last picture (config.ENDS) is filmed by Wan once more with it, on the far right,
+and the measured way of the camera and what the checker says about that picture are printed. A whole film the old way: start Slate Studio with SLATE_MOTION_WORDS=0."""
 import shutil, sys, time
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"backend"))
-import animate, draw, film, motion, planner, pipeline as P
-from config import MOTION_EN, base_rate
+import animate, draw, film, motion, moved, planner, reviewer, pipeline as P
+from config import COMFY_IN, ENDS, MOTION_EN, base_rate
 
 W,H,FPS=832,480,24
 SCENES={"turn":dict(visual="A harbour at dawn, light mist. An elderly fisherman with a grey beard and a dark wool coat stands on the pier and turns his head to the camera",shot="medium",light="golden hour",motion="static",
@@ -35,17 +36,21 @@ def main(to, seed, sec):
 MOVES=("aerial","crane up","crane down","truck left","truck right","zoom out","orbit","tilt up")  # fpv is not a move Slate Studio has
 
 def moves(to, seed, sec):
-    if not (film.models.has("video") and film.models.has("quick")): sys.exit("This needs both Wan 2.2 and LTX-2.")
+    if not all(map(film.models.has,("video","quick","references"))): sys.exit("This needs Wan 2.2, LTX-2 and FLUX.2 klein.")
     to.mkdir(parents=True,exist_ok=True); own=draw.best(draw.usable()); frames=P.chunk_frames(sec*base_rate(FPS)+1)[0]; starts={}; print(f"{W}×{H}, {sec} s, seed {seed}")
     for move in MOVES:
         s=film.new_scene(**planner.normalize_scene({**SCENES["turn"],"shot":"wide","motion":move})); pair=[]; high=film.begins(s); name=move.replace(" ","_")
         c={"style":"cinematic film still","cast":[],"settings":{**film.DEFAULTS,"fps":FPS}}; auto=film.films(c,s)
         if high not in starts: starts[high]=P.first_frame(film.prompt(c,s,still=True)+", cinematic, highly detailed",own[0],W,H,f"compare_move{len(starts)}")
-        for model,title in (("auto","wan"),(animate.QUICK,"ltx-2")):
+        last=None
+        if move in ENDS:
+            t0=time.monotonic(); pic=film.arriving(c,s,COMFY_IN/starts[high],ENDS[move]); last=P.to_input(pic,f"compare_{name}_last"); shutil.copy(COMFY_IN/starts[high],to/f"{name}_first.png"); shutil.copy(pic,to/f"{name}_last.png"); took=time.monotonic()-t0
+            P.release("comfy"); print(f"{name+'_last.png':28}{took:6.1f} s  the checker: {reviewer.arrived(str(COMFY_IN/starts[high]),str(pic),ENDS[move]) or 'it fits'}",flush=True)
+        for model,title,end in (("auto","wan",None),(animate.QUICK,"ltx-2",None),*[("auto","wan_last",last)]*bool(last)):
             c["settings"]["vidmodel"]=model; ltx=model==animate.QUICK; words=film.prompt(c,s) if ltx else motion.words(MOTION_EN[move],motion.action(s))
-            t0=time.monotonic(); made=P.comfy_i2v(starts[high],words+motion.tail(s,ltx),frames,W,H,FPS,model=model,seed=seed); f=to/f"{name}_{title}.mp4"; shutil.copy(made,f); pair.append(f)
-            print(f"{f.name:28}{time.monotonic()-t0:6.1f} s  {'auto takes it  ' if ltx==(auto==animate.QUICK) else ''}{words}",flush=True)
-        P.ff("-i",pair[0],"-i",pair[1],"-filter_complex","hstack","-c:v","libx264","-pix_fmt","yuv420p","-crf","15",to/f"{name}_both.mp4")
+            t0=time.monotonic(); made=P.comfy_i2v(starts[high],words+motion.tail(s,ltx),frames,W,H,FPS,end,model=model,seed=seed); f=to/f"{name}_{title}.mp4"; shutil.copy(made,f); pair.append(f)
+            print(f"{f.name:28}{time.monotonic()-t0:6.1f} s  {'auto takes it  ' if (ltx,bool(end))==(auto==animate.QUICK,bool(film.lands(c,s))) else ''}{moved.path(f)}  {words}",flush=True)
+        P.ff(*(x for f in pair for x in ("-i",f)),"-filter_complex",f"hstack=inputs={len(pair)}","-c:v","libx264","-pix_fmt","yuv420p","-crf","15",to/f"{name}_both.mp4")
     print("saved in",to.resolve())
 
 if __name__=="__main__":

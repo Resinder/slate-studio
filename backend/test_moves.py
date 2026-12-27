@@ -60,4 +60,34 @@ quick.can_animate=lambda m: None; quick.draw.usable=lambda *a: ["m"]; c=clip(mot
 c=clip(motion="aerial"); assert c["model"]=="ltx-2" and config.ANGLES["eye level"] in c["first"] and wide in c["first"], c
 c=clip(motion="aerial",shot="medium"); assert c["model"]=="auto" and wide not in c["first"], c
 assert clip(motion="aerial",vidmodel="mine")["model"]=="mine" and high not in clip(motion="crane down",angle="overhead")["first"]
-print("ok: who films a move, where it begins, what the page says")
+
+# a move that words alone do not bring about gets a last picture, drawn from the first; only with Automatic and when nobody said otherwise
+ENDS=config.ENDS; HAVE.clear(); HAVE.update({"video","quick","references"}); film.save=lambda c: None
+def lands(put=(), have=None, st=(), **k): s={**scene(**k),**dict(put)}; return film.lands(ctx(s,**dict(st)),s)
+assert all(lands(motion=m)==ENDS[m] for m in ("crane down","zoom out","tilt up")) and not any(lands(motion=m) for m in ("static","orbit","truck left","dolly in","aerial","crane up"))
+assert lands(motion="aerial",shot="medium")==ENDS["aerial"]  # Wan films that one
+for put in ({"end_own":True,"end":"e.png"},{"vidmodel":"ltx-2"},{"photo":True},{"stage_end":[{"id":"a","pose":"stand"}]},{"reworded":{"camera":{"text":"It sinks a little","of":"x"}}}): assert not lands(put,motion="crane down"),put
+assert not lands(st={"vidmodel":"mine"},motion="zoom out") and lands(motion="zoom out",ending="the door is open")
+s=scene(motion="crane down"); assert "arrive" in says(s)[1] and down not in says(s)[1]; HAVE.discard("references"); assert not lands(motion="crane down") and down in says(s)[1]; HAVE.add("references")
+HAVE.discard("quick"); assert lands(motion="crane up")==ENDS["crane up"]; HAVE.add("quick")
+
+drew=[]; odd=[]; looked=[]; start=config.COMFY_IN/"start.png"; start.write_bytes(b"x"); (config.OUTDIR/"a.png").write_bytes(b"x"); (config.OUTDIR/"kaya.png").write_bytes(b"x"); P.release=lambda e: None
+def klein(words,refs,w,h): drew.append((words,[r.name for r in refs])); return start
+P.klein=klein; film.drawn=lambda draw,w,h: draw(w,h); film.reviewer.arrived=lambda first,last,goal: looked.append((first,last)) or (odd.pop(0) if odd else "")
+def end(s, new=False, **st): drew.clear(); looked.clear(); return film.end_picture({},{**ctx(s,**st),"cast":[{**kaya,"image":"kaya.png"}]},s,start,new)
+s={**scene(motion="crane down",cast=["cccccc"]),"image":"a.png"}; pic=end(s); assert pic.name==s["end"] and pic.is_file() and len(drew)==len(looked)==1 and ENDS["crane down"] in drew[0][0] and "Kaya is the person from image 2" in drew[0][0] and drew[0][1]==["start.png","kaya.png"] and looked[0]==(str(start),str(pic)),(s,drew)
+assert end(s)==pic and not drew; s["image"]="b.png"; assert end(s)!=pic and len(drew)==1  # another first picture, another last one
+odd[:]=["It is another place"]; s["image"]="c.png"; assert end(s) and len(drew)==2 and not odd
+odd[:]=["x","x"]; s["image"]="d.png"; had=set(config.OUTDIR.iterdir()); assert end(s) is None and len(drew)==2 and set(config.OUTDIR.iterdir())==had  # filmed as before, and nothing is left lying about
+odd[:]=["x","x"]; s.update(image="e.png",ending="the lamp is out"); assert end(s) and len(drew)==3 and ENDS["crane down"] in drew[1][0] and "the lamp is out" in drew[1][0] and ENDS["crane down"] not in drew[2][0]  # then only what the user said
+s={**scene(motion="tilt up",cast=["cccccc"]),"image":"a.png"}; assert end(s,qc_check=False) and not looked and drew[0][1]==["start.png"]  # nobody is asked back into the sky
+odd[:]=["x"]; assert end(s,True) and len(drew)==1 and not looked; odd.clear()  # the user asked for it and looks at it
+c=ctx({**s,"takes":[{"clip":"c.mp4","image":"a.png","thumb":"a.png","ending":["",[],"old.png"]},{"clip":"d.mp4","image":"a.png","thumb":"a.png","ending":["",[],"new.png"]}],"take":1,"end":"new.png"})
+film.edit(c,{"scenes":[{**c["scenes"][0],"take":0}]}); assert c["scenes"][0]["end"]=="old.png"; film.edit(c,{"scenes":[{**c["scenes"][0],"motion":"static"}]}); assert c["scenes"][0]["end"] is None  # it goes with its take and its move
+
+# the checker: each question alone, and no answer costs nothing
+import importlib, reviewer; importlib.reload(reviewer); answers={}; reviewer.notes=lambda p,more=False: [{"kind":"place","what":"pier","looks":"wood","clear":True}]; reviewer.unload=lambda: None
+reviewer._ask=lambda content,form,pics=(),more=False,**k: answers.get("view" if pics else "same")
+assert reviewer.arrived("a","b","high")==""; answers.update(view={"fits":True},same={"place":True,"people":True}); assert reviewer.arrived("a","b","high")==""
+answers.update(view={"fits":False},same={"place":False,"people":True}); assert reviewer.arrived("a","b","high")=="The camera is not where it should arrive. It is another place"
+print("ok: who films a move, where it begins and arrives, what the page says")

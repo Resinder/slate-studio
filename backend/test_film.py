@@ -41,7 +41,7 @@ def fake_engines():
         return f
     P.g_voice=say; P.g_lines=lambda *a,**k: None  # each line alone; test_voice.py has several in one breath
     P.g_music=lambda tags,sec,song=None,change=None,**more: ASKED.append((tags,more)) or MUSIC.append((song and round(P.ff_dur(song)),change)) or tone("music",sec); P.g_sfx=lambda words,sec: ASKED.append((words,sec)) or tone("sfx",sec+1)
-    planner.voice_for=lambda *a: ""; planner.seen_in_english=lambda texts,names: {}; film.props.look=lambda *a,**k: ""; reviewer.verify_scene=lambda *a: {"match":SCORES.pop(0) if SCORES else 90,"depicts":"x","issues":"none"}; reviewer.notes=lambda pic,more=False: []; reviewer.compare=lambda scenes,cast=(),more=False: []; reviewer.missing=lambda *a: []; reviewer.happens=lambda *a: ""
+    planner.voice_for=lambda *a: ""; planner.seen_in_english=lambda texts,names: {}; film.props.look=lambda *a,**k: ""; reviewer.arrived=lambda *a,**k: ""; reviewer.verify_scene=lambda *a: {"match":SCORES.pop(0) if SCORES else 90,"depicts":"x","issues":"none"}; reviewer.notes=lambda pic,more=False: []; reviewer.compare=lambda scenes,cast=(),more=False: []; reviewer.missing=lambda *a: []; reviewer.happens=lambda *a: ""
     plan={"title":"Robot","style":"ink","scenes":[{"visual":"a robot","seconds":2,"narration":"Hello there."},
         {"visual":"it walks","seconds":2,"narration":"","continues":True},{"visual":"a flower","seconds":2,"narration":""}]}
     planner.plan_film=lambda *a,**k: planner.normalize_plan(plan)
@@ -447,6 +447,11 @@ def test_direction():
     v=send(f"/film/{fid}/upload",pic,use="end",scene=b["id"]); assert v["scenes"][1]["end_own"] and states(v)==["ok","stale"]
     v=run(v); mine=v["scenes"][1]["end"]; gone,v=swap(v,"scenes",1,"end_own",mine); assert gone["state"]=="stale" and not gone["end"] and v["scenes"][1]["end"]==mine and v["scenes"][1]["end_own"] and states(v)==["ok"]*2, v
     s=v["scenes"]; s[1]["end_own"]=False; s[1]["ending"]=""; v=edit(v,scenes=s); assert v["scenes"][1]["end"] is None; v=run(v); assert v["status"]=="done"
+    # a camera move that needs one gets a last picture by itself; it goes with the move, and an own video model does without
+    s=v["scenes"]; s[1]["motion"]="zoom out"; v=edit(v,scenes=s); assert v["scenes"][1]["lands"] and not v["scenes"][0]["lands"]; v=run(v); one=v["scenes"][1]
+    assert v["status"]=="done" and one["end"] and one["takes"][-1]["ending"][2]==one["end"] and CALLS.count("klein")==1 and any(str(x[1]).startswith("film_") for x in ASKED if "pull-back" in x[0]), (CALLS,ASKED)
+    v=run(v,"end",b["id"]); assert v["scenes"][1]["end"]!=one["end"] and CALLS==["klein"]; v=run(v); assert "klein" not in CALLS and v["status"]=="done"
+    s=v["scenes"]; s[1]["motion"]="static"; v=edit(v,scenes=s); assert not v["scenes"][1]["end"] and not v["scenes"][1]["lands"]; v=run(v); assert v["status"]=="done" and "klein" not in CALLS
 
     # a stage: the picture model gets the mannequins first, then who they are; the end pose gets its own picture; nothing of it stays on the disk
     s=v["scenes"]; s[1]["stage"]=[{"id":"a","who":mara["id"],"pose":"sit","gaze":"camera"}]; s[1]["blocking"]="Mara stands"; v=edit(v,scenes=s); assert mara["id"] in v["scenes"][1]["cast"] and states(v)==["ok","stale"] and not v["scenes"][1]["image"], v

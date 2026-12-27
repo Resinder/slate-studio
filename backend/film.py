@@ -294,10 +294,12 @@ def edit(ctx, e):
             if x.get("end_own") is False and s["end_own"]: lay_by(ctx,"end",s["end"],s["end"]); s.update(end_own=False,end=None); outdate(s,picture=False)
             elif not s["end_own"] and (p:=put_back(ctx,"end",x.get("end_own"))): s.update(end_own=True,end=p); outdate(s,picture=False)
             if (was["ending"],was["stage_end"])!=(s["ending"],s["stage_end"]) and not s["end_own"]: s["end"]=None
+            if was["motion"]!=s["motion"] and not ends_told(s): s["end"]=None  # it was drawn for the other move
             t=x.get("take")
             if t!=s["take"] and isinstance(t,int) and 0<=t<len(s["takes"]):
                 s["take"]=t; s["stale"]=False
                 if not s["own"]: s["image"]=s["takes"][t]["image"]
+                end_with_take(s)
             if x.get("keep"):
                 s["stale"]=False
                 if s["take"] is not None: s["takes"][s["take"]]["kept"]=wanted(ctx,s)
@@ -546,6 +548,15 @@ def arrives(ctx, i):
     n=ctx["scenes"][i+1] if i+1<len(ctx["scenes"]) else None; t=n and n["continues"] and take(ctx,n)
     return [t["clip"],ends(t)[0]] if t and not to_render(ctx,n) else None
 def ending(s): return [s["ending"],s["stage_end"],s["end"]]
+def ends_told(s): return bool(s["end_own"] or s["ending"] or s["stage_end"])  # the user said how the scene ends
+def end_with_take(s):
+    """Another take is in the film now: a last picture that was only drawn for the camera's move is the one of that take."""
+    if not ends_told(s): s["end"]=(s["takes"][s["take"]].get("ending") or [None])[-1]
+def lands(ctx, s):
+    """Where the camera has to be at the end of the scene, for a move that needs a last picture to arrive (config.ENDS), or "". Only with Automatic, and when the user did not decide the end or the camera in another way.
+    What LTX-2 films goes up without one. The next scene may go on from here: it begins with this clip's last frame, and when it stays as it is, arrives() goes before this."""
+    if mover(ctx,s) not in ("","auto") or s["photo"] or s["end_own"] or s["stage_end"] or "camera" in s.get("reworded",{}) or s["motion"] not in ENDS or not models.has("references"): return ""
+    return "" if own_take(s) or led(s) or mouth(ctx,s) or s["motion"] in P.animate.RISES and quick(ctx,s) else ENDS[s["motion"]]
 def ends_anew(s):
     """The user said how the scene ends after the take in the film was made: that goes before the next scene."""
     t=s["takes"][s["take"]] if s["take"] is not None else None
@@ -733,13 +744,13 @@ def filmed(ctx, s):
     if s["photo"] or own_take(s): return None
     if led(s): return ["SCAIL-2","it follows your video"]
     if mouth(ctx,s): return ["LTX-2","it moves the lips with the voice"]
-    sinks=". The camera hardly goes down with the models here"*(s["motion"]=="crane down")  # tried on a card, see docs/needs-analysis.md
+    led_there=bool(lands(ctx,s)); sinks=". The camera hardly goes down with the models here"*(s["motion"]=="crane down" and not led_there)+". A last picture shows the camera where to arrive"*led_there  # tried on a card, see docs/needs-analysis.md
     if m==P.animate.QUICK: return ["LTX-2","you chose it"+sinks]
     if m.startswith(rig.MARK): return [rig.title(m),"you chose this workflow"+(""if rig.arrives(m) or not (s["ending"] or s["end_own"] or s["stage_end"]) else ". It cannot be told the last picture, so only words say how the scene ends")]
     if m not in ("","auto"): return [P.animate.titles().get(m,m),"you chose it"]
     if not (models.has("video") or P.animate.usable()): return None
     if films(ctx,s)==P.animate.QUICK and (models.has("video") or len(P.animate.usable())>1): return ["LTX-2","it can take the camera up into the air, which Wan hardly does"]
-    climbs=s["motion"] in P.animate.RISES and models.has("quick")
+    climbs=s["motion"] in P.animate.RISES and models.has("quick") and not led_there
     return [P.animate.auto(),"it keeps people and places steady"+". The camera can climb from a wide shot"*climbs+sinks if not quick(ctx,s) else "it is the only video model here"+sinks]
 def animator(ctx, s):
     """What times.py calls the model of a scene in which no lips move and that follows no video."""
@@ -791,6 +802,7 @@ def estimate(ctx):
         if new: sec+=cost(ctx,s)
         if finer(ctx) and (new or not t or redraws(ctx,t) and not large(ctx,t).is_file()): w,h=P.larger(*frame_size(ctx)); sec+=(t["sec"] if t and not new else s["seconds"])*st["fps"]*w*h/1e6*P.DETAIL_RATE
         if new and not s["image"] and not (i and s["continues"]): sec+=still+(8+2*bool(motion.action(s)))*(st["qc_check"] and st["autofix"])
+        if new and lands(ctx,s): sec+=still+20*(st["qc_check"] and st["autofix"])  # the last picture: three looks at it and the first one
         if st["narrate"] and not recording(s): had=[n["key"] for n in recorded(s)]; sec+=11*sum(narr_key(ctx,x) not in had for x in turns(s))
         if st["qc_check"] and (new and s["visual"] and not s["photo"] or unchecked(ctx,s)): sec+=17+6*bool(handled(ctx,s))  # the picture 7, the camera 1, what happens 9: measured with gemma4:12b on an RTX 5070 Ti
         if st["sfx"] and i in mute: sec+=2+8*(i==mute[0])  # the first one loads the model
@@ -858,7 +870,7 @@ def view(ctx, job=None, brief=False):
     for i,s in enumerate(ctx["scenes"]):
         t=take(ctx,s); n=s.get("narr"); x=have[i]
         scenes.append({**{k:v for k,v in s.items() if k not in ("narr","sfx","noises","voices","endkey","likeness","before")}, "recording":(recording(s) or {}).get("own"),
-            "line":n and {"wav":n["wav"],"sec":n["sec"],"fresh":bool(recording(s)) or n["key"]==narr_key(ctx,s),"parts":[{"at":p["at"],"sec":p["sec"],"wav":p["wav"]} for p in n.get("parts",[])],"versions":[] if brief else line_versions(ctx,s)}, "on":goes_on(ctx,i), "effect":{"wav":x[0]["wav"],"at":x[1],"sec":x[0]["sec"],"fresh":True,"from":ctx["scenes"][x[2]]["id"],"versions":kept_.get(x[2],[])} if x else {"wav":s["sfx"]["wav"],"fresh":False} if (s.get("sfx") or {}).get("of") else None, "air":(x:=air(ctx,s)) and {k:x[k] for k in ("wav","sec","name")}, "talks":bool(mouth(ctx,s)) and not own_take(s), "still":not glides(s) and s["motion"] not in ("static","handheld"), "strangers":strangers(ctx,s), "strays":strays(ctx,s),
+            "line":n and {"wav":n["wav"],"sec":n["sec"],"fresh":bool(recording(s)) or n["key"]==narr_key(ctx,s),"parts":[{"at":p["at"],"sec":p["sec"],"wav":p["wav"]} for p in n.get("parts",[])],"versions":[] if brief else line_versions(ctx,s)}, "on":goes_on(ctx,i), "effect":{"wav":x[0]["wav"],"at":x[1],"sec":x[0]["sec"],"fresh":True,"from":ctx["scenes"][x[2]]["id"],"versions":kept_.get(x[2],[])} if x else {"wav":s["sfx"]["wav"],"fresh":False} if (s.get("sfx") or {}).get("of") else None, "air":(x:=air(ctx,s)) and {k:x[k] for k in ("wav","sec","name")}, "talks":bool(mouth(ctx,s)) and not own_take(s), "still":not glides(s) and s["motion"] not in ("static","handheld"), "strangers":strangers(ctx,s), "strays":strays(ctx,s), "lands":bool(lands(ctx,s)),
             "state":"new" if not t else "stale" if s["stale"] or outdated(ctx,s) else "ok",
             "broken":jumps(ctx,i), "meets":meets(ctx,i), "lost":lost(ctx,i), "whole":whole(ctx,s), "written":bool(captions.entry(ctx,s)), "films":None if brief else filmed(ctx,s),"auto":None if brief else autos[i]})
     states=[s["state"] for s in scenes]; f=ctx.get("file"); f=f if f and (OUTDIR/f).is_file() else None
@@ -1395,9 +1407,28 @@ def one_by_one(ctx, s, start, there, here):
     finally:
         for f in files: rid(f)
 
+def arriving(ctx, s, start, goal, now=""):
+    """Draw the last picture of a camera move from the scene's first one -> file. goal: from config.ENDS. now: what else has changed."""
+    here=[c for c in seen(ctx,s) if c["image"] and (OUTDIR/c["image"]).is_file()][:3] if s["motion"] in ("crane down","zoom out") else []  # there more is seen of them than before; elsewhere they are tiny or gone, and a picture would bring them back
+    words=nameless(ctx,f"The same scene a moment later: the same place, people, clothes, light and style as image 1. {presented(here,(),2)}",here,2)+goal+"."+now
+    return drawn(lambda w,h: P.klein(words,[start]+[OUTDIR/c["image"] for c in here],w,h),*frame_size(ctx))
+def landing(j, ctx, s, start, goal, new):
+    """The last picture of a move that arrives (its file), or None when two did not fit: then the scene is filmed without one. new: the user asked for it and looks at it themselves.
+    shortcut: drawn and checked between the clips, so the engines take turns once more for such a scene; draw them all before the first clip when films have many."""
+    st=ctx["settings"]; mine="ending" in s.get("reworded",{}); done=wording(s,"ending",s["ending"].rstrip(" ."))
+    key=[done if mine else s["ending"],s["image"] if not s["continues"] else None,frame_size(ctx),goal]
+    if not new and not s["continues"] and s.get("endkey")==key and s["end"] and (OUTDIR/s["end"]).is_file(): return OUTDIR/s["end"]
+    if done and not mine: to_english(j,ctx,[s["ending"]]); done=nameless(ctx,english(ctx,done) or done)
+    for _ in range(2):
+        P.check_stop(); j["step"]="Drawing the last image"; pic=pictured(ctx,s["id"],lambda: arriving(ctx,s,start,goal,f" Now: {done}." if done else "")); odd=""
+        if not new and st["qc_check"] and st["autofix"]: P.check_stop(); j["step"]="Checking the last picture"; P.release("comfy"); odd=reviewer.arrived(str(start),str(OUTDIR/pic),goal)
+        if not odd: s["end"]=pic; s["endkey"]=key; save(ctx); return OUTDIR/pic
+        print("last picture:",odd); discard(pic)
+
 def end_picture(j, ctx, s, start, new=False):
     """The picture the scene arrives at (its file), or None. Drawn from the actual first picture, so that it is the same place and people."""
     if s["end_own"]: return OUTDIR/s["end"]
+    if (goal:=lands(ctx,s)) and (pic:=landing(j,ctx,s,start,goal,new)): return pic
     there=s["stage_end"] if s["motion"]!="orbit" else []  # shortcut: the picture model cannot draw a place from its other side; there the words alone tell the end
     if not (s["ending"] or there) or not models.has("references"): return None
     done=wording(s,"ending",s["ending"].rstrip(" ."))  # with the words of the user, when they say it differently to the models
@@ -1476,6 +1507,7 @@ def new_take(j, ctx, i, chain=True, meet=True):
     if s["motion"]=="handheld" and not still: P.handheld(clip,bool(follows),bool(leads))
     sec=P.ff_dur(clip); thumb=P.frame_at(clip, sec/2, OUTDIR/f"{name}.jpg")
     if not still: keep_credit(ctx,clip.name,made.got(by,"",*(drawn_by(ctx,s,image) if image else []),*last))
+    if not (last or ends_told(s)): s["end"]=None  # drawn for a take before this one, which had to arrive there
     s["takes"].append({"clip":clip.name,"thumb":thumb.name,"image":image,"follows":follows,"size":[w,h],"sec":sec,"qc":None,"fps":fps,"said":said,"lead":lead,"small":small,"ending":ending(s),"mine":bool(image and s["own"]),**still,**brought,**({"follows_cut":left_out} if left_out else {}),**({"leads":leads} if leads else {})})
     s["take"]=n; s["stale"]=False; save(ctx)
 
@@ -1551,6 +1583,7 @@ def check(j, ctx, i, fix, more=False):
     finally:  # also when the user stops it half-way: the film keeps the best take, not the last one
         s["take"]=max(range(first,len(s["takes"])), key=lambda k:(s["takes"][k]["qc"] or {"match":-1})["match"])
         if not s["own"]: s["image"]=s["takes"][s["take"]]["image"]
+        end_with_take(s)
         if s["take"]!=first and not s["takes"][s["take"]]["follows"]: s["continues"]=False  # it has a first image of its own now
         save(ctx)
 

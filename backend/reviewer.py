@@ -198,6 +198,21 @@ there: whether it can be seen, also in part or small. near: true when it is in f
         if not more: unload()
     return ". ".join(out)
 
+def arrived(first, last, goal, more=False):
+    """What is wrong with the last picture of a scene, which was drawn from its first one for a camera move, in words, or "" (also when nobody answers). goal: where the camera should be in it, see config.ENDS."""
+    try:
+        view=_ask(f"""Where the camera of this picture should be: {goal}.
+fits: whether the picture is seen from there; false when the camera is clearly somewhere else.""",_form(fits={"type":"boolean"}),[last],True)
+        seen=[notes(p,True) for p in (first,last)]; line=lambda n: "; ".join(f"{x['kind']}, {x['what']}: {x['looks']}"+("" if x["clear"] else " (NOT CLEAR)") for x in n) or "nothing"
+        got=None if None in seen else _ask(f"""Two pictures of one short clip of a film, its start and its end, and what somebody who saw each picture alone noted down. Between them only the camera moved: {goal}. So people and things may be small, seen from another side or out of the picture at the end, and more of the place may be seen.
+Start: {line(seen[0])}
+End: {line(seen[1])}
+place: false only when the end cannot be the same place at the same time of day.
+people: false only when a person at the end cannot be one from the start, by sex, age, hair or clothes, or when there are clearly more people close to the camera. True when nobody is seen, or when a note is NOT CLEAR.""",_form(place={"type":"boolean"},people={"type":"boolean"}),more=True)
+        return ". ".join(words for x,k,words in ((view,"fits","The camera is not where it should arrive"),(got,"place","It is another place"),(got,"people","It is somebody else")) if isinstance(x,dict) and x.get(k) is False)
+    finally:
+        if not more: unload()
+
 def verify_scene(frame_path, intended_visual, narration="", more=False):
     """Does the frame show what was meant? {match 0-100, depicts, issues}, or None when the model cannot be reached.
     more: another picture follows, so the model stays loaded for it."""
