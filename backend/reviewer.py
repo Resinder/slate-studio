@@ -160,6 +160,14 @@ there: true when it can be seen, also in part, small, in the dark or as somethin
     try: seen={x["name"] for x in got["things"] if x["there"]}; return [x for x in things if x not in seen]
     except (KeyError,TypeError,AttributeError): return []
 
+def letters(pic, more=False):
+    """The writing that catches the eye in a picture, as far as it can be read, or "". more: see verify_scene."""
+    got=_ask("""Is there writing in this picture: words, letters, a logo or signs that look like letters, also invented or garbled ones?
+there: true only when it catches the eye: it floats in the picture, or stands large or sharp on something in front. false for small, blurred writing in the background, and for patterns.
+read: what stands there, as far as it can be read, at most eight words, else "unreadable letters".""",_form(there={"type":"boolean"},read=_T),[pic],more)
+    try: return (" ".join(got["read"].split())[:80] or "unreadable letters") if got and got["there"] is True else ""
+    except (KeyError,TypeError,AttributeError): return ""
+
 def happens(pics, action, moves, more=False):
     """What is wrong with what happens between these pictures, the start, the middle and the end of a clip, in words, or "". moves: the camera moves, so more of the place comes into view or leaves it."""
     seen=[notes(p,True) for p in pics]

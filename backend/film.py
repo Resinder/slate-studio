@@ -519,6 +519,12 @@ def to_english(j, ctx, texts):
     for n in range(0,len(new),20):
         P.check_stop(); some=new[n:n+20]; ctx.setdefault("english",{}).update(planner.seen_in_english(some,list(names(ctx).values()))); save(ctx)
         if not any(english(ctx,x) for x in some): break  # no writer, or none that can do it
+def nameless(ctx, text, here=(), first=1):
+    """The words for a picture without the names of places and things: the model writes a name such as "Mahalle kahvesi" on the wall. here: the cast whose pictures follow from image number `first` on."""
+    at={c["id"]:n for n,c in enumerate(here,first)}
+    for c in sorted((c for c in ctx["cast"] if c["name"] and c["kind"]!="person"),key=lambda c:-len(c["name"])):
+        text=re.sub(rf"(?:\b[Tt]he )?(?<!\w){re.escape(c['name'])}(?!\w)",f"the {c['kind']}"+(f" from image {at[c['id']]}" if c["id"] in at else ""),text)
+    return text
 def names(ctx): return {c["id"]:c["name"] for c in ctx["cast"] if c["name"]}
 def where(ctx, s):
     """Where everyone is: what the stage shows, or else the user's words. Never both, they could disagree."""
@@ -672,7 +678,7 @@ def estimate(ctx):
         t=take(ctx,s); new=to_render(ctx,s)
         if new: sec+=cost(ctx,s)
         if finer(ctx) and (new or not t or redraws(ctx,t) and not large(ctx,t).is_file()): w,h=P.larger(*frame_size(ctx)); sec+=(t["sec"] if t and not new else s["seconds"])*st["fps"]*w*h/1e6*P.DETAIL_RATE
-        if new and not s["image"] and not (i and s["continues"]): sec+=still+(6+2*bool(motion.action(s)))*(st["qc_check"] and st["autofix"])
+        if new and not s["image"] and not (i and s["continues"]): sec+=still+(8+2*bool(motion.action(s)))*(st["qc_check"] and st["autofix"])
         if st["narrate"] and not recording(s): had=[n["key"] for n in recorded(s)]; sec+=11*sum(narr_key(ctx,x) not in had for x in turns(s))
         if st["qc_check"] and (new and s["visual"] and not s["photo"] or unchecked(ctx,s)): sec+=17+6*bool(handled(ctx,s))  # the picture 7, the camera 1, what happens 9: measured with gemma4:12b on an RTX 5070 Ti
         if st["sfx"] and i in mute: sec+=2+8*(i==mute[0])  # the first one loads the model
@@ -1082,9 +1088,11 @@ def stills(j, ctx, scenes, vet=False):
             try: pics=[draw(j,ctx,s) for s in new]
             except Exception as e: print("redraw:", repr(e)[:300]); return  # the first pictures are still there
         for s,name in zip(new,pics):
-            act=motion.action(s); q=look(j,ctx,s,name,"Checking the picture before animating it",more=bool(act) or s is not new[-1],still=True); m=q["match"] if q else -1 if n else 100
-            if q and act and (gone:=reviewer.missing(str(OUTDIR/name),act,s is not new[-1])):  # the video model would move the camera to bring them in
+            act=motion.action(s); last=s is new[-1]; plain=not planner.LETTERED.search(s["visual"]); q=look(j,ctx,s,name,"Checking the picture before animating it",more=bool(act) or plain or not last,still=True); m=q["match"] if q else -1 if n else 100
+            if q and act and (gone:=[x for x in reviewer.missing(str(OUTDIR/name),act,plain or not last) if not planner.LETTERED.search(x)]):  # the video model would move the camera to bring them in
                 s["needs"]={"of":act,"words":", ".join(gone)}; m=q["match"]=max(0,min(m,st["qc_threshold"]-1)); q["issues"]=f"Not in the picture: {', '.join(gone)}"
+            if q and plain and (said:=reviewer.letters(str(OUTDIR/name),not last)):  # nobody asked for writing
+                m=q["match"]=max(0,min(m,st["qc_threshold"]-1)); q["issues"]=". ".join(x for x in (q["issues"].rstrip(" ."),f"Letters that nobody asked for: {said}") if x and x.lower()!="none")[:200]
             drop=name
             if not n or m>score[s["id"]]: drop=s["image"]; s["image"]=name; score[s["id"]]=m; vetted(s,q,n); save(ctx)
             if drop!=s["image"]: discard(drop)  # the page may be showing it
@@ -1116,7 +1124,7 @@ def figures(ctx, s, here, first, end=False):
     for (colour,_),b in zip(stage.COLOURS,bodies):
         if not stage.visible(b,cam): continue
         n,c=next(((n,c) for n,c in enumerate(here,first) if c["id"]==b.who["who"]),(0,None)); what="block" if b.box else "figure"
-        said.append(f"Replace the {colour} {what} in image 1 with "+(f"{c['name']}, the {c['kind']} from image {n}"+(", seen from behind: only the hair and the clothes, no face" if not b.box and stage.away(b,cam,bodies) else "") if c else "something that fits the scene" if b.box else "somebody else who fits the scene"+(", with another face, other hair and other clothes than "+" and ".join(c["name"] for c in here if c["kind"]=="person") if any(c["kind"]=="person" for c in here) else "")))
+        said.append(f"Replace the {colour} {what} in image 1 with "+((f"{c['name']}, " if c["kind"]=="person" else "")+f"the {c['kind']} from image {n}"+(", seen from behind: only the hair and the clothes, no face" if not b.box and stage.away(b,cam,bodies) else "") if c else "something that fits the scene" if b.box else "somebody else who fits the scene"+(", with another face, other hair and other clothes than "+" and ".join(c["name"] for c in here if c["kind"]=="person") if any(c["kind"]=="person" for c in here) else "")))
     return ". ".join(said)+". Keep exactly the pose, the place in the frame, the direction of the gaze, the camera angle and the framing of image 1. No mannequin, no grid, no bare grey floor. "
 
 def sketch(ctx, s, here, first, end=False):
@@ -1129,7 +1137,7 @@ def shown(ctx, s):
     staged=bool(stage.start(s)) and models.has("references")  # only that model can follow the mannequins
     if not (staged or with_klein(ctx,s)): return staged,(),None
     placed={p["who"] for p in s["stage"]} if staged else (); return staged,placed,sorted(seen(ctx,s),key=lambda c:(c["id"] not in placed,planner.KINDS.index(c["kind"])))[:4]  # more references than that blur into each other
-def presented(here, placed, first): return "".join(f"{c['name']} is the {c['kind']} from image {n}. " for n,c in enumerate(here,first) if c["id"] not in placed)
+def presented(here, placed, first): return "".join((f"{c['name']} is the {c['kind']}" if c["kind"]=="person" else f"The {c['kind']} is the one")+f" from image {n}. " for n,c in enumerate(here,first) if c["id"] not in placed)
 def tells(ctx, i):
     """What the models are told about scene i, for the page: {picture, movement}, each {parts: see wording(), before, after: what Slate Studio itself adds} or {none: why nothing is told}.
     shortcut: without the pictures of faces that go along with a close shot, those are looked for when it is drawn."""
@@ -1141,6 +1149,7 @@ def tells(ctx, i):
     else:
         staged,placed,here=shown(ctx,s); drawn_from=here is not None
         put("picture",lambda log: prompt(ctx,s,still=True,log=log),(figures(ctx,s,here,2) if staged else "")+presented(here,placed,2 if staged else 1) if drawn_from else "","" if drawn_from else P.FINE)
+        for x in out["picture"]["parts"]: x["text"]=x["text"] if x["mine"] else nameless(ctx,x["text"],here or (),2 if staged else 1)
         out["picture"]["later"]=any(english(ctx,x) is None for x in drawn_words(ctx,s))  # the writer puts them into English before it is drawn
     if s["photo"]: out["movement"]={"none":"photo"}
     elif mouth(ctx,s): put("movement",lambda log: spoken(ctx,s,log))
@@ -1160,12 +1169,12 @@ def draw(j, ctx, s):
         people={c["id"]:OUTDIR/c["image"] for c in here if c["kind"]=="person"} if faces.ready() else {}
         for c in here if s["shot"] not in ("extreme wide","wide","full") else []:  # there a close-up makes the person appear twice
             if len(refs)<5 and c["id"] in people and c["id"] not in turned and (up:=faces.close_up(people[c["id"]])): refs.append(up); who+=f"Image {len(refs)} shows the face of {c['name']} up close. "
-        try: pic,like=faces.likest(lambda: drawn(lambda w,h: P.klein(who+prompt(ctx,s,still=True),refs,w,h),*frame_size(ctx)),people)
+        try: pic,like=faces.likest(lambda: drawn(lambda w,h: P.klein(nameless(ctx,who+prompt(ctx,s,still=True),here,2 if plan else 1),refs,w,h),*frame_size(ctx)),people)
         finally: plan and rid(plan)
         img=keep_picture(ctx,s["id"],pic); s["likeness"]={"image":img,"who":like}; return img
     st=ctx["settings"]; mdl=drawer(ctx,s); lora=addon(ctx,s)
     if mdl!="auto" and (not lora or mdl.startswith(rig.MARK)):
-        j["step"]="Drawing the first image"; return keep_picture(ctx,s["id"],COMFY_IN/_retry(lambda: P.first_frame(prompt(ctx,s,still=True),mdl,*frame_size(ctx),f"{ctx['fid']}{s['id']}",lora,st.get("lora_weight",0.8))))
+        j["step"]="Drawing the first image"; return keep_picture(ctx,s["id"],COMFY_IN/_retry(lambda: P.first_frame(nameless(ctx,prompt(ctx,s,still=True)),mdl,*frame_size(ctx),f"{ctx['fid']}{s['id']}",lora,st.get("lora_weight",0.8))))
     fits=P.image_models(lora) if lora or not ctx.get("auto_model") else [ctx["auto_model"]]
     if mdl=="auto":
         if ctx.get("auto_model") not in fits:
@@ -1173,7 +1182,7 @@ def draw(j, ctx, s):
         mdl=ctx["auto_model"]
     elif lora and mdl not in fits: raise RuntimeError(f"The style add-on “{lora}” does not work with the picture model “{mdl}”. Set the picture model to Auto, or choose another add-on.")
     j["step"]="Drawing the first image"
-    src=COMFY_IN/_retry(lambda: P.first_frame(prompt(ctx,s,still=True), mdl, *frame_size(ctx), f"{ctx['fid']}{s['id']}", lora, st.get("lora_weight",0.8)))
+    src=COMFY_IN/_retry(lambda: P.first_frame(nameless(ctx,prompt(ctx,s,still=True)), mdl, *frame_size(ctx), f"{ctx['fid']}{s['id']}", lora, st.get("lora_weight",0.8)))
     return keep_picture(ctx,s["id"],src)
 
 def one_by_one(ctx, s, start, there, here):
@@ -1195,7 +1204,7 @@ def one_by_one(ctx, s, start, there, here):
             if c: refs.append(OUTDIR/c["image"]); own=refs[2] if c["kind"]=="person" and faces.ready() and not stage.away(b,cam,bodies) else None
             elif was and len((spot:=np.argwhere(outline([was],.04)>.5))): (y0,x0),(y1,x1)=spot.min(0),spot.max(0)+1; refs.append(keep(first[y0:y1,x0:x1]))
             text=(f"Put {known.get(b.who['who'],'the person')}"+(", the person from image 3," if len(refs)>2 else " who fits the scene")+" into image 2, in place of the blue figure of image 1: exactly the pose, size, place in the frame and direction of the gaze of the blue figure. "
-                  +told[b.who["id"]]+". Everything else in image 2 stays exactly as it is: the place, light, camera and style. No other people, no mannequin, no grid. ")
+                  +told[b.who["id"]]+". Everything else in image 2 stays exactly as it is: the place, light, camera and style. No other people, no mannequin, no grid. "); text=nameless(ctx,text)
             x,y,_=stage.project(cam,b.J["head"])
             for _ in range(3):
                 P.check_stop(); new=layer(text,refs,empty,outline([b],.06)); like=faces.at(new,(x*W/w,y*H/h),W*.1,own) if own else 1
@@ -1219,14 +1228,14 @@ def end_picture(j, ctx, s, start, new=False):
     if new or s["continues"] or s.get("endkey")!=key or not (s["end"] and (OUTDIR/s["end"]).is_file()):
         if "ending" not in s.get("reworded",{}): to_english(j,ctx,[s["ending"]]); done=english(ctx,done) or done  # not in the key: the picture stays when only the English is new
         P.check_stop(); j["step"]="Drawing the last image"
-        now=f"The same scene a moment later, same people, clothes, place, light and style as image {2 if there else 1}. "; refs=[start]; plan=None
+        now=f"The same scene a moment later, same people, clothes, place, light and style as image {2 if there else 1}. "; refs=[start]; plan=None; here=()
         if there:
             placed={p["who"] for p in there}; here=[c for c in seen(ctx,s,end=True) if c["id"] in placed and c["image"] and (OUTDIR/c["image"]).is_file()]; steps=stage.alone(s,*frame_size(ctx))
             if steps:
                 s["end"]=one_by_one(ctx,s,start,steps,here); s["endkey"]=key; save(ctx); return OUTDIR/s["end"]
             plan,who=sketch(ctx,s,here,3,end=True)
             now=who+now+stage.words(*stage.setting(s,*frame_size(ctx),end=True),names(ctx))+". "; refs=[plan,start]+[OUTDIR/c["image"] for c in here]
-        try: s["end"]=keep_picture(ctx,s["id"],drawn(lambda w,h: P.klein(now+(f"Now: {done}." if done else ""),refs,w,h),*frame_size(ctx)))
+        try: s["end"]=keep_picture(ctx,s["id"],drawn(lambda w,h: P.klein(nameless(ctx,now+(f"Now: {done}." if done else ""),here,3),refs,w,h),*frame_size(ctx)))
         finally: plan and rid(plan)
         s["endkey"]=key; save(ctx)
     return OUTDIR/s["end"]

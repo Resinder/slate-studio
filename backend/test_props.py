@@ -29,7 +29,7 @@ assert [m for _,m in ASKED]==[True,True,False] and "diary" in ASKED[0][0] and "i
 ANSWERS[:]=[n(),None,n()]; assert props.look(clip,1,["diary"],"")==""
 
 import moved
-moved.path=lambda clip: WAY.pop(0) if WAY else []; reviewer.happens=lambda pics,action,moves,more=False: HAPPENS.pop(0) if HAPPENS else ""; reviewer.missing=lambda *a: []; WAY=[]; HAPPENS=[]
+moved.path=lambda clip: WAY.pop(0) if WAY else []; reviewer.happens=lambda pics,action,moves,more=False: HAPPENS.pop(0) if HAPPENS else ""; reviewer.missing=lambda *a: []; reviewer.letters=lambda *a: ""; WAY=[]; HAPPENS=[]
 # the film: a take in which a thing changes counts as weak, keeps the picture it began with, and the better take stays
 def scene_of(kind="object"):
     s={**film.new_scene("aaaaaa"),**planner.normalize_scene({"visual":"Elif holds the diary","cast":["diary"]})}; s["cast"]=["d"]; s["image"]="a.png"

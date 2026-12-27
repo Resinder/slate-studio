@@ -78,4 +78,30 @@ assert real(["Kaya'nın ipi","kırmızı eldiven"],["Kaya","Gölge"])=={"Kaya'n�
 answers=[[1],{"0":5}]; assert real(["ip"],[])=={}
 def nobody(*a,**k): said.append(1); raise OSError("refused")
 said.clear(); planner._llm_chat=nobody; assert real(["ip"],[])=={} and said==[1]; planner._llm_chat=chat; planner.seen_in_english=real
+# names of places and things never reach the picture model, it writes them on the wall; the video model and the checker still get them, and people keep theirs
+CAFE={**film.new_member(kind="place",name="Mahalle kahvesi",look="a small old café"),"id":"cccccc","image":"b.png"}; CUP={**film.new_member(kind="object",name="Türk kahvesi fincanı",look="a white cup"),"id":"dddddd","image":"c.png"}
+for f in ("a.png","b.png","c.png"): (config.OUTDIR/f).write_bytes(b"x")
+def ad(**k): return scene(**{"visual":"Kaya lifts the Türk kahvesi fincanı at the Mahalle kahvesi","cast":["aaaaaa","cccccc","dddddd"],"ending":"",**k})
+def cafe(*s): return {**ctx(*s,qc_retries=1),"fid":"3"*12,"cast":[{**KAYA,"image":"a.png"},CAFE,CUP]}
+film.models.has=lambda sid: sid=="references"; drew=[]; P.klein=lambda words,refs,w,h: drew.append(words) or config.COMFY_IN/"a.png"; (config.COMFY_IN/"a.png").write_bytes(b"x")
+c=cafe(ad()); s=c["scenes"][0]; film.stills({},c,[s]); t=drew[0]; assert "ahvesi" not in t and "Kaya is the person from image 1. The place is the one from image 2. The object is the one from image 3. " in t and "Kaya lifts the object from image 3 at the place from image 2" in t and "the place from image 2: a small old café" in t,t
+got=film.tells(c,0)["picture"]; assert "ahvesi" not in "".join(x["text"] for x in got["parts"])+got["before"] and "Mahalle kahvesi" in parts(c,"picture")["visual"]["slate"] and "Mahalle kahvesi" in film.describe(c,s) and "Mahalle kahvesi" in film.prompt(c,s)
+s=ad(reworded=own(visual=("Mahalle kahvesi at noon","x"))); c=cafe(s); assert parts(c,"picture")["visual"]["text"]=="Mahalle kahvesi at noon"  # the user's own words are shown as they wrote them
+film.models.has=lambda sid: False; LOG.clear(); c={**cafe(ad()),"auto_model":"m"}; film.stills({},c,c["scenes"]); assert "ahvesi" not in LOG[-1] and "Kaya lifts the object at the place" in LOG[-1],LOG
+assert film.nameless({"cast":[{**CAFE,"name":"Ring"}]},"A ring on the finger, in the Ring. Ringing")=="A ring on the finger, in the place. Ringing"
+
+# a logo or a slogan that the writer put into a picture goes out of its words, in English and Turkish; what is only like one stays
+for a,b in (("Focus on the cup and logo","Focus on the cup"),("A steaming cup with the golden brand logo on it, morning light","A steaming cup, morning light"),("The logo and the cup on a table","the cup on a table"),("A cup steams. The slogan fades in above it","A cup steams."),
+    ("Fincana ve logoya odaklan","Fincana odaklan"),("The logo","The logo"),("A man writes a text message","A man writes a text message"),("Kaya waves at the crowd with Ada","Kaya waves at the crowd with Ada")): assert planner.unlettered(a)==b,(a,planner.unlettered(a))
+assert planner.unlettered("A Nova cup on a table","Nova")=="A cup on a table"
+assert all(planner.LETTERED.search(x) for x in ("Sonunda logomuz görünsün","a neon sign","tabelada adı var")) and not any(planner.LETTERED.search(x) for x in ("a signal light","yazın denizde","she reads a book","a lettuce"))
+
+# letters that nobody asked for make the first picture weak, and it is drawn again; where the scene asks for writing nobody looks
+import reviewer; saw=[]; found=[]; was=(reviewer.verify_scene,reviewer.letters,reviewer._ask); reviewer.verify_scene=lambda *a: {"match":90,"depicts":"x","issues":"none"}; reviewer.letters=lambda pic,more: saw.append(more) or found.pop(0)
+c={**cafe(ad(),ad(sid="ffffff")),"auto_model":"m"}; found[:]=["KAHVSI","",""]; LOG.clear(); film.stills({},c,c["scenes"],vet=True); a,b=c["scenes"]
+assert saw==[True,False,False] and sum(x!="release" for x in LOG)==3 and a["vet"]["match"]==90 and a["vet"]["first"]["issues"]=="Letters that nobody asked for: KAHVSI" and "first" not in b["vet"],(saw,LOG,a["vet"])
+saw.clear(); c={**cafe(ad(visual="A shop with a neon sign")),"auto_model":"m"}; film.stills({},c,c["scenes"],vet=True); assert not saw
+reviewer.letters=was[1]
+for answer,want in (({"there":True,"read":" OPEN  now "},"OPEN now"),({"there":True,"read":""},"unreadable letters"),({"there":False,"read":"x"},""),(None,""),({"there":True},"")): reviewer._ask=lambda *a,**k: answer; assert reviewer.letters("x.png")==want
+reviewer.verify_scene,_,reviewer._ask=was
 print("what the models are told self-check OK")
