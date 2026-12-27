@@ -114,7 +114,7 @@ function paintQuick(){
     })[k]()+`<div class="send"><label class="pill" title="How many">${icon("copy")}<select name="count" aria-label="How many">${[1,2,3,4].map(n=>opt(n,n+"×",1)).join("")}</select></label><button class="primary">Make ${{image:"the picture",voice:"the voice",music:"the music",logo:"the logo",poster:"the poster",object:"the 3D model"}[k]||"the video"}</button></div>`;
 }
 async function order(fd){
-  const kind=fd.get("kind"), {job_id:id}=await api({logo:"/logo",poster:"/poster",object:"/object"}[kind]||"/generate",fd); going.push({id,kind,title:(fd.get("name")||fd.get("head")||fd.get("topic")||fd.get("file")?.name||"").slice(0,80)}); watch(); gather(id);
+  const kind=fd.get("kind"), {job_id:id}=await api({logo:"/logo",poster:"/poster",object:"/object"}[kind]||"/generate",fd); ordered({id,kind,title:(fd.get("name")||fd.get("head")||fd.get("topic")||fd.get("file")?.name||"").slice(0,80)}); gather(id);
 }
 async function quickGo(form){
   const fd=new FormData(form), size=fd.get("size"), count=+fd.get("count")||1, kind=Q.kind; fd.delete("count"); fd.set("kind",kind); for(const k of ["file","logo"]) if(!fd.get(k)?.size) fd.delete(k);
@@ -135,24 +135,39 @@ async function quickGo(form){
   if(innerWidth<=900) $("#orders").scrollIntoView({block:"center"});
 }
 
-// ---- orders that are not finished: {id,kind,title,step,error}; they outlive a reload ----
-let going=[], qTimer=0, latest=null; try{const l=JSON.parse(localStorage.getItem("slate.quick")); if(Array.isArray(l)) going=l;}catch{}
+// ---- orders that are not finished: {id,kind,title,key,tab,step,error}; they outlive a reload ----
+// Each has its own entry in the browser, for all tabs: in one list a tab would write over what another one just added. A poster's id can be ordered again, the key is always new.
+const ORDER="slate.quick.", newKey=()=>Date.now().toString(36)+Math.random().toString(36).slice(2);
+const keepOrder=({step,over,...g})=>{try{localStorage.setItem(g.key,JSON.stringify(g));}catch{}};  // a browser may refuse
+const ordersKept=()=>{try{return Object.keys(localStorage).filter(k=>k.startsWith(ORDER)).sort().flatMap(k=>{try{return [JSON.parse(localStorage.getItem(k))].filter(Boolean);}catch{return [];}});}catch{return [];}};
+let going=ordersKept(), qTimer=0, latest=null, tabKey=newKey(); try{tabKey=sessionStorage.getItem("slate.tab")||tabKey; sessionStorage.setItem("slate.tab",tabKey);}catch{}  // the same after a reload
+function endOrder(g){const here=localStorage.getItem(g.key)!==null; localStorage.removeItem(g.key); return here;}  // false: another tab was first
+function ordered(g){ordersKept().filter(x=>x.id===g.id).forEach(endOrder); keepOrder({...g,key:ORDER+newKey(),tab:tabKey}); watch();}
+function readOrders(){
+  const was=going; going=ordersKept().map(g=>Object.assign(was.find(x=>x.key===g.key)||{},g)); paintOrders();
+  if(was.some(g=>!going.includes(g))){if(page==="quick"||page==="flow") paintLibrary(); else if(page==="home"||page==="work") paintWork();}
+}
+function orderDone(g){ // the tab that ordered it tells; another one wakes it, and tells itself when that tab is closed or asleep
+  if(g.tab!==tabKey){if(!g.over){g.over=Date.now(); try{localStorage.setItem("slate.wake",g.key);}catch{}} if(Date.now()-g.over<5000) return;}
+  if(endOrder(g)) arrived(g);
+}
+function orderFailed(g,error){g.error=error; if(g.tab===tabKey&&localStorage.getItem(g.key)!==null) keepOrder(g);}
 async function watch(){
-  localStorage.setItem("slate.quick",JSON.stringify(going)); paintOrders();
+  readOrders();
   for(const g of going.filter(g=>!g.error)){
     let j; try{j=await api("/status/"+g.id);}catch{continue;}
-    if(j.status==="running") g.step=j.step; else if(j.status==="error") g.error=j.error||"The engine stopped.";
+    if(j.status==="running") g.step=j.step; else if(j.status==="error") orderFailed(g,j.error||"The engine stopped.");
     else if(j.status==="unknown"){ // Slate was started again since then
       let all; try{all=(await api("/gallery")).items;}catch{continue;}
-      if(!all.some(x=>x.id===g.id)) g.error="Slate Studio was started again before this was made. Order it again."; else if(going.includes(g)){going=going.filter(x=>x!==g); arrived(g);}
+      if(all.some(x=>x.id===g.id)) orderDone(g); else orderFailed(g,"Slate Studio was started again before this was made. Order it again.");
     }
-    else if(going.includes(g)){going=going.filter(x=>x!==g); if(j.status==="done") arrived(g);}
+    else if(j.status==="done") orderDone(g); else endOrder(g);
   }
-  localStorage.setItem("slate.quick",JSON.stringify(going)); paintOrders();
-  clearTimeout(qTimer); if(going.some(g=>!g.error)) qTimer=setTimeout(watch,1500);
+  readOrders(); clearTimeout(qTimer); if(going.some(g=>!g.error)) qTimer=setTimeout(watch,1500);
 }
+window.addEventListener("storage",e=>{if(e.key?.startsWith(ORDER)||e.key==="slate.wake") watch();});  // another tab ordered, ended or saw the end of one
 function arrived(g){
-  const r=roomOf(g.kind); latest=g; if(page==="quick"||page==="flow") paintLibrary(); else if(page==="home"||page==="work") paintWork();
+  const r=roomOf(g.kind); latest=g;
   if(page==="quick"&&Q.kind===g.kind&&!onShow||page==="flow"&&flow?.id===g.flow&&!flowShown) aloud("Ready."); else toast(`${r.name} is ready.`,"showlatest","Show");
 }
 const paintOrders=()=>put($("#orders"),going.map((g,i)=>g.error?`<div class="fail" role="alert"><span><b>${esc(g.title)}</b> ${esc(g.error)}</span><button type="button" class="quiet icon" data-act="qdrop" data-id="${g.id}" aria-label="Close">${icon("x")}</button></div>`
@@ -187,7 +202,7 @@ const quickActs={
   ownvoice:()=>{openEntry(); E.kind="voice"; paintEntry(); $("#dialog [data-l=name]").focus();},
   idea:b=>{Q.topic=$("#quick [name=topic]").value=b.textContent.trim(); $("#quick [name=topic]").focus();},
   nofile:b=>{const el=b.previousElementSibling; el.value=""; showFile(el); el.focus();},
-  qstop:b=>stopJob(b.dataset.id).then(watch).catch(oops), qdrop:b=>{going=going.filter(g=>g.id!==b.dataset.id); watch();},
+  qstop:b=>stopJob(b.dataset.id).then(watch).catch(oops), qdrop:b=>{const g=going.find(g=>g.id===b.dataset.id); if(g) endOrder(g); watch();},
   showlatest:()=>go(`#/make/${roomOf(latest.kind).id}/${latest.id}`),
   reuse:b=>{const x=library.find(x=>x.id===b.dataset.id), a=x.asked||{topic:x.title};
     if(a.flow){if(page!=="flow") return go("#/make/flow/"+x.id); flowFill(a.values); $("#flowform").scrollIntoView({block:"start"}); return toast(a.files?"The form is filled in. Choose your own files again.":"The form is filled in. Change what you like.");}

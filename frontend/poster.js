@@ -74,7 +74,7 @@ async function posterTook(what,file){ // a picture or a logo of the user's
   const was=bill, {id}=was, fd=new FormData(); fd.set("file",file); if(what==="picture"){fd.set("keep",!$("#billnew")?.checked); fd.set("page",billPage);}
   try{if(billTimer) await savePoster(bill); const got=await api(`/poster/${id}/${what==="picture"?"picture":"logo"}`,fd); if(what==="picture") return posterJob(was); if(bill?.id===id){bill=got; paintPoster(); paintLibrary();}}catch(e){oops(e); if(bill?.id===id) paintPoster();}
 }
-function posterJob({id,head}){going=going.filter(g=>g.id!==id); going.push({id,kind:"poster",title:head.split("\n")[0]||"Poster"}); watch(); if(innerWidth<=900&&bill?.id===id) $("#orders").scrollIntoView({block:"center"});}  // not the open one: the user may have left meanwhile
+function posterJob({id,head}){ordered({id,kind:"poster",title:head.split("\n")[0]||"Poster"}); if(innerWidth<=900&&bill?.id===id) $("#orders").scrollIntoView({block:"center"});}  // not the open one: the user may have left meanwhile
 
 // ---- the picture is moved on the poster itself ----
 function movePicture(dx,dy,from){ // by parts of what is on show

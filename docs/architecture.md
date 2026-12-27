@@ -524,7 +524,7 @@ Somebody who says only a few words gets a voice that is less like theirs. The so
   (`POST /item/{id}/name`) is marked `named` in the note; without one a result is called by the first words of the request, which stays whole in `asked.topic`. `carry()` takes the file to the room and `unpack()` puts it in that room's form; a use with `now` is ordered at once.
 - `paint.js`: the brush over a picture, a dialog of its own (`paintOver`), and the buttons that open it. A place that wants it gives the picture and `use`, which puts the result where the old one was.
 - `quick.js`: the rooms without a film, `#/make/<room>/<result>`: video, picture, music, voice. Each room keeps what was typed (`LEFT`), several orders can wait
-  at once (`going`), and "Reuse settings" fills the form from `asked`, the fields the server kept with the result. Film and ad are in `app.js`.
+  at once (`going`; each is an entry `slate.quick.…` in the browser that all tabs share, and the tab that ordered something tells when it is ready), and "Reuse settings" fills the form from `asked`, the fields the server kept with the result. Film and ad are in `app.js`.
   "Transparent background" ends in `pipeline.cutout`: BiRefNet and Lucida each find the subject, what either sees stays, and `own_colours` takes the old background out of
   the soft edges. Everywhere else `own_photo` puts white under clear ground, because the models would show the colours hidden there.
 - `poster.js`: the poster room's result. `<id>.json` holds the design (words, style, colours, where the picture sits), never a finished picture; `backend/poster.py`
