@@ -14,7 +14,7 @@ CAPTIONS = {
     "Sing-along": {"font":"Archivo Black","size":.08,"wide":.52,"outline":.007,"shadow":.004,"sweep":True,"about":"Colour runs through the line with the voice."},
 }
 PLACES = ("bottom","middle","top"); CORNERS = ("","top left","top right","bottom left","bottom right")
-DEFAULTS = {"captions":"","captions_font":"","captions_at":"bottom","captions_size":100,"captions_lang":"","accent":"#ffcb3d","title_text":"","lettering":"Elegant",
+DEFAULTS = {"captions":"","captions_font":"","captions_at":"bottom","captions_size":100,"captions_lang":"","accent":"#ffcb3d","title_text":"","lettering":"Elegant","textfont":"",
     "logo_at":"","logo_size":16,"card":False,"card_sec":3,"card_text":"","card_color":"#101012","ai_label":""}
 TEXTS = {"small":.05,"medium":.085,"large":.15}  # words on one scene: their size, as a part of the short side
 LABEL = {"en":"Made with AI","tr":"Yapay zekâ ile yapıldı","es":"Hecho con IA","de":"Mit KI erstellt","fr":"Créé avec l’IA","it":"Creato con l’IA","pt":"Feito com IA","ru":"Создано с помощью ИИ","ja":"AIで作成","zh":"由AI生成","ar":"صُنع بالذكاء الاصطناعي","hi":"एआई से बनाया गया"}
@@ -23,7 +23,7 @@ TITLE = (0.4,3.6)  # seconds: from, to
 
 def bound(st):
     """Bring a film's settings within bounds; ValueError for a choice that does not exist."""
-    if st["captions"] not in ("",*CAPTIONS) or st["captions_at"] not in PLACES or st["logo_at"] not in CORNERS or not typefaces.named(st["lettering"]) or st["captions_font"] and not typefaces.named(st["captions_font"]) or st["ai_label"] not in LABELS: raise ValueError("unknown choice")
+    if st["captions"] not in ("",*CAPTIONS) or st["captions_at"] not in PLACES or st["logo_at"] not in CORNERS or not typefaces.named(st["lettering"]) or st["captions_font"] and not typefaces.named(st["captions_font"]) or st["textfont"] and not typefaces.named(st["textfont"]) or st["ai_label"] not in LABELS: raise ValueError("unknown choice")
     if not all(re.fullmatch("#[0-9a-fA-F]{6}",st[k]) for k in ("accent","card_color")): raise ValueError("a colour is #rrggbb")
     for k,lo,hi in (("captions_size",60,160),("logo_size",5,50),("card_sec",1,10)): st[k]=max(lo,min(hi,st[k]))
     for k in ("title_text","card_text"): st[k]=st[k][:300]
@@ -34,10 +34,11 @@ def key(st, logo, written=()):
     if st["captions"]: k|={x:st[x] for x in ("captions","captions_at","captions_size","captions_lang","accent")}|({"captions_font":st["captions_font"]} if st["captions_font"] else {})
     if st["title_text"].strip(): k|={x:st[x] for x in ("title_text","lettering")}
     if st["card"]: k|={x:st[x] for x in ("card_sec","card_text","card_color","lettering")}|{"logo":logo}
+    if st["textfont"] and "lettering" in k: k["textfont"]=st["textfont"]
     if logo and st["logo_at"]: k|={x:st[x] for x in ("logo_at","logo_size")}|{"logo":logo}
     if any(w[0] for w in written): k|={"words":written,"lettering":st["lettering"]}
     if st["ai_label"]: k|={"ai_label":st["ai_label"],"lang":st["lang"]}
-    if gone:=[x for x in ("lettering","captions_font") if typefaces.missing(k.get(x))]: k["gone"]=gone  # drawn with another font: when it is back, the film is to be made again
+    if gone:=[x for x in ("lettering","textfont","captions_font") if typefaces.missing(k.get(x))]: k["gone"]=gone  # drawn with another font: when it is back, the film is to be made again
     return k or None
 
 # ---------------- words in time ----------------
@@ -92,14 +93,14 @@ def sweep(q):
     return out.strip()
 def script(w, h, dur, st, lang, said, logo=False, words=()):
     """The ASS script for a film of dur seconds, end card included. words: [(start, seconds, text, place, size)] of single scenes."""
-    u=min(w,h); end=dur-card_sec(st); font,scale,_=typefaces.face(st["lettering"]); styles=[]; events=[]
+    u=min(w,h); end=dur-card_sec(st); font,scale,_=typefaces.face(st["lettering"]); font2,scale2,_=typefaces.face(st["textfont"] or st["lettering"]); styles=[]; events=[]
     def clock(t): cs=max(0,round(t*100)); return f"{cs//360000}:{cs//6000%60:02}:{cs//100%60:02}.{cs%100:02}"
     def style(name, font, size, main, *, second="#ffffff", outline=0, shadow=0, italic=False, box=0, align=5, margin=0, side=.07):
         styles.append(f"Style: {name},{font},{size*u:.1f},{colour(main)},{colour(second)},&H30000000,{'&H48000000' if box else '&H60000000'},0,{-int(italic)},0,0,100,100,0,0,{4 if box else 1},{outline*u:.1f},{(box or shadow)*u:.1f},{align},{w*side:.0f},{w*side:.0f},{margin:.0f},1")
     def event(name, a, b, text, layer=0): events.append(f"Dialogue: {layer},{clock(a)},{clock(b)},{name},,0,0,0,,{text}")
-    def lines(text, big, small):  # the first line large, the others small
+    def lines(text, big, small):  # the first line large, the others small, and in the font for text when there is one
         first,*more=[plain(x.strip()) for x in text.strip().splitlines()] or [""]
-        return rf"{{\fs{big*u*scale:.1f}}}{first}"+"".join(rf"\N{{\fs{small*u*scale:.1f}}}{x}" for x in more)
+        return rf"{{\fs{big*u*scale:.1f}}}{first}"+"".join(rf"\N{{{rf'\fn{font2}' if st['textfont'] else ''}\fs{small*u*scale2:.1f}}}{x}" for x in more)
     if st["captions"] and said:
         c=CAPTIONS[st["captions"]]; size=c["size"]*st["captions_size"]/100; most=c.get("words",0); accent=colour(st["accent"]); side,low=room(w,h,st["captions_at"])
         family,wide,slant=c["font"],c["wide"],c.get("italic",False)
@@ -139,7 +140,7 @@ def script(w, h, dur, st, lang, said, logo=False, words=()):
 def quoted(path): return re.sub(r"([\\'\[\],;])",r"\\\1",re.sub(r"([\\':])",r"\\\1",Path(path).as_posix()))  # for a filter inside a filter graph
 def draw(source, out, before, encode, w, h, dur, st, lang, said, logo, fps=25, fade=False, words=()):
     """source: ffmpeg's input arguments. before: filters that bring it to w x h. logo: a picture file, or None."""
-    st={**st,"lettering":typefaces.here(st["lettering"]),"captions_font":st["captions_font"] and typefaces.here(st["captions_font"])}
+    st={**st,"lettering":typefaces.here(st["lettering"]),**{k:st[k] and typefaces.here(st[k]) for k in ("captions_font","textfont")}}
     f=Path(out).with_name(f"{Path(out).stem}_{uuid.uuid4().hex[:6]}.ass"); f.write_text(script(w,h,dur,st,lang,said,bool(logo),words),encoding="utf-8")
     u=min(w,h); end=dur-card_sec(st); gap=round(u*.05); parts=[]; now="[t]"  # [t]: the picture with the words
     if logo and st["logo_at"]:
@@ -150,7 +151,7 @@ def draw(source, out, before, encode, w, h, dur, st, lang, said, logo, fps=25, f
         parts.append(f"[1:v]scale={round(w*.5)}:{round(h*(.26 if mid<.5 else .4))}:force_original_aspect_ratio=decrease,format=rgba,loop=loop=-1:size=1,setpts=N/{fps}/TB,fade=t=in:st={end+.15:.3f}:d=0.45:alpha=1[c];{now}[c]overlay=x=(W-w)/2:y=H*{mid}-h/2:shortest=1:enable='gte(t,{end:.3f})'[b]"); now="[b]"
     if fade and st["card"]: parts.append(f"{now}fade=t=out:st={max(0,dur-1):.3f}:d=1[z]"); now="[z]"
     try:
-        with typefaces.ready([st["lettering"],st["captions_font"]]) as fonts: P.ff(*source,*(["-i",logo] if logo else []),"-filter_complex",";".join([f"[0:v]{before},ass=filename={quoted(f)}:fontsdir={quoted(fonts)}[t]",*parts]),"-map",now,*encode,out)
+        with typefaces.ready([st["lettering"],st["textfont"],st["captions_font"]]) as fonts: P.ff(*source,*(["-i",logo] if logo else []),"-filter_complex",";".join([f"[0:v]{before},ass=filename={quoted(f)}:fontsdir={quoted(fonts)}[t]",*parts]),"-map",now,*encode,out)
     finally: rid(f)
     return out
 
