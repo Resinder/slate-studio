@@ -72,7 +72,7 @@ def pour(z, out, f, name):
         while data:=src.read(1<<20): dst.write(data); yield out.take()
 def fonts(ctx):
     """{font: its name} of the user's own fonts that this film writes with, also of one that is not here."""
-    st,known=ctx["settings"],ctx.get("fonts") or {}; return {n:typefaces.called(n) or known.get(n,"") for n in dict.fromkeys((st["lettering"],st["captions_font"] if st["captions"] else "")) if typefaces.OWN.fullmatch(n)}
+    st,known=ctx["settings"],ctx.get("fonts") or {}; return {n:typefaces.called(n) or known.get(n,"") for n in dict.fromkeys((st["lettering"],st["textfont"],st["captions_font"] if st["captions"] else "")) if typefaces.OWN.fullmatch(n)}
 def pack(ctx):
     """The .slate file, piece by piece. A font goes along when its maker allows it, else only its name does."""
     by={k:ctx[k] for k in BY if k in ctx}; own_=fonts(ctx); along={n:f for n in own_ if (f:=typefaces.file(n)) and (typefaces.of(n)[1] or {}).get("may")}; ctx={k:v for k,v in ctx.items() if k not in (*LEFT,*BY,"fonts")}; more=film.beside(ctx["fid"]); out=Out()

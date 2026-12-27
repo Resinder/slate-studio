@@ -69,7 +69,7 @@ The files are one PNG for each of the six sizes (`<id>.square.png`, `portrait`, 
 makes the words in the language of the prompt; give `head`, `text`, `call` (the button) and `small` to write them yourself. More fields:
 `picture` (what the picture shows), `style` (`poster_styles` in `/options`), `font` (one of `lettering`, or the id of a face in `fonts`, the user's own), `start` (the id of your own picture, with
 `"keep": false` put into a new one), `logo` (the id of a picture of your logo) and `brand` (the id of one of the `brands` in `/options`: its
-logo, colours, lettering and line). The poster stays open to changes in the Poster room.
+logos, colours, letterings and line). The poster stays open to changes in the Poster room.
 
 `pages` (1 to 10) makes a post of that many pictures to swipe through; the writer makes the words of those after the first. They come as
 `<id>.square.2.png`, `<id>.square.3.png` and so on, also in `portrait` and `story`, and `<id>.portrait.pdf` holds them all for LinkedIn.
@@ -94,7 +94,7 @@ A video in which it turns round once and ends where it began:
  "settings": {"fmt": "YouTube 16:9 (832×480)", "lang": "en"}, "callback": "https://…"}
 ```
 Slate Studio writes the storyboard, draws, animates, speaks, composes and mixes. `"mode": "ad"` with `cta` makes an ad. `brand`
-(the id of one of the `brands` in `/options`) gives it a logo, colours, lettering and a line on the end card. `cast` (up to 8 ids of the
+(the id of one of the `brands` in `/options`) gives it a logo, colours, letterings and a line on the end card. `cast` (up to 8 ids of the
 `library` in `/options`) says which people, places and things it is about. With `"exact": true` the `prompt` is a finished script
 (`Ada: Hello.`, a screenplay, a table, or plain text for a narrator): its words are spoken as they stand, and it says how many scenes there are. `settings` takes
 what `/options` lists under `defaults`; what you leave out has that value. The id of the job is the id of the film: it is among your films

@@ -82,7 +82,7 @@ function openHues(b){
   const row=(name,dabs)=>`<div class="dabs" role="group" aria-label="${name}"><span>${name}</span>${dabs}</div>`, named=[["ground",tr("Ground")],["ink",tr("Words")],["accent",tr("Accent")]];
   box.setAttribute("aria-label",b.parentNode.querySelector(".lab").textContent);
   box.innerHTML=`<div class="shead"><h2>${label}</h2><button type="button" class="icon quiet" popovertarget="hues" popovertargetaction="hide" aria-label="${tr("Close")}">${icon("x")}</button></div>
-    ${brands.length?`<div class="kits">${brands.map(x=>row(esc(x.name),named.map(([k,n])=>dab(hexOf(x[k]),`${n}, ${hexOf(x[k])}`)).join(""))).join("")}</div>`:""}${hues.length?row(tr("Last used"),hues.map(c=>dab(c,c)).join("")):""}
+    ${brands.length?`<div class="kits">${brands.map(x=>row(esc(x.name),named.map(([k,n])=>dab(hexOf(x[k]),`${n}, ${hexOf(x[k])}`)).join("")+(x.extra||[]).map((c,i)=>dab(hexOf(c),`${tr("Colour {n}",{n:i+4})}, ${hexOf(c)}`)).join(""))).join("")}</div>`:""}${hues.length?row(tr("Last used"),hues.map(c=>dab(c,c)).join("")):""}
     <div class="pair">${field(tr("Colour code"),`<input type="text" data-hue="code" maxlength="7" autocomplete="off" spellcheck="false" placeholder="#2f7d4f">`)}${field(tr("Another colour"),`<input type="color" data-hue="own">`)}</div><div role="status"></div>`;
   tellHues(); (box.querySelector("[aria-pressed=true]")||box.querySelector("[data-act=huepick]")||box.querySelector("button")).autofocus=true; dock(box,b);
 }

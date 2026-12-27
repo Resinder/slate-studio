@@ -321,7 +321,7 @@ One large, clear face works best. For a recorded voice you confirm that you have
 ## Brands
 <!-- brands #/brands -->
 <!-- words: brand company colours corporate font website marka şirket firma renk kurumsal yazı tipi -->
-A brand keeps a logo, colours, a font, a line, a voice and a kind of music together, so that all your films, ads and posters match.
+A brand keeps logos, colours, fonts, a line, a voice and a kind of music together, so that all your films, ads and posters match.
 
 1. **Make a brand.** Give it a name, then add the logo. Slate Studio takes the colours from the logo, and you can change them. <!-- [data-act=brandnew] -->
 2. **Or take it from your website.** Choose “From your website” and give the address. Slate Studio reads the name and what the page says about you, and shows what could be the logo; you choose. <!-- [data-act=brandsite] -->
@@ -329,9 +329,13 @@ A brand keeps a logo, colours, a font, a line, a voice and a kind of music toget
 
 Give it a voice too: choose one from your library, and it becomes the narrator of every film and ad in this brand. “Music in words” says what their music should sound like.
 
-Open a brand to change it. You see at once how an end card and a poster look in it, and everything is saved by itself. A logo from the Logo room becomes a brand with “Make a brand of it”.
+**Several logos.** A brand has up to four: a wide and a square one, each for a light and for a dark ground. Slate Studio sees which shape it is and guesses the ground; “For a dark ground” corrects it. The one that fits is taken by itself: the wide one on posters and in wide films, the square one on the end card of an upright film. Only when none can be seen on its ground is one recoloured. A new logo takes the place of the one of its kind.
 
-To use a brand, choose it when you start a film, an ad or a poster. In an open film the brands are under Text, in an open poster above the layout. The film gets the logo, the colours and the font of its titles, the line on its end card, the narrator’s voice and the kind of music, and its writer knows the brand. A voice you choose for a new film yourself comes first. Films and posters get copies: when you change or delete a brand, they stay as they are until you choose the brand again.
+**More colours, and a second font.** Besides ground, words and accent a brand can keep five more colours, which stand ready in every colour field. “Font of the headlines” is for titles and headlines, “Font of the smaller words” for the lines under them; without a choice Slate Studio finds one that goes with the first.
+
+Open a brand to change it. You see at once how an end card and a poster look in it, and everything is saved by itself. “Undo” at the top takes back one change after another, also a logo or a voice that you replaced, as long as the page of the brand is open. A logo from the Logo room becomes a brand with “Make a brand of it”.
+
+To use a brand, choose it when you start a film, an ad or a poster. In an open film the brands are under Text, in an open poster above the layout. The film gets a logo, the colours and the fonts of its titles, the line on its end card, the narrator’s voice and the kind of music, and its writer knows the brand. A voice you choose for a new film yourself comes first. Films and posters get copies: when you change or delete a brand, they stay as they are until you choose the brand again.
 
 Every colour field in Slate Studio opens the same small panel: in a brand, a logo, a poster, the texts of a film and the turntable video. It has the colours of the brand worn here, those of your other brands, the last eight you used, a place for a code such as #2f7d4f, and “Another colour” for any other. When words would be hard to read on the colour behind them, it says so.
 

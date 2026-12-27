@@ -3,7 +3,7 @@ import sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from test_film import *
 import cv2, numpy as np
-import film, filmfile, planner, poster, webpage, writer
+import brands, film, filmfile, planner, poster, titles, webpage, writer
 from test_library import fetch, form
 from test_logo import done, drawn, picture
 from test_poster import WORDS, cup, cv, many
@@ -13,6 +13,43 @@ def sign(bgr):
 look=lambda b: cv2.imdecode(np.frombuffer(b,np.uint8),cv2.IMREAD_UNCHANGED)
 hue=lambda c: int(np.argmax(poster.bgr(c)))  # 0 blue, 1 green, 2 red
 colours=lambda b: {k:b[k] for k in poster.COLOURS}
+
+def late(do):
+    """As if it were tomorrow: what was taken out of a brand cannot come back any more."""
+    was=brands.UNDO; brands.UNDO=0
+    try: return do()
+    finally: brands.UNDO=was
+
+def test_more_than_one():
+    """Several logos, more colours and a second lettering: which logo is worn where, and what is from before. Without the server."""
+    config.DATA=TMP/"more"; made=lambda w,h,bgr: np.dstack([np.full((h,w,3),bgr,np.uint8),np.pad(np.full((h-20,w-20),255,np.uint8),10)])
+    red,white,square=(30,30,200),(255,255,255),(20,20,20); b=brands.put(name="Kahve",sign=made(400,100,red)); assert [l["dark"] for l in b["logos"]]==[False] and b["textfont"]=="" and b["extra"]==[],b
+    ink=lambda p: tuple(int(v) for v in p[p.shape[0]//2,p.shape[1]//2,:3]); id=b["id"]; put=lambda **k: brands.put(id,**k); one=b["logo"]
+    b=put(sign=made(400,100,white)); b=put(sign=made(200,200,square)); assert [(l["shape"]>2,l["dark"]) for l in b["logos"]]==[(True,False),(True,True),(False,False)] and b["logo"]==one,b
+    assert ink(brands.picture(b,"#ffffff"))==red and ink(brands.picture(b,"#101012"))!=square and ink(brands.picture(b,"#ffffff",False))==square and ink(brands.picture(b,"#101012",False))!=square,"what can be seen comes first, then the shape"
+    b=put(sign=made(200,200,white)); assert len(b["logos"])==4 and ink(brands.picture(b,"#101012",False))==white and brands.picture(b,"#101012",False).shape[:2]==(180,180) and ink(brands.picture(b,"#101012"))==white and brands.picture(b,"#101012").shape[1]==380
+    s=brands.signs(b); assert ink(s["logo"])==red and ink(s["logo_dark"])==white and s["logo"].shape[1]==380; again=put(sign=made(420,100,red)); assert len(again["logos"])==4 and again["logo"]!=one,"one of each kind"
+    names=lambda b: [{k:l[k] for k in ("file","dark")} for l in b["logos"]]; back=put(logos=names(b)); assert back["logos"]==b["logos"] and back["logo"]==one,"undo"
+    for wrong in ({"logos":[{"file":"../x.png","dark":False}]},{"logos":[{**names(b)[0]},{**names(b)[0]}]},{"extra":["red"]},{"extra":["#ffffff"]*6},{"textfont":"Comic"}):
+        try: put(**wrong); raise SystemExit(f"taken: {wrong}")
+        except ValueError: pass
+    b=put(logos=names(b)[2:],extra=["#aabbcc","#112233"],textfont="Classic"); assert len(b["logos"])==2 and brands.signs(b)["logo"].shape[0]==180 and brands.listed()[0]["extra"]==["#aabbcc","#112233"]
+    only=put(logos=names(b)[:1]); assert brands.signs(only)["logo_dark"] is None
+
+    # a poster wears both letterings, and one without a second looks as it always did
+    d=poster.bound({**poster.DEFAULTS,"font":"Heavy","small":"kahve.com","head":"Tea","style":"words"}); on=brands.on_poster(d,{**b,"font":"Heavy"}); assert (on["font"],on["textfont"])==("Heavy","Classic")
+    old={k:v for k,v in d.items() if k!="textfont"}; same=poster.draw({**old,"textfont":""},"square",scale=.3); assert np.array_equal(same,poster.draw(d,"square",scale=.3)) and not np.array_equal(same,poster.draw({**d,"textfont":"Classic"},"square",scale=.3))
+    assert brands.on_poster({**d,"head":"","small":"Кофе"},{**b,"font":"Modern","textfont":"Classic"})["textfont"]!="Classic","a lettering without the letters is not taken"
+
+    # the end card and the title of a film: the small lines in the second one; a film of today keeps its key, so it is not made again
+    st={**titles.DEFAULTS,"title_text":"Big\nsmall","lang":"en"}; assert "textfont" not in titles.key(st,None) and r"\fn" not in titles.script(640,360,9,st,"en",[])
+    st["textfont"]="Classic"; assert titles.key(st,None)["textfont"]=="Classic" and r"\N{\fnMarcellus\fs" in titles.script(640,360,9,st,"en",[]); titles.bound(st)
+
+    # a brand from before, also one that an older Slate Studio changed since
+    f=brands.folder(id)/"brand.json"; n=json.loads(f.read_text(encoding="utf-8")); n["logo"]=n["logos"][0]["file"]; before={k:v for k,v in n.items() if k not in ("logos","textfont","extra","gone")}
+    f.write_text(json.dumps(before),encoding="utf-8"); x=brands.get(id); assert [l["file"] for l in x["logos"]]==[n["logo"]] and x["textfont"]=="" and x["gone"]==[],x
+    f.write_text(json.dumps({**n,"logo":"12345678.png","shape":3}),encoding="utf-8"); assert [l["file"] for l in brands.get(id)["logos"]]==["12345678.png"]
+    f.write_text(json.dumps({**n,"logo":None,"shape":None}),encoding="utf-8"); assert brands.get(id)["logos"]==[]; brands.delete(id)
 
 def test_brands():
     config.DATA=TMP/"data"; fake_engines(); HAVE.add("references"); nobody="0"*12; new=lambda fail=None,**f: many("/brands",{},fail,**f); change=lambda b,**k: api("POST","/brands/"+b["id"],k); listed=lambda: api("GET","/brands")["items"]
@@ -30,7 +67,7 @@ def test_brands():
     # the first logo brings the colours; colours somebody has chosen stay when the logo changes
     many(to+"/logo",{"file":b"no"},400); b=many(to+"/logo",{"file":sign((30,150,20))}); assert hue(b["accent"])==1 and len(b["palettes"])==5 and look(fetch(b["logo"])).shape[2]==4 and colours(b)!=colours(a),b
     c=api("POST",to,{"accent":"#c02010","line":"kadikoykahve.com","evil":1}); assert c["line"] and "evil" not in c
-    d=many(to+"/logo",{"file":sign((200,60,20))}); assert colours(d)==colours(c) and d["logo"]!=b["logo"],d; fetch(b["logo"],404); fetch(f"{to}/..%5Cbrand.json",404)
+    d=many(to+"/logo",{"file":sign((200,60,20))}); assert colours(d)==colours(c) and d["logo"]!=b["logo"] and len(d["logos"])==1,d; assert api("POST",to,{"logos":[{"file":Path(b["logo"]).name,"dark":False}]})["logo"]==b["logo"],"a wrong drop can be undone"; assert api("POST",to,{"logos":[{"file":Path(d["logo"]).name,"dark":False}]})["logo"]==d["logo"]; fetch(f"{to}/..%5Cbrand.json",404)
     assert api("POST",to,{"ink":d["ground"]})["readable"] is False; api("POST",to,{"ink":c["ink"]})
     for name,shape in (("card.jpg",(360,640,3)),("poster.jpg",(800,640,3))): assert look(fetch(f"{to}/{name}?w=640")).shape==shape,name
     russian=new(name="Кофе"); r=f"/brands/{russian['id']}"; got=change(russian,font="Fashion",line="утром"); assert got["lacks"] and got["name"]=="Кофе"; fetch(r+"/poster.jpg"); fetch(r+"/card.jpg")
@@ -70,7 +107,7 @@ def test_brands():
     own=form({"name":"Can","kind":"voice"},recording=("me.wav",speech)); v=film_(voice="lib:"+own["id"],musicstyle="jazz trio"); assert v["narrator"]=="Can" and v["settings"]["musicstyle"]=="jazz trio","what was chosen for this film comes first"
     x=wear(v,bare); assert x["narrator"]=="Can" and x["settings"]["musicstyle"]=="jazz trio","only what a brand brought goes with it"
     x=wear(x,h); c=api("POST",f"/film/{x['fid']}/copy",{}); assert api("GET","/film/"+c["fid"])["narrator"]=="Ayşe",c
-    n=change(h,voice=""); assert n["voice"] is None and [f.name for f in (config.DATA/"brands"/h["id"]).iterdir()]==["brand.json"]
+    n=change(h,voice=""); assert n["voice"] is None; back=change(h,voice=Path(h["voice"]["wav"]).name); assert back["voice"]==h["voice"],"undo"; change(h,voice=""); late(lambda: change(h,line="x")); assert [f.name for f in (config.DATA/"brands"/h["id"]).iterdir()]==["brand.json"]; api("POST",to,{"voice":Path(h["voice"]["wav"]).name},404)
     f=config.DATA/"brands"/h["id"]/"brand.json"; old=json.loads(f.read_text(encoding="utf-8")); [old.pop(k) for k in ("voice","music")]; f.write_text(json.dumps(old),encoding="utf-8"); assert next(b for b in listed() if b["id"]==h["id"])["music"]=="","one from before voices"
     old=next(b for b in listed() if b["id"]==h["id"]); api("DELETE","/brands/"+h["id"]); x=next(x for x in api("GET","/deleted")["items"] if x["id"]==h["id"]); assert (x["kind"],x["title"])==("brand",old["name"]),x
     api("POST",f"/deleted/{h['id']}/restore",{}); assert next(b for b in listed() if b["id"]==h["id"])==old
@@ -82,7 +119,7 @@ def test_brands():
     many("/poster",{},404,topic="tea",brand=nobody); p,j=done(many("/poster",{},topic="tea",small="",brand=g["id"])); x=api("GET","/poster/"+p); assert j["status"]=="done" and colours(x)==colours(g) and x["font"]=="Classic" and "logo" in x["has"],(j,x)
     q,_=done(many("/poster",{},head="Sale",style="words")); assert "logo" not in api("GET","/poster/"+q)["has"]; x=api("POST",f"/poster/{q}/brand",{"brand":g["id"]})
     assert colours(x)==colours(g) and x["has"]==["logo"] and x["logo"] and x["head"]=="Sale" and x["small"]=="yesil.com" and api("GET","/poster/"+q)["ink"]==g["ink"],x
-    q,_=done(many("/poster",{},head="Кофе",style="words",font="Fine")); change(g,font="Fashion"); x=api("POST",f"/poster/{q}/brand",{"brand":g["id"]}); assert x["font"]=="Fine" and x["head"]=="Кофе","a lettering without the letters is not taken"
+    q,_=done(many("/poster",{},head="Кофе",style="words",font="Fine")); change(g,font="Fashion"); x=api("POST",f"/poster/{q}/brand",{"brand":g["id"]}); assert x["font"]=="Fine" and x["textfont"]=="" and x["head"]=="Кофе","a lettering without the letters is not taken"
 
     # what was made for a brand is found by it: by the one it wears now, also in posters from before the note had it
     of=lambda: {x["id"]:x["brand"] for x in api("GET","/gallery")["items"]}; assert of()[p]==of()[q]==g["id"]
@@ -94,8 +131,9 @@ def test_brands():
     alone,j=done(many("/logo",{"file":cv(drawn())},name="Fener",keep="true")); assert abs(new(made=alone)["shape"]-k["shape"])<.01,"its line is not written twice, in the logo and under it"
     assert k["id"] in [x["id"] for x in api("GET","/api/v1/options")["brands"]]; api("POST","/api/v1/jobs",{"kind":"poster","prompt":"x","brand":nobody},400); api("POST","/api/v1/jobs",{"kind":"film","synopsis":"x","brand":nobody},400)
     r=api("POST","/api/v1/jobs",{"kind":"poster","prompt":"a lighthouse","brand":k["id"]}); s=api("GET",f"/api/v1/jobs/{r['id']}?wait=30"); assert s["status"]=="done" and colours(api("GET","/poster/"+r["id"]))==colours(k),s
-    n=change(k,logo=False); assert n["logo"] is None and len(list((config.DATA/"brands"/k["id"]).iterdir()))==1
+    n=change(k,logo=False); assert n["logo"] is None and n["logos"]==[]; late(lambda: change(k,line="x")); assert len(list((config.DATA/"brands"/k["id"]).iterdir()))==1
     (config.DATA/"brands"/k["id"]/"brand.json").write_text("{"); assert k["id"] not in [x["id"] for x in listed()],"a broken one never costs the others"
 
 if __name__=="__main__":
-    test_brands(); print("ok: test_brands",flush=True); P.STOP.set(); shutil.rmtree(TMP,ignore_errors=True); os._exit(0)
+    for t in (test_more_than_one,test_brands): t(); print("ok:",t.__name__,flush=True)
+    P.STOP.set(); shutil.rmtree(TMP,ignore_errors=True); os._exit(0)

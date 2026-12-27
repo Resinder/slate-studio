@@ -16,7 +16,7 @@ def kept():
 def only(some):
     """What pack needs for these entries of the library alone. Which film they came from means nothing on another computer."""
     return {**{k:[] for k in (*WITH_FILES,"presets","names","flows","series")},"library":[{**e,"from":None} for e in some]}
-def files(e): return [n for n in (e.get("image"),e.get("logo"),*((e.get(k) or {}).get("wav") for k in ("sample","voice") if not isinstance(e.get(k),str)),*library.extras(e),*(f["id"]+end for f in e.get("faces") or [] for end in (".ttf",".otf"))) if n]
+def files(e): return [n for n in dict.fromkeys((e.get("image"),e.get("logo"),*(l["file"] for l in e.get("logos") or []),*((e.get(k) or {}).get("wav") for k in ("sample","voice") if not isinstance(e.get(k),str)),*library.extras(e),*(f["id"]+end for f in e.get("faces") or [] for end in (".ttf",".otf")))) if n]
 
 def themes(all): return [s["theme"]["wav"] for s in all if s["theme"]]
 def pack(d):
@@ -57,8 +57,8 @@ def an_entry(e, there):
             "from":{"fid":f["fid"],"title":words(f["title"],200),"cid":f["cid"] if re.fullmatch("[0-9a-f]{6}",f.get("cid") or "") else ""} if f and re.fullmatch("[0-9a-f]{12}",f["fid"]) else None,**base(e),"kind":e["kind"],"look":words(e["look"],1000),"about":words(e.get("about") or "",2000),"image":e["image"] if there(e["image"]) else None,"own":bool(e["own"]),
             "sample":sound(e["sample"],there),"speed":number(e["speed"],.5,1.5),"face":None if e.get("face") is None else bool(e["face"])}
 def a_brand(b, there):
-    b={**brands.START,**b}; look=poster.bound({k:b[k] for k in ("font",*poster.COLOURS)}); sign=b["logo"] if there(b["logo"]) else None
-    return {**{k:look[k] for k in ("font",*poster.COLOURS)},**{k:words(b[k],n) for k,n in brands.FIELDS.items()},**base(b),"logo":sign,"shape":number(b["shape"] or 1,.01,100) if sign else None,"voice":sound(b["voice"],there)}
+    b=brands.whole(b); look=poster.bound({k:b[k] for k in brands.LOOK}); signs=[{"file":l["file"],"shape":number(l["shape"],.01,100),"dark":l["dark"] is True} for l in b["logos"][:4] if there(l["file"])]
+    return brands.led({**{k:look[k] for k in brands.LOOK},"extra":[c for c in b["extra"][:brands.EXTRA] if re.fullmatch("#[0-9a-fA-F]{6}",c)],**{k:words(b[k],n) for k,n in brands.FIELDS.items()},**base(b),"logos":signs,"gone":[],"voice":sound(b["voice"],there)})
 def a_font(e, there):
     """Only what says which files to take; typefaces.brought reads the rest from those."""
     faces=[{"id":f["id"]} for f in e["faces"] if re.fullmatch("[0-9a-f]{8}",f["id"]) and any(there(f["id"]+end) for end in (".ttf",".otf"))]

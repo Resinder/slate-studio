@@ -1,16 +1,18 @@
 "use strict";
-// Brands: a logo, colours, lettering, a line, a voice and music that films, ads and posters share, and what the writer should know. The page with all of them, the page of one, and the choice that
+// Brands: logos, colours, letterings, a line, a voice and music that films, ads and posters share, and what the writer should know. The page with all of them, the page of one, and the choice that
 // puts one on a film or a poster; below a brand is what was made with it. A new one can come from the company’s own web page. The server draws both samples (backend/brands.py); every change saves itself.
 let kitPage=null;                       // that page in the dialog: {url, reading, got: what POST /brands/page answered, pics: the logos as pictures, pick, name, line, about}
 let kit=null, kitNext={}, kitTimer=0, kitSaving=Promise.resolve(), kitAway=false;  // the open brand; its changes that wait to be saved; the savings, one after another; Slate did not answer the last one
+let kitPast=[], kitStep=0;              // earlier states of it, for Undo; when the last change began
+const KITKEYS=["name","line","about","music","ground","ink","accent","extra","font","textfont"], EXTRAHUES=5;  // what a step back brings back, besides logos and voice; how many colours without a role (EXTRA in brands.py)
 const brandList=()=>M.brands||[], brandPic=(b,name,w)=>`/brands/${b.id}/${name}.jpg?w=${w}&v=${b.at}`;
-const swatch=b=>`<span class="swatch" aria-hidden="true">${["ground","ink","accent"].map(k=>`<i style="background:${esc(b[k])}"></i>`).join("")}</span>`;
+const swatch=b=>`<span class="swatch" aria-hidden="true">${[b.ground,b.ink,b.accent,...b.extra||[]].map(c=>`<i style="background:${esc(c)}"></i>`).join("")}</span>`;
 const brandOptions=cur=>opt("","No brand",cur)+brandList().map(b=>opt(b.id,b.name,cur)).join("");
 const brandChips=(act,cur)=>`<div class="chips" role="group" aria-label="Brand">${brandList().map(b=>`<button type="button" class="chip" data-act="${act}" data-v="${b.id}" data-k="${act}${b.id}" aria-pressed="${b.id===cur}">${swatch(b)}${esc(b.name)}</button>`).join("")}<a class="btn quiet chip" href="#/brands">${brandList().length?"Change brands":icon("plus")+"Make a brand"}</a></div>`;
 const keepBrand=b=>{M.brands=[b,...brandList().filter(x=>x.id!==b.id)];};
 
 async function brandsPage(id=""){
-  page="brands"; kit=null; document.title="Brands · Slate Studio"; app.innerHTML=`<div class="page" id="brands"><p class="dust">Opening…</p></div>`;
+  page="brands"; kit=null; kitPast=[]; kitStep=0; document.title="Brands · Slate Studio"; app.innerHTML=`<div class="page" id="brands"><p class="dust">Opening…</p></div>`;
   const here=location.hash; let all; try{[{items:all}]=await Promise.all([api("/brands"),loadKept()]);}catch(e){return location.hash===here&&failed($("#brands"),e);} if(location.hash!==here) return;
   M.brands=all; kit=all.find(b=>b.id===id)||null; if(kit){paintBrand(); return loadWork().then(brandMade,oops);}
   if(id){toast("This brand is not there any more."); return go("#/brands");}
@@ -27,14 +29,19 @@ document.addEventListener("change",e=>{const l=e.target.dataset.list; if(e.targe
   if(l==="brands"){relist(l,e.target.value); paintBrands();} else if(l==="flows"){relist(l,e.target.value); paintFlows();}});
 function paintBrand(){
   const b=kit;
-  put($("#brands"),`<a class="btn quiet" href="#/brands">${icon("left")}All brands</a><div class="mhead"><h1 id="brandname">${esc(b.name)}</h1></div>
+  put($("#brands"),`<a class="btn quiet" href="#/brands">${icon("left")}All brands</a><div class="mhead"><h1 id="brandname">${esc(b.name)}</h1><button type="button" class="quiet" data-act="brandundo" data-k="brandundo">${icon("undo")}${tr("Undo")}</button></div>
     <div class="brandset"><div class="brandsees"><figure><img data-sees="card" alt="The end card of an ad in this brand"><figcaption>End card of a film or an ad</figcaption></figure><figure><img data-sees="poster" alt="A poster in this brand"><figcaption>Poster</figcaption></figure>
         <div class="btnrow"><button type="button" class="primary" data-act="brandad">${icon("ad")}Write an ad with it</button><button type="button" data-act="brandposter">${icon("poster")}Make a poster with it</button></div></div>
       <div>${field("Name",`<input type="text" data-r="name" maxlength="60" value="${esc(b.name)}">`)}${field("Line under the logo",`<input type="text" data-r="line" maxlength="80" value="${esc(b.line)}" placeholder="A slogan or your address: yourshop.com">`)}
         ${field("What the writer should know",`<textarea data-r="about" rows="3" maxlength="800" placeholder="What you sell and to whom, what is true about it, how you talk, words you never use">${esc(b.about)}</textarea><p class="dust small">For the scripts, posters and posts of this brand.</p>`)}
-        <div class="field"><span class="lab">Logo</span>${b.logo?`<div class="mine"><img alt="The logo" id="brandsign"><span>${esc(b.name)}</span><button type="button" class="quiet" data-act="brandunlogo">Remove</button></div>`:""}${drop("brandlogo",b.logo?"Another logo: drop or paste it, or click":"Your logo: drop or paste it, or click",ACCEPT.image,` data-r="logo"`)}<button type="button" class="quiet" data-act="ourlogo" data-to="brand">${icon("logo")}Take one you made here</button></div>
+        <div class="field"><span class="lab">${tr("Logos")}</span>${b.logos.map(signRow).join("")}${drop("brandlogo",b.logo?"Another logo: drop or paste it, or click":"Your logo: drop or paste it, or click",ACCEPT.image,` data-r="logo"`)}
+          <p class="dust small">${tr("Up to four: a wide and a square one, each for a light and for a dark ground. The one that fits is taken by itself. A new one takes the place of the one of its kind.")}</p><button type="button" class="quiet" data-act="ourlogo" data-to="brand">${icon("logo")}Take one you made here</button></div>
         <div id="brandlook"></div>${brandSound()}<button type="button" class="quiet" data-act="branddrop">${icon("trash")}Delete this brand</button></div></div><section id="brandmade"></section>`);
   tellBrand(); brandRows(); brandMade();
+}
+function signRow(l){
+  const name=l.wide?tr("Wide"):tr("Square");
+  return `<div class="mine sign"><img alt="${tr("Logo")}: ${name}" src="/brands/${kit.id}/${esc(l.file)}" class="${l.dark?"ondark":""}"><span>${name}</span><button type="button" class="chip" data-act="signdark" data-v="${esc(l.file)}" data-k="sd${esc(l.file)}" aria-pressed="${l.dark}">${tr("For a dark ground")}</button><button type="button" class="quiet" data-act="signdrop" data-v="${esc(l.file)}" aria-label="${l.wide?tr("Remove the wide logo"):tr("Remove the square logo")}">${tr("Remove")}</button></div>`;
 }
 function brandMade(){ // shortcut: a render that ends while this page is open shows when the page is opened again
   const list=kit?work.filter(x=>x.brand===kit.id):[], box=$("#brandmade"); if(!box) return;
@@ -46,18 +53,26 @@ function brandSound(){ // the voice is a copy, so it stays when the entry in the
     ${M.voices.length?`<select id="brandvoice" data-r="voice" data-k="brandvoice">${opt("",v?"Take another one from the library":"Choose one from the library","")}${M.voices.map(x=>opt(x.id,x.name,"")).join("")}</select>`:""}<p class="dust small">${M.voices.length?"The narrator of your films and ads.":`The narrator of your films and ads. Record or upload one in the <a href="#/library">library</a> first.`}</p></div>
     ${field("Music in words",`<input type="text" data-r="music" maxlength="200" value="${esc(kit.music)}" placeholder="for example: warm acoustic guitar, light percussion">`)}`;
 }
-async function brandChange(change){ // what the server has to answer first
-  const {id}=kit; await brandSave(); try{const b=await api("/brands/"+id,change); keepBrand(b); if(kit?.id===id) kit={...b,...kitNext};}catch(e){oops(e);} if(kit?.id===id){$("#brands")._html=""; paintBrand();}
+const signsNow=()=>kit.logos.map(({file,dark})=>({file,dark}));
+const brandState=()=>({...Object.fromEntries(KITKEYS.map(k=>[k,structuredClone(kit[k])])),logos:signsNow(),voice:kit.voice?kit.voice.wav.split("/").pop():""});
+function brandMark(alone=false){ // before a change; typing, or one drag, is one step back. alone: a step of its own
+  if(alone||performance.now()-kitStep>700) kitPast.push(brandState()); kitStep=alone?0:performance.now(); tellUndo();
 }
+function tellUndo(){const b=$("[data-act=brandundo]"); if(b) b.disabled=!kitPast.length;}
+function brandChange(change,send){ // what the server has to answer first, after all that waits. Says whether it did
+  const {id}=kit; brandSave();
+  return kitSaving=kitSaving.then(async()=>{let done=false; try{const b=await(send?send():api("/brands/"+id,change)); done=true; keepBrand(b); if(kit?.id===id) kit={...b,...kitNext};}catch(e){oops(e);} if(kit?.id===id){$("#brands")._html=""; paintBrand();} return done;});  // also empties the field for a file
+}
+async function brandStep(change,send){brandMark(true); const step=kitPast.at(-1), done=await brandChange(change,send); if(!done){kitPast=kitPast.filter(x=>x!==step); tellUndo();} return done;}
 function brandRows(){ // what depends on the logo, the colours and the name
-  if($("#brandsign")) Object.assign($("#brandsign"),{src:`/brands/${kit.id}/sign.png?v=${kit.at}`}).style.background=kit.ground;
-  const b=kit, same=p=>["ground","ink","accent"].every(k=>p[k]===b[k]);
+  tellUndo(); const b=kit, same=p=>["ground","ink","accent"].every(k=>p[k]===b[k]);
   put($("#brandlook"),`<span class="lab">Colours</span>${b.palettes.length?`<div class="chips hues" role="group" aria-label="Colours that go with the logo">${b.palettes.map((p,i)=>`<button type="button" data-act="brandhues" data-n="${i}" data-k="rh${i}" aria-pressed="${same(p)}" aria-label="Set ${i+1}" style="background:${esc(p.ground)};color:${esc(p.ink)}"><b>Aa</b><i style="background:${esc(p.accent)}"></i></button>`).join("")}</div>`:""}
-    <div class="spots">${[["ground",tr("Ground")],["ink",tr("Words")],["accent",tr("Accent")]].map(([k,n])=>hue(n,"rc"+k,`data-r="${k}"`,b[k])).join("")}</div>${hardNote("rcground rcink",b.ground,b.ink)}
-    ${fontPick("brandfont",b.font,b.name)}${b.lacks?`<p class="note warn">This font does not have all the letters of your name or line. Choose another one, or those words are left out.</p>`:""}`);
+    <div class="spots">${[["ground",tr("Ground")],["ink",tr("Words")],["accent",tr("Accent")]].map(([k,n])=>hue(n,"rc"+k,`data-r="${k}"`,b[k])).join("")}</div>
+    <span class="lab">${tr("More colours")}</span><div class="spots more">${b.extra.map((c,i)=>`<div class="spot">${hue(tr("Colour {n}",{n:i+4}),"re"+i,`data-r="extra" data-n="${i}"`,c)}<button type="button" class="icon quiet" data-act="huedrop" data-n="${i}" data-k="rx${i}" aria-label="${tr("Remove colour {n}",{n:i+4})}">${icon("x")}</button></div>`).join("")}${b.extra.length<EXTRAHUES?`<button type="button" class="quiet" data-act="hueadd" data-k="hueadd">${icon("plus")}${tr("Add a colour")}</button>`:""}</div><p class="dust small">${tr("They stand ready in every colour field.")}</p>${hardNote("rcground rcink",b.ground,b.ink)}
+    ${fontPick("brandfont",b.font,b.name,{label:tr("Font of the headlines"),fold:true})}${fontPick("brandtextfont",b.textfont,b.line||b.name,{label:tr("Font of the smaller words"),none:tr("Chosen by itself"),fold:true})}${b.lacks?`<p class="note warn">This font does not have all the letters of your name or line. Choose another one, or those words are left out.</p>`:""}`);
 }
 function tellBrand(){document.querySelectorAll("[data-sees]").forEach(i=>{i.src=brandPic(kit,i.dataset.sees,i.dataset.sees==="card"?960:640);});}
-function brandSet(change){Object.assign(kit,change); Object.assign(kitNext,change); clearTimeout(kitTimer); kitTimer=setTimeout(brandSave,400);}
+function brandSet(change){brandMark(); Object.assign(kit,change); Object.assign(kitNext,change); clearTimeout(kitTimer); kitTimer=setTimeout(brandSave,400);}
 function brandSave(){ // in their order; what could not be saved is sent again with the next change
   clearTimeout(kitTimer); const {id}=kit||{};
   return kitSaving=kitSaving.then(async()=>{
@@ -72,14 +87,11 @@ async function brandLeave(){ // called before another page opens; false: stay, o
 }
 function brandTyped(k,v,el){
   if(el.type==="file") return; if(k==="name"){$("#brandname").textContent=v; if(!v.trim()){delete kitNext.name; return;}}  // it needs one: the last one stays
-  if(k==="voice") return v&&brandChange({voice:v});
+  if(k==="voice") return v&&brandStep({voice:v});
+  if(k==="extra") v=kit.extra.map((c,i)=>i===+el.dataset.n?v:c);
   brandSet({[k]:v});
 }
-async function brandTook(file){
-  const {id}=kit, fd=new FormData(); fd.set("file",file); await brandSave();
-  try{const b=await api(`/brands/${id}/logo`,fd); keepBrand(b); if(kit?.id===id) kit={...b,...kitNext};}catch(e){oops(e);}
-  if(kit?.id===id){$("#brands")._html=""; paintBrand();}  // also empties the field for the file
-}
+function brandTook(file){const {id}=kit, fd=new FormData(); fd.set("file",file); return brandStep(null,()=>api(`/brands/${id}/logo`,fd));}
 function siteDialog(){
   const d=$("#dialog"); kitPage={url:"",reading:false,got:null,pics:[],pick:0,name:"",line:"",about:""}; d.className="frompage"; d._html=""; d.onclose=()=>{kitPage=null; d._html=""; d.innerHTML=""; $("[data-act=brandsite]")?.focus();}; paintSite(); d.showModal(); $("#siteurl").focus();
 }
@@ -111,8 +123,13 @@ const brandActs={
   brandsite:siteDialog, readsite:readSite,
   sitepic:b=>{const i=+b.dataset.i, {called,line,about}=$("#siteform").elements; Object.assign(kitPage,{pick:kitPage.pick===i?-1:i,name:called.value,line:line.value,about:about.value}); paintSite();},
   brandnew:async()=>{const name=await askText("New brand","What is it called?","Make it",false,""); if(!name) return; const fd=new FormData(); fd.set("name",name); try{const b=await api("/brands",fd); go("#/brands/"+b.id);}catch(e){oops(e);}},
-  brandfont:b=>{brandSet({font:b.dataset.v}); brandRows();}, brandhues:b=>{const {ground,ink,accent}=kit.palettes[b.dataset.n]; brandSet({ground,ink,accent}); brandRows();},
-  brandunlogo:()=>brandChange({logo:false}), brandunvoice:()=>{if(playing===kit.voice.wav) hear(playing); return brandChange({voice:""});},
+  brandfont:b=>{brandSet({font:b.dataset.v}); brandRows();}, brandtextfont:b=>{brandSet({textfont:b.dataset.v}); brandRows();},
+  hueadd:()=>{brandSet({extra:[...kit.extra,kit.accent]}); brandRows(); $(`[data-k=re${kit.extra.length-1}]`).click();},
+  huedrop:b=>{brandSet({extra:kit.extra.filter((c,i)=>i!==+b.dataset.n)}); brandRows(); $("[data-k=hueadd]").focus();},
+  brandundo:async()=>{const was=kitPast.pop(); if(!was) return; kitStep=0; clearTimeout(kitTimer); kitNext={}; tellUndo(); if(!await brandChange(was)&&kit) kitPast.push(was); tellUndo(); const b=$("[data-act=brandundo]"); (b?.disabled?$("#brands a"):b)?.focus();}, brandhues:b=>{const {ground,ink,accent}=kit.palettes[b.dataset.n]; brandSet({ground,ink,accent}); brandRows();},
+  signdrop:b=>brandStep({logos:signsNow().filter(l=>l.file!==b.dataset.v)}).then(()=>$("[data-r=logo]")?.focus()),
+  signdark:b=>{const {wide,dark}=kit.logos.find(l=>l.file===b.dataset.v); return brandStep({logos:kit.logos.map(l=>({file:l.file,dark:l.file===b.dataset.v?!dark:l.wide===wide?dark:l.dark}))}).then(()=>$(`[data-k="${b.dataset.k}"]`)?.focus());},  // the other one of its shape takes its place
+  brandunvoice:()=>{if(playing===kit.voice.wav) hear(playing); return brandStep({voice:""});},
   branddrop:async()=>{const {id,name}=kit; await brandSave();  // Undo brings the last change back too
     try{await dropKept("brands",id,name);}catch(e){return oops(e);} kitNext={}; kit=null; go("#/brands");},
   brandad:()=>{DRAFT.brand=kit.id; go("#/make/ad");}, brandposter:()=>{LEFT.poster={...LEFT.poster,brand:kit.id}; go("#/make/poster");},

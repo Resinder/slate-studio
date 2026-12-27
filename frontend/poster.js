@@ -4,7 +4,7 @@
 let bill=null, billSize="portrait", billWant="", billPast=[], billStep=0;   // the open poster, the size on show, earlier states of it, when the last change began
 let billTimer=0, billBusy=false, billAgain=false;                           // a change waits to be saved; a draft is being drawn; it has changed meanwhile
 let billPage="";                                                            // the picture of the post on show, by its key; "" is the first
-const BILLWORDS=[["head","Headline",160],["text","Text",400],["call","Button",40],["small","Small print",160]], DESIGN=["head","text","call","small","style","font","upper","side","at","zoom","logo","ground","ink","accent","pages"], LEAF=["head","text","call","small","style","side","at","zoom"];
+const BILLWORDS=[["head","Headline",160],["text","Text",400],["call","Button",40],["small","Small print",160]], DESIGN=["head","text","call","small","style","font","textfont","upper","side","at","zoom","logo","ground","ink","accent","pages"], LEAF=["head","text","call","small","style","side","at","zoom"];
 const leaf=()=>bill.pages.find(p=>p.p===billPage)||bill, billHas=k=>(k==="logo"?bill:leaf()).has.includes(k);
 const billFile=(size,w,p=billPage)=>`/poster/${bill.id}/${size}.jpg?w=${w}&page=${p}&v=${bill.v}`, design=(b=bill)=>Object.fromEntries(DESIGN.map(k=>[k,structuredClone(b[k])])), billMark=()=>billPast.push([design(),billPage]);
 async function showPoster(x){
@@ -38,7 +38,7 @@ function posterRows(){ // what depends on the other choices
     ${l.style==="words"?"":`${slide(`data-b="zoom"`,"Size of the picture",l.zoom,.4,3,.05,"×")}${l.at||l.zoom!==1?`<button type="button" class="quiet" data-act="billreset">${icon("redo")}Place the picture by itself</button>`:""}`}
     <span class="lab">Colours</span><div class="chips hues" role="group" aria-label="Colours that go with the picture">${bill.palettes.map((p,i)=>`<button type="button" data-act="billset" data-n="${i}" data-k="bp${i}" aria-pressed="${same(p)}" aria-label="Set ${i+1}" style="background:${p.ground};color:${p.ink}"><b>Aa</b><i style="background:${p.accent}"></i></button>`).join("")}</div>
     <div class="spots">${[["ground",tr("Ground")],["ink",tr("Words")],["accent",tr("Button")]].map(([k,n])=>hue(n,"bc"+k,`data-b="${k}"`,bill[k])).join("")}</div>${hardNote("bcground bcink",bill.ground,bill.ink)}
-    ${fontPick("billfont",bill.font,l.head.split("\n")[0])}${check(`data-b="upper"`,bill.upper,"Capitals only")}`);
+    ${fontPick("billfont",bill.font,l.head.split("\n")[0])}${fontPick("billtextfont",bill.textfont,(l.text||l.small).split("\n")[0],{label:tr("Font of the smaller words"),none:tr("Chosen by itself"),fold:true})}${check(`data-b="upper"`,bill.upper,"Capitals only")}`);
 }
 function tellPoster(){ // everything that shows the design as it is saved
   const e=$("#edit"), p=e?.querySelector(".bill"); if(!p) return; const s=O.poster_sizes.find(s=>s.id===billSize), one=$("#billone");
@@ -114,7 +114,7 @@ function paintLook(){
 document.addEventListener("change",e=>{if(e.target.name==="brand"&&e.target.form?.id==="quick") paintLook();});
 const posterActs={
   likethis:b=>likeThis(b.dataset.id,b.closest("#quick")?Q.topic:""),
-  billsize:b=>{billSize=b.dataset.v; tellPoster();}, billstyle:b=>{posterSet({style:b.dataset.v}); posterRows();}, billside:b=>{posterSet({side:b.dataset.v}); posterRows();}, billfont:b=>{posterSet({font:b.dataset.v}); posterRows();},
+  billsize:b=>{billSize=b.dataset.v; tellPoster();}, billstyle:b=>{posterSet({style:b.dataset.v}); posterRows();}, billside:b=>{posterSet({side:b.dataset.v}); posterRows();}, billfont:b=>{posterSet({font:b.dataset.v}); posterRows();}, billtextfont:b=>{posterSet({textfont:b.dataset.v}); posterRows();},
   billset:b=>{const {ground,ink,accent}=bill.palettes[b.dataset.n]; posterSet({ground,ink,accent}); posterRows();}, billreset:()=>{posterSet({at:null,zoom:1}); posterRows();},
   leaf:b=>{billPage=b.dataset.v; billStep=0; paintPoster(); if(billTimer) savePoster(bill);},
   leafadd:async()=>{const p=[...crypto.getRandomValues(new Uint8Array(3))].map(x=>x.toString(16).padStart(2,"0")).join(""), at=bill.pages.findIndex(x=>x.p===billPage)+1;
