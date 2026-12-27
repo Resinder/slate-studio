@@ -37,7 +37,7 @@ function posterRows(){ // what depends on the other choices
     <span class="lab">Where the words stand</span>${chips("billside","Where the words stand",Object.entries(O.poster_sides),l.side)}
     ${l.style==="words"?"":`${slide(`data-b="zoom"`,"Size of the picture",l.zoom,.4,3,.05,"×")}${l.at||l.zoom!==1?`<button type="button" class="quiet" data-act="billreset">${icon("redo")}Place the picture by itself</button>`:""}`}
     <span class="lab">Colours</span><div class="chips hues" role="group" aria-label="Colours that go with the picture">${bill.palettes.map((p,i)=>`<button type="button" data-act="billset" data-n="${i}" data-k="bp${i}" aria-pressed="${same(p)}" aria-label="Set ${i+1}" style="background:${p.ground};color:${p.ink}"><b>Aa</b><i style="background:${p.accent}"></i></button>`).join("")}</div>
-    <div class="spots">${[["ground","Ground"],["ink","Words"],["accent","Button"]].map(([k,n])=>`<label><input type="color" data-b="${k}" data-k="bc${k}" value="${bill[k]}">${n}</label>`).join("")}</div>
+    <div class="spots">${[["ground",tr("Ground")],["ink",tr("Words")],["accent",tr("Button")]].map(([k,n])=>hue(n,"bc"+k,`data-b="${k}"`,bill[k])).join("")}</div>${hardNote("bcground bcink",bill.ground,bill.ink)}
     ${fontPick("billfont",bill.font,l.head.split("\n")[0])}${check(`data-b="upper"`,bill.upper,"Capitals only")}`);
 }
 function tellPoster(){ // everything that shows the design as it is saved
@@ -68,7 +68,7 @@ async function setLeaves(pages,to){ // a picture more or less, or another order
 }
 function posterTyped(k,v,el){
   if(el.type==="file") return; posterSet({[k]:v});
-  if(k==="head"||k==="upper"||el.type==="color"||k==="zoom"){clearTimeout(posterTyped.t); posterTyped.t=setTimeout(()=>bill&&$("#billlook")&&document.activeElement?.type!=="color"&&posterRows(),400);}
+  if(k==="head"||k==="upper"||el.type==="hidden"||k==="zoom"){clearTimeout(posterTyped.t); posterTyped.t=setTimeout(()=>bill&&$("#billlook")&&posterRows(),400);}
 }
 async function posterTook(what,file){ // a picture or a logo of the user's
   const was=bill, {id}=was, fd=new FormData(); fd.set("file",file); if(what==="picture"){fd.set("keep",!$("#billnew")?.checked); fd.set("page",billPage);}

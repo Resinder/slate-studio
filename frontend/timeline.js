@@ -231,11 +231,11 @@ function keyHelp(){const d=$("#dialog"); d.className="keylist"; d.onclose=()=>{d
   d.innerHTML=`<h2>Keys and gestures</h2><p class="dust">Drag a clip to move it, pull its edges to trim it. Slide it a little over the clip beside it and the two blend; slide it back for a cut. ${keysHere("Ctrl")} or Shift and a click selects several. Drop files where they should go. With a sound selected, S, Q and W cut the sound instead of the clip; pull its end and it goes on, pull its line to make it louder or softer, and its corners to fade it.</p><dl>${HELP.map(([k,v])=>`<div><dt>${k.split(" ").map(x=>`<kbd>${keysHere(x)}</kbd>`).join(" ")}</dt><dd>${keysHere(v)}</dd></div>`).join("")}</dl><form method="dialog" class="end"><button class="primary">Close</button></form>`; d.showModal();}
 document.addEventListener("keydown",e=>{
   const el=e.target, k=e.key, low=k.toLowerCase(), ctrl=e.ctrlKey||e.metaKey, typing=el.matches?.("input,textarea,select,video,audio");
-  if(page!=="film"||!F||$("#dialog").open) return;
+  if(page!=="film"||!F||$("#dialog").open||el.closest?.("#hues")) return;
   if(sheetKey(e)||checkOn&&!e.ctrlKey&&!e.metaKey||boardKey(e)) return;
   if(grab?.on){if(k==="Escape"){e.preventDefault(); letGo(true);} return;}
   if(el.closest?.("#menu")){const list=[...$("#menu").querySelectorAll("button:enabled")], n=list.indexOf(el); if(k==="ArrowDown"||k==="ArrowUp"){e.preventDefault(); list.at((n+(k==="ArrowDown"?1:-1))%list.length).focus();} return;}
-  if(k==="Escape"&&onSheet()&&!e.defaultPrevented&&!guide.open&&!$(":is(#menu,#deeds):popover-open")){e.preventDefault(); return pick(null);}
+  if(k==="Escape"&&onSheet()&&!e.defaultPrevented&&!guide.open&&!$(":is(#menu,#deeds,#hues):popover-open")){e.preventDefault(); return pick(null);}
   if(typing&&!(el.dataset.trim&&ctrl)) return;
   const go=fn=>{e.preventDefault(); if(!e.repeat||["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","z","y"].includes(low)||/Arrow/.test(k)) fn();};
   if(ctrl){

@@ -53,7 +53,7 @@ function brandRows(){ // what depends on the logo, the colours and the name
   if($("#brandsign")) Object.assign($("#brandsign"),{src:`/brands/${kit.id}/sign.png?v=${kit.at}`}).style.background=kit.ground;
   const b=kit, same=p=>["ground","ink","accent"].every(k=>p[k]===b[k]);
   put($("#brandlook"),`<span class="lab">Colours</span>${b.palettes.length?`<div class="chips hues" role="group" aria-label="Colours that go with the logo">${b.palettes.map((p,i)=>`<button type="button" data-act="brandhues" data-n="${i}" data-k="rh${i}" aria-pressed="${same(p)}" aria-label="Set ${i+1}" style="background:${esc(p.ground)};color:${esc(p.ink)}"><b>Aa</b><i style="background:${esc(p.accent)}"></i></button>`).join("")}</div>`:""}
-    <div class="spots">${[["ground","Ground"],["ink","Words"],["accent","Accent"]].map(([k,n])=>`<label><input type="color" data-r="${k}" data-k="rc${k}" value="${esc(b[k])}">${n}</label>`).join("")}</div>${b.readable?"":`<p class="note warn">The words are hard to read on this ground. Make one of the two lighter or darker.</p>`}
+    <div class="spots">${[["ground",tr("Ground")],["ink",tr("Words")],["accent",tr("Accent")]].map(([k,n])=>hue(n,"rc"+k,`data-r="${k}"`,b[k])).join("")}</div>${hardNote("rcground rcink",b.ground,b.ink)}
     ${fontPick("brandfont",b.font,b.name)}${b.lacks?`<p class="note warn">This font does not have all the letters of your name or line. Choose another one, or those words are left out.</p>`:""}`);
 }
 function tellBrand(){document.querySelectorAll("[data-sees]").forEach(i=>{i.src=brandPic(kit,i.dataset.sees,i.dataset.sees==="card"?960:640);});}
@@ -62,7 +62,7 @@ function brandSave(){ // in their order; what could not be saved is sent again w
   clearTimeout(kitTimer); const {id}=kit||{};
   return kitSaving=kitSaving.then(async()=>{
     const sent=kitNext; if(!id||!Object.keys(sent).length) return; kitNext={};
-    try{kitAway=false; const b=await api("/brands/"+id,sent); keepBrand(b); if(kit?.id===id){kit={...b,...kitNext}; tellBrand(); if(document.activeElement?.type!=="color") brandRows();}}
+    try{kitAway=false; const b=await api("/brands/"+id,sent); keepBrand(b); if(kit?.id===id){kit={...b,...kitNext}; tellBrand(); brandRows();}}
     catch(e){kitAway=!e.status; if(kit?.id===id) kitNext={...sent,...kitNext}; oops(e);}
   });
 }
@@ -120,5 +120,5 @@ const brandActs={
   // from the logo room, on the open film and on the open poster
   logobrand:async b=>{b.disabled=true; const fd=new FormData(); fd.set("made",L.id); try{await saveLogo(); const x=await api("/brands",fd); keepBrand(x); go("#/brands/"+x.id);}catch(e){oops(e); b.disabled=false;}},
   filmbrand:async b=>{if(busy()) return; const fid=F.fid, brand=b.dataset.v; try{await settle(); const v=await api(`/film/${fid}/brand`,{brand}); if(F?.fid===fid) took(v,"The film wears the brand now.");}catch(e){oops(e);}},
-  billbrand:async b=>{const {id}=bill, brand=b.dataset.v; try{if(billTimer) await savePoster(bill); if(bill?.id!==id) return; billMark(); billStep=0; const got=await api(`/poster/${id}/brand`,{brand}); if(bill?.id===id){bill=got; paintPoster(); paintLibrary();}}catch(e){oops(e);}},
+  billbrand:async b=>{const {id}=bill, brand=b.dataset.v; try{if(billTimer) await savePoster(bill); if(bill?.id!==id) return; billMark(); billStep=0; const got=await api(`/poster/${id}/brand`,{brand}); if(bill?.id===id){bill=got; const x=library.find(x=>x.id===id); if(x) x.brand=brand; paintPoster(); paintLibrary();}}catch(e){oops(e);}},
 };

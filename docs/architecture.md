@@ -575,7 +575,7 @@ Somebody who says only a few words gets a voice that is less like theirs. The so
   captions come with the render. When the film is up to date, the player shows the finished file, and the play head follows it.
 - `trim.js`: the two handles under the player.
 - `panels.js`: the settings of the film (look, cast, voice, music, finish, story) and of a scene (picture, movement, sound, text).
-- `craft.js`: choosing by example, and listening.
+- `craft.js`: choosing by example, listening, and `hue`, the one field for a colour with its panel (`#hues`): brands, last used (kept in the browser), a code, the browser's picker.
 - `voice.js`: the voice studio, `#/voice/<entry or new>`, with the film and person or the room it was opened from behind it. Candidates are files of `/voice/try` until one is kept (`web/voices.py`). “Change” copies
   the voice with VoxCPM2 and a few words of direction, always from the voice it began with, because copies of copies drift. The pace is only played faster or slower here and kept as `speed`.
 - `brushes.js`: choosing the picture model and a style add-on, with an example of each. It offers only add-ons that work with the chosen model (`draw.told` says to which family each belongs); the value stays in a hidden `<select>`, so forms, films and presets read it like any field.

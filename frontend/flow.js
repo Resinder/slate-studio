@@ -53,7 +53,8 @@ function flowField(f,v){
     return field(label,`<select ${name}${hint} required>${gone?opt("","Choose one",""):""}${list}</select>`)+(gone?`<p class="note small warn">“${esc(v)}” is not on this computer. Choose another one, or <a href="#/models">get it on the Models page</a>.</p>`:"");}
   if(f.kind==="words") return field(label,`<textarea ${name}${hint} maxlength="20000">${esc(v)}</textarea>`);
   if(f.kind==="number") return field(label,`<input type="number" ${name}${hint} value="${esc(v)}" min="${f.min??-Number.MAX_SAFE_INTEGER}" max="${f.max??Number.MAX_SAFE_INTEGER}" step="${f.whole?1:"any"}" required>`);
-  return field(label,`<input type="${f.kind==="colour"?"color":"text"}" ${name}${hint} value="${esc(v)}">`);
+  if(f.kind==="colour") return hue(label,"flow"+esc(f.key),name,v,hint);
+  return field(label,`<input type="text" ${name}${hint} value="${esc(v)}">`);
 }
 function flowFill(values){
   const row=f=>flowField(f,values[f.key]??f.value), main=flow.fields.filter(f=>f.main), more=flow.fields.filter(f=>!f.main), nodes=[...new Set(more.map(f=>f.node))];

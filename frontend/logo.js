@@ -14,7 +14,7 @@ async function showLogo(x){
 const layoutRow=()=>L.mark&&L.name.trim()?`<span class="lab">Layout</span>`+chips("logolayout","Layout",Object.entries(O.layouts),L.layout):"";
 const fontRow=()=>L.name.trim()?fontPick("logofont",L.font,L.name):"";
 const spots=()=>[...L.fills.map((c,i)=>[L.fills.length>1?`Mark ${i+1}`:"Mark","fills",c,i]),...(L.name.trim()?[["Name","ink",L.ink]]:[]),...(L.name.trim()&&L.tagline.trim()?[["Second line","tagink",L.tagink]]:[])];
-const colourRow=()=>`<span class="lab">Colours</span><div class="spots">${spots().map(([n,k,c,i=""])=>`<label><input type="color" data-o="${k}" data-n="${i}" data-k="lc${k}${i}" value="${c}">${n}</label>`).join("")}</div>`;
+const colourRow=()=>`<span class="lab">Colours</span><div class="spots">${spots().map(([n,k,c,i=""])=>hue(n,`lc${k}${i}`,`data-o="${k}" data-n="${i}"`,c)).join("")}</div>`;
 function paintLogo(){
   const x=library.find(x=>x.id===L.id), name=saveAs(x).replace(/\.\w+$/,"");
   put($("#edit"),`<figure class="made"><div class="proof"><img alt="${esc(x.title)}"></div><figcaption>

@@ -58,10 +58,13 @@ function grow(b){
 // One menu for all tiles, outside the page, so that it stays while the page paints itself again; for a tile in a dialog it stands in the dialog, because nothing outside an open one can be used. The browser opens and closes it (popovertarget); before that the click fills it.
 const actsItem=(act,pic,name,id,more="")=>`<button type="button" class="quiet" role="menuitem" data-act="${act}" data-id="${id}"${more}>${icon(pic)}${name}</button>`;
 const titled=x=>` data-title="${esc(x.title.slice(0,120))}"`;
+function dock(m,b){ // m, a popover, beside the button b
+  const home=b.closest("dialog")||document.body, r=b.getBoundingClientRect(), low=r.top>innerHeight-r.bottom, wide=r.right>280; if(m.parentElement!==home) home.append(m);
+  Object.assign(m.style,{top:low?"auto":r.bottom+4+"px",bottom:low?innerHeight-r.top+4+"px":"auto",left:wide?"auto":"8px",right:wide?document.documentElement.clientWidth-r.right+"px":"auto",maxHeight:(low?r.top:innerHeight-r.bottom)-12+"px"});
+}
 let deeds;  // held here: a dialog that is emptied takes it off the page
 function fillActs(b,html){
-  const m=deeds??=$("#deeds"), home=b.closest("dialog")||document.body, r=b.getBoundingClientRect(), low=r.top>innerHeight-r.bottom, wide=r.right>280; if(m.parentElement!==home) home.append(m); m.innerHTML=html; [...m.children].find(x=>!x.disabled).autofocus=true;
-  Object.assign(m.style,{top:low?"auto":r.bottom+4+"px",bottom:low?innerHeight-r.top+4+"px":"auto",left:wide?"auto":"8px",right:wide?document.documentElement.clientWidth-r.right+"px":"auto",maxHeight:(low?r.top:innerHeight-r.bottom)-12+"px"});
+  const m=deeds??=$("#deeds"); m.innerHTML=html; [...m.children].find(x=>!x.disabled).autofocus=true; dock(m,b);
   document.querySelector("[data-open]")?.removeAttribute("data-open"); b.dataset.open="";
 }
 const kitOf=x=>x.kind==="logo"||x.kind==="poster"?`/${x.kind}/${x.id}.zip`:x.file&&url(x.file);  // what Download gets
