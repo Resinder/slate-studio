@@ -313,6 +313,7 @@ def go_back(ctx, was):
     for c in x["cast"]:
         n=people.get(c["id"])
         if n and not c["image"] and not n["own"] and n["look"]==c["look"]: c["image"]=n["image"]
+        if n and (k:=n.get("kept")) and n.get("base")==k["pic"] and c.get("saved") in (None,n["saved"]): c.update(saved=n["saved"],base=n["base"],kept=k)  # the library still has what the film put there (keeper.py)
     x["score"]=x.get("score") or ctx.get("score")
     for k in UNDONE: ctx.pop(k,None)
     ctx.update(x)

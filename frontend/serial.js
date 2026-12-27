@@ -55,13 +55,14 @@ function newEpisode(){
 Object.assign(worksActs,{
   toseries:async()=>{const name=inProject; try{lasting("Making it a series…"); SER=await api("/series",{name}); await loadSerials(); toast(`“${name}” is a series now. What its people look and sound like is in your library.`); await openSerial(); if(document.activeElement===document.body) intoPage();}catch(e){oops(e);}},
   newer:b=>newerDialog(b.dataset.id), neweryes:b=>newerDo(b.dataset.id,true), newerno:b=>newerDo(b.dataset.id,false),
+  isthem:b=>keptSay(b.dataset.id,"",b.dataset.v), keptsay:b=>keptSay(b.dataset.id,b.dataset.v),
   newepisode:newEpisode, serall:()=>{serAll=true; paintAll();}, noserial:()=>{noSerial(); paintBrief(); $("#synopsis").focus();},
   serout:async b=>{const {id}=b.dataset, e=keptOf(id); await serSay({out:[id]}); toast(`${e.name} is not in the series any more. The episodes and the library keep them.`,"serback","Undo"); serBack=id;},
   sertell:async()=>{const {name}=SER; serTelling="The writer reads…"; paintAll(); try{await jobDone(await api("/series/tell",{name}),j=>{if(j.step&&j.step!==serTelling){serTelling=j.step; if(page==="work") paintAll();}});}catch(e){oops(e);} serTelling=""; if(page==="work"&&inProject===name) await openSerial(); if(page==="work") paintAll();},
   serback:()=>{$("#toast").hidden=true; if(SER) serSay({add:[serBack]});},
   sertheme:()=>{const f=document.createElement("input"); Object.assign(f,{type:"file",accept:"audio/*,video/*",onchange:()=>serTheme(f.files[0])}); f.click();}, sernotheme:()=>serTheme(null),
   seradd:()=>{
-    const here=new Set(SER.cast.map(c=>c.id)), list=inTurn(kept.filter(e=>e.kind!=="voice"&&!here.has(e.id)),ORDERS,"kept"), d=$("#dialog"); sifts.seradd=""; d.className="choices"; d.onclose=()=>{d.innerHTML=""; $("[data-act=seradd]")?.focus();};
+    const here=new Set(SER.cast.map(c=>c.id)), list=ownFirst(inTurn(kept.filter(e=>e.kind!=="voice"&&!here.has(e.id)),ORDERS,"kept")), d=$("#dialog"); sifts.seradd=""; d.className="choices"; d.onclose=()=>{d.innerHTML=""; $("[data-act=seradd]")?.focus();};
     d.innerHTML=`<div class="shead"><h2>Who and what belongs to the series?</h2>${siftBox("seradd",list.length,"your library",".grid>.tile")}<form method="dialog"><button class="icon quiet" aria-label="Close">${icon("x")}</button></form></div>`
       +(list.length?`<div class="grid kept">${list.map(e=>`<div class="tile"><button type="button" class="open" data-act="serin" data-id="${e.id}">${keptPic(e)}<h3>${esc(e.name)}</h3><p class="dust small">${keptLine(e)}</p></button></div>`).join("")}</div>`:`<p class="dust">Everybody and everything in your library is in it already.</p>`); d.showModal();
   },
@@ -70,16 +71,31 @@ Object.assign(worksActs,{
 let serBack="";
 
 // ---- newer in the library: the film keeps its copies, and the user decides ----
-let NEWER={key:"",items:[]};
-const newerKey=()=>F.fid+JSON.stringify(F.cast.map(c=>[c.id,c.saved,c.image,c.sample?.wav,c.looks?.map(l=>l.file)]));
+let NEWER={key:"",items:[],who:[],changed:[]};  // who, changed: what the film asks (keeper.py)
+const newerKey=()=>F.fid+JSON.stringify(F.cast.map(c=>[c.id,c.name,c.kind,c.another,c.apart,c.saved,c.image,c.sample?.wav,c.looks?.map(l=>l.file)]));
 async function lookNewer(){
-  const key=newerKey(), f=F.fid; if(NEWER.key===key||!F.cast.some(c=>c.saved)) return; NEWER={key,items:[]};
-  try{const {items}=await api(`/film/${f}/newer`); if(F?.fid===f&&NEWER.key===key){NEWER.items=items; if(items.length&&!$("#side").contains(document.activeElement?.closest("input,textarea"))) paintFields();}}catch{NEWER.key="";}
+  const key=newerKey(), f=F.fid; if(NEWER.key===key||pending||saving||!F.cast.some(c=>c.saved||c.name)) return; NEWER={key,items:[],who:[],changed:[]};  // what is typed has to be saved first
+  try{const got=await api(`/film/${f}/newer`); if(F?.fid===f&&NEWER.key===key){Object.assign(NEWER,got); if(got.items.length+got.who.length+got.changed.length&&!$("#side").contains(document.activeElement?.closest("input,textarea"))) paintFields();}}catch{NEWER.key="";}
 }
 const newerSaid=x=>{const w={picture:"another picture",looks:x.looks.length===1?"another picture of one look":"other pictures of its looks",sound:"another sound",voice:"another voice"}; return x.what.map(k=>w[k]).join(" and ");};
+const peek=(src,k)=>`<span class="face">${src?`<img src="${esc(url(src))}" alt="">`:icon({person:"person",place:"place",object:"object"}[k])}</span>`;
+function whoNote(x,c){  // somebody of this name is in the library: nothing is put together without a word
+  const name=esc(nameless(c)), one=x.entries.length===1;
+  return `<div class="note warn asked" role="status"><b>${tr("Is this your {name}?",{name})}</b> ${tr("The library has this name already. If it is the same one, this film takes the picture and the voice from there.")}${x.scenes?" "+(x.scenes===1?tr("One scene is drawn again."):tr("{n} scenes are drawn again.",{n:x.scenes})):""}
+    <ul>${x.entries.map((e,i)=>`<li>${peek(e.image,c.kind)}<span class="small">${esc(e.name)}<small class="dust">${e.from?tr("from “{title}”",{title:esc(e.from)}):tr("Your own")}</small></span><button type="button" data-act="isthem" data-id="${x.id}" data-v="${e.id}" data-k="is${x.id}${i}"${busy()?" disabled":""}>${one?tr("Yes"):tr("This one")}</button></li>`).join("")}</ul>
+    <button type="button" class="quiet" data-act="keptsay" data-id="${x.id}" data-v="another" data-k="not${x.id}">${one?tr("No, another one"):tr("None of them")}</button></div>`;
+}
+const changedNote=(x,c)=>`<div class="note warn asked" role="status"><b>${tr("{name} has a new picture here.",{name:esc(nameless(c))})}</b> ${tr("The library keeps the one from before, because it is your own or others use it too.")}
+    <ul><li>${peek(c.image,c.kind)}<span class="small">${tr("In this film")}</span></li><li>${peek(x.image,c.kind)}<span class="small">${tr("In the library")}</span></li></ul>
+    <button type="button" data-act="keptsay" data-id="${x.id}" data-v="update" data-k="up${x.id}">${tr("Put it in the library")}</button><button type="button" class="quiet" data-act="keptsay" data-id="${x.id}" data-v="apart" data-k="apart${x.id}">${tr("Only in this film")}</button></div>`;
+async function keptSay(id,say,entry){ // entry: they are this one of the library
+  const {fid}=F, name=nameless(F.cast.find(c=>c.id===id));
+  try{await settle(); const v=await api(`/film/${fid}/${entry?"bring":"kept"}`,entry?{entry,member:id}:{member:id,say}); if(F?.fid!==fid) return; NEWER.key="";
+    took(v,say==="update"?tr("{name} has this picture in the library now.",{name}):say==="apart"?tr("The library keeps its picture of {name}.",{name}):entry?tr("{name} is the one from the library now.",{name}):tr("{name} is somebody else.",{name}));}catch(e){oops(e);}
+}
 function newerNotes(){
-  lookNewer(); const here=NEWER.key===newerKey()?NEWER.items:[], done=F.status==="done";
-  return here.slice(0,3).map(x=>{const c=F.cast.find(c=>c.id===x.id); return c?`<div class="note warn" role="status"><b>${esc(nameless(c))} is newer in the library:</b> ${newerSaid(x)}. ${done?"This film is finished and stays as it is, unless you take it over.":"This film still has the one from before."}<br><button type="button" data-act="newer" data-id="${x.id}" data-k="newer${x.id}" aria-haspopup="dialog">Compare</button><button type="button" class="quiet" data-act="newerno" data-id="${x.id}">Leave it as it is</button></div>`:"";}).join("")+(here.length>3?`<p class="dust small">And ${here.length-3} more, after these.</p>`:"");
+  lookNewer(); const N=NEWER.key===newerKey()?NEWER:{items:[],who:[],changed:[]}, done=F.status==="done", here=[...N.who.map(x=>[whoNote,x]),...N.changed.map(x=>[changedNote,x]),...N.items.map(x=>[null,x])];
+  return here.slice(0,3).map(([note,x])=>{const c=F.cast.find(c=>c.id===x.id); return c&&note?note(x,c):c?`<div class="note warn" role="status"><b>${esc(nameless(c))} is newer in the library:</b> ${newerSaid(x)}. ${done?"This film is finished and stays as it is, unless you take it over.":"This film still has the one from before."}<br><button type="button" data-act="newer" data-id="${x.id}" data-k="newer${x.id}" aria-haspopup="dialog">Compare</button><button type="button" class="quiet" data-act="newerno" data-id="${x.id}">Leave it as it is</button></div>`:"";}).join("")+(here.length>3?`<p class="dust small">And ${here.length-3} more, after these.</p>`:"");
 }
 function newerDialog(id){
   const x=NEWER.items.find(x=>x.id===id), c=F.cast.find(c=>c.id===id), d=$("#dialog"), name=esc(nameless(c)), n=x.scenes, pair=(was,now,what)=>`<div class="versus"><figure><span class="pic">${was?`<img src="${esc(url(was))}" alt="">`:""}</span><figcaption class="dust small">${what} in this film</figcaption></figure><figure><span class="pic"><img src="${esc(now)}" alt=""></span><figcaption class="small">${what} in the library</figcaption></figure></div>`;

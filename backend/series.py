@@ -63,7 +63,7 @@ def keep(name, busy):
         new_=[c for c in ctx["cast"] if c["image"] and c["name"].strip() and not c.get("saved") and c["kind"]!="voice" and (film.OUTDIR/c["image"]).is_file()]
         for c in new_:
             if (n:=c["name"].strip().casefold()) in here: continue  # the same one, drawn once more for another episode
-            library.from_film(ctx,c["id"]); here.add(n)
+            library.from_film(ctx,c["id"],itself=True); here.add(n)
         if new_: film.save(ctx)
 def start(name, busy=lambda fid: False):
     """Make a series of a project: the preset and the theme come from its last episode."""

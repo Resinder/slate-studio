@@ -2,7 +2,7 @@
 Every file of a film begins with the film's id, and so does its name in the manifest: with another id in both, nothing has to be made again.
 A .slate file may come from a stranger, so nothing in it is believed: see checked()."""
 import datetime, json, re, shutil, uuid, zipfile
-import captions, film, improve, moved, projects, review
+import captions, film, improve, library, moved, projects, review
 from config import *
 
 KNOWN = 1  # raise it when an older Slate Studio could not work with the file
@@ -119,6 +119,9 @@ def unpack(src):
         for s in ctx["scenes"]:
             for t in s["takes"]: mended(t,new)
         for c in ctx["cast"]:  # their files are named by whoever wrote this one
+            c.pop("kept",None)
+            try: c.get("saved") and library.get(c["saved"])
+            except KeyError: del c["saved"]; c.pop("base",None)  # another computer's library: here they are new
             if "looks" in c: c["looks"]=[{"id":l["id"],"file":l["file"],**{k:str(l.get(k) or "")[:n] for k,n in (("name",60),("look",1000),("how",120),("of",40))}} for l in c["looks"][:40] if re.fullmatch("[0-9a-f]{6}",l["id"]) and re.fullmatch(own(new),l["file"])]
         film.edit(ctx,{k:ctx[k] for k in ("title","style","synopsis","settings","cast","scenes","sounds") if k in ctx})  # the same bounds as for what the page sends
         if "heard" in ctx: ctx["heard"]=captions.checked(ctx["heard"])

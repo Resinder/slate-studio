@@ -2,7 +2,7 @@
 import json, re, shutil, uuid
 from urllib.parse import quote
 import cv2
-import brands, captions, dub, enhance, export, faces, film, filmfile, improve, library, planner, projects, review, reviewer, screenplay, scriptfile, series as serial, stars, stretch, titles, webpage, writer
+import brands, captions, dub, enhance, export, faces, film, filmfile, improve, keeper, library, planner, projects, review, reviewer, screenplay, scriptfile, series as serial, stars, stretch, titles, webpage, writer
 import models as M
 import night, sheet
 import pipeline as P
@@ -38,7 +38,7 @@ def film_job(ctx, work, again, **extra):
     def done(): film.ended(ctx["fid"]); ctx.pop("began",None)  # also in the one that the answer to the page is made from
     ctx["error"]=None; film.begin(ctx,extra["what"],extra.get("scene"),again)
     def kept(j):
-        with night.kept(j,ctx["fid"]): return work(j)
+        with keeper.after(ctx["fid"]), night.kept(j,ctx["fid"]): return work(j)
     try: start_job(ctx["fid"], kept, failed, done, kind="film", **extra)
     except HTTPException: done(); raise
 
@@ -580,6 +580,13 @@ def film_keep(fid:str, member:str=Body(""), name:str=Body("")):
         idle(fid); ctx=get_film(fid); from_library(library.from_film,ctx,member,name); film.save(ctx)
     return show(ctx)
 
+@router.post("/film/{fid}/kept")
+def film_kept(fid:str, member:str=Body(...), say:str=Body(...)):
+    """What the user answers to keeper.asks. "Yes, this is them" is /bring."""
+    with film.lock:
+        idle(fid); ctx=get_film(fid); was=film.snapshot(ctx); from_library(keeper.answer,ctx,member,say); film.save(ctx)
+    return shown(ctx,was)
+
 @router.post("/film/{fid}/bring")
 def film_bring(fid:str, entry:str=Body(...), member:str=Body(""), voice:bool=Body(False)):
     """Put someone or something from the library in the film; see library.to_film."""
@@ -596,8 +603,8 @@ def film_looks(fid:str, member:str=Body(...,embed=True)):
 
 @router.get("/film/{fid}/newer")
 def film_newer(fid:str):
-    """Who of the cast is newer in the library; see library.all_newer. Nothing changes by itself."""
-    return {"items":library.all_newer(get_film(fid))}
+    """items: who of the cast is newer in the library, see library.all_newer. who, changed: what the film asks about the library, see keeper.asks. Nothing changes by itself."""
+    ctx=get_film(fid); return {"items":library.all_newer(ctx),**keeper.asks(ctx)}
 @router.post("/film/{fid}/newer")
 def film_take_newer(fid:str, member:str=Body(...), take:bool=Body(...)):
     """Take over what is newer in the library, or leave the film as it is; then it is not said again until the library changes once more."""

@@ -1,6 +1,6 @@
 """Slate Studio — HTTP: what is kept for every film: the library, brands, presets and how names are said, and all of it as one file."""
 import json, re, time, uuid
-import backup, brands, film, library, logo, looks, planner, poster, presets, reviewer, spoken, webpage
+import backup, brands, film, keeper, library, logo, looks, planner, poster, presets, reviewer, setup, spoken, webpage
 import models as M
 import pipeline as P
 from config import OUTDIR
@@ -15,7 +15,12 @@ from web.logos import read_logo
 router=APIRouter()
 
 @router.get("/library")
-def library_all(): return {"items":[library.show(e) for e in library.entries()]}
+def library_all(): return {"items":[library.show(e) for e in library.entries()],"keeps":keeper.on()}
+
+@router.post("/library/keeps")
+def library_keeps(on:bool=Body(...,embed=True)):
+    """Whether whom a film draws goes to the library by itself."""
+    setup.save(**{keeper.OFF:not on}); return {"keeps":keeper.on()}
 
 @router.post("/library")
 def library_put(id:str=Form(""), kind:str=Form("person"), name:str=Form(""), look:str=Form(""), about:str=Form(""), speed:float=Form(1.0), photo:UploadFile=File(None),
@@ -37,6 +42,7 @@ def library_put(id:str=Form(""), kind:str=Form("person"), name:str=Form(""), loo
             if not P.probe(raw)[1]: raise ValueError("There is no sound in this file.")
             wav=P.own_voice(raw,OUTDIR/f"{tag}.wav"); new.update(voice="",sample={"wav":wav,"name":recording.filename[:120],"sec":P.ff_dur(wav)})
         elif "voice" in without: new.update(voice="",sample=False)
+        extra["from"]=None  # what the user makes or changes by hand is their own
         return library.show(from_library(library.put,id,kind=kind,name=name.strip()[:60],look=look.strip()[:1000],about=about.strip()[:2000],speed=max(0.5,min(1.5,speed)),**extra,**new))
     except ValueError as e: raise HTTPException(400,str(e))
     except RuntimeError as e: print("library:",e); no_room(e); raise HTTPException(400,"Slate Studio cannot read this file. Save it as JPG, PNG, MP3 or WAV and try again.")
