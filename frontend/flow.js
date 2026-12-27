@@ -8,7 +8,7 @@ const wired=()=>`<svg class="wires" viewBox="0 0 300 130" preserveAspectRatio="x
 // ---- all of them ----
 async function flowsPage(){
   page="flows"; flow=null; document.title="Workflows · Slate Studio";
-  app.innerHTML=`<div class="page quick"><form id="flowadd"><h1>Use a ComfyUI workflow</h1>
+  app.innerHTML=`<div class="page quick"><form id="flowadd"><h1>${tr("Workflow")}</h1>
     <div class="field"><span class="lab">Your workflow</span>${drop("file","A .json file: drop or paste it, or click",".json,.png"," required")}</div>
     <ol class="note small steps"><li>Open the workflow in ComfyUI.</li><li>Choose File → Export Workflow (API).</li><li>Bring the file here. A PNG that ComfyUI made with it works too.</li></ol>
     <details id="flowhow"><summary>${tr("For ComfyUI users")}</summary><p class="small">It may use all nodes that come with ComfyUI. Add-ons (custom nodes) and nodes of paid services do not run in Slate Studio.</p><b>For a model that Slate Studio does not know</b><ol class="small steps"><li>In ComfyUI, open Workflow → Browse Templates and choose one for your model. Run it once there.</li><li>Export it and bring it here, as above.</li><li>Under its form, open “Use it as a model” and try it. Then your films can use it.</li></ol><p class="small">Read the licence of the model before you use it for ads or other paid work.</p></details>
@@ -21,7 +21,7 @@ async function paintFlows(){
     return `<article class="tile"><a href="#/make/flow/${w.id}" data-k="w${w.id}"><div class="pic">${last?clipWork(last).media:icon("flow")}</div><h3>${esc(w.name)}</h3><p class="dust small">Makes ${w.makes.map(m=>what[m]).join(" and ")}</p></a>
       ${keptDots("flows",w)}</article>`;};
   put($("#flowlist"),all.length?`<div class="shelf"><h2>Your workflows</h2><span class="dust small">${all.length}</span>${all.length>1?`<span class="selects">${siftBox("flows",all.length,"your workflows",".grid>.tile")}${orderPick("flows",ORDERS)}</span>`:""}</div><div class="grid">${all.map(tile).join("")}</div>`
-    :`<div class="empty">${icon("flow")}<h2>All the power, none of the wires</h2><p>Bring a workflow you built in ComfyUI. Slate Studio finds the settings that matter and makes a simple form of them. What it makes lands in Your work, ready for your films.</p></div>`); sift("flows");
+    :`<div class="empty">${icon("flow")}<h2>No workflows yet</h2><p>Bring a workflow you built in ComfyUI. Slate Studio finds the settings that matter and makes a simple form of them. What it makes lands in Your work, ready for your films.</p></div>`); sift("flows");
 }
 async function flowTake(file){ // a workflow, from the form or dropped on a page
   const fd=new FormData(); fd.set("file",file); try{go("#/make/flow/"+(await api("/flows",fd)).id);}catch(e){oops(e);}

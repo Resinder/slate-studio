@@ -42,6 +42,26 @@ frontend/   (plain JavaScript, no build step)
 docs/       roadmap, needs analysis and design docs; help.md, which the program shows to its users
 ```
 
+## Where does a change go?
+Look here first, then at the module below. The largest files have parts, each under a heading `# ---- … ----`: search for the heading.
+
+| You want to change | Page | Server | Test |
+|---|---|---|---|
+| The menu, the first page, a tile and its three dots | `home.js`, `works.js`; `kept.js` for what is kept | `web/files.py` | `test_server.py` |
+| The form of a new film or ad | `app.js` “films page”, `script.js`, `cast.js`, `pictures.js` | `web/films.py`, `planner.py` | `test_planner.py`, `test_screenplay.py` |
+| The settings of a film or a scene | `panels.js` | `config.py` for the words, `film.py` “manifest” | `test_film.py` |
+| The steps, the yellow button, the storyboard | `board.js`; `sheet.js` for the check before shooting | `film.py` “what is current, what is missing”, `sheet.py` | `test_film.py`, `test_sheet.py` |
+| The timeline and what is heard in it | `timeline.js`, `channels.js`, `tones.js`, `stretch.js` | `film.py` “rendering” (`tracks`, `mix`) | `test_audio.py`, `test_cuts.py` |
+| How a picture or a clip is made | `brushes.js` for the choice of the model | `draw.py`, `stills.py`, `animate.py`, `pipeline.py` | `test_stills.py`, `test_animate.py` |
+| How a line is spoken | `voice.js` | `pipeline.py`, `natural.py`, `spoken.py` | `test_voice.py`, `test_voices.py` |
+| A room for one thing | `quick.js`; `logo.js`, `poster.js`, `solid.js`, `dub.js`, `flow.js` for their results | `web/quick.py` and the module of that name | the test of that name |
+| The library, brands, presets | `library.js`, `looks.js`, `brands.js`, `presets.js` | `web/kept.py`, `library.py`, `brands.py`, `presets.py` | the test of that name |
+| Models and downloads | `models.js`, `finds.js`, `freeing.js` | `models.py`, `finds.py`, `suits.py` | `test_models.py` |
+| Setup, copies, backups, other devices | `setup.js`, `copies.js`, `backup.js`, `phone.js`, `connect.js` | `setup.py`, `copies.py`, `backup.py`, `phones.py` | `test_setup.py`, `test_copies.py`, `test_backup.py` |
+| A word on a button | wherever it stands; the list is in `usability.md` | – | `test_words.py` |
+| How something looks | `app.css`, under the heading of its page | – | `tools/walk.js` |
+| A question, a message, an error in place of a page | `ask`, `askText`, `toast`, `failed` in `app.js` | – | `tools/walk.js` |
+
 ## Modules
 - **config.py**: service URLs, paths, limits and the vocabulary: formats, frame rates, camera moves, shots, angles, lenses,
   light, looks, transitions, voices. Each word has the text the model gets. Also how our own files are kept: `put` writes beside the old one, waits
