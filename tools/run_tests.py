@@ -4,7 +4,7 @@ import os, subprocess, sys, tempfile, time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
-LONGEST=900  # seconds: one that hangs is named, before GitHub ends the job without a word about it
+LONGEST=1200  # seconds: one that hangs is named, before GitHub ends the job (30 min) without a word about it. test_film.py has needed 690 on a slow Windows machine
 
 def run(test):
     """A TEMP of its own: some parts of Slate write files with fixed names there. The words go to a file: a program left behind would hold a pipe open."""
