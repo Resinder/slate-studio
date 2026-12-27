@@ -90,18 +90,22 @@ def can_animate(model):
     try: animate.pick(model)
     except RuntimeError as e: raise HTTPException(400,str(e))
 class Clip(BaseModel):
-    """What the page's form says so far. start: the kind of the file it starts from."""
-    kind:str="video"; topic:bool=True; refs:bool=False; start:str=""; restyle:bool=False; lips:bool=False; voicetext:str=""; motion:str="static"; shot:str=""; lora:str=""
+    """What the page's form says so far. start: the kind of the file it starts from. voicetext: what is said, also in the voice room."""
+    kind:str="video"; topic:bool=True; refs:bool=False; start:str=""; restyle:bool=False; lips:bool=False; voicetext:str=""; voice:str=""; how:str=""; motion:str="static"; shot:str=""; lora:str=""
 @router.post("/automatic")
 def automatic(c:Clip):
-    """Which models a clip or picture gets when Slate Studio chooses, like film.automatic: {imgmodel, vidmodel}, each {name, why, lacks} or None when none is asked."""
-    draws,moves=works(c.model_dump(),c.start); lacks=lambda sid: {"name":"","why":"","lacks":M.titled(sid)}; out={"imgmodel":None,"vidmodel":None}
+    """Which models a clip or picture gets when Slate Studio chooses, like film.automatic: {imgmodel, vidmodel, voice}, each {name, why, lacks} or None when none is asked."""
+    draws,moves=works(c.model_dump(),c.start); lacks=lambda sid: {"name":"","why":"","lacks":M.titled(sid)}; out={"imgmodel":None,"vidmodel":None,"voice":will_say(c) if c.kind in ("video","voice") and c.voicetext.strip() else None}
     if c.kind=="image" and c.refs: out["imgmodel"]={"name":M.titled("references"),"why":"refs","lacks":""} if M.has("references") else lacks("references")
     elif draws: out["imgmodel"]=film.will_draw({"settings":{**film.DEFAULTS,"lora":c.lora},"cast":[],"scenes":[]},film.new_scene(""))
     if moves: out["vidmodel"]={"name":name,"why":"climbs" if name=="LTX-2" and c.motion in animate.RISES else "","lacks":""} if (name:=animate.named(c.motion,roomy(c.shot,c.start))) else lacks("video")
     elif c.kind=="video" and c.start!="video": out["vidmodel"]={"name":M.titled("lips"),"why":"lips","lacks":""} if M.has("lips") else lacks("lips")
     elif c.kind=="video" and c.restyle: out["vidmodel"]={"name":M.titled("change"),"why":"change","lacks":""} if M.has("change") else lacks("change")
     return out
+def will_say(c):
+    """The engine that g_voice asks for these words, as run_job calls it."""
+    said=speech(c.voice,"",1,"",0,c.how); like=said.get("like"); lang=P.language(c.voicetext); me=P.engine_for(P.aloud(c.voicetext,lang),like,said.get("how",""),lang)
+    return {"name":M.titled({"voice":"speech"}.get(me,me)),"why":"","lacks":"" if M.has("speech") or me!="voice" and like else M.titled("speech")}  # without a voice to copy, VoxCPM2 makes one up first
 def roomy(shot, src): return shot in WIDE or not shot and not src  # is its first picture wide, see animate.films
 @router.post("/generate")
 def generate(kind:str=Form("video"),topic:str=Form(""),motion:str=Form("static"),seconds:float=Form(5),imgmodel:str=Form("auto"),vidmodel:str=Form("auto"),lora:str=Form(""),

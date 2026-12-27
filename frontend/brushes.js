@@ -37,16 +37,19 @@ function brushWhy(k,v,one){
 }
 const drawnBy=s=>{const x=s?.auto?.imgmodel; return !x||(s.imgmodel||F.settings.imgmodel)!=="auto"?"":x.name?`<p class="note small">${tr("Drawn with {name}: {why}.",{name:esc(x.name),why:because(x.why)})} ${lackNote(x)}</p>`:`<p class="note small">${cap(tookName(x))}. ${lackNote(x)}</p>`;};
 async function askAuto(){ // the newest answer wins
-  const form=$("#quick"), clip=page==="quick"; if(!(clip&&form&&["video","image"].includes(Q.kind))&&!(page==="films"&&$("#uses"))) return; const n=++ASKED.n; let got=null;
+  const form=$("#quick"), clip=page==="quick"; if(!(clip&&form&&["video","image","voice"].includes(Q.kind))&&!(page==="films"&&$("#uses"))) return; const n=++ASKED.n; let got=null;
   try{
     if(clip){
       const el=form.elements, file=el.file?.files[0], on=k=>!!el[k]?.checked;
-      got=await api("/automatic",{kind:Q.kind,topic:!(on("cutout")&&file&&!el.topic.value.trim()),refs:!!el.refs?.files.length,start:file?kindOf(file):"",restyle:on("restyle"),lips:on("lips"),voicetext:(el.voicetext?.value.trim()||"").slice(0,1),motion:Q.motion||"static",shot:Q.shot||"",lora:el.lora?.value||""});
+      got=await api("/automatic",{kind:Q.kind,topic:!(on("cutout")&&file&&!el.topic.value.trim()),refs:!!el.refs?.files.length,start:file?kindOf(file):"",restyle:on("restyle"),lips:on("lips"),voicetext:(Q.kind==="voice"?el.topic:el.voicetext)?.value.trim()||"",voice:el.voice?.value||"",how:el.how?.value||"",motion:Q.motion||"static",shot:Q.shot||"",lora:el.lora?.value||""});
     }else got=await api("/automatic/film",{settings:DRAFT.settings,cast:!!stars().length});
   }catch{}  // then it says only Automatic
   if(n!==ASKED.n) return; ASKED[clip?"clip":"film"]=got; if(clip) paintFaces(); else put($("#uses"),usesNow());
 }
 document.addEventListener("change",()=>{if(page==="quick"||page==="films") askAuto();});
+let askSoon=0;
+document.addEventListener("input",e=>{if(page==="quick"&&(e.target.name===(Q.kind==="voice"?"topic":"voicetext")||e.target.name==="how")){clearTimeout(askSoon); askSoon=setTimeout(askAuto,400);}});  // who speaks depends on the words
+const spokenBy=x=>x&&!x.lacks?`<p class="note small">${tr("Spoken by {name}.",{name:esc(x.name)})}</p>`:"";  // the form says itself that the speech models are missing
 function usesNow(){ // what will work on a new film, one line under it
   const x=ASKED.film; if(!x) return ""; const one=(name,y)=>`<span><b>${name}</b> ${tookName(y)}</span>`, w=H?.writer, two=x.people.name!==x.imgmodel.name&&x.people.name;
   return [w&&w.state==="ready"&&!w.error&&x.writer?`<span><b>${tr("Writer")}</b> ${esc(x.writer)}</span>`:"",two?`<span><b>${tr("Pictures")}</b> ${tr("{name}, or {other} when somebody comes back",{name:tookName(x.imgmodel),other:esc(two)})}</span>`:one(tr("Pictures"),x.imgmodel),x.vidmodel?one(tr("Video"),x.vidmodel):"",$("[data-d=voice]")?.value||brandList().find(b=>b.id===DRAFT.brand)?.voice?"":one(tr("Voice"),x.voice)].filter(Boolean).join("");
@@ -57,7 +60,7 @@ function brushFace(k,v,model,one){
 }
 // attrs: what the field is called there; model: the picture model that an add-on has to work with
 const brush=(k,attrs,v,model="auto")=>`<div class="brush"><select hidden ${attrs}>${attrs.startsWith("data-f")?opt("","As in the film",v):""}${({lora:loras,vidmodel:animators}[k]||models)(v)}</select><button type="button" class="choice" data-act="brush" data-v="${k}" data-k="b${k}"${attrs.startsWith("data-f")?" data-one":""}>${brushFace(k,v,model,attrs.startsWith("data-f"))}</button><div class="brushwhy" role="status">${brushWhy(k,v,attrs.startsWith("data-f"))}</div></div>`;
-function paintFaces(){for(const k in BRUSHES) for(const one of [false,true]){const s=(!one||page==="film")&&brushIn(k,one); if(s){put(s.nextElementSibling,brushFace(k,s.value,one?undefined:brushIn("imgmodel")?.value,one)); put(s.parentElement.querySelector(".brushwhy"),brushWhy(k,s.value,one));}}}
+function paintFaces(){const who=$("#quick .speaks"); if(who) put(who,spokenBy(ASKED.clip?.voice)); for(const k in BRUSHES) for(const one of [false,true]){const s=(!one||page==="film")&&brushIn(k,one); if(s){put(s.nextElementSibling,brushFace(k,s.value,one?undefined:brushIn("imgmodel")?.value,one)); put(s.parentElement.querySelector(".brushwhy"),brushWhy(k,s.value,one));}}}
 function paintBrushes(){paintFaces(); askAuto();}
 function takeBrush(what,one){ // one step, so that one undo takes back all of it
   if(one) return change(()=>Object.assign(scene(),what));

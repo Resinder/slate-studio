@@ -264,7 +264,7 @@ const panelActs={
   unvoice:b=>change(()=>{const c=someone(b); if(c){c.voice=""; c.sample=null; c.unsaid=true;} else{F.settings.voice=""; F.narrator=false; F.narrator_file=null;}}),
   retouch:async b=>{const id=b.dataset.id||sel, text=await askText("What should change?","Everything else stays as it is. For example: make it night, or: give her a red scarf.","Change it"); if(text) render("retouch",id,text);},
   inscene:b=>change(()=>{const s=scene(), id=b.dataset.id; s.off=(s.off||[]).filter(i=>i!==id); if(s.cast.includes(id)){s.off.push(id); s.cast=s.cast.filter(i=>i!==id); offStage(s,id); voiceless(s,id);} else s.cast.push(id);}),
-  manner:b=>{const form=b.closest("form"), v=b.dataset.v; if(form){form.elements.how.value=withManner(form.elements.how.value,v); formManners(form);} else change(()=>{const s=scene(); s.how=withManner(s.how||"",v);});},
+  manner:b=>{const form=b.closest("form"), v=b.dataset.v; if(form){form.elements.how.value=withManner(form.elements.how.value,v); formManners(form); askAuto();} else change(()=>{const s=scene(); s.how=withManner(s.how||"",v);});},
   answer:()=>{const s=scene(), last=s.replies.at(-1)||s, folk=F.cast.filter(c=>c.kind==="person"&&c.id!==last.speaker), who=(folk.find(c=>s.cast.includes(c.id))||folk[0])?.id||"";
     change(()=>{s.replies.push({speaker:who,narration:"",how:""}); if(who&&!s.cast.includes(who)) s.cast.push(who);}); $(`#fields [data-k=an${s.replies.length-1}]`)?.focus();},
   unanswer:b=>{change(()=>scene().replies.splice(+b.dataset.n,1)); $("#fields [data-act=answer]")?.focus();},
