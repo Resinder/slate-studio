@@ -596,7 +596,7 @@
 "Font of the captions": "Altyazının yazı tipi",
 "Font of title and end card": "Başlık ve kapanış kartının yazı tipi",
 "Font, for the whole film": "Yazı tipi, bütün film için",
-"It has no {letters}: Turkish words will not look right in it.": "İçinde {letters} yok: Türkçe sözler bununla düzgün görünmez.",
+"Turkish words will not look right in it, it lacks: {letters}": "Türkçe sözler bununla düzgün görünmez, şu harfler yok: {letters}",
 "Lacks some of these letters": "Bu harflerin bazıları yok",
 "Reading the font…": "Yazı tipi okunuyor…",
 "TTF, OTF, or the ZIP that Google Fonts gives. Check that its licence covers what you use it for.": "TTF, OTF ya da Google Fonts’un verdiği ZIP. Lisansının, kullanacağın işe izin verdiğine bak.",
@@ -607,7 +607,7 @@
 "Weight": "Kalınlık",
 "your fonts": "yazı tiplerin",
 "{n} fonts are added.": "{n} yazı tipi eklendi.",
-"“{name}” has no {letters}. Words with them do not look right in it.": "“{name}” içinde {letters} yok. Bu harflerin geçtiği sözler düzgün görünmez.",
+"Words with these letters do not look right in “{name}”, which lacks them: {letters}": "Şu harfler “{name}” içinde yok, geçtikleri sözler düzgün görünmez: {letters}",
 "“{name}” is added.": "“{name}” eklendi.",
 "“{name}” is here already.": "“{name}” zaten burada.",
 "“{name}” was not added: {why}": "“{name}” eklenmedi: {why}"

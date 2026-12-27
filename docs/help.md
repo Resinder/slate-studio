@@ -157,7 +157,7 @@ A mark and a name that stay sharp at any size.
 
 1. **Write the name.** A second line is possible. <!-- [name=name] -->
 2. **Describe the mark.** Say what it should show, or leave it empty for a logo of letters only. You can also bring a sketch. <!-- [name=topic] -->
-3. **Make it, then change it.** Words, lettering, layout and colours change at once, without waiting. <!-- .send -->
+3. **Make it, then change it.** Words, font, layout and colours change at once, without waiting. <!-- .send -->
 
 The download is a zip with SVG and PNG, in colour, white and black. A film can take the logo. Slate Studio does not check trademarks: look for similar logos before you use one.
 
@@ -169,9 +169,9 @@ Posters and pictures for social media: words, picture and layout as one design i
 1. **Say what it is for.** The writer finds the words and the picture. Or write the words yourself. <!-- [name=topic] -->
 2. **One picture or several.** A post to swipe through has up to ten: a cover, and one thought on each picture after it. <!-- [name=pages] -->
 3. **Make it.** The same design comes in all six sizes, from a square post to A4. <!-- .send -->
-4. **Change what you like.** Words, colours, lettering, layout and the place of the picture: you see every size at once. <!-- #edit -->
+4. **Change what you like.** Words, colours, font, layout and the place of the picture: you see every size at once. <!-- #edit -->
 
-Under the open poster, “Add a picture to swipe to” makes a post of any poster. Each picture has its own words, layout and, if you like, its own photo or drawing; colours, lettering and logo are shared. Earlier and Later change the order.
+Under the open poster, “Add a picture to swipe to” makes a post of any poster. Each picture has its own words, layout and, if you like, its own photo or drawing; colours, font and logo are shared. Earlier and Later change the order.
 
 When you have replaced or painted over a picture, “Bring back the picture before” gets the old one again. Press it once more to return to the new one.
 
@@ -300,7 +300,7 @@ A project keeps together what belongs together, like the film, poster and music 
 
 To do one thing with many, click the round mark at the top left of a tile, then the others. Hold Shift to choose everything in between. The bar at the bottom works on all of them. Esc ends it.
 
-What you delete can be brought back for 30 days: press Undo at once, or open “Recently deleted” here. Until then it takes space on your disk; “Delete all for good” frees it. The same holds for the library, brands, presets and workflows.
+What you delete can be brought back for 30 days: press Undo at once, or open “Recently deleted” here. Until then it takes space on your disk; “Delete all for good” frees it. The same holds for the library, brands, presets, fonts and workflows.
 
 ## Library
 <!-- library #/library -->
@@ -319,7 +319,7 @@ One large, clear face works best. For a recorded voice you confirm that you have
 ## Brands
 <!-- brands #/brands -->
 <!-- words: brand company colours corporate font website marka şirket firma renk kurumsal yazı tipi -->
-A brand keeps a logo, colours, a lettering, a line, a voice and a kind of music together, so that all your films, ads and posters match.
+A brand keeps a logo, colours, a font, a line, a voice and a kind of music together, so that all your films, ads and posters match.
 
 1. **Make a brand.** Give it a name, then add the logo. Slate Studio takes the colours from the logo, and you can change them. <!-- [data-act=brandnew] -->
 2. **Or take it from your website.** Choose “From your website” and give the address. Slate Studio reads the name and what the page says about you, and shows what could be the logo; you choose. <!-- [data-act=brandsite] -->
@@ -329,7 +329,7 @@ Give it a voice too: choose one from your library, and it becomes the narrator o
 
 Open a brand to change it. You see at once how an end card and a poster look in it, and everything is saved by itself. A logo from the Logo room becomes a brand with “Make a brand of it”.
 
-To use a brand, choose it when you start a film, an ad or a poster. In an open film the brands are under Text, in an open poster above the layout. The film gets the logo, the colours and the lettering of its titles, the line on its end card, the narrator’s voice and the kind of music, and its writer knows the brand. A voice you choose for a new film yourself comes first. Films and posters get copies: when you change or delete a brand, they stay as they are until you choose the brand again.
+To use a brand, choose it when you start a film, an ad or a poster. In an open film the brands are under Text, in an open poster above the layout. The film gets the logo, the colours and the font of its titles, the line on its end card, the narrator’s voice and the kind of music, and its writer knows the brand. A voice you choose for a new film yourself comes first. Films and posters get copies: when you change or delete a brand, they stay as they are until you choose the brand again.
 
 ## Models
 <!-- models #/models -->
@@ -363,7 +363,7 @@ What Slate Studio needs to work: the picture engine (ComfyUI), models, and the w
 3. **Connect your accounts.** Paste the free keys of Civitai and Hugging Face here once. The page says whether they work, and then looks for more models that fit your card. Everything else works without them. <!-- #accounts -->
 4. **Use another disk.** Move your films to it here. Below you can say where programs and models are. <!-- #filmsat -->
 5. **Have your films copied.** Choose a folder on another disk or a shared one, for example on a NAS. Films, takes and pictures are copied there by themselves while nothing is being made, and come back from there, also on a new computer. <!-- #copies -->
-6. **Save a backup.** Your library, brands, presets, series, names and workflows as one file. Bring it back here, or drop it on any page: it only adds what is missing. <!-- #backup -->
+6. **Save a backup.** Your library, brands, presets, fonts, series, names and workflows as one file. Bring it back here, or drop it on any page: it only adds what is missing. <!-- #backup -->
 7. **Use other devices.** Scan the code with a phone, or type it on another computer, and these pages open there. Off until you switch it on. Only your own devices can delete. Never open it to the internet: from elsewhere, use a VPN. <!-- #phones -->
 8. **Connect other tools.** Claude, Cursor, n8n, Make or your own scripts can order videos and films. <!-- #connect -->
 
@@ -479,6 +479,18 @@ With the model Dubbing, Slate Studio listens to the narrator, the characters and
 In an upright film, “Buttons of the apps” shows about where TikTok, Reels and Shorts put theirs. Captions stay out of all three, and what you see there is never drawn into the film.
 
 Words on one scene are set in the scene itself, under Text.
+
+## Your own fonts
+<!-- words: font typeface lettering google fonts ttf otf zip turkish letters licence yazı tipi font ekle harf lisans -->
+Wherever a font is chosen (a poster, a logo, a brand, the title and end card, the words on a scene, the captions) your own fonts come first, and “Add a font” brings more. Give it TTF or OTF files, several at once, or the ZIP that Google Fonts gives. You can also drop TTF and OTF files on a page. The fonts stay on your computer. Check that the licence of a font covers what you use it for.
+
+A font with several weights is one tile; choose it, and the weights appear below. Of a file that holds many weights in one, only its usual weight is used: for the others, add the ZIP. The three dots rename a font or delete it.
+
+Not every font has every letter. Slate Studio says which ones are missing, for Turkish and for the language of your film, and a sample that it cannot draw shows the name instead.
+
+Captions keep the font of their style until you choose another one under “Font of the captions”.
+
+When a font is deleted, everything that used it still opens and is drawn in Modern, and says so. Bring the font back, or choose another one. The backup in Setup has your fonts. A film saved as a file takes its font along when the maker of the font allows it; otherwise the film names the font, so that you can add it on the other computer.
 
 ## The look of the whole film
 <!-- finish #/make/film -->

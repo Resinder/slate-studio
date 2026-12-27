@@ -17,7 +17,7 @@ QUIET = {"Elegant","Geometric","Soft","Classic","Typewriter"}  # letterings that
 USUAL = "Modern"  # what is drawn for a font that is not here
 OWN = re.compile(r"([0-9a-f]{12})_([0-9a-f]{8})")
 LARGEST,MOST,FACES,UNPACKED = 40_000_000,200,80,600_000_000  # bytes of one font (a Chinese one has 20 MB), fonts added at once, faces of a family, bytes that a ZIP may hold
-ALPHABETS = {"tr":"çğıöşüÇĞİÖŞÜ","en":"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789","de":"äöüßÄÖÜ","fr":"àâçèéêëîïôùûœÀÇÉÊ","es":"áéíñóúü¿¡ÁÉÍÑÓÚ","it":"àèéìòùÀÈÉ","pt":"ãáâàçéêíóôõúÃÁÇÉÓÕ","ru":"абвгдежзийклмнопрстуфхцчшщъыьэюяЖЩЮЯ","ja":"あいアイ日本","zh":"的是中国我","ar":"ابتثجحخدر","hi":"अआकखगचज"}
+ALPHABETS = {"tr":"ğşıİçöüĞŞÇÖÜ","en":"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789","de":"äöüßÄÖÜ","fr":"àâçèéêëîïôùûœÀÇÉÊ","es":"áéíñóúü¿¡ÁÉÍÑÓÚ","it":"àèéìòùÀÈÉ","pt":"ãáâàçéêíóôõúÃÁÇÉÓÕ","ru":"абвгдежзийклмнопрстуфхцчшщъыьэюяЖЩЮЯ","ja":"あいアイ日本","zh":"的是中国我","ar":"ابتثجحخدر","hi":"अआकखगचज"}
 MOVES = ("fvar","gvar","avar","cvar","HVAR","VVAR","MVAR","STAT")  # what makes a font variable
 lock = threading.RLock()  # taken after film.lock, never before it
 
