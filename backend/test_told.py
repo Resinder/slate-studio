@@ -23,6 +23,13 @@ c=ctx(scene()); got=film.tells(c,0); assert got["picture"]["after"]==P.FINE.stri
 # what is on Automatic is on the list without words: the model decides
 assert parts(c,"picture")["lens"]["slate"]=="" and parts(c,"picture")["light"]["text"]
 
+# somebody who speaks: word for word what kept its picture on the card in 4 of 4 clips (12-27). With words about the face, the light or the look LTX-2 cut to a close-up of its own
+MAN='a 56 year old Turkish man, stout with a round belly, 1.72 m, round jolly face, thick salt and pepper moustache, balding with short grey hair at the sides, warm brown eyes with laugh lines, wearing a white shirt with rolled up sleeves, a dark burgundy vest, beige trousers, a small cloth over the shoulder'
+def says(**k): s=scene(**{"speaker":"aaaaaa","narration":"Seni bekliyordum kızım. Baban sana bir şey bıraktı.","ending":"","blocking":"at a table",**k}); return film.spoken({**ctx(s),"cast":[{**KAYA,"look":MAN}]},s),film.rests(s)
+assert says(how="moved, soft and slow")==(MAN+'. This person speaks (moved, soft and slow), the lips clearly forming the words: "Seni bekliyordum kızım. Baban sana bir şey bıraktı."',True)
+t,back=says(ending="he falls."); assert not back and t.endswith("In the end: he falls"),t
+assert says(reworded=own(spoken=("Kaya sings.","x")))==("Kaya sings",False)
+
 # said differently, left out, and what it stood in for has changed since
 s=scene(reworded=own(visual=("Kaya lands a punch on the chin.","Kaya in the ring"),look_aaaaaa=("","x"))); c=ctx(s)
 for still in (True,False): t=film.prompt(c,s,still=still); assert "lands a punch on the chin" in t and "in the ring" not in t and "red shorts" not in t and ".." not in t and ".," not in t,t

@@ -323,7 +323,10 @@ memory.
   made from: `film.twin` gives it the same take with a trim of its own, and a copy of the voice file, because a new recording removes the old one.
   Own files are used in their original size when the film is saved larger than its scenes (`lines` on a take).
 - **Speech**: a scene is spoken by the narrator or by someone from the cast. With `lips` the mouth follows the
-  recording (LTX-2). Its prompt names only the people: words for things that are not in the picture make LTX-2 cut away.
+  recording (LTX-2). Its prompt names only the people: words for things
+  that are not in the picture make LTX-2 cut away, and so do words about the face, the light or the look (on the card a close-up in 7 of 7 clips,
+  and in 3 of 4 with only "the lips close" added). The clip is led back to its first picture instead (`rests`: a guide after its last frame, which is
+  cut off): 4 of 4 clips kept the place, the light and a calm face. Not when the scene has an ending or the user's own words.
   It also closes the mouth when it moves the camera, so it always films standing still, and `pipeline.glide` makes the
   move (`TALK_MOVES`) on the finished picture. Somebody tiny in a wide view makes it cut to a face of its own; `talk`
   notices (`Wandered`), and the film then uses a clip without moving lips.

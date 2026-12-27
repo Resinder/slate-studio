@@ -18,7 +18,7 @@ def fake_engines():
     def klein(prompt,refs,w,h,part=None):
         P.check_stop(); CALLS.append("klein"); made.note("references",7); ASKED.append((prompt,[Path(r).name for r in refs])); f=TMP/f"klein{next(n)}.png"
         P.ff("-f","lavfi","-i",f"testsrc=s={w}x{h}:d=1","-vf",hue(),"-frames:v","1",f); return f
-    def talk(start,wav,prompt,sec,w,h,out,fps=32):
+    def talk(start,wav,prompt,sec,w,h,out,fps=32,rests=False):
         if "TINY" in prompt: raise P.Wandered("too small")
         CALLS.append(("talk",start)); made.note("lips",7); ASKED.append((prompt,Path(wav).name)); d=max(sec,P.ff_dur(wav)+0.7)
         P.ff("-loop","1","-i",config.COMFY_IN/start,"-vf",f"scale={w}:{h},setsar=1","-r",fps,"-t",d,"-pix_fmt","yuv420p",out); return Path(out)
