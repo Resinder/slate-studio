@@ -3,7 +3,7 @@ import sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from test_film import *
 import cv2, numpy as np
-import film, filmfile, planner, poster, webpage, writer
+import brands, film, filmfile, planner, poster, webpage, writer
 from test_library import fetch, form
 from test_logo import done, drawn, picture
 from test_poster import WORDS, cup, cv, many
@@ -51,6 +51,11 @@ def test_brands():
     v=api("POST",f+"/brand",{"brand":m["id"]}); assert v["settings"]["accent"]=="#8020a0" and "mor.com" in v["settings"]["card_text"] and "kadikoy" not in v["settings"]["card_text"] and v["brand"]["id"]==m["id"],v
     api("POST",f+"/brand",{"brand":nobody},404); v=api("POST",f+"/brand",{"brand":id}); api("DELETE",to); fetch(to+"/card.jpg",404)
     assert api("GET",f)["settings"]==v["settings"] and (OUT/v["logo"]["image"]).is_file(),"a film keeps what it wears"
+
+    # the sizes of its posters: for new ones, and for one whose sizes nobody has chosen
+    z=new(name="Boy"); assert z["sizes"]==[]; z=change(z,sizes=["a5","600x300px"]); assert z["sizes"]==["a5","600x300px"] and change(z,line="x")["sizes"]==z["sizes"]; six={**poster.DEFAULTS}
+    for wrong in (["round"],["9999x9999mm"],"a5",[5],5): api("POST","/brands/"+z["id"],{"sizes":wrong},400)
+    assert brands.on_poster(six,z)["sizes"]==z["sizes"] and brands.on_poster({**six,"sizes":["card"]},z)["sizes"]==["card"] and brands.on_poster(six,change(z,sizes=[]))["sizes"]==[*poster.FIRST]==poster.DEFAULTS["sizes"]; api("DELETE","/brands/"+z["id"])
 
     # what the writer should know goes with the brief, and stays with the film for later changes
     real=planner.plan_ad; heard=[]; named=[]; told=planner.tongue; planner.tongue=lambda text: "tr"; planner.plan_ad=lambda brief,n,ln,*a,**k: named.append(ln) or heard.append(brief) or planner.normalize_plan({"scenes":[{"visual":"a cup"}]}); w=new(name="Kahve",about="  We roast  on Mondays.\n\nNever say <cheap>. "); assert w["about"]=="We roast on Mondays.\n\nNever say <cheap>.",w
