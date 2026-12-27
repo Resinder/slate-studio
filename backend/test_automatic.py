@@ -74,6 +74,22 @@ for have,how,reader,name in (((),"","","VoxCPM2"),(("natural",),"","","FireRedTT
     HAVE.difference_update({"natural","steady","acting"}); HAVE.update(have); f,_=says(ctx(scene(narration="It was a quiet morning.",how=how),reader=reader)); even=reader=="steady"
     assert f["voice"]["name"]==name==engine("It was a quiet morning.",how,even,"" if even else "x"),(f["voice"],name,engine("It was a quiet morning.",how,even,"" if even else "x"))
 
+# the voice room, and the voice of a clip: the engine that the job asks, with a voice from the library and without one
+def spoken(kind, words, voice="", how=""): return quick.automatic(quick.Clip(kind=kind,voicetext=words,voice=voice,how=how))["voice"]
+def speaker(words, voice="", how=""):
+    CALLED.clear(); real=P._say; P._say=lambda said,n,like,seed,out,me="voice",*a: out.name.endswith("_design.wav") or stop(me)
+    try: quick.run_job({},"0"*12,dict(kind="voice",topic=words,src=None,refs=[],imgmodel="auto",vidmodel="auto",lora="",lips=False,voicetext="",speech=quick.speech(voice,"",1,"",0,how)))
+    except Seen: return film.models.titled({"voice":"speech"}.get(CALLED[0],CALLED[0]))
+    finally: P._say=real
+ours=quick.library.speaks; quick.library.speaks=lambda v: {"like":config.OUTDIR/"ada.png",**({"words":"I said this."} if v=="lib:said" else {})} if v else {}
+CALM="It was a quiet morning."
+for have,words,voice,how,name in (((),CALM,"","","VoxCPM2"),(("steady",),CALM,"","","ZONOS3-Mini"),(("natural","steady"),CALM,"","","FireRedTTS3"),(("natural","steady"),CALM,"lib:a","","ZONOS3-Mini"),(("natural","steady"),CALM,"lib:said","","FireRedTTS3"),
+    (("steady","acting"),CALM,"lib:a","gently","Drama 3"),(("steady",),CALM,"","gently","VoxCPM2"),(("steady",),"Oda 12","","","VoxCPM2"),(("natural","steady"),"Kapı açıldı.","","","FireRedTTS3")):
+    HAVE.difference_update({"natural","steady","acting"}); HAVE.update(have)
+    for kind in ("voice","video"): told=spoken(kind,words,voice,how); assert told=={"name":name,"why":"","lacks":""} and speaker(words,voice,how)==name,(have,words,voice,how,told,speaker(words,voice,how))
+assert spoken("voice"," ") is None and spoken("image","Hi") is None
+HAVE.discard("speech"); assert spoken("voice",CALM)["lacks"]=="VoxCPM2" and not spoken("voice",CALM,"lib:a")["lacks"]; HAVE.add("speech"); quick.library.speaks=ours
+
 # a single clip: what the form shows and what the job then does
 def clip(**k): c=quick.automatic(quick.Clip(**k)); return tuple(x and x["name"] or x and "lacks "+x["lacks"] for x in (c["imgmodel"],c["vidmodel"]))
 planner.pick_model=lambda hint,fits: draw.best(fits)[0]; MODELS.clear(); MODELS.update({"z_image_turbo_bf16":"zit","sdxl":"sdxl"}); quick.film.rig.ready=lambda *a: None; P.probe=lambda f: ("image",False); P.own_photo=lambda f,to: f

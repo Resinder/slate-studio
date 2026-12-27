@@ -135,9 +135,21 @@ def test_graphs():
         out=server.talk("a.png",wav,"p",2,64,64,OUT/"_t_talk.mp4",24); g=seen[-1]
         assert g["cam"]["inputs"]["lora_name"].endswith("-static.safetensors")
         assert "comfy" in seen and g["lv"]["inputs"]["length"]%8==1 and abs(server.ff_dur(out)-(3-17/24))<0.1 and not list(OUT.glob("*_said.wav"))  # Wan left the memory before LTX came
+        assert "gd" not in g and g["al"]["inputs"]["video_latent"]==["iv",0] and g["d"]["inputs"]["samples"]==["sp",0]
+        short=_mk(["-f","lavfi","-i","sine=d=0.5"],OUT/"_t_short.wav")
+        for fps in (24,60):  # it goes back to its own picture, after the end of the clip, where the compressed picture is not seen
+            out=server.talk("a.png",short,"p",1.9,64,64,OUT/"_t_talk.mp4",fps,True,7); g=seen[-1]; i=g["gd"]["inputs"]; rate=30 if fps==60 else fps; long=g["lv"]["inputs"]["length"]
+            assert g["r"]["inputs"]["noise_seed"]==7 and i["image"]==["pp",0] and i["frame_idx"]==long-1 and long%8==1 and long-1>=round(1.9*rate)+2*round(.7*rate),(fps,long)
+            assert g["al"]["inputs"]["video_latent"]==["gd",2] and [g["g"]["inputs"][k] for k in ("positive","negative")]==[["gd",0],["gd",1]] and g["cg"]["inputs"]["latent"]==["sp",0] and g["d"]["inputs"]["samples"]==["cg",2]
+        assert abs(server.ff_dur(server.talk("a.png",short,"p",1.9,64,64,out,24,True))-1.9)<.05  # the way back is cut off
         def cuts(g,timeout=0): return _mk(["-f","lavfi","-i","color=blue:s=64x64:r=24:d=1","-f","lavfi","-i","testsrc=s=64x64:r=24:d=2","-filter_complex","[0:v][1:v]concat,format=yuv420p"],OUT/"_t_raw.mp4")
         server.comfy_run=cuts
         try: server.talk("a.png",wav,"p",2,64,64,out); assert False
+        except server.Wandered: pass
+        def jumps(at): return lambda g,timeout=0: seen.append(g) or _mk(["-f","lavfi","-i",f"testsrc=s=64x64:r=24:d={at}","-f","lavfi","-i","color=blue:s=64x64:r=24:d=1","-filter_complex","[0:v][1:v]concat,format=yuv420p"],OUT/"_t_raw.mp4")
+        server.comfy_run=jumps(2.7); n=len(seen); server.talk("a.png",short,"p",1.9,64,64,out,24,True); assert len(seen)==n+1 and abs(server.ff_dur(out)-1.9)<.05  # the clip ends at 2.6 s: a jump after that is never seen
+        server.comfy_run=jumps(2.4)
+        try: server.talk("a.png",short,"p",1.9,64,64,out,24,True); assert False
         except server.Wandered: pass
         server.comfy_run=run
         assert server.ff_dur(server.talk("a.png",wav,"p",server.TALK_MAX+5,64,64,out,24)) and seen[-1]["lv"]["inputs"]["length"]<=(server.TALK_MAX+2)*24  # a long scene with a short line is as long as it can be
