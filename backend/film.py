@@ -748,7 +748,7 @@ def view(ctx, job=None, brief=False):
     kept=beside(ctx["fid"])
     built=bool(f and set(states)<={"ok"} and ctx.get("built")==signature(ctx))  # the file has every change in it, also while a job makes something from it
     status=("running" if job else "done" if built else "changed" if f else "partial" if set(states)-{"new"} else "draft")
-    return {**{k:ctx.get(k) for k in ("fid","title","synopsis","mode","cta","style","settings","error","failed","brand")},"sounds":ctx.get("sounds",[]),**{k:(ctx.get(k) or {}).get("name") for k in ("song","narrator")},"narrator_file":(ctx.get("narrator") or {}).get("wav"),"teller":None if ctx["settings"]["voice"] or ctx.get("narrator") else (teller(ctx) or {}).get("wav"),"logo":ctx.get("logo"),"music":(m if (m:=ctx.get("score")) and m["tags"]==music_key(ctx) else None) or ctx.get("song"),"subtitles":list(subtitles(ctx)) if f else [],**{k:kept.get(k) for k in ("post","cover","review")},"file":f,"built":built,"exports":[x for x in ctx.get("exports",[]) if x["film"]==f],"status":status,"interrupted":None if job else interrupted(ctx,status,states),
+    return {**{k:ctx.get(k) for k in ("fid","title","synopsis","mode","cta","style","settings","error","failed","brand")},"sounds":ctx.get("sounds",[]),**{k:(ctx.get(k) or {}).get("name") for k in ("song","narrator")},"narrator_file":(ctx.get("narrator") or {}).get("wav"),"teller":None if ctx["settings"]["voice"] or ctx.get("narrator") else (teller(ctx) or {}).get("wav"),"logo":ctx.get("logo"),"music":(m if (m:=ctx.get("score")) and m["tags"]==music_key(ctx) else None) or ctx.get("song"),"subtitles":list(subtitles(ctx)) if f else [],**{k:kept.get(k) for k in ("post","cover","review")},"file":f,"checked":ctx.get("checked") if built else None,"built":built,"exports":[x for x in ctx.get("exports",[]) if x["film"]==f],"status":status,"interrupted":None if job else interrupted(ctx,status,states),
             "cast":[{**c,"fits":first_voice(c["look"])} for c in ctx["cast"]],"tunes":[{"wav":t["wav"],"sec":t["sec"],"used":t["wav"]==(ctx.get("score") or {}).get("wav")} for t in ctx["tunes"]],"references":with_klein(ctx),"same":compared(ctx),
             "size":frame_size(ctx),**({} if brief else {"change_time":round(change_time(ctx)),"estimate":round(estimate(ctx)),"rev":mark(ctx)}),"scenes":scenes,
             "job":job and {"what":job.get("what"),"part":job.get("part"),"step":job["step"],"scene":job.get("scene"),"eta":left(ctx,job)}}
@@ -1400,30 +1400,33 @@ def check(j, ctx, i, fix, more=False):
     things=handled(ctx,s); good=st["qc_threshold"]; steady=[]  # steady: takes with a good picture, in which only something that happens is wrong
     def verdict(t, more=False):
         q=look(j,ctx,s,t["thumb"],"Checking the picture against the script",True); good_picture=q and q["match"]>=good; wrong=[]; act=". ".join(x for x in (motion.action(s),stage.moves(s,names(ctx)),s["ending"].rstrip(" .")) if x)
+        flaws=t["flaws"]=t["flaws"] if "flaws" in t else proof.picture(OUTDIR/t["clip"],t["sec"])
+        wrong+=[f"{'It is black' if x['what']=='black' else 'Nothing moves'} from {x['at']:.1f} to {x['to']:.1f} s" for x in flaws]
         P.check_stop(); j["step"]="Checking the movement against the script"; way=camera_way(t); stray=moved.strays(way,heading(s))
         if things:
             j["step"]="Checking that things stay the same"; odd=props.look(OUTDIR/t["clip"],t["sec"],things,". ".join(x for x in (motion.action(s) or s["visual"],s["ending"]) if x),True)
             if odd: wrong.append(odd)
         if good_picture and (odd:=happenings(t,act,bool(way) or s["motion"] not in ("static","handheld"))): wrong.append(odd)
         if q and wrong: q["match"]=max(0,min(q["match"],good-1)); q["issues"]=". ".join(wrong+[q["issues"]]*(not re.match(r"none\b|$",q["issues"],re.I)))
-        if q or stray: q={**(q or {"match":None,"depicts":"","issues":"none"}),"way":way}; q["picture"]=q["match"]  # what it is worth when the user says that the camera is right
-        if stray: q["match"]=max(0,min(good if q["match"] is None else q["match"],good-1))
+        if q or stray or flaws: q={**(q or {"match":None,"depicts":"","issues":". ".join(wrong) or "none"}),"way":way}; q["picture"]=q["match"]  # what it is worth when the user says that the camera is right
+        if stray or flaws: q["match"]=max(0,min(good if q["match"] is None else q["match"],good-1))
         if good_picture and (wrong or stray): steady.append(t)
         t["qc"]=q; save(ctx)
         if not more: reviewer.unload()
         return q
-    q=verdict(t,more)
-    if not (q and fix and st["autofix"]) or q["picture"] is None or q["match"]>=st["qc_threshold"]: return  # None: nobody could say whether another take is better
+    known=t.get("flaws"); q=verdict(t,more); torn=bool(t["flaws"])
+    if not (q and fix and st["autofix"]) or q["picture"] is None and (known or not torn) or q["match"]>=st["qc_threshold"]: return  # None: nobody could say whether another take is better
     if s["id"] in j.get("fine",()) and (s.get("vet") or {}).get("match",good)<good: return  # the user took this picture although the checker did not: moving it once more changes nothing
     if more: reviewer.unload()
     first=s["take"]
     def attempt(n):
         if not s["own"] and s["id"] not in j.get("fine",()) and take(ctx,s) not in steady: s["image"]=None  # the picture was fine when only a thing changed, or when the user said so (sheet.py)
         new_take(j,ctx,i,chain=meets(ctx,i))
-        return s["take"], verdict(s["takes"][s["take"]])
+        return s["take"], verdict(s["takes"][s["take"]]) or torn and {"match":good}  # no model looked, but it is whole
     try: reviewer.improve(q, st["qc_threshold"], st["qc_retries"], attempt)
     finally:  # also when the user stops it half-way: the film keeps the best take, not the last one
-        s["take"]=max(range(first,len(s["takes"])), key=lambda k:(s["takes"][k]["qc"] or {"match":-1})["match"])
+        s["take"]=max(range(first,len(s["takes"])), key=lambda k:(s["takes"][k]["qc"] or {"match":good if torn else -1})["match"])
+        s["takes"][s["take"]]["again"]=len(s["takes"])-1-first
         if not s["own"]: s["image"]=s["takes"][s["take"]]["image"]
         if s["take"]!=first and not s["takes"][s["take"]]["follows"]: s["continues"]=False  # it has a first image of its own now
         save(ctx)
@@ -1701,6 +1704,20 @@ def tracks(ctx, takes, secs, voices, starts, dur, out):
     under=[x and (files[x[0]],x[1],long[x[0]]+more-x[1]-d) for x,d in zip(under,secs)]
     return voice, P.build_track([*scenes(heard_in),*([back,*scenes(under,AIR)] if files else []),*laid(False)], dur, out("sfx.wav"))
 
+def examined(ctx, takes, secs, file):
+    """What was looked at in this film, what was made again by itself, and what is wrong with the finished file: {faults, scenes, pictures, clips, lines, voices, words, again}. Only what really was looked at is counted."""
+    st=ctx["settings"]; card=titles.card_sec(st); plan=sum(secs)+card; free=[]; at=0
+    fade=st["fade"] if isinstance(st["fade"],(tuple,list)) else (st["fade"],)*2
+    if fade[0]: free.append((0,.8))
+    if fade[1] or card: free.append((sum(secs)-1,plan))
+    for s,t,sec,(m,took) in zip(ctx["scenes"],takes,secs,mixes(ctx)):
+        if m: free.append((at,at+took))
+        if own_take(s) or s["photo"] or any(x["what"]=="black" for x in t.get("flaws",[])): free.append((at,at+sec))  # the user's own, or named at the scene
+        at+=sec
+    lines=[p for s in ctx["scenes"] if st["narrate"] and current(ctx,s) for p in lines_of(s["narr"])]; looked=[(p.get("proof") or {}).get("looked",[]) for p in lines]
+    return {"faults":proof.whole(OUTDIR/file,plan,free),"scenes":len(takes),"pictures":sum(bool(t["qc"]) and t["qc"].get("picture",0) is not None for t in takes),"clips":sum("flaws" in t for t in takes),
+            "lines":len(lines),"voices":sum("sound" in x for x in looked),"words":sum("words" in x for x in looked),"again":sum(t.get("again",0) for t in takes)+sum((p.get("proof") or {}).get("again",0) for p in lines)}
+
 def mix(j, ctx):
     """Stitch the takes in the film and master narration, effects and music. Sound that still fits is reused."""
     fid=ctx["fid"]; st=ctx["settings"]; tmp=[]; j["scene"]=None; j["eta"]=0
@@ -1723,6 +1740,11 @@ def mix(j, ctx):
     if text: j["step"]="Adding the text"; titles.finish(mixed, final, short, st, lang, said, pic, st["fps"], st["fade"], words)
     elif grows: j["step"]=f"Upscaling to {st['upscale']}"; P.upscale_video(mixed, final, short)
     else: shutil.copy(mixed, final)
+    ctx["checked"]=None
+    if st["qc_check"]:
+        j["step"]="Checking the film"
+        try: ctx["checked"]=examined(ctx,takes,secs,final.name)
+        except Exception as e: print("checking the film:",repr(e)[:300])  # the film is there, only nobody looked at it
     old=[ctx.get("file"),*(x["file"] for x in ctx.get("exports",[]))]; ctx["file"]=final.name; ctx["exports"]=[]; ctx["said"]=said; ctx["spoke"]=spoke; ctx["words"]=words; ctx["built"]=signature(ctx); save(ctx)
     for f in tmp+[OUTDIR/x for x in old if x]:
         try: f.unlink(missing_ok=True)

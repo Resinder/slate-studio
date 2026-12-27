@@ -62,6 +62,59 @@ def test_no_false_alarm():
         assert not (x:=proof.sound(a)+proof.person(P.height(a),hz)+proof.words(line,got,"tr" if n in (5,6,7) else "en",())+proof.noise(a,got)),(line,x)
 
 # ---- in a film, with an engine that errs ----
+def test_picture():
+    """What a clip shows, or no longer shows, in small clips that ffmpeg draws."""
+    from pathlib import Path
+    import tempfile
+    d=Path(tempfile.mkdtemp()); clip=lambda name,vf: P.ff("-f","lavfi","-i","testsrc2=s=160x90:r=25:d=5","-vf",vf,"-pix_fmt","yuv420p",d/name) and None or d/name
+    kinds=lambda f: [(x["what"],round(x["at"]),round(x["to"])) for x in proof.picture(f,5)]
+    fine=clip("fine.mp4","null"); assert kinds(fine)==[]
+    black=clip("black.mp4","drawbox=t=fill:c=black:enable='between(t,2,3)'"); assert ("black",2,3) in kinds(black),kinds(black)
+    ice=clip("ice.mp4","trim=0:2,tpad=stop_mode=clone:stop_duration=3"); assert kinds(ice)==[("frozen",2,5)],kinds(ice)  # to the end
+    assert kinds(clip("blink.mp4","drawbox=t=fill:c=black:enable='between(t,2,2.1)'"))==[]
+    assert kinds(clip("night.mp4","colorlevels=romax=.25:gomax=.25:bomax=.25"))==[]  # dark is not black
+def test_whole():
+    """The finished film: as long as planned, both ends together, not black where a scene is, not too loud."""
+    from pathlib import Path
+    import tempfile
+    d=Path(tempfile.mkdtemp())
+    def made(name, sec=6, tone=6, loud=.3, vf="null"): P.ff("-f","lavfi","-i",f"testsrc2=s=160x90:r=25:d={sec}","-f","lavfi","-i",f"aevalsrc='{loud}*sin(2000*t)':d={tone}:s=48000","-vf",vf,"-pix_fmt","yuv420p","-c:a","aac",d/name); return d/name
+    kinds=lambda f,plan=6,free=(): [x["what"] for x in proof.whole(f,plan,free)]
+    assert kinds(made("fine.mp4"))==[]
+    assert kinds(made("short.mp4",4,4))==["length"]
+    assert kinds(made("ends.mp4",6,4))==["ends"]
+    assert kinds(made("loud.mp4",loud=1.6))==["clip"]
+    gap=made("gap.mp4",vf="drawbox=t=fill:c=black:enable='between(t,2,3)'"); assert kinds(gap)==["black"] and kinds(gap,free=[(1.8,3.2)])==[]
+    mute=d/"mute.mp4"; P.ff("-i",d/"fine.mp4","-an","-c","copy",mute); assert kinds(mute)==[]
+def test_takes():
+    """A take that is black or stands still is made again and the best one stays, with and without a model that looks at pictures."""
+    was=film.new_take,film.look,film.happenings,film.reviewer.unload; made=[]; film.happenings=lambda *a: ""; film.reviewer.unload=lambda: None
+    vf={"good":"null","black":"drawbox=t=fill:c=black:enable='between(t,1,2)'","ice":"trim=0:1,tpad=stop_mode=clone:stop_duration=3"}
+    for k,v in vf.items(): P.ff("-f","lavfi","-i","testsrc2=s=160x90:r=25:d=4","-vf",v,"-pix_fmt","yuv420p",OUT/f"{k}.mp4")
+    def run(first, *then, score=None, **settings):
+        ctx=film.create("x","film","",{"lang":"en","music":False,"sfx":False,"manner":"","voice":"",**settings},planner.normalize_plan({"scenes":[{"visual":"sea"}]})); s=ctx["scenes"][0]; then=list(then); made.clear()
+        def new(*a, **k): kind=then.pop(0) if made else first; made.append(kind); s["takes"].append({"clip":f"{kind}.mp4","thumb":"x.jpg","image":"x.png","follows":None,"size":list(film.frame_size(ctx)),"sec":4,"qc":None,"fps":25}); s["take"]=len(s["takes"])-1; s["stale"]=False
+        film.new_take=new; film.look=lambda *a,**k: score and {"match":score,"depicts":"x","issues":"none"}; new(); film.check({},ctx,0,fix=True); return ctx,s,film.take(ctx,s)
+    try:
+        for score in (None,90):
+            ctx,s,t=run("good",score=score); assert len(made)==1 and t["flaws"]==[]
+            for bad in ("black","ice"):
+                ctx,s,t=run(bad,"good",score=score); assert made==[bad,"good"] and t["clip"]=="good.mp4" and t["again"]==1,(score,made,t)
+                ctx,s,t=run(bad,bad,score=score); assert len(made)==2 and t["flaws"] and t["qc"]["match"]<ctx["settings"]["qc_threshold"] and "1" in t["qc"]["issues"],t["qc"]
+                film.check({},ctx,0,fix=True); assert len(made)==2       # not again with every update of the film
+        ctx,s,t=run("ice",autofix=False); assert len(made)==1 and t["flaws"]
+        ctx,s,t=run("ice",qc_check=False); assert len(made)==1 and t["qc"] is None
+    finally: film.new_take,film.look,film.happenings,film.reviewer.unload=was
+def test_examined():
+    """The finished film's own faults, without what may be black: fades, the card and the user's own video."""
+    vf="drawbox=t=fill:c=black:enable='between(t,2,3)'"; P.ff("-f","lavfi","-i","testsrc2=s=160x90:r=25:d=6","-vf",vf,"-pix_fmt","yuv420p",OUT/"six.mp4")
+    ctx=film.create("x","film","",{"lang":"en"},planner.normalize_plan({"scenes":[{"visual":"sea"},{"visual":"sky"}]})); ctx["settings"]|={"fade":False,"card":False}
+    takes=[{"clip":"a.mp4","qc":{"match":90,"picture":90},"flaws":[],"again":1},{"clip":"b.mp4","qc":None}]
+    for s,t in zip(ctx["scenes"],takes): s["takes"]=[t]; s["take"]=0
+    look=lambda secs=(3,3): (x:=film.examined(ctx,takes,secs,"six.mp4")) | {"faults":[{**f,"to":round(f["to"])} if "to" in f else f for f in x["faults"]]}
+    x=look(); assert x=={"faults":[{"what":"black","at":2.0,"to":3.0}],"scenes":2,"pictures":1,"clips":1,"lines":0,"voices":0,"words":0,"again":1},x
+    assert [f["what"] for f in look((3,5))["faults"]]==["length","black"]
+    takes[0]["source"]="a.mp4"; assert look()["faults"]==[]
 def test_film():
     takes=[]; said=[]; ears=[]; n=iter(range(999)); real=P.g_voice,P.g_lines,P.release,captions.heard_in,captions.dub.hears; P.release=lambda e: None; P.g_lines=lambda *a,**k: None
     def speak(text, like=None, plain=None, **more):
@@ -118,5 +171,5 @@ def test_film():
     finally: P.g_voice,P.g_lines,P.release,captions.heard_in,captions.dub.hears=real; captions.listen=one
 
 if __name__=="__main__":
-    for t in (test_sound,test_person,test_words,test_worse,test_no_false_alarm,test_film): t()
+    for t in (test_sound,test_person,test_words,test_worse,test_no_false_alarm,test_picture,test_whole,test_takes,test_examined,test_film): t()
     print("ok: proof")
