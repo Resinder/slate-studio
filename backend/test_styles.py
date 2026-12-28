@@ -69,12 +69,19 @@ def test_shares():
         finally: film.drawn_first=real
     finally: P.klein,P.people=klein,people; HAVE.clear(); HAVE.update(had)
 
-def test_people_graph():
-    """Every input of the two graphs that find the people comes from a node that is there."""
-    (OUT/"who.png").touch(); (OUT/"who.mp4").touch(); got=[]; run=P.comfy_run; P.comfy_run=lambda g: got.append(g)
-    try: PEOPLE(OUT/"who.png"); PEOPLE(OUT/"who.mp4")
+def test_people():
+    """Everybody of about the size of the largest is found, those on posters are not, and a clip follows the ones of its first picture. Every input of the graphs comes from a node that is there."""
+    cv2.imwrite(str(OUT/"who.png"),np.zeros((64,96,3),np.uint8)); P.ff("-f","lavfi","-i","color=black:s=96x64:r=24:d=0.5","-pix_fmt","yuv420p",OUT/"who.mp4"); graphs=[]; run=P.comfy_run
+    def box(name,x,y,w,h): m=np.zeros((64,96),np.uint8); m[y:y+h,x:x+w]=255; f=TMP/f"{name}.png"; cv2.imwrite(str(f),m); return f
+    none=box("none",0,0,0,0); masks=[none,box("boxer",10,4,24,56),box("trainer",50,10,16,40),box("poster",80,4,8,10)]
+    def answer(g, every=False): graphs.append(g); return masks if every else OUT/"followed.mp4"
+    P.comfy_run=answer
+    try:
+        got=cv2.imread(str(PEOPLE(OUT/"who.png")),0); assert got[30,20]==got[30,55]==255 and got[8,83]==0 and got[30,40]==0 and "person:64" in str(graphs[0])
+        assert PEOPLE(OUT/"who.mp4")==OUT/"followed.mp4" and len(graphs)==3 and sum(x["class_type"]=="LoadImage" for x in graphs[2].values())==2 and "initial_mask" in graphs[2]["t"]["inputs"]
+        masks[1:]=[]; assert cv2.imread(str(PEOPLE(OUT/"who.mp4")),0).max()==0 and len(graphs)==4  # nobody there: all of it is the place
     finally: P.comfy_run=run
-    assert ["SAM3_Detect" in str(g) for g in got]==[True,False] and all(v[0] in g for g in got for x in g.values() for v in x["inputs"].values() if isinstance(v,list))
+    assert all(v[0] in g for g in graphs for x in g.values() for v in x["inputs"].values() if isinstance(v,list))
 
 def test_in_the_shot():
     """The first picture in one style, the last one in the other, and the video model goes between; what the scene ends with is kept."""

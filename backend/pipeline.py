@@ -933,22 +933,34 @@ def follow(start, lead, words, sec, w, h, out, fps, seed=None):
     ff("-i",filmed(g,whole,fps),"-an","-vf",fill(w,h),*finish.encode(False,16),out)
     return out
 
+CLOSE = .1  # of the size of the largest person: who is smaller hangs on a poster or sits far away in the crowd, and belongs to the place (measured: posters up to .08, a trainer behind a boxer .7)
 def people(src):
-    """Where the people are (SAM 3.1), white on black: of a picture a picture, of a clip a clip with as many pictures. Without a number after the word it finds only one of them in a picture.
-    In a clip those of its first picture, as many as a scene can have, or somebody of the crowd is found half-way and jumps. shortcut: who comes in later goes with the place; look for them again when that is seen."""
-    g={"sam":N("CheckpointLoaderSimple",ckpt_name="sam3.1_multiplex_fp16.safetensors"),"who":N("CLIPTextEncode",clip=["sam",1],text="person:64"),"mi":N("MaskToImage",mask=["d",0])}
-    if Path(src).suffix!=".mp4": g|={"i":N("LoadImage",image=to_input(src,"who")),"d":N("SAM3_Detect",model=["sam",0],image=["i",0],conditioning=["who",0],threshold=0.5,refine_iterations=2,individual_masks=False),"o":N("SaveImage",images=["mi",0],filename_prefix="slate_who")}
-    else: g|={"v":N("LoadVideo",file=to_input(src,"who")),"c":N("GetVideoComponents",video=["v",0]),"t":N("SAM3_VideoTrack",images=["c",0],model=["sam",0],conditioning=["who",0],detection_threshold=0.5,max_objects=8,detect_interval=100000),
-        "d":N("SAM3_TrackToMask",track_data=["t",0],object_indices=""),"cv":N("CreateVideo",images=["mi",0],fps=["c",2]),"o":N("SaveVideo",video=["cv",0],filename_prefix="slate_who",format="auto",codec="auto")}
-    return comfy_run(g)
+    """Where the people are (SAM 3.1), white on black: of a picture a picture, of a clip a clip with as many pictures.
+    shortcut: in a clip those of its first picture; who comes in later goes with the place. Look for them again when that is seen."""
+    clip=Path(src).suffix==".mp4"; first=frame_at(src,0,Path(COMFY_IN)/f"film_who_{uuid.uuid4().hex[:6]}.png") if clip else src; w,h=ff_size(src)
+    sam={"sam":N("CheckpointLoaderSimple",ckpt_name="sam3.1_multiplex_fp16.safetensors")}
+    found=comfy_run({**sam,"who":N("CLIPTextEncode",clip=["sam",1],text="person:64"),"i":N("LoadImage",image=to_input(first,"who")),  # without a number it finds only one
+        "d":N("SAM3_Detect",model=["sam",0],image=["i",0],conditioning=["who",0],threshold=0.5,refine_iterations=2,individual_masks=True),"mi":N("MaskToImage",mask=["d",0]),
+        "none":N("EmptyImage",width=w,height=h,batch_size=1,color=0),"all":N("ImageBatch",image1=["none",0],image2=["mi",0]),"o":N("SaveImage",images=["all",0],filename_prefix="slate_who")},every=True)
+    each=[cv2.imdecode(np.fromfile(f,np.uint8),cv2.IMREAD_GRAYSCALE) for f in found]; big=[(m>127).sum() for m in each]; kept=[n for n,x in enumerate(big) if x and x>=CLOSE*max(big)]
+    if not clip or not kept:
+        out=found[0].with_name(found[0].stem+"_all.png"); cv2.imencode(".png",np.maximum.reduce([each[n] for n in kept] or each))[1].tofile(out); return out
+    g={**sam,"v":N("LoadVideo",file=to_input(src,"who")),"c":N("GetVideoComponents",video=["v",0])}; masks=None
+    for n in kept:
+        g[f"i{n}"]=N("LoadImage",image=to_input(found[n],"who"))
+        if masks: g[f"b{n}"]=N("ImageBatch",image1=masks,image2=[f"i{n}",0])
+        masks=[f"b{n}" if masks else f"i{n}",0]
+    return comfy_run(g|{"im":N("ImageToMask",image=masks,channel="red"),"t":N("SAM3_VideoTrack",images=["c",0],model=["sam",0],initial_mask=["im",0],detection_threshold=0.5,max_objects=0,detect_interval=1),
+        "d":N("SAM3_TrackToMask",track_data=["t",0],object_indices=""),"mi":N("MaskToImage",mask=["d",0]),"cv":N("CreateVideo",images=["mi",0],fps=["c",2]),"o":N("SaveVideo",video=["cv",0],filename_prefix="slate_who",format="auto",codec="auto")})
 
 def melt(clip, other, first=""):
     """One clip goes over into another of the same movement and size, in place, evenly from its first picture to its last. first: what changes ahead, "place" or "people"; the other is done in the second half."""
     n=frames_in(clip); out=clip.with_name(clip.stem+"_m.mp4"); w,_=ff_size(clip); last=ff_dur(clip)*max(1,n-1)/n; over=lambda at,sec: f"xfade=duration={sec:.5f}:offset={at:.5f}"
-    ready="[0:v]settb=AVTB,format=gbrp{};[1:v]tpad=stop_mode=clone:stop=2,settb=AVTB,format=gbrp{};"
+    clock=f"fps={n/ff_dur(clip):.5f},settb=AVTB"  # xfade wants the same rate and clock in both, and ffmpeg 7 forgets the rate after setpts
+    ready="[0:v]{clock},format=gbrp{};[1:v]tpad=stop_mode=clone:stop=2,{clock},format=gbrp{};".replace("{clock}",clock)
     if first:
-        late=f"trim=start={last/2:.5f},setpts=PTS-STARTPTS"; ahead,behind=("p","q") if first=="place" else ("q","p")  # xfade begins its second film only where it goes over
-        more=["-i",people(clip)]; how=ready.format(",split[a][c]",",split[b][d]")+f"[a][b]{over(0,last/2)}[{ahead}];[d]{late}[e];[c][e]{over(last/2,last/2)}[{behind}];[2:v]settb=AVTB,format=gbrp,gblur={w/260:.2f}[m];[p][q][m]maskedmerge"
+        mid=last/2-last/max(1,n-1)/4; late=f"trim=start={mid:.5f},setpts=PTS-STARTPTS,{clock}"; ahead,behind=("p","q") if first=="place" else ("q","p")  # xfade begins its second film only where it goes over; a quarter of a picture early, so that rounding never takes the next one
+        more=["-i",people(clip)]; how=ready.format(",split[a][c]",",split[b][d]")+f"[a][b]{over(0,mid)}[{ahead}];[d]{late}[e];[c][e]{over(mid,last-mid)}[{behind}];[2:v]{clock},format=gbrp,gblur={w/260:.2f}[m];[p][q][m]maskedmerge"
     else: more=[]; how=ready.format("[a]","[b]")+"[a][b]"+over(0,last)
     ff("-i",clip,"-i",other,*more,"-filter_complex",how+",format=yuv420p[v]","-map","[v]","-frames:v",n,*finish.encode(False,15),out)
     swap(out,clip); return clip
