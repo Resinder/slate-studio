@@ -20,6 +20,7 @@ def no(*a, **k): raise models.Problem("This is the pretend studio: it changes no
 t.P.cutout=lambda src,out: (t.P.ff("-i",src,"-vf","format=rgba,geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='255*lt(hypot(X/W-.5,Y/H-.5),.4)'",out),out)[1]; faces.ready=lambda: False  # everything has a round subject, and nobody is recognised
 dub.listen=lambda *a: ("",[])  # nobody hears words here; breaths and pauses are found all the same
 captions.heard_in=lambda sound,tag,lang,tell,apart=False: (lang or "en",[[w,round(n*.4,2),round(n*.4+.35,2)] for n,w in enumerate(("These are the words of the pretend studio. "*200).split()) if n*.4+.35<len(sound)/16000])  # but captions have some
+t.film.sung.words=lambda *a: ""; t.film.sung.share=lambda text,heard,lang: .84 if text.strip() else None  # a tone sings most of a song
 proof.words=lambda *a: []; proof.noise=lambda *a: []  # which are never the ones that are written
 def stands(im, mid, far):  # somebody stands in the middle of every picture
     h,w=im.shape[:2]; J=stage.joints(stage.POSES["stand"])[0]; P=np.zeros((33,3)); pts=np.zeros((33,2)); here=np.zeros(33,bool)

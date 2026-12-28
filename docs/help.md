@@ -229,6 +229,8 @@ A song or a background for a film, from 5 to 240 seconds.
 3. **Add lyrics if someone should sing.** Leave them empty for music without singing. <!-- [name=lyrics] -->
 4. **Make it.** Order several versions and compare them. <!-- .send -->
 
+With the models for Dubbing, Slate Studio listens to every song: it composes up to four times and keeps the one in which most of your words are heard. So a song can take up to four times as long. Below the song you read how many. Singing is hard to write down, so take the number as a hint and trust your ear. Few words heard? Take fewer lines or more seconds.
+
 The writer turns your words into a description for the composer, with a tempo, a key and an order of sections. What you set yourself always counts. Below the music, “What the composer is told” shows it; “Change these words” puts it into the form, where it is then used as it is. Without the writer, Slate Studio sorts your words out by simple rules.
 
 ## Voice

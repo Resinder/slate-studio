@@ -18,6 +18,8 @@ const slide=(attrs,label,v,min,max,step,unit)=>{const id="f"+(++uid);return `<di
 const needs=(what,model)=>`<p class="note small">${what} needs ${model}. <a href="#/models">Get it on the Models page</a></p>`;
 // what the composer was told, see tune.py: the user can take these words over and change them
 const toldFacts=t=>`${t.tempo} BPM, ${t.key}, ${t.beat}/${t.beat==="6"?8:4}`;
+// of a song that whisper listened to, see sung.py
+const sungPart=x=>x.sung==null?"":`<p class="dust small sungpart">${tr("{n}% of the words are heard in it.",{n:Math.round(x.sung*100)})}</p>`;
 const briefField=(ctl,own)=>field(tr("The exact words for the composer, in English"),ctl)+`<p class="dust small">${own?tr("These words are used as they are, instead of the description above."):tr("Leave this empty and Slate Studio writes them from your description.")}</p>`;
 const beats=cur=>BEATS.map(([v,n])=>opt(v,n,cur)).join("");
 const keys=cur=>opt("","Automatic",cur)+O.keys.map(k=>opt(k,k,cur)).join("");
@@ -81,7 +83,7 @@ function musicPanel(){
       +(st.musicbrief||heard?`<h3>${tr("What the composer is told")}</h3>`:"")
       +(st.musicbrief?briefField(`<textarea data-s="musicbrief" maxlength="1000" rows="6">${esc(st.musicbrief)}</textarea>`,true)+`<button type="button" class="quiet" data-act="briefauto">${icon("undo")}${tr("Let Slate Studio write it again")}</button>`
         :heard?`<p class="small">${esc(heard.caption)}</p><p class="dust small">${esc(toldFacts(heard))}</p><button type="button" class="quiet" data-act="briefown">${icon("pen")}${tr("Change these words")}</button>`:""))
-    +(F.tunes.length?`<h3>Versions</h3>${ai?"":`<p class="dust small" style="margin-bottom:10px">Your own music plays in the film. Take it out to use one of these.</p>`}<ul class="tries">${F.tunes.map((t,n)=>`<li>${listen(t.wav)}<span>Version ${n+1}, ${clock(t.sec)}</span>${!ai?"":t.used?`<span class="good small">In the film</span>`:`<button type="button" data-act="tune" data-v="${esc(t.wav)}">Use</button>`}</li>`).join("")}</ul>`:"");
+    +(F.tunes.length?`<h3>Versions</h3>${ai?"":`<p class="dust small" style="margin-bottom:10px">Your own music plays in the film. Take it out to use one of these.</p>`}<ul class="tries">${F.tunes.map((t,n)=>`<li>${listen(t.wav)}<div class="which">Version ${n+1}, ${clock(t.sec)}${sungPart(t)}</div>${!ai?"":t.used?`<span class="good small">In the film</span>`:`<button type="button" data-act="tune" data-v="${esc(t.wav)}">Use</button>`}</li>`).join("")}</ul>`:"");
 }
 // a picture of the film with the text on it, drawn by the server from what it has saved; samples() loads it
 const shown=part=>`<img class="sample" data-sample="${part}" alt="How it looks on your film" style="--shape:${F.size.join("/")}" hidden>`;
