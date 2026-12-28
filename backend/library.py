@@ -166,13 +166,24 @@ def worded(e, l):
     side=next((x["changes"] for x in e["looks"] if l.get("after") and x["id"]==l["after"]),{})
     new={**side,**(l["changes"] or {"state":l["words"] or l["name"]})}; gone={*new,*(("hair",) if "age" in new else ()),*(("face",) if "build" in new else ()),*(("light",) if e["kind"]=="place" and "state" in new else ())}
     return ". ".join(x for x in (said({k:v for k,v in facts.items() if k not in gone}) if facts else e["look"].rstrip(" ."),("" if facts else "Now different: ")+"; ".join(new.values())) if x)[:1000]
+def in_film(e, l, name):
+    """A look as a film has it. name: its copy there."""
+    return {"id":l["id"],"name":l["name"],"look":worded(e,l),"how":l["how"],"of":Path(l["file"]).name,"file":name}
+def one_look(ctx, cid, look):
+    """Copy this one look into the film when it is not there yet. The others stay as they are there: whether they grow old is the user's decision, see newer()."""
+    c=film.member(ctx,cid); mine=c.get("looks") or []
+    if any(l["id"]==look for l in mine): return
+    with lock:
+        e=get(c.get("saved") or ""); l=next((l for l in e["looks"] if l["id"]==look),None); f=l and l["file"] and file(e["id"],l["file"])
+        if not f: raise KeyError(look)
+        c["looks"]=[*mine,in_film(e,l,film.keep_picture(ctx,cid,f))]
 def dress(ctx, c, e, again=True):
     """Give a cast member copies of the looks its entry has. again: it came from this entry before. A copy that is there stays as long as its picture does; one that the library has no more stays while a scene shows it."""
     old={l["id"]:l for l in c.get("looks") or []}; new={}
     for l in e["looks"]:
         if not l["file"] or not (f:=file(e["id"],l["file"])): continue
         was=old.get(l["id"]); same=was and was["of"]==f.name and (film.OUTDIR/was["file"]).is_file()
-        new[l["id"]]={"id":l["id"],"name":l["name"],"look":worded(e,l),"how":l["how"],"of":f.name,"file":was["file"] if same else film.keep_picture(ctx,c["id"],f)}
+        new[l["id"]]=in_film(e,l,was["file"] if same else film.keep_picture(ctx,c["id"],f))
     for s in ctx["scenes"]:
         i=film.look_in(s,c)
         if i in old and i not in new and again: new[i]=old[i]

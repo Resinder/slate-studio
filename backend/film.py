@@ -471,7 +471,7 @@ def holds(ctx):
     st=ctx["settings"]
     shown=any(finish.suits(levels.style(ctx,s))!="none" and (people(ctx,s) or PEOPLE.search(s["visual"])) and not s["photo"] and not (own_take(s) and not s["takes"][s["take"]].get("changed")) for s in ctx["scenes"])
     said=[s for s in ctx["scenes"] if st["narrate"] and s["narration"] and not recording(s)]
-    copied=any((c:=says(ctx,s)) and (c["voice"].startswith("lib:") or (c["sample"] or {}).get("wav") and not c["sample"].get("air")) or not c and (st["voice"].startswith("lib:") or ctx.get("narrator")) for s in said)
+    copied=any(bool(voiced(s,says(ctx,s))) or (c:=says(ctx,s)) and (c["voice"].startswith("lib:") or (c["sample"] or {}).get("wav") and not c["sample"].get("air")) or not c and (st["voice"].startswith("lib:") or ctx.get("narrator")) for s in said)
     return ["people"]*bool(shown)+["voice"]*bool(copied)
 def marked(ctx, *parts):
     """What a file made of the film, or of these parts of it, says about itself, as origin.put takes it."""
@@ -553,6 +553,9 @@ def says(ctx, s):
 def owner(ctx, c):
     """Whose double this cast member is, or None."""
     return next((o for o in ctx["cast"] if o["id"]==c["double"]),None) if c["double"] else None
+def voiced(s, c):
+    """The voice that somebody, or with None the narrator, has from an earlier scene on until this one (onward.py), or None: the usual one."""
+    return (s.get("voiced") or {}).get(c["id"] if c else "narrator")
 def led(s):
     """The user's video whose people show the people of this scene how to move, or None."""
     f=s.get("follow"); return f if f and not s["photo"] and (OUTDIR/f["clip"]).is_file() and models.has("follow") else None
@@ -875,7 +878,8 @@ def to_render(ctx, s): return s["stale"] or not take(ctx,s) and not own_take(s) 
 def voice_of(ctx, s):
     """Who says the scene's line: (sample to copy, what stands for this voice, engine options). "voice" of a film or a cast member
     is a voice of an engine from before: it has no sample, so it goes on like its first recording in the film."""
-    st=ctx["settings"]; c=says(ctx,s); own=c or not st["voice"] and ctx.get("narrator") or {}; more={k:v for k,v in (("speed",round(st["speed"]*own.get("speed",1),2)),("effect_preset",st["voice_effect"]),("how",acted(ctx,s))) if v not in (1,"",None)}
+    st=ctx["settings"]; c=says(ctx,s); other=voiced(s,c); own=other or c or not st["voice"] and ctx.get("narrator") or {}; more={k:v for k,v in (("speed",round(st["speed"]*own.get("speed",1),2)),("effect_preset",st["voice_effect"]),("how",acted(ctx,s))) if v not in (1,"",None)}
+    if other: return other, other["wav"], more
     if not c: return None if st["voice"] else ctx.get("narrator") or teller(ctx), voice_key(ctx), more
     x=None if (c["sample"] or {}).get("air") else c["sample"]  # the sound of a place is no voice
     return None if c["voice"] else x, c["voice"] or (x or {}).get("wav") or ":".join(["cast",c["id"],*filter(None,[c.get("manner")])]), more  # a voice described in other words is another voice

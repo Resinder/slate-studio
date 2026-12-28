@@ -574,6 +574,21 @@ When a font is deleted, everything that used it still opens and is drawn in Mode
 <!-- words: look tone colour color grade vintage cinematic black white görünüm renk ton sinematik siyah beyaz -->
 Look of the whole film, under Finish, gives all scenes one tone: natural, warm, cool, vintage, or black and white. You see it at once, and no scene is rendered again.
 
+## Change one thing from a scene on
+<!-- onward #/make/film -->
+<!-- words: coat clothes place voice later scenes all scenes from here swap replace somebody else wear hair palto kıyafet mekan ses sonraki sahneler bütün sahneler buradan sonra değiştir yerine başkası giy saç -->
+From one scene on, somebody wears a red coat, the story moves to another place, or the narrator has another voice. You change it once, not scene by scene.
+
+1. **Open the scene where it begins.** Under Picture, press “Change from here on”; for a voice, the same button is under Sound. <!-- [data-act=onward] -->
+2. **Choose who or what changes, and what it becomes.** A look, the light of a place, somebody or something else, or a voice, from this film or your library. Or say a new look in your own words, and Slate Studio draws it and keeps it in your library. <!-- .onpicks -->
+3. **Choose where.** From this scene on, or in all scenes. <!-- [data-act=onrange] -->
+4. **Read the list.** It says what would be made again in each scene, and how long that takes. Nothing has changed until you press “Change”, and then you can still undo it. “Update film” makes the scenes again. <!-- .onplan -->
+
+Scenes with a picture, a video or a recording of your own stay as they are, and the list says so. When the scene goes on from the one before without a cut, it begins with a cut then: nobody changes a coat in the middle of a shot.
+
+When somebody takes the place of somebody else, their name takes the place of the old one in what the pictures are made from, and they also speak the lines there. What is said aloud keeps its words. “The writer also goes over the words” is for descriptions such as “in his grey coat”.
+
+A scene that you add later does not know of the change: choose the look in it, or do it once more. The next episode of a series begins with the look of the last scene, but with the voice that is in the library.
 ## Now, memories and dreams
 <!-- levels #/make/film -->
 <!-- words: level reality memory flashback dream imagined shadow ghost double katman gerçeklik anı hatıra rüya hayal gölge hayalet eş geçmiş -->

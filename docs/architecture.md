@@ -12,6 +12,9 @@ backend/    (one short group per line: add a file to its group, so that two bran
             titles.py, grade.py, finish.py, levels.py, export.py, review.py (with review.html)
             logo.py, poster.py, brands.py, typefaces.py
             solid.py
+            dub.py, split.py, natural.py, spoken.py, enhance.py, improve.py, captions.py, stretch.py
+            library.py, keeper.py, looks.py, faces.py
+            onward.py
             dub.py, split.py, natural.py, spoken.py, enhance.py, improve.py, captions.py, stretch.py, pace.py
             library.py, keeper.py, looks.py, ages.py, faces.py
             webpage.py, screenplay.py, scriptfile.py
@@ -36,6 +39,8 @@ frontend/   (plain JavaScript, no build step)
             logo.js, poster.js, brands.js, print.js
             solid.js
             dub.js, names.js
+            onward.js
+            library.js, looks.js, intake.js, voice.js
             library.js, looks.js, ages.js, intake.js, voice.js
             writer.js, script.js, tell.js
             presets.js, serial.js, flow.js
@@ -268,6 +273,9 @@ Look here first, then at the module below. The largest files have parts, each un
   its 3D model, kept as `small/<picture>.glb`, a cache like the small pictures. A place has a sound (`ambience`, `pipeline.looped`): `film.air` finds it for a scene, and `film.tracks` lays one recording under all scenes there.
   In a film a member has copies (`library.dress`) and a scene says who wears what (`wears`). `film.members` hands out the member as the scene shows it (`dressed`),
   so drawing, words, face check and stage follow by themselves; `film.acted` adds how somebody speaks who looks like that. `planner.who_wears` asks the writer after the storyboard who looks how in which scene, and offers only looks that are still the person.
+- **onward.py**: one thing is different from a scene on, or in all: a look (`wears`), somebody or something in the place of another one (`swapped` puts the new id wherever the content of a scene has the old one, so a field that names
+  the cast by id is covered as soon as `planner.normalize_scene` knows it), or a voice (`voiced` in a scene: `{cast id or "narrator": sample with speed}`, which `film.voice_of` takes before the usual one). In all scenes a voice becomes the usual one.
+  `told` does it to a copy of the film and compares, and deletes the files that this copied: so the list on the page (`onward.js`) and what happens cannot differ. `POST /film/{fid}/onward`, with `go` to do it.
 - **marks.py**: what happened to somebody and stays. A cast member has `marks` (steps, each from a scene on); `settle` works out what holds in every scene and keeps it there (`marked`), so `film.dressed`, and with it the words,
   the pictures, the check and speech, need nothing else, and a scene in which something else holds gets old like after any other change (`film.told`). A step whose scene is deleted begins in the next one. A look in a step is worn unless the scene says another (`film.look_in`). `writer.stays` proposes, and never writes over a step that is there.
   `series.begin` takes what has `stays` into the next episode. Ready ones are files, `frontend/examples/marks/*.json`. The page works out the same in `stays.js`, so that it shows before it is saved.
