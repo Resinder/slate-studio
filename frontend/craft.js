@@ -76,8 +76,12 @@ const hue=(label,k,attrs,value,more="")=>{const v=hexOf(value)||"#000000";
 let huesBox, hueKey="", hueWas="";     // the panel, held here because a dialog that is emptied takes it off the page; the field it is open for, and its colour before
 const hueButton=k=>document.querySelector(`[data-act=hue][data-k="${CSS.escape(k)}"]`), hueNow=k=>hueButton(k)?.parentNode.querySelector("input").value;
 const brandWorn=()=>page==="film"?F?.brand?.id:page==="brands"?kit?.id:$("#billlook")&&bill?library.find(x=>x.id===bill.id)?.brand:"";
+function keepHue(){ // among the last ones used
+  const v=hueNow(hueKey); if(!v||v===hueWas) return; hueWas=v; hues=lately(hues,v); try{localStorage.setItem("slate.hues",JSON.stringify(hues));}catch{}  // a browser may refuse
+}
 function openHues(b){
-  const box=huesBox??=$("#hues"), label=b.parentNode.querySelector(".lab").innerHTML, worn=brandWorn(), brands=brandList().map(x=>x.id===kit?.id?kit:x).sort((x,y)=>(y.id===worn)-(x.id===worn)); hueKey=b.dataset.k; hueWas=hueNow(hueKey);
+  const box=huesBox??=$("#hues"); if(box.matches(":popover-open")){keepHue(); if(b.dataset.k!==hueKey) box.hidePopover();}  // open for another field: the browser would now close it, so that it opens it instead
+  const label=b.parentNode.querySelector(".lab").innerHTML, worn=brandWorn(), brands=brandList().map(x=>x.id===kit?.id?kit:x).sort((x,y)=>(y.id===worn)-(x.id===worn)); hueKey=b.dataset.k; hueWas=hueNow(hueKey);
   const dab=(c,name)=>`<button type="button" data-act="huepick" data-v="${c}" title="${name}" aria-label="${name}"><i style="background:${c}"></i></button>`;
   const row=(name,dabs)=>`<div class="dabs" role="group" aria-label="${name}"><span>${name}</span>${dabs}</div>`, named=[["ground",tr("Ground")],["ink",tr("Words")],["accent",tr("Accent")]];
   box.setAttribute("aria-label",b.parentNode.querySelector(".lab").textContent);
@@ -105,7 +109,7 @@ document.addEventListener("input",e=>{const el=e.target; if(!el.dataset.hue) ret
 document.addEventListener("change",e=>{if(e.target.dataset.hue==="code"){const v=hexOf(e.target.value); v?hueSet(v):tellHues();}});
 document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.dataset?.hue==="code"){e.preventDefault(); const v=hexOf(e.target.value); if(v){hueSet(v); huesBox.hidePopover();}}});
 document.addEventListener("toggle",e=>{
-  if(e.target.id!=="hues"||e.newState!=="closed") return; const v=hueNow(hueKey); if(v&&v!==hueWas){hues=lately(hues,v); try{localStorage.setItem("slate.hues",JSON.stringify(hues));}catch{}}  // a browser may refuse
+  if(e.target.id!=="hues"||e.newState!=="closed") return; keepHue();
   const a=document.activeElement; if(a===document.body||huesBox.contains(a)) hueButton(hueKey)?.focus({preventScroll:true});  // the page may have painted the button anew
 },true);
 window.addEventListener("hashchange",()=>huesBox?.matches(":popover-open")&&huesBox.hidePopover());

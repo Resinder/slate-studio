@@ -84,7 +84,7 @@ function musicPanel(){
     +(F.tunes.length?`<h3>Versions</h3>${ai?"":`<p class="dust small" style="margin-bottom:10px">Your own music plays in the film. Take it out to use one of these.</p>`}<ul class="tries">${F.tunes.map((t,n)=>`<li>${listen(t.wav)}<span>Version ${n+1}, ${clock(t.sec)}</span>${!ai?"":t.used?`<span class="good small">In the film</span>`:`<button type="button" data-act="tune" data-v="${esc(t.wav)}">Use</button>`}</li>`).join("")}</ul>`:"");
 }
 // a picture of the film with the text on it, drawn by the server from what it has saved; samples() loads it
-const shown=part=>`<img class="sample" data-sample="${part}" alt="How it looks on your film" style="aspect-ratio:${F.size.join("/")}" hidden>`;
+const shown=part=>`<img class="sample" data-sample="${part}" alt="How it looks on your film" style="--shape:${F.size.join("/")}" hidden>`;
 let drawn=Date.now();                // goes up when a change is saved: then the pictures are drawn again
 function samples(){
   const st=F.settings, on={caption:st.captions,title:st.title_text.trim(),card:st.card};
