@@ -12,6 +12,7 @@ backend/    (one short group per line: add a file to its group, so that two bran
             solid.py
             dub.py, split.py, natural.py, spoken.py, enhance.py, improve.py, captions.py, stretch.py
             library.py, keeper.py, looks.py, faces.py
+            onward.py
             webpage.py, screenplay.py, scriptfile.py
             projects.py, series.py, presets.py, stars.py, trash.py
             filmfile.py, backup.py, copies.py, report.py
@@ -31,6 +32,7 @@ frontend/   (plain JavaScript, no build step)
             logo.js, poster.js, brands.js, print.js
             solid.js
             dub.js, names.js
+            onward.js
             library.js, looks.js, intake.js, voice.js
             writer.js, script.js, tell.js
             presets.js, serial.js, flow.js
@@ -255,6 +257,9 @@ Look here first, then at the module below. The largest files have parts, each un
   its 3D model, kept as `small/<picture>.glb`, a cache like the small pictures. A place has a sound (`ambience`, `pipeline.looped`): `film.air` finds it for a scene, and `film.tracks` lays one recording under all scenes there.
   In a film a member has copies (`library.dress`) and a scene says who wears what (`wears`). `film.members` hands out the member as the scene shows it (`dressed`),
   so drawing, words, face check and stage follow by themselves; `film.acted` adds how somebody speaks who looks like that. `planner.who_wears` asks the writer after the storyboard who looks how in which scene, and offers only looks that are still the person.
+- **onward.py**: one thing is different from a scene on, or in all: a look (`wears`), somebody or something in the place of another one (`swapped` puts the new id wherever the content of a scene has the old one, so a field that names
+  the cast by id is covered as soon as `planner.normalize_scene` knows it), or a voice (`voiced` in a scene: `{cast id or "narrator": sample with speed}`, which `film.voice_of` takes before the usual one). In all scenes a voice becomes the usual one.
+  `told` does it to a copy of the film and compares, and deletes the files that this copied: so the list on the page (`onward.js`) and what happens cannot differ. `POST /film/{fid}/onward`, with `go` to do it.
 - **keeper.py**: whom a film draws or gives a voice is in the library by itself. `after` goes around every job of a film (`web/films.py`, `api.py`), also one that is stopped or fails, and
   `keep` looks at the whole cast: who has no `saved` gets an entry with `from` (`{fid, title, cid}`), found again by that when the film could not note it (a full disk). A new picture or voice goes to the entry while `from` is this
   film and nobody else names the entry; else `asks` has the film ask, as it does for the same name and kind (`planner.known_as`). An entry that the user changes by hand loses `from` and is theirs. A voice that is missing is the exception: the first film that gives them one puts it in any entry without asking, else the next episode would make up another; an entry that has a voice is only asked about. A deleted one is not made again:

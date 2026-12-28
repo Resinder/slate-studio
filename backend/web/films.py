@@ -2,7 +2,7 @@
 import json, re, shutil, uuid
 from urllib.parse import quote
 import cv2
-import brands, captions, dub, enhance, export, faces, film, filmfile, made, improve, keeper, library, origin, planner, projects, review, reviewer, screenplay, scriptfile, series as serial, stars, stretch, titles, webpage, writer
+import brands, captions, dub, enhance, export, faces, film, filmfile, made, improve, keeper, library, onward, origin, planner, projects, review, reviewer, screenplay, scriptfile, series as serial, stars, stretch, titles, webpage, writer
 import models as M
 import night, sheet
 import pipeline as P
@@ -644,6 +644,16 @@ def film_looks(fid:str, member:str=Body(...,embed=True)):
     """Take over the looks that a cast member has in the library now; see library.looks_to_film."""
     with film.lock:
         idle(fid); ctx=get_film(fid); was=film.snapshot(ctx); from_library(library.looks_to_film,ctx,member); film.save(ctx)
+    return shown(ctx,was)
+
+@router.post("/film/{fid}/onward")
+def film_onward(fid:str, what:str=Body(...), member:str=Body(...), to:str=Body(""), scene:str=Body(...), every:bool=Body(False), go:bool=Body(False)):
+    """One thing is different from a scene on, or with every in all scenes; see onward.change. Without go nothing changes, and the answer says what would be made again; see onward.told."""
+    with film.lock:
+        if go: idle(fid)
+        ctx=get_film(fid); asked=(what,member,to,scene,every)
+        if not go: return from_library(onward.told,ctx,*asked)
+        was=film.snapshot(ctx); from_library(onward.change,ctx,*asked); film.save(ctx)
     return shown(ctx,was)
 
 @router.get("/film/{fid}/newer")

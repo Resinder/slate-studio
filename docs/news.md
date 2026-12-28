@@ -6,6 +6,7 @@ The first number below is the version of this copy: the program shows it, and .g
 ## 0.9
 
 - This is the first version with a number. Setup shows it, tells what is new after an update, and can go back to the version before.
+- Change one thing from a scene on, or in all scenes: a coat, a place, a person or a voice. You see first what would be made again and how long that takes.
 - Render several films through the night, and read in the morning what was made and what needs a look.
 - See every picture and hear every line on one page before anything is animated.
 - Paint over a part of a picture, and only that part is drawn again or taken out.
