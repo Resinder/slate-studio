@@ -6,7 +6,7 @@ from collections import Counter
 from pathlib import Path
 import cv2
 import numpy as np
-import captions, faces, finish, grade, layout, levels, made, models, moments, motion, moved, origin, pace, planner, proof, props, reviewer, rig, stage, stretch, times, titles
+import captions, faces, finish, grade, layout, levels, made, marks, models, moments, motion, moved, origin, pace, planner, proof, props, reviewer, rig, stage, stretch, times, titles
 import stills as sizes  # stills() here gives scenes their first picture
 import pipeline as P
 from config import *
@@ -224,7 +224,7 @@ def outdate(s, picture=True):
     s["stale"]=s["stale"] or bool(s["takes"]) and not own_take(s)
     if picture and not s["own"]: s["image"]=None
     s.pop("before",None)
-def told(ctx, s): return [levels.style(ctx,s),frame_size(ctx),*(s[k] for k in DRAWN+MOVED),motion.action(s),(s.get("follow") or {}).get("clip"),s["end_own"] and s["end"]]+[[s["imgmodel"],s["vidmodel"]]]*bool(s["imgmodel"] or s["vidmodel"])+[s.get("reworded")]*bool(s.get("reworded"))+[levels.going(s)]*bool(levels.going(s))
+def told(ctx, s): return [levels.style(ctx,s),frame_size(ctx),*(s[k] for k in DRAWN+MOVED),motion.action(s),(s.get("follow") or {}).get("clip"),s["end_own"] and s["end"]]+[[s["imgmodel"],s["vidmodel"]]]*bool(s["imgmodel"] or s["vidmodel"])+[s.get("reworded")]*bool(s.get("reworded"))+[levels.going(s)]*bool(levels.going(s))+[s.get("marked")]*bool(s.get("marked"))
 def opened(s): return (s["turn"]["style"],s["turn"]["from"],s["turn"]["first"]) if s["turn"] and s["turn"]["from"] else None  # what the turn into another style does to its first picture
 def lay_by(ctx, what, name, value):
     """The user takes something of their own out of the film. The file stays, and undo asks for it by this name (a song: its title, else its file)."""
@@ -244,7 +244,7 @@ def taken_back(s, was, words, new):
 def edit(ctx, e):
     """Apply an edit from the UI. Scenes and cast come as full lists, matched by id: that covers edit, add, remove and reorder. A new scene may be "like" one there is: a copy of it.
     Nothing is written or deleted here, so an edit can still be refused. Other versions of what is said (`spoken`) need a file: see chosen_voices()."""
-    st=ctx["settings"]; size=frame_size(ctx); styles={s["id"]:levels.style(ctx,s) for s in ctx.get("removed",[])+ctx["scenes"]}; before={s["id"]:(dict(s),told(ctx,s)) for s in ctx.get("removed",[])+ctx["scenes"]}
+    st=ctx["settings"]; size=frame_size(ctx); styles={s["id"]:levels.style(ctx,s) for s in ctx.get("removed",[])+ctx["scenes"]}; before={s["id"]:(dict(s),told(ctx,s)) for s in ctx.get("removed",[])+ctx["scenes"]}; order=[s["id"] for s in ctx["scenes"]]
     for k in ("title","style","synopsis"):
         if k in e: ctx[k]=str(e[k]).strip()[:60000 if k=="synopsis" else 4000] or ("Untitled" if k=="title" else "")  # a finished script (screenplay.LETTERS_MAX) and what the library says about its people
     if "levels" in e: ctx["levels"]=levels.checked(e["levels"])
@@ -275,6 +275,7 @@ def edit(ctx, e):
             if was!=(c["kind"],c["look"],c["own"],c["double"]):
                 fresh.add(cid)
                 if not c["own"]: c["image"]=None
+            if "marks" in x: c["marks"]=marks.checked(x["marks"])
             cast.append(c)
         people={c["id"]:c for c in cast if c["kind"]=="person"}; doubles={i for i,c in people.items() if c["double"] in people}
         for c in cast:
@@ -297,7 +298,7 @@ def edit(ctx, e):
             sid=str(x.get("id","")); sid=sid if re.fullmatch("[0-9a-f]{6}",sid) and sid not in used else uuid.uuid4().hex[:6]
             used.add(sid); s=old.pop(sid,None) or (twin(every[x["like"]],sid,ctx) if x.get("like") in every else new_scene(sid))
             if sid not in styles and x.get("like") in styles: styles[sid]=styles[x["like"]]
-            was={"wears":{},"reworded":{},"off":[],"tension":0,"tension_own":False,"style":"","turn":{},**s}; s.update(planner.normalize_scene({**x,**{k:x.get(k,was[k]) for k in ("wears","reworded","off","tension","tension_own","level","style","turn")}})); s["cast"]=[c for c in s["cast"] if c in known]
+            was={"wears":{},"reworded":{},"off":[],"unmarked":[],"tension":0,"tension_own":False,"style":"","turn":{},**s}; s.update(planner.normalize_scene({**x,**{k:x.get(k,was[k]) for k in ("wears","reworded","off","unmarked","tension","tension_own","level","style","turn")}})); s["cast"]=[c for c in s["cast"] if c in known]
             for p in s["stage"]+s["stage_end"]:  # who stands on the stage is in the scene
                 if p["who"] in known and p["who"] not in s["cast"]: s["cast"].append(p["who"])
             s["wears"]=fitting(ctx,s)
@@ -343,6 +344,7 @@ def edit(ctx, e):
             for t,ends in zip(s["takes"],x.get("trims") or []): trim(t,ends)
             scenes.append(s)
         ctx["scenes"]=scenes; ctx["removed"]=list(old.values())  # kept, so undo brings a scene back with its takes
+    for s in marks.settle(ctx,order): outdate(s)
     chosen={s["id"]:x["noise"] for s,x in zip(ctx["scenes"],e.get("scenes") or []) if isinstance(x.get("noise"),str)}
     for s in ctx["scenes"]:
         here=[c for c in s["cast"] if c in known]
@@ -531,10 +533,12 @@ def voice_key(ctx):  # "": a film from before, whose narrator goes on like its f
 def fitting(ctx, s):
     """Which look who wears in this scene, {cast id: look id}: only of those who are in it and have that look. Who is not named looks as usual."""
     return {c["id"]:l for c in ctx["cast"] if (l:=(s.get("wears") or {}).get(c["id"])) and c["id"] in s["cast"] and any(x["id"]==l for x in c.get("looks") or [])}
-def worn(s, c): return next((l for l in c.get("looks") or [] if l["id"]==(s.get("wears") or {}).get(c["id"]) and (OUTDIR/l["file"]).is_file()),None)
+def look_in(s, c): return (s.get("wears") or {}).get(c["id"]) or marks.of(s,c["id"])["look"]  # what the scene itself says goes before what happened earlier, see marks.py
+def worn(s, c): return next((l for l in c.get("looks") or [] if l["id"]==look_in(s,c) and (OUTDIR/l["file"]).is_file()),None)
 def dressed(s, c):
     """The cast member as this scene shows it: with the picture and the words of the look it wears there. Do not change what comes back: it may be a copy."""
-    l=worn(s,c); return {**c,"look":l["look"],"image":l["file"]} if l else c
+    l=worn(s,c); had=marks.of(s,c["id"])["words"]; return {**c,**({"look":l["look"],"image":l["file"]} if l else {}),**({"marked":had} if had else {})} if l or had else c
+def looking(c, say=lambda text: text): return ". ".join(x for x in (say(c["look"].rstrip(" .")),marks.SHOWN+say(c["marked"]) if c.get("marked") else "") if x)  # a dressed() member in words, with what happened to them
 def acted(ctx, s):
     """How the line is said: as somebody speaks who looks like this (ill: weak and slow), and what the scene says about it."""
     c=speaker(ctx,s); l=worn(s,c) if c else None; return ", ".join(x for x in ((l or {}).get("how"),s.get("how")) if x)
@@ -644,7 +648,7 @@ def english(ctx, text, who=""):
     new=ctx.get("english",{}).get(english_key(ctx,text,who)); return new if new and all(n in new for n in here) else None
 def drawn_words(ctx, s, end=False):
     """The user's words that the picture of this scene is drawn from, each with whose look it is ("" when it is none), without those they said differently for the models. end: also those of its last picture."""
-    parts=[("style",levels.style(ctx,s)),("visual",s["visual"]),("where","" if stage.start(s) or s["stage_end"] else s["blocking"]),*(("look_"+c["id"],c["look"],c["id"]) for c in seen(ctx,s)),("ending",s["ending"] if end and not s["end_own"] else ""),
+    parts=[("style",levels.style(ctx,s)),("visual",s["visual"]),("where","" if stage.start(s) or s["stage_end"] else s["blocking"]),*(("look_"+c["id"],x,c["id"]) for c in seen(ctx,s) for x in (c["look"],c.get("marked"))),("ending",s["ending"] if end and not s["end_own"] else ""),
         *([("other",s["turn"]["style"])] if levels.step(s) or end and levels.turns(s) else [])]
     return [(x,who[0] if who else "") for k,x,*who in parts if x and k not in s.get("reworded",{})]
 def to_english(j, ctx, texts):
@@ -689,8 +693,8 @@ def where(ctx, s):
 def describe(ctx, s, still=False, log=None, say=lambda text, who="": text):
     """What is to be seen in the scene, with the looks of the cast. say: puts the user's words into those that are sent."""
     here=seen(ctx,s); here=here+[c for c in seen(ctx,s,end=True) if c not in here] if s["stage_end"] and not still else here; plain=sky(ctx,s).get("plain",{})
-    visual=s["visual"].rstrip(" .,"); at=where(ctx,s); looks=[(c,c["look"].rstrip(" .")) for c in here if c["look"]]
-    return ". ".join(x for x in [wording(s,"visual",visual,log,say(visual)),wording(s,"where",at,log,say(at))]+[wording(s,"look_"+c["id"],f"{c['name']}: {look}",log,f"{say(c['name'])}: {say(plain.get(c['id']) or look,c['id'])}") for c,look in looks] if x)
+    visual=s["visual"].rstrip(" .,"); at=where(ctx,s); looks=[(c,look) for c in here if (look:=looking(c))]
+    return ". ".join(x for x in [wording(s,"visual",visual,log,say(visual)),wording(s,"where",at,log,say(at))]+[wording(s,"look_"+c["id"],f"{c['name']}: {look}",log,f"{say(c['name'])}: {looking({**c,'look':plain.get(c['id']) or c['look']},lambda text: say(text,c['id']))}") for c,look in looks] if x)
 def begins(s):
     """The first picture's shot and angle in words, as the camera's move needs them. A stage has its own camera."""
     return (SHOTS.get(s["shot"],""),ANGLES.get(s["angle"],"")) if stage.start(s) or s["stage_end"] else motion.begins(s["motion"],s["shot"],s["angle"])
@@ -760,7 +764,7 @@ def rests(s):
 def spoken(ctx, s, log=None):
     """The words for a clip in which somebody speaks: only the people. More words, about the face or the light, made LTX-2 cut to a close-up of its own. Somebody alone goes without a name: a "Lighthouse Keeper" made the camera look for a lighthouse.
     The line itself is in the sound only: quoted here it came out as a false subtitle in 4 of 12 clips, without it in 1 of 18, and "there is no writing" painted some into 12 of 12 (T5576). painted() finds the rest."""
-    who=dressed(s,speaker(ctx,s)); how=acted(ctx,s); all_=people(ctx,s); look=who["look"].rstrip(" ."); names=[c["name"]+(f": {c['look'].rstrip(' .')}" if c["look"] else "") for c in all_]
+    who=dressed(s,speaker(ctx,s)); how=acted(ctx,s); all_=people(ctx,s); look=looking(who); names=[c["name"]+(f": {x}" if (x:=looking(c)) else "") for c in all_]
     return wording(s,"spoken",(f"{len(all_)} people stay together in the picture. {'. '.join(names)}. {who['name']} speaks" if len(all_)>1 else f"{look}. This person speaks" if look else "The person speaks")+(f" ({how})" if how else "")+(
         ", the lips clearly forming every word")+(f". In the end: {s['ending'].rstrip(' .,')}" if s["ending"].strip(" .,") else ""),log)
 def music_prompt(ctx):
@@ -942,7 +946,7 @@ def compared(ctx):
     """The answer of same(), as far as it is still about the takes in the film, or None. fresh: nothing has changed since."""
     if not (got:=ctx.get("same")): return None
     now={s["id"]:t for s in ctx["scenes"] if (t:=take(ctx,s)) and levels.style(ctx,s)==ctx["style"] and not levels.going(s)}; things=[]  # what a level draws in another style is meant to look different
-    other={c["id"]:{s["id"] for s in ctx["scenes"] if worn(s,c)} for c in ctx["cast"]}  # there they are meant to look different
+    other={c["id"]:{s["id"] for s in ctx["scenes"] if worn(s,c) or marks.of(s,c["id"])["words"]} for c in ctx["cast"]}  # there they are meant to look different
     for x in got["things"]:
         there=[{**{k:q[k] for k in ("id","noted","clash")},"state":"fine" if q["state"]=="other" and now[q["id"]].get("fine") else q["state"]} for q in x["scenes"] if (now.get(q["id"]) or {}).get("clip")==q["clip"] and q["id"] not in other.get(x["id"],())]
         if len(there)>1: things.append({**{k:x[k] for k in ("name","kind","look")},"id":x["id"] if any(c["id"]==x["id"] for c in ctx["cast"]) else "","scenes":there})
@@ -1814,7 +1818,7 @@ def alter(j, ctx, s, text, who):
     for n,c in enumerate(cast,1): text=re.sub(rf"\b{re.escape(c['name'])}\b",f"image {n}",text) if c["name"] else text  # a name must not be translated
     words=[P.in_english(text).rstrip(" .")] if text else []
     words+=[f"Replace {TAKES_PLACE[c['kind']]} with image {n}" for n,c in enumerate(cast,1) if f"image {n}" not in " ".join(words[:1]).lower()]
-    words=". ".join(words+[f"Image {n} shows a {c['kind']}{': '+c['look'].rstrip(' .') if c['look'] else ''}" for n,c in enumerate(cast,1)])
+    words=". ".join(words+[f"Image {n} shows a {c['kind']}{': '+x if (x:=looking(c)) else ''}" for n,c in enumerate(cast,1)])
     P.check_stop(); cut=OUTDIR/f"{name}_cut.mp4"; part=["-ss",f"{a:.4f}","-i",OUTDIR/t["clip"],"-t",f"{sec:.4f}"]
     P.ff(*part,"-an","-vf",f"fps={fps}","-c:v","libx264","-pix_fmt","yuv420p","-crf","12",cut)
     was=taken_by(ctx,s,t)

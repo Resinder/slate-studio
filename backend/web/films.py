@@ -3,7 +3,7 @@ import hashlib, json, re, shutil, tempfile, uuid
 from pathlib import Path
 from urllib.parse import quote
 import cv2
-import brands, captions, dub, ends, enhance, export, faces, film, filmfile, made, improve, keeper, levels, library, origin, planner, projects, review, reviewer, screenplay, scriptfile, series as serial, stars, stretch, titles, webpage, writer
+import brands, captions, dub, ends, enhance, export, faces, film, filmfile, made, improve, keeper, levels, library, marks, origin, planner, projects, review, reviewer, screenplay, scriptfile, series as serial, stars, stretch, titles, webpage, writer
 import models as M
 import night, sheet
 import pipeline as P
@@ -155,6 +155,9 @@ def new_film(synopsis, mode, cta, scenes, settings, style, blank=False, seen=(),
     for e in known: from_library(library.to_film,ctx,e["id"],next((c["id"] for c in ctx["cast"] if planner.known_as(c["name"])==planner.known_as(e["name"])),""))
     for s,p in zip(ctx["scenes"],plan["scenes"]): s["wears"]=film.fitting(ctx,{**s,"wears":p.get("wears")})  # only now they have their looks
     if series: from_library(serial.begin,ctx,series,looks,[[i for i,l in (p.get("wears") or {}).items() if l==""] for p in plan["scenes"]])
+    if mode=="film" and not blank and not seen and len(ctx["scenes"])>1 and ctx["cast"]:  # an ad is too short for it, and the user's own pictures are there already
+        try: marked(ctx,writer.stays(ctx))
+        except RuntimeError as e: print("stays:",e)  # the storyboard is good without it
     if series and mode!="ad":
         try: ends.dress(ctx,series)
         except (OSError,RuntimeError,ValueError,KeyError) as e: print("ends: dress:",repr(e)[:300])  # the storyboard is worth more: they can be put in later
@@ -162,6 +165,11 @@ def new_film(synopsis, mode, cta, scenes, settings, style, blank=False, seen=(),
         if mode=="ad": ctx["settings"]["card"]=settings.get("card",True)
         from_library(lambda: brands.on_film(ctx,brands.get(brand),new=True))
     return ctx
+
+def marked(ctx, got):
+    for c in ctx["cast"]: c["marks"]=got["marks"].get(c["id"],c.get("marks") or [])
+    for s in ctx["scenes"]: s["unmarked"]=list(dict.fromkeys([*(s.get("unmarked") or []),*got["unmarked"].get(s["id"],())]))
+    marks.settle(ctx)
 
 @router.post("/film/pictures")
 def film_pictures(refs:list[UploadFile]=File(...), synopsis:str=Form(""), mode:str=Form("film"), cta:str=Form(""), settings:str=Form("{}"), style:str=Form(""), brand:str=Form(""), cast:list[str]=Form([]), series:str=Form(""), looks:str=Form("{}")):
@@ -456,6 +464,14 @@ def film_course(fid:str):
     idle(fid); ctx=get_film(fid)
     if not any(s["visual"].strip() or film.turns(s) for s in ctx["scenes"]): raise HTTPException(400,"There is no story yet.")
     def work(j): j["step"]="Reading"; P.release("comfy"); return writer.course(ctx,serial.earlier(fid))
+    return start_job(uuid.uuid4().hex[:12],work)
+
+@router.post("/film/{fid}/stays")
+def film_stays(fid:str):
+    """What happens to somebody and stays with them, as the writer reads it from the scenes: {marks: {cast id: all their marks}, unmarked: {scene id: [cast id]}}, see marks.py. The film stays as it is: the UI puts it in."""
+    idle(fid); ctx=get_film(fid)
+    if not ctx["scenes"] or not any(c["name"].strip() for c in ctx["cast"]): raise HTTPException(400,"Give somebody in the cast a name first.")
+    def work(j): j["step"]="Reading the scenes"; P.release("comfy"); return writer.stays(ctx)
     return start_job(uuid.uuid4().hex[:12],work)
 
 @router.post("/film/{fid}/openings")

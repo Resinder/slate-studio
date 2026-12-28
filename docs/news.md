@@ -5,6 +5,7 @@ The first number below is the version of this copy: the program shows it, and .g
 
 ## 0.9
 
+- What happened to somebody stays: a cut, sweat or a torn shirt shows in every scene after it, changes and heals from scene to scene, and goes on into the next episode. The writer notes it, the storyboard shows it, and you can change all of it.
 - This is the first version with a number. Setup shows it, tells what is new after an update, and can go back to the version before.
 - An episode can begin with “Previously” and the opening of its series, and end with rolling credits and “Next time”.
 - Say which scenes are now, a memory or only imagined: each level has its own tone, sound and style, and you can add your own.

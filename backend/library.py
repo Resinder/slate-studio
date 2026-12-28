@@ -174,7 +174,7 @@ def dress(ctx, c, e, again=True):
         was=old.get(l["id"]); same=was and was["of"]==f.name and (film.OUTDIR/was["file"]).is_file()
         new[l["id"]]={"id":l["id"],"name":l["name"],"look":worded(e,l),"how":l["how"],"of":f.name,"file":was["file"] if same else film.keep_picture(ctx,c["id"],f)}
     for s in ctx["scenes"]:
-        i=(s.get("wears") or {}).get(c["id"])
+        i=film.look_in(s,c)
         if i in old and i not in new and again: new[i]=old[i]
         elif i in old and i in new and any(old[i][k]!=new[i][k] for k in ("look","file")): film.outdate(s)
     c["looks"]=list(new.values())
@@ -219,7 +219,7 @@ def all_newer(ctx):
         if not (what:=newer(ctx,c)): continue
         e=get(c["saved"]); at=lambda n: n and f"/library/{e['id']}/{n}?small=1"; mine={l["id"]:l for l in c.get("looks") or []}
         looks=[{"id":l["id"],"name":l["name"],"was":mine[l["id"]]["file"],"image":at(l["file"])} for l in e["looks"] if l["file"] and l["id"] in mine and Path(l["file"]).name!=mine[l["id"]]["of"]] if "looks" in what else []
-        again=[s for s in ctx["scenes"] if c["id"] in s["cast"] and not film.own_take(s) and ("picture" in what or (s.get("wears") or {}).get(c["id"]) in [l["id"] for l in looks])]
+        again=[s for s in ctx["scenes"] if c["id"] in s["cast"] and not film.own_take(s) and ("picture" in what or film.look_in(s,c) in [l["id"] for l in looks])]
         out.append({"id":c["id"],"what":what,"scenes":len(again),"lines":sum(x["speaker"]==c["id"] for s in ctx["scenes"] for x in film.turns(s)) if "voice" in what else 0,"sec":round(sum(film.cost(ctx,s) for s in again)),"image":at(e["image"]),"sample":e["sample"] and f"/library/{e['id']}/{e['sample']['wav']}","looks":looks})
     return out
 def take_newer(ctx, cid):
