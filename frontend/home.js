@@ -138,7 +138,7 @@ const isSound=f=>kindOf(f)==="sound", isVideo=f=>kindOf(f)==="video";
 const filesOf=kind=>`${kind==="sound"?"audio":kind}/*,.${ENDS[kind].replaceAll(" ",",.")}`;  // for a file field
 let offered=[];                          // the user's own files and what they can be used for, in the dialog that asks
 function offer(files){
-  const saved=files.find(isFilm), backup=files.find(isBackup); if(saved) return openFilm(saved); if(backup) return bringBack(backup);
+  const saved=files.find(isFilm), backup=files.find(isBackup); if(saved) return openFilm(saved); if(backup) return bringBack(backup); if(files.length&&files.every(isFont)) return addFonts(files);
   if(files.length===1&&isFlow(files[0])) return flowTake(files[0]);
   const kinds=[...new Set(files.map(kindOf))], d=$("#dialog"); if(!files.length||d.open) return;
   if(kinds.includes("")) return toast("Slate Studio works with pictures, videos and sound.");

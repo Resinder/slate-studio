@@ -58,7 +58,7 @@ lost when Slate Studio is closed before it.
 {"kind": "logo", "name": "Kuzey", "tagline": "coffee", "prompt": "a lighthouse, seen from the side", "mark": "Symbol", "colours": 2}
 ```
 The files are a PNG with a clear ground and an SVG. Without `prompt` the logo is the name alone. More fields: `hues` (the colours in words), `font`
-and `layout` (in `/options`: `lettering`, `layouts`; the kinds of mark are `marks`), `start` (your sketch, drawn again as a clean mark; with
+and `layout` (in `/options`: `lettering`, or a face of `fonts` by its id, and `layouts`; the kinds of mark are `marks`), `start` (your sketch, drawn again as a clean mark; with
 `"keep": true` a finished mark, only traced). The id of the job is the id of the logo, open to changes in the Logo room.
 
 ## A poster
@@ -67,9 +67,9 @@ and `layout` (in `/options`: `lettering`, `layouts`; the kinds of mark are `mark
 ```
 The files are one PNG for each of the six sizes (`<id>.square.png`, `portrait`, `story`, `wide`, `link`, `print`) and `<id>.print.pdf`. The writer
 makes the words in the language of the prompt; give `head`, `text`, `call` (the button) and `small` to write them yourself. More fields:
-`picture` (what the picture shows), `style` (`poster_styles` in `/options`), `font` (one of `lettering`), `start` (the id of your own picture, with
+`picture` (what the picture shows), `style` (`poster_styles` in `/options`), `font` (one of `lettering`, or the id of a face in `fonts`, the user's own), `start` (the id of your own picture, with
 `"keep": false` put into a new one), `logo` (the id of a picture of your logo) and `brand` (the id of one of the `brands` in `/options`: its
-logo, colours, lettering and line; when sizes were chosen for that brand, the files come in those, and each size in mm also as a PDF). The poster stays open to changes in the Poster room.
+logos, colours, letterings and line; when sizes were chosen for that brand, the files come in those, and each size in mm also as a PDF). The poster stays open to changes in the Poster room.
 
 `pages` (1 to 10) makes a post of that many pictures to swipe through; the writer makes the words of those after the first. They come as
 `<id>.square.2.png`, `<id>.square.3.png` and so on, also in `portrait` and `story`, and `<id>.portrait.pdf` holds them all for LinkedIn.
@@ -94,7 +94,7 @@ A video in which it turns round once and ends where it began:
  "settings": {"fmt": "YouTube 16:9 (832×480)", "lang": "en"}, "callback": "https://…"}
 ```
 Slate Studio writes the storyboard, draws, animates, speaks, composes and mixes. `"mode": "ad"` with `cta` makes an ad. `brand`
-(the id of one of the `brands` in `/options`) gives it a logo, colours, lettering and a line on the end card. `cast` (up to 8 ids of the
+(the id of one of the `brands` in `/options`) gives it a logo, colours, letterings and a line on the end card. `cast` (up to 8 ids of the
 `library` in `/options`) says which people, places and things it is about. With `"exact": true` the `prompt` is a finished script
 (`Ada: Hello.`, a screenplay, a table, or plain text for a narrator): its words are spoken as they stand, and it says how many scenes there are. `settings` takes
 what `/options` lists under `defaults`; what you leave out has that value. The id of the job is the id of the film: it is among your films

@@ -157,7 +157,7 @@ A mark and a name that stay sharp at any size.
 
 1. **Write the name.** A second line is possible. <!-- [name=name] -->
 2. **Describe the mark.** Say what it should show, or leave it empty for a logo of letters only. You can also bring a sketch. <!-- [name=topic] -->
-3. **Make it, then change it.** Words, lettering, layout and colours change at once, without waiting. <!-- .send -->
+3. **Make it, then change it.** Words, font, layout and colours change at once, without waiting. <!-- .send -->
 
 The download is a zip with SVG and PNG, in colour, white and black. A film can take the logo. Slate Studio does not check trademarks: look for similar logos before you use one.
 
@@ -169,15 +169,15 @@ Posters and pictures for social media: words, picture and layout as one design i
 1. **Say what it is for.** The writer finds the words and the picture. Or write the words yourself. <!-- [name=topic] -->
 2. **One picture or several.** A post to swipe through has up to ten: a cover, and one thought on each picture after it. <!-- [name=pages] -->
 3. **Make it.** The same design comes in six sizes, from a square post to A4, and in others if you like. <!-- .send -->
-4. **Change what you like.** Words, colours, lettering, layout and the place of the picture: you see every size at once. <!-- #edit -->
+4. **Change what you like.** Words, colours, font, layout and the place of the picture: you see every size at once. <!-- #edit -->
 
-Under the open poster, “Add a picture to swipe to” makes a post of any poster. Each picture has its own words, layout and, if you like, its own photo or drawing; colours, lettering and logo are shared. Earlier and Later change the order.
+Under the open poster, “Add a picture to swipe to” makes a post of any poster. Each picture has its own words, layout and, if you like, its own photo or drawing; colours, font and logo are shared. Earlier and Later change the order.
 
 **More sizes.** The poster begins with six. “More sizes”, at the end of their row, has more for the screen (YouTube cover, page header) and for print (A3, A4 lying, A5 flyer, business card, 2 × 1 m banner), and takes a size of your own in pixels or mm. A side has 250 to 8000 pixels or 40 to 3000 mm, and the longer one is at most three times the shorter one, because the words would not fit otherwise. A poster has up to 12 sizes, and you can take out those you do not need. A brand can have its own sizes too: choose them on its page, and its new posters come in them.
 
 **For a print shop.** “PDF to print” has the real size in mm: that of the size on show, or else the first one for print. Up to A3 it has 300 dots per inch; larger ones have fewer, because they are seen from further away. “3 mm bleed and cut marks” lets the picture go on 3 mm over each edge, as in a mirror, and shows where to cut. The colours are RGB, not CMYK: ask the print shop whether it takes that.
 
-**The same design again.** “Another like this”, under the open poster or in its three dots, makes the next one of a series: say what it is for, and the writer fills the same fields. Layout, colours, lettering, logo and the number of pictures stay. A new picture is drawn, or you bring your own; in a post, all pictures then show yours. Without the writer the fields are empty and wait for you. The first poster stays as it is. When you choose a brand in the form, “Your look” offers the last poster of this brand, or the newest one you marked as a favourite.
+**The same design again.** “Another like this”, under the open poster or in its three dots, makes the next one of a series: say what it is for, and the writer fills the same fields. Layout, colours, font, logo and the number of pictures stay. A new picture is drawn, or you bring your own; in a post, all pictures then show yours. Without the writer the fields are empty and wait for you. The first poster stays as it is. When you choose a brand in the form, “Your look” offers the last poster of this brand, or the newest one you marked as a favourite.
 
 When you have replaced or painted over a picture, “Bring back the picture before” gets the old one again. Press it once more to return to the new one.
 
@@ -308,7 +308,7 @@ A project keeps together what belongs together, like the film, poster and music 
 
 To do one thing with many, click the round mark at the top left of a tile, then the others. Hold Shift to choose everything in between. The bar at the bottom works on all of them. Esc ends it.
 
-What you delete can be brought back for 30 days: press Undo at once, or open “Recently deleted” here. Until then it takes space on your disk; “Delete all for good” frees it. The same holds for the library, brands, presets and workflows.
+What you delete can be brought back for 30 days: press Undo at once, or open “Recently deleted” here. Until then it takes space on your disk; “Delete all for good” frees it. The same holds for the library, brands, presets, fonts and workflows.
 
 ## Library
 <!-- library #/library -->
@@ -327,7 +327,7 @@ One large, clear face works best. For a recorded voice you confirm that you have
 ## Brands
 <!-- brands #/brands -->
 <!-- words: brand company colours corporate font website marka şirket firma renk kurumsal yazı tipi -->
-A brand keeps a logo, colours, a lettering, a line, a voice and a kind of music together, so that all your films, ads and posters match.
+A brand keeps logos, colours, fonts, a line, a voice and a kind of music together, so that all your films, ads and posters match.
 
 1. **Make a brand.** Give it a name, then add the logo. Slate Studio takes the colours from the logo, and you can change them. <!-- [data-act=brandnew] -->
 2. **Or take it from your website.** Choose “From your website” and give the address. Slate Studio reads the name and what the page says about you, and shows what could be the logo; you choose. <!-- [data-act=brandsite] -->
@@ -335,9 +335,13 @@ A brand keeps a logo, colours, a lettering, a line, a voice and a kind of music 
 
 Give it a voice too: choose one from your library, and it becomes the narrator of every film and ad in this brand. “Music in words” says what their music should sound like.
 
-Open a brand to change it. You see at once how an end card and a poster look in it, and everything is saved by itself. A logo from the Logo room becomes a brand with “Make a brand of it”.
+**Several logos.** A brand has up to four: a wide and a square one, each for a light and for a dark ground. Slate Studio sees which shape it is and guesses the ground; “For a dark ground” corrects it. The one that fits is taken by itself: the wide one on posters and in wide films, the square one on the end card of an upright film. Only when none can be seen on its ground is one recoloured. A new logo takes the place of the one of its kind.
 
-To use a brand, choose it when you start a film, an ad or a poster. In an open film the brands are under Text, in an open poster above the layout. The film gets the logo, the colours and the lettering of its titles, the line on its end card, the narrator’s voice and the kind of music, and its writer knows the brand. A voice you choose for a new film yourself comes first. Films and posters get copies: when you change or delete a brand, they stay as they are until you choose the brand again.
+**More colours, and a second font.** Besides ground, words and accent a brand can keep five more colours, which stand ready in every colour field. “Font of the headlines” is for titles and headlines, “Font of the smaller words” for the lines under them; without a choice Slate Studio finds one that goes with the first.
+
+Open a brand to change it. You see at once how an end card and a poster look in it, and everything is saved by itself. “Undo” at the top takes back one change after another, also a logo or a voice that you replaced, as long as the page of the brand is open. A logo from the Logo room becomes a brand with “Make a brand of it”.
+
+To use a brand, choose it when you start a film, an ad or a poster. In an open film the brands are under Text, in an open poster above the layout. The film gets a logo, the colours and the fonts of its titles, the line on its end card, the narrator’s voice and the kind of music, and its writer knows the brand. A voice you choose for a new film yourself comes first. Films and posters get copies: when you change or delete a brand, they stay as they are until you choose the brand again.
 
 Every colour field in Slate Studio opens the same small panel: in a brand, a logo, a poster, the texts of a film and the turntable video. It has the colours of the brand worn here, those of your other brands, the last eight you used, a place for a code such as #2f7d4f, and “Another colour” for any other. When words would be hard to read on the colour behind them, it says so.
 
@@ -349,7 +353,7 @@ Models are the files that draw, film, speak and compose. They stay on your disk 
 1. **Get what suits your computer.** This button downloads the models that fit your graphics card. <!-- #rig -->
 2. **See what is there, and what else fits.** Installed shows the models you have, and newer versions of them. Find more shows what is popular on Civitai and Hugging Face, fits your card and works with Slate Studio. Search, sort, or hide what you have. <!-- .tabs -->
 3. **Files that need an account.** Civitai gives most files only to people with a free account. Make a key there and paste it here once: everything that waits for it starts. Your accounts are under Setup. <!-- #unlock -->
-4. **Free up space.** Choose what you do not need and delete it. Files that another model needs stay. <!-- [data-act=freeup] -->
+4. **Free up space.** Choose what you do not need and delete it. Files that another model needs stay. Before anything goes, you see how many files and gigabytes it is, and which films and presets use them. <!-- [data-act=freeup] -->
 
 Slate Studio picks the version and file of a model that suit your card. “Paid on Civitai” means that its maker sells it there. “Not for ads”: its licence does not allow paid work. A video model you add must be a Wan 2.2 model that starts from a picture (I2V-A14B): two files, high and low, and Slate Studio downloads both. Choose it in a film under Look, or in the video room. LTX-2 video stands there too once installed: less than half the time, less true to the picture.
 
@@ -358,6 +362,8 @@ For some work there is a second model set, for example ACE-Step 1.5 XL or ACE Mu
 Newer versions are looked for once a day, or when you press “Look for newer versions now”. They come beside the old ones. The recommended sets get theirs with an update of Slate Studio.
 
 A file that is longer or shorter than it should be is damaged, and gives broken pictures. Slate Studio does not use it: it stands at the top of Installed, where you download it again or delete it.
+
+Deleted models are gone for good. They do not go to “Recently deleted”: the files are so large that keeping them would free no space. “Deleted lately” at the end of Installed shows the names and dates of the last ones, with a link where Slate Studio knows the page they came from, so that you can download them again.
 
 Some models fit your card, and Slate Studio still cannot use them. They stand together at the end of Installed, and each group says why. Where it can work, “Use it through a workflow” leads to the page Workflow, which says how. Find more does not list them: it shows only what Slate Studio can use, and says how many results it left out. Paste the web address of a model there to see why it is not listed.
 
@@ -373,7 +379,7 @@ What Slate Studio needs to work: the picture engine (ComfyUI), models, and the w
 3. **Connect your accounts.** Paste the free keys of Civitai and Hugging Face here once. The page says whether they work, and then looks for more models that fit your card. Everything else works without them. <!-- #accounts -->
 4. **Use another disk.** Move your films to it here. Below you can say where programs and models are. <!-- #filmsat -->
 5. **Have your films copied.** Choose a folder on another disk or a shared one, for example on a NAS. Films, takes and pictures are copied there by themselves while nothing is being made, and come back from there, also on a new computer. <!-- #copies -->
-6. **Save a backup.** Your library, brands, presets, series, names and workflows as one file. Bring it back here, or drop it on any page: it only adds what is missing. <!-- #backup -->
+6. **Save a backup.** Your library, brands, presets, fonts, series, names and workflows as one file. Bring it back here, or drop it on any page: it only adds what is missing. <!-- #backup -->
 7. **Use other devices.** Scan the code with a phone, or type it on another computer, and these pages open there. Off until you switch it on. Only your own devices can delete. Never open it to the internet: from elsewhere, use a VPN. <!-- #phones -->
 8. **Connect other tools.** Claude, Cursor, n8n, Make or your own scripts can order videos and films. <!-- #connect -->
 
@@ -457,7 +463,7 @@ When the film is put together, Slate Studio looks at it once more: is it as long
 
 ## Position, pose and movement of people
 <!-- stage #/make/film -->
-<!-- words: head neck chin nod tilt baş boyun kafa çene pose stand position arm place gesture poz duruş konum yerleştir kol bacak dur oturt ayakta hareket -->
+<!-- words: head neck chin nod tilt baş boyun kafa çene pose stand position arm place gesture poz duruş konum yerleştir kol bacak dur oturt ayakta hareket camera crane zoom out kamera uzaklaş -->
 Open a film and choose a scene. Under Picture, the button “Position and pose” opens the stage: what the camera sees, and a plan from above. Up to four people and things can stand on it.
 
 To place somebody, drag them on the plan. “Turned” and “Looks” set where the body and the eyes point. To choose a pose, click the picture of the pose and search, for example for “phone”, “jab” or “yumruk”. For a fight there are punches, slips, a guard, being hit and going down. “Orthodox” boxes with the left foot in front, “southpaw” with the right one. A jab and a cross are there twice: as they land, with the arm still bent, and at full reach. To move one arm, one leg, the head or the upper body, drag its dot in the picture; “Nearer” and “Farther” move it toward the camera or away from it. The three sliders “Head turned to their left”, “Head tilted to their left” and “Head down” set the head on its own, as far as a neck goes; below zero it goes the other way. Then “Looks” moves only the eyes. “Take the pose from a photo” reads how somebody in a photo holds their body. This needs the pose reader from the Models page, a small download.
@@ -465,6 +471,8 @@ To place somebody, drag them on the plan. “Turned” and “Looks” set where
 For a movement, choose something under “What happens until the end”, or place everyone a second time under “At the end”. The scene then moves from the first position to the last.
 
 “What moves”, under Movement, says what happens in a scene.
+
+When the camera goes up or down, pulls back (“zoom out”) or flies (“aerial”), Slate Studio draws a last picture from the first one, and the video goes from one to the other. You see both under Movement. This needs FLUX.2 klein and the video model on Automatic. A last picture of your own, or people placed for the end, go before it.
 
 To show the movement yourself, open Movement in the scene and choose a video under “Movement from a video”. Film yourself or somebody else, up to 30 seconds, with the whole body in the picture. The people in the scene then move the same way. With several people, the one on the left follows the one on the left. Lips do not follow the voice in such a scene. This needs SCAIL-2 from the Models page.
 
@@ -489,6 +497,19 @@ With the model Dubbing, Slate Studio listens to the narrator, the characters and
 In an upright film, “Buttons of the apps” shows about where TikTok, Reels and Shorts put theirs. Captions stay out of all three, and what you see there is never drawn into the film.
 
 Words on one scene are set in the scene itself, under Text.
+
+## Your own fonts
+<!-- fonts #/brands -->
+<!-- words: font typeface lettering google fonts ttf otf zip letters weight licence yazı tipi font harf kalınlık lisans -->
+Wherever a font is chosen (a poster, a logo, a brand, the title and end card, the words on a scene, the captions) your own fonts come first, and “Add a font” brings more. Give it TTF or OTF files, several at once, or the ZIP that Google Fonts gives. You can also drop TTF and OTF files on a page. The fonts stay on your computer. Check that the licence of a font covers what you use it for.
+
+A font with several weights is one tile; choose it, and the weights appear below. Of a file that holds many weights in one, only its usual weight is used: for the others, add the ZIP. The three dots rename a font or delete it.
+
+Not every font has every letter. Slate Studio says which ones are missing, for Turkish and for the language of your film, and a sample that it cannot draw shows the name instead.
+
+Captions keep the font of their style until you choose another one under “Font of the captions”.
+
+When a font is deleted, everything that used it still opens and is drawn in Modern, and says so. Bring the font back, or choose another one. The backup in Setup has your fonts. A film saved as a file takes its font along when the maker of the font allows it; otherwise the film names the font, so that you can add it on the other computer.
 
 ## The look of the whole film
 <!-- finish #/make/film -->
@@ -543,7 +564,7 @@ Open a finished film and press Export. Download the film as it is, or make versi
 
 Under Subtitles you get what is said as a file (SRT) for YouTube or a player. Choose more languages and the writer translates it; the film itself stays as it is.
 
-“Title, text and tags”, under For the post, has the writer write what stands beside the film on YouTube, TikTok or Instagram, in the language of the film; change it and copy it. “Cover picture” takes a picture out of the film: stop where it looks best, then save it, or make a poster with words of it. The text and the cover stay with the film. “Poster” makes one for you: choose a scene, and it gets the words from your script and the logo, lettering and brand of the film; the poster opens in the Poster room, where you can change it. Slate Studio does not upload anything for you.
+“Title, text and tags”, under For the post, has the writer write what stands beside the film on YouTube, TikTok or Instagram, in the language of the film; change it and copy it. “Cover picture” takes a picture out of the film: stop where it looks best, then save it, or make a poster with words of it. The text and the cover stay with the film. “Poster” makes one for you: choose a scene, and it gets the words from your script and the logo, font and brand of the film; the poster opens in the Poster room, where you can change it. Slate Studio does not upload anything for you.
 
 “Everything in one zip” is for a client or your archive: the film, its versions for the platforms, the subtitles, the text for the post, the cover and the posters, in folders. Shorter versions, other openings and languages of the film can go in too, each in its own folder. A version with changes must be updated first.
 

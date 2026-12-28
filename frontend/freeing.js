@@ -1,6 +1,6 @@
 "use strict";
 // Deleting models: one, or many at once to free space. I.rows says what goes with each and what it needs (backend/room.py, with the same rule).
-// Uses the helpers of app.js, presets.js (closed), script.js (and) and models.js (I, Z, card, gb, monthOf, paintMine).
+// Uses the helpers of app.js, presets.js (closed), script.js (and) and models.js (I, Z, card, gb, monthOf, paintMine), home.js (madeOn).
 let roomy=new Set(), roomNext=null;  // the rows chosen in the dialog; roomNext: what it opens with
 
 const rowOf=id=>I?.rows?.find(r=>r.id===id), itemOf=r=>I.items.find(i=>i.path===r.id), setOf=r=>r.id.startsWith("set:")&&I.sets.find(s=>"set:"+s.id===r.id);
@@ -32,22 +32,28 @@ function paintRoom(){
     ${I.rows.length?`<div class="end"><p role="status">${n?`${n} chosen, ${goes?`frees <b>${gb(goes)}</b>`:"but another model needs all of it"}`:`<span class="dust">Choose what you do not need.</span>`}</p><button type="button" class="primary" data-act="clearout" data-k="clearout"${goes?"":" disabled"}>${icon("trash")}Delete</button></div>`:""}`);
   $("#dialog").scrollTop=y;
 }
+const manyFiles=n=>`${n} file${n===1?"":"s"}`, quoted=(what,names)=>names.length&&`the ${what}${names.length===1?"":"s"} ${fewOf(names.map(n=>`“${n}”`))}`;
 // asks, deletes and paints what is behind; true when it is done
 async function dropRows(ids){
   const rows=I.rows.filter(r=>ids.has(r.id)), files=weigh(ids), size=gb(sizeOf(files)), one=rows.length===1&&rows[0], sets=rows.map(setOf).filter(Boolean), needed=sets.filter(s=>s.needed), lost=rows.filter(r=>["own","idle"].includes(rowGroup(r))&&!itemOf(r).site);
   const stay=one?Object.keys(one.files).filter(p=>!files.has(p)):[], idle=()=>new Set(I.rows.filter(r=>rowGroup(r)==="other"&&!holders(r.id,new Set([r.id])).length).map(r=>r.id)), before=idle(), name=one?rowName(one):`${rows.length} models and files`;
-  const say=[one?`“${name}” will be deleted from your disk${itemOf(one)?.halves?.length>1?", both halves":""}. That frees ${size}.`:`${name} will be deleted from your disk. That frees ${size}.`,
+  let by; try{by=await api("/models/named",{files:[...files.keys()]});}catch(e){oops(e); return false;}
+  const users=[quoted("film",by.films),quoted("preset",by.presets)].filter(Boolean), many=by.films.length+by.presets.length>1;
+  const say=[one?`“${name}” will be deleted from your disk for good${itemOf(one)?.halves?.length>1?", both halves":""}: ${manyFiles(files.size)}, ${size}.`:`${manyFiles(files.size)}, together ${size}, will be deleted from your disk for good.`,"They do not go to “Recently deleted”.",
+    users.length&&`${cap(and(users))} ${many?"use":"uses"} ${files.size===1?"it":"one of them"} and will need another one.`,
     stay.length&&`${gb(sizeOf(new Map(stay.map(p=>[p,one.files[p]]))))} of it stays: ${fewOf([...new Set(stay.flatMap(p=>holders(p,ids)))])} also work${new Set(stay.flatMap(p=>holders(p,ids))).size===1?"s":""} with it.`,
     needed.length&&`Slate Studio cannot make films without ${and(needed.map(s=>s.name))}.`,
     sets.length===rows.length?`You can download ${one?"it":"them"} again at any time.`:lost.length?(one?"Nobody knows where this file came from, so Slate Studio cannot download it again.":`Slate Studio does not know where ${lost.length===1?`“${rowName(lost[0])}”`:`${lost.length} of them`} came from and cannot download ${lost.length===1?"it":"them"} again.`):""].filter(Boolean).join(" ");
-  if(!await ask(one?"Delete this model?":"Delete these?",say,`Delete, ${size}`)) return false;
+  if(!await ask(one?"Delete this model?":`Delete ${manyFiles(files.size)}?`,say,`Delete ${manyFiles(files.size)}`)) return false;
   lasting("Deleting…");
-  try{I=await api("/models/delete",{what:[...ids]});}
+  try{I=await api("/models/delete",{what:[...ids],page});}
   catch(e){oops(e); try{I=await api("/models/installed");}catch{} modelsGone(); return false;}
   roomNext=new Set([...idle()].filter(id=>!before.has(id)));  // files that only these needed
   const left=roomNext.size&&sizeOf(weigh(roomNext)); left?toast(`${name} deleted, ${size} freed. Nothing uses another ${gb(left)} any more.`,"freeup","Show"):toast(`${name} deleted. ${size} freed.`);
   modelsGone(); return true;
 }
+// the last times, so that a file can be found and loaded again
+const goneList=()=>I.deleted.length?`<details class="odd"><summary>Deleted lately, ${manyFiles(I.deleted.reduce((a,d)=>a+d.files.length,0))}</summary><p class="dust small">These files are gone for good. Their names help you to find them again.</p>${I.deleted.map(d=>`<table class="parts"><caption>${madeOn(d.at)}: ${manyFiles(d.files.length)}, ${gb(d.files.reduce((a,f)=>a+f.size,0))}</caption>${d.files.map(f=>`<tr><td>${f.url?`<a href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.name||f.path)}</a>`:esc(f.name||f.path)}${f.name?`<br><span class="dust">${esc(f.path)}</span>`:""}</td><td>${gb(f.size)}</td></tr>`).join("")}</table>`).join("")}</details>`:"";
 function modelsGone(){
   if(page==="models"){if(Z.tab==="mine") paintMine(); else{paintRig(); paintFound();}} if(page==="setup") loadSetup(true);
   api("/models").then(m=>M=m,()=>{});

@@ -11,7 +11,7 @@ async function copyDialog(){
     ${tongueChips(tr("In other languages"),[F.settings.lang])}
     <p class="dust small">${tr("Choose one or several, and each becomes a film of its own: the writer translates what is said and what is written on the picture. You can read it before anything is spoken. Choose none for a copy in {lang}.",{lang:esc(tongue(F.settings.lang))})}</p>
     <button type="button" data-act="copyfilm"${off?" disabled":""}>${icon("copy")}<span>Make a copy</span></button>
-    <h3>Save as a file</h3><p class="dust">One file with everything in this film, as a backup or for another computer. To open it, drop it on any page or choose “Start from a file”.</p>
+    <h3>Save as a file</h3><p class="dust">One file with everything in this film, as a backup or for another computer. To open it, drop it on any page or choose “Start from a file”.</p>${stayFonts()}
     ${off?`<button type="button" disabled>${icon("download")}Save the file</button>`:`<a class="btn" href="/film/${F.fid}/file" download="${esc(name)}">${icon("download")}Save the file</a>`}`;
   const chosen=d.querySelector(".tongues"); chosen.disabled=off; chosen.oninput=()=>{const n=tonguesIn(d).length; d.querySelector("[data-act=copyfilm] span").textContent=n>1?tr("Make {n} copies",{n}):"Make a copy";};
   d.showModal();
@@ -33,6 +33,11 @@ function paintKin(){
 async function openFilm(file){
   lasting(`Opening “${file.name}”…`); const fd=new FormData(); fd.set("file",file);
   try{const v=await api("/film/open",fd); toast(`“${v.title}” is open.`); go("#/film/"+v.fid);}catch(e){oops(e);}
+}
+// a font whose maker does not let it go along: only its name is in the file
+function stayFonts(){
+  const stay=[F.settings.lettering,F.settings.textfont,F.settings.captions&&F.settings.captions_font].map(id=>faceOf(id)).filter(x=>x&&!x.may);
+  return stay.length?`<p class="note small">${tr("The font “{name}” does not go along: its maker does not allow it. On another computer add it there.",{name:esc(stay[0].name)})}</p>`:"";
 }
 let copied="";  // the last copy, for the button in the message
 const fileActs={

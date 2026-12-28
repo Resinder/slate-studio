@@ -4,11 +4,13 @@ A logo is what `new` returns, kept in the note of the result; `parts` lays it ou
 import colorsys, io, re, zipfile
 from concurrent.futures import ThreadPoolExecutor
 from functools import lru_cache
+from pathlib import Path
 import cv2, numpy as np
 import uharfbuzz as hb
 import vtracer
 import origin
-from titles import capitals, FONTS, LETTERING
+from titles import capitals
+import typefaces
 
 SIDE = 1024      # pixels: the picture of a mark is looked at in this size
 K = 3            # and traced that many times larger: the soft edge of the picture then says where the line runs, and a circle is round
@@ -119,13 +121,14 @@ def bounds(shapes):
     p=np.concatenate([q for s in shapes for q in outline(s)]); return *p.min(0).tolist(),*p.max(0).tolist()
 
 # ---------------- letters ----------------
-@lru_cache(20)
-def font(name):
-    f=FONTS/LETTERING[name][2]; return hb.Font(hb.Face(hb.Blob.from_file_path(str(f))))
+def font(name): return opened(str(typefaces.face(name)[2]))[0]
+def height(name): return opened(str(typefaces.face(name)[2]))[1]
+@lru_cache(40)
+def opened(path): f=typefaces.loaded(Path(path).read_bytes()); return f,typefaces.cap(f)
 def letters(text, name, spacing=0.0):
     """A line of text -> one path per letter, a capital H being 1 high, its foot at 0. spacing: more room between letters, in heights."""
-    f=font(name); unit=height(name); buf=hb.Buffer(); buf.add_str(text); buf.guess_segment_properties(); hb.shape(f,buf,{"kern":True,"liga":not spacing})
-    if lost:=[text[i.cluster] for i in buf.glyph_infos if not i.codepoint]: raise ValueError(f"The lettering “{name}” has no “{lost[0]}”. Choose another one.")
+    name=typefaces.here(name); f=font(name); unit=height(name); buf=hb.Buffer(); buf.add_str(text); buf.guess_segment_properties(); hb.shape(f,buf,{"kern":True,"liga":not spacing})
+    if lost:=[text[i.cluster] for i in buf.glyph_infos if not i.codepoint]: raise ValueError(f"The font “{typefaces.called(name)}” has no “{lost[0]}”. Choose another one.")
     draw=hb.DrawFuncs(); out=[]; x=0
     n=lambda *v: " ".join(f"{(a/unit) if i%2==0 else -a/unit:.4f}" for i,a in enumerate(v))
     draw.set_move_to_func(lambda a,b,o:o.append("M"+n(a,b))); draw.set_line_to_func(lambda a,b,o:o.append("L"+n(a,b))); draw.set_close_path_func(lambda o:o.append("Z"))
@@ -135,16 +138,12 @@ def letters(text, name, spacing=0.0):
         if got: out.append(("".join(got),x+p.x_offset/unit,-p.y_offset/unit))
         x+=p.x_advance/unit+spacing
     return out
-@lru_cache(20)
-def height(name):
-    f=font(name); got=[]; d=hb.DrawFuncs(); d.set_move_to_func(lambda a,b,o:o.append(b)); d.set_line_to_func(lambda a,b,o:o.append(b)); d.set_quadratic_to_func(lambda a,b,c,e,o:o.append(e)); d.set_cubic_to_func(lambda a,b,c,e,g,h,o:o.append(h)); d.set_close_path_func(lambda o:None)
-    f.draw_glyph(f.get_nominal_glyph(ord("H")),d,got); return max(got)
 
 # ---------------- the layout ----------------
 def bound(l):
     """Bring what a page sent within bounds; ValueError for a choice that does not exist."""
     l={**DEFAULTS,**{k:v for k,v in l.items() if k in DEFAULTS or k=="mark"}}
-    if l["font"] not in LETTERING or l["layout"] not in LAYOUTS: raise ValueError("unknown choice")
+    if not typefaces.named(l["font"]) or l["layout"] not in LAYOUTS: raise ValueError("unknown choice")
     if len(l["fills"])!=len(l["mark"]["shapes"] if l["mark"] else []) or not all(re.fullmatch("#[0-9a-fA-F]{6}",str(c)) for c in (l["ink"],l["tagink"],*l["fills"])): raise ValueError("a colour is #rrggbb, one for each part of the mark")
     l["name"]=" ".join(l["name"].split())[:60]; l["tagline"]=" ".join(l["tagline"].split())[:90]; l["size"]=max(.4,min(2.5,float(l["size"]))); l["spacing"]=max(-.1,min(1,float(l["spacing"])))
     if not l["name"] or not l["mark"]: l["layout"]="mark" if l["mark"] else "words"
@@ -163,7 +162,7 @@ def line(text, name, high, spacing):
 
 def parts(l, on="colour"):
     """The logo laid out -> ([(paths, colour), ...], width, height)."""
-    out=[]; m=l["mark"] if l["layout"]!="words" else None; one={"black":"#000000","white":"#ffffff"}.get(on)
+    l={**l,"font":typefaces.here(l["font"])}; out=[]; m=l["mark"] if l["layout"]!="words" else None; one={"black":"#000000","white":"#ffffff"}.get(on)
     put=lambda paths,dx,dy,colour: out.append(([moved(p,1,dx,dy) for p in paths],one or colour))
     if m and one: put([m["solo"]],0,0,one)
     elif m:

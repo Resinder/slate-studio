@@ -29,8 +29,8 @@ def back(id):
     if ok: d.rmdir()
     return ok
 
-# What is kept (the library, brands, presets, workflows) has a note under one of these names; it tells what the folder was.
-KEPT={"entry.json":"library","brand.json":"brand","preset.json":"preset","flow.json":"workflow"}
+# What is kept (the library, brands, presets, workflows, fonts) has a note under one of these names; it tells what the folder was.
+KEPT={"entry.json":"library","brand.json":"brand","preset.json":"preset","flow.json":"workflow","font.json":"font"}
 def take(d):
     """A whole folder, by its name. One rename, so it is there or here, never half. False when a file in it is open in another program."""
     KEPT_DIR.mkdir(parents=True,exist_ok=True); to=KEPT_DIR/d.name

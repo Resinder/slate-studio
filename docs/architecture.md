@@ -8,7 +8,7 @@ backend/    (one short group per line: add a file to its group, so that two bran
             origin.py
             film.py, times.py, sheet.py, night.py, tonight.py, motion.py, stage.py, posed.py
             titles.py, grade.py, finish.py, levels.py, export.py, review.py (with review.html)
-            logo.py, poster.py, brands.py
+            logo.py, poster.py, brands.py, typefaces.py
             solid.py
             dub.py, split.py, natural.py, spoken.py, enhance.py, improve.py, captions.py, stretch.py
             library.py, keeper.py, looks.py, faces.py
@@ -171,7 +171,7 @@ Look here first, then at the module below. The largest files have parts, each un
 - **faces.py**: finds faces, measures how much they look like the cast (`who`), makes face close-ups as extra references and
   redraws small faces (`likest`). A picture that shows somebody of the cast twice (`doubles`) is drawn again, at most twice. Likeness does not tell a double seen from the side, so in a scene of one person whose words name nobody else (`film.alone`) every further large face counts as theirs. YuNet and SFace through OpenCV, on the processor; off when they are not installed.
 - **finds.py**: what the two sites have for this computer: popular models that fit the card and that Slate can use (`discover`; `models.search` with `unasked` leaves out what is for adults, real people and collections), and newer versions of the installed ones (`newer`, all models of Civitai in one request: it refuses who asks one by one). `here` tells what is on this computer, so that the page can mark or hide it. The site sorts (`models.ORDERS`); the choice of every list is in `LISTED` of `works.js`, kept by the browser. Asked once a day and kept in `found.json`; again when the picture models or the card change.
-- **room.py**: deleting models. Every model is a row with its files and what it needs; what goes are the files of the chosen rows that no other row needs. A file that an engine has open is let go first.
+- **room.py**: deleting models. Every model is a row with its files and what it needs; what goes are the files of the chosen rows that no other row needs. A file that an engine has open is let go first. `named` tells which films and presets ask for a file, for the question before. Every press writes one line to the log, also when it stops half way, and `data/gone.json` keeps the last 20 for the page.
 - **suits.py**: which version of a model and which of its files suit this computer, and the reason in words. `fit` says whether a file runs on the card, `grade` how it keeps its numbers (name first, then what the site says, then the size), `rank` sorts the files of a version (full quality when it fits, else the compressed kind this card counts with), `pick` chooses among versions: free, for a base model that Slate or the user has, that fits, the newest. `recognise`, `recognise_lora` and `animates` tell from the tensors what a file is, installed or on a site; `ODD` knows the names of models for special jobs (fill, depth, edit), which never count as the model. It reads and asks nothing, so `test_suits.py` tries it with any card.
 - **models.py**: the Models page. Knows the graphics card (the engine, `nvidia-smi`, or the system tells it), marks which model sets suit it (`advise`), finds what is installed, searches Civitai and Hugging Face and lists only what Slate can use (of a file on Hugging Face `head` fetches the first bytes, which name its tensors; what Civitai says of a model is believed), downloads (resumable, checked)
   and says what fits this computer's graphics card and memory. A safetensors file says how long it must be: `whole` compares, and a damaged one counts as
@@ -276,8 +276,13 @@ Look here first, then at the module below. The largest files have parts, each un
 - **scriptfile.py**: the text of a script in a file, in the form screenplay.py reads: PDF, Word, Final Draft. pypdf gives a PDF page as lines with spaces, so that things stand
   where they stood; from these come the columns of a table, two people who speak at once, and which lines were only wrapped, and page and scene numbers and (MORE) go away.
   shortcut: a scanned PDF has no words and is refused, a table without a head is read as running text, and .doc and .rtf have to be saved as something else.
-- **brands.py**: a logo, colours, a lettering, a line, a voice, a kind of music and what the writer should know (`about`) under a name, one folder each in `data/brands/`. `on_film` and `on_poster` put it on and copy
-  everything, so changing a brand never changes a film; `of` in the logo and the narrator of a film marks what a brand brought, and goes with it. The samples on its page are drawn by the same code as the films and posters. `planner.for_brand` puts the name and `about` above the brief, and `planner.tongue` finds the language of the brief first, because a local model would take that of the background; a film keeps both, so `writer.py` has them too.
+- **typefaces.py**: every font there is, the 14 in `fonts/` and the user's own in `data/fonts/<family>/`, behind one lookup: `named` (may be written down), `here` (what is drawn: `Modern` when
+  the font is gone), `face` (family for libass, scale, file). An own font is named `<family id>_<face id>` in films, brands, logos and posters. A file is read (`read`) before it is kept: size, tables,
+  every letter it has, the languages it lacks letters of, and the scale from the height of its capitals. libass gets a copy with a name of ours (`ready`, `renamed`), so neither a system font of the same
+  name nor signs in the name of a font can get into the subtitle file. The page chooses with `fontPick` in `fonts.js`, as often on one page as needed.
+- **brands.py**: logos, colours, letterings, a line, a voice, a kind of music and what the writer should know (`about`) under a name, one folder each in `data/brands/`. `on_film` and `on_poster` put it on and copy
+  everything, so changing a brand never changes a film; `of` in the logo and the narrator of a film marks what a brand brought, and goes with it. `logos` has at most one of each `kind` (wide or square, for a light or a dark ground) and `picture` takes the one that fits;
+  a poster keeps two copies, `<id>.logo.png` and `<id>.logo_dark.png`, because its ground may still change. `textfont` of a brand, a poster and a film is the lettering of the smaller words, "" as before there were two. What is taken out stands in `gone` for a day, so that the page can undo it. The samples on its page are drawn by the same code as the films and posters. `planner.for_brand` puts the name and `about` above the brief, and `planner.tongue` finds the language of the brief first, because a local model would take that of the background; a film keeps both, so `writer.py` has them too.
 - **presets.py**: the look and settings of a film under a name, all in `data/presets.json`. What belongs to one film is left out
   (`MINE`; also its synopsis, scenes, cast, uploaded song and logo). A narrator's voice is kept as an entry of the library.
 - **api.py**: the public API under `/api/v1` ([api.md](api.md)), and `Gate`, the first middleware, which decides who gets in. The API
@@ -342,7 +347,7 @@ memory.
   knows which one that is: the join, or the pass that draws the text or enlarges. `SLATE_FINISH=0` gives back the old encoding and matching, without looks; `tools/compare_finish.py` joins clips both ways.
 - **Levels of reality** (`levels`): `levels.py`. Now, memory, imagined are no cases in the code but entries of the film, `{id, name, style, finish, sound}`; `START` is only what a film begins with, and a
   scene names one in `level` (empty: now). `levels.style` takes the place of the film's style wherever a scene is drawn, so another style outdates the scenes of that level alone. Tone and sound are laid on when the film is
-  put together: `concat_clips` takes a look for each clip (one look for all is the old way, over the joined film), and `tracks` sends what is heard in the scene through `P.through`; the recordings stay,
+  put together: `concat_clips` takes a look for each clip (one look for all is the old way, over the joined film), and `tracks` sends what is heard in the scene through `P.through`, but not a line without a speaker (`inside`): who tells the film stands outside of it. The recordings stay,
   so lips stay right. Scenes of different `world`s are not matched in colour. `series.begin` copies the levels of the last episode.
 - **Doubles** (`double` of a cast member: the id of its owner): a living shadow or a ghost is a member of its own, so that both can be in one scene. `portrait` draws it from the owner's picture, `says` gives it the
   owner's voice when it has none, `redrawn` draws it again with them. In the library `double` is the owner's entry, and `to_film` ties the two again.
@@ -498,7 +503,7 @@ A scene keeps only this, for up to four people or things, at its beginning (`sta
 FLUX.2 klein gets the mannequins as image 1 and the pictures of the cast after it, and replaces one by the other. ControlNet models for
 Z-Image follow a pose more exactly, but do not know the cast's faces, and klein left the lines of a skeleton in the picture.
 
-**The end.** Wan gets the first and the last picture and films the way between them. With one person the last picture is drawn like the first. With several, klein mixed them up, so
+**The end.** Wan gets the first and the last picture and films the way between them. A camera move that Wan does not make from words alone gets a last picture too, when the user said nothing about the end (`film.lands`, `film.landing`). With one person the last picture is drawn like the first. With several, klein mixed them up, so
 `film.one_by_one` lets it empty the place first, draws everybody who moves alone in it, matches the colours, and puts every part of the picture together from the drawing
 of the nearest person; who stays comes from the first picture. A clip in several pieces is told about the end only in its last one,
 else it happens twice.
@@ -619,7 +624,7 @@ Somebody who says only a few words gets a voice that is less like theirs. The so
 - `logo.js`: the logo room's result, which stays open for changes. The model draws only the mark; `backend/logo.py` traces it into shapes (vtracer) and sets the
   name in a real font (uharfbuzz), so no letter is ever drawn by a model. `<id>.json` holds the shapes and the layout; each change (`POST /logo/<id>`) writes
   `<id>.svg` and `<id>.png` again. One-colour versions leave a gap where two colours met.
-- `brands.js`: `#/brands` and `#/brands/<id>` with what was made with that brand, and `brandChips`, the choice in an open film and an open poster. Changes save themselves, one after another.
+- `brands.js`: `#/brands` and `#/brands/<id>` with what was made with that brand, and `brandChips`, the choice in an open film and an open poster. Changes save themselves, one after another; `kitPast` holds the states before, for Undo.
 - `solid.js`: the 3D room's result, `<id>.glb`, shown by Google's model-viewer (`viewer/`, loaded with the first object). `solid.py` makes it and
   also draws `<id>.view.png`, which stands for it in lists; `yaw` in its note is the side it is first seen from. What goes on into another room is the view on the screen (`solidSeen`).
 - `dub.js`: the dubbing room: `#/make/dub` starts one and lists them, `#/make/dub/<id>` is its video and the lines to correct.
