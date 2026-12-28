@@ -1,5 +1,5 @@
-"""How a picture is composed, as the user drew it: a few strokes, or a photo or a comic panel of which only the lines stay. The picture model gets it beside the pictures of the cast (film.draw),
-and where the people are in it can be put on the stage (placed). Everybody has a colour of their own in it, one of stage.COLOURS; all else is grey, so who is where is read off the picture itself."""
+"""How a picture is composed, as the user drew it: a few strokes, or a photo or a comic panel of which only the lines stay. The picture model gets it beside the pictures of the cast (film.draw).
+The people in it are put on the stage (placed): as a proposal, or for one picture alone when nobody is placed (film.as_drawn). Everybody has a colour of their own in it, one of stage.COLOURS; all else is grey, so who is where is read off the picture itself."""
 import math, re
 import cv2, numpy as np
 import stage
@@ -72,10 +72,9 @@ def placed(im, said, scene, w, h):
     return {"stage":stage.checked(people),"shot":shot,"aim":stage.aimed([off[0]/w,off[1]/h,zoom])}
 
 # ---------------- in words ----------------
-def told(im, names, beside=False):
-    """What the picture model hears about the drawing, which is image 1. names: {number of the colour: who that is}. beside: it is image 2, and the mannequins of the stage are image 1."""
-    if beside: return "Image 2 is a rough drawing of the same picture. Take from it only where the place, its lines and the things in it are, and how large. The people are where image 1 has them. Nothing of its strokes, colours, paper or writing is to be seen. "
-    at=figures(im); side=lambda b: "on the left" if (x:=(b[0]+b[2])/2)<.4 else "on the right" if x>.6 else "in the middle"
-    return "Image 1 is a rough drawing that only says how the picture is composed. Draw a finished picture with exactly this composition: everybody and everything at the same place in the frame, equally large, in front of or behind each other as there, cut off by the frame where they are there, and the horizon at the same height. "\
-        +"".join(f"The figure drawn in {stage.COLOURS[n][0]}, {side(b)}, is {names.get(n) or 'somebody who fits the scene'}. " for n,b in at.items())\
-        +"The colours of the drawing only say who is who. Take nothing else from image 1: not its strokes, its colours, its style, its paper, and no writing or speech balloons. "
+def told(beside=False):
+    """What the picture model hears about the drawing. beside: it is image 2, and the mannequins of the stage are image 1; else it is image 1, and nobody is in it, or only as grey lines of a photo.
+    A drawing with people in it never goes alone: on the card all of them came out as coloured pencil drawings, and beside the mannequins none did (T5604)."""
+    return ("Image 2 is a rough drawing of the same picture. " if beside else "Image 1 is a rough drawing of the place in this picture. ")\
+        +"Take from it only where the place, its lines and the things in it are, and how large. "\
+        +"The people are where image 1 has them. "*beside+"Nothing of its strokes, colours, paper or writing is to be seen. "

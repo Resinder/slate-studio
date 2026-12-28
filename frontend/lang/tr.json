@@ -755,5 +755,6 @@
 "With the keyboard: the arrows move the pen, Space makes a dot, Shift and an arrow draws a line.": "Klavyeyle: oklar kalemi taşır, boşluk bir nokta koyar, Shift ve bir ok çizgi çizer.",
 "Your sketch": "Taslağın",
 "only this model can follow a sketch": "bir taslağa yalnızca bu model uyabilir",
-"the pose reader": "poz okuyucu"
+"the pose reader": "poz okuyucu",
+"The things in it come along too, such as a street or a lamp. Go over them with the eraser if they do not belong in your picture.": "İçindeki şeyler de gelir, örneğin bir sokak ya da lamba. Resmine ait değillerse silgiyle üzerinden geç."
 }

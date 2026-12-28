@@ -512,7 +512,7 @@ else it happens twice.
 
 **A sketch.** `layout.py`: a scene's `sketch` is `{"image", "who", "found"}`, a drawing of the user in the film's format. Everybody in it has one of `stage.COLOURS` and all else is grey, so `layout.figures` reads who is where from the picture itself;
 `who` says whose colour it is, `found` holds whom the pose reader saw in a photo. Of a photo or a comic panel only the lines stay (`layout.lines`, without a model), so that its style, faces and colours cannot get into the film.
-`film.draw` gives klein the drawing as image 1 and the cast after it; with a stage the mannequins are image 1 and the drawing, now only for the place and the things, is image 2. `layout.placed` proposes the stage from it (`POST /sketch/stage`): it moves people until the camera of the scene
+Alone, a drawing with people in it comes out as a coloured pencil drawing; beside the mannequins nothing of its strokes stays (T5604, on the card). So `film.as_drawn` puts them on the stage for this one picture when nobody is placed: the mannequins are image 1 and the drawing, only for the place and the things, is image 2. A drawing without people is image 1 by itself. `layout.placed` proposes the stage from it (`POST /sketch/stage`): it moves people until the camera of the scene
 sees them where and as large as they were drawn. That camera always has the people in the middle, so what is left becomes the scene's `aim`: to the right, down (shares of the frame) and nearer, as a lens that shifts does it.
 
 **What the models are told.** `film.prompt` (and `film.spoken`, when lips move) sends every part through `film.wording`, which puts in what the user wants to say instead: `reworded` on a scene,

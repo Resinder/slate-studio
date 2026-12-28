@@ -32,7 +32,7 @@ assert layout.checked({"who":["abc123","abc123","../x",7,"abc123"]})["who"]==["a
 nan=float("nan"); assert not layout.checked({"found":[{"colour":0,"x":nan,"y":0,"size":1},{"colour":9,"x":0,"y":0,"size":1},{"colour":True,"x":0,"y":0,"size":1},{"colour":0,"x":0,"y":0,"size":0},"x"]})["found"]
 once=layout.checked(said); assert layout.checked(once)==once
 
-# in words: everybody by their colour and side
-t=layout.told(im,{0:"Kaya, the person from image 2"}); assert "drawn in blue, on the left, is Kaya, the person from image 2." in t and "drawn in green, on the right, is somebody" in t and "orange" not in t,t
-assert layout.told(im,{},True).startswith("Image 2") and "blue" not in layout.told(im,{},True)
+# in words: only where the place and the things are, whether the mannequins are beside it or nobody is in it
+for beside in (False,True):
+    t=layout.told(beside); assert t.startswith(f"Image {1+beside} is a rough drawing") and "Take from it only where" in t and "strokes, colours, paper or writing" in t and "blue" not in t and ("where image 1 has them" in t)==beside,t
 print("ok: layout")

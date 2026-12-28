@@ -1380,15 +1380,14 @@ def sketch(ctx, s, here, first, end=False):
 def drawing(s):
     """The user's own drawing of how the scene's picture is composed (its file), or None."""
     f=s["sketch"] and OUTDIR/s["sketch"]["image"]; return f if f and f.is_file() and models.has("references") else None  # only that model can follow it
-def composed(ctx, s, f, here, first, beside):
-    """What the model is told about that drawing. here: see sketch(). beside: see layout.told()."""
-    cast={c["id"]:(n,c) for n,c in enumerate(here,first)}; who={n:f"{c['name']}, the person from image {at}" if c["name"] else f"the person from image {at}" for n,w in enumerate(s["sketch"]["who"]) if w in cast for at,c in [cast[w]]}
-    return layout.told(layout.fitted(faces.read(f),*frame_size(ctx))[0],who,beside)
+def as_drawn(ctx, s):
+    """The scene as its picture is drawn: the people of the user's drawing stand on the stage, unless somebody is placed there already. For this picture alone, the scene itself stays as it is. See layout.told()."""
+    f=None if stage.start(s) else drawing(s); got=f and layout.placed(faces.read(f),s["sketch"],s,*frame_size(ctx)); return {**s,**got,"stage_end":[],"continues":False} if got else s
 def shown(ctx, s):
     """(does it follow the mannequins, the ids of those who stand among them, the cast whose pictures the scene is drawn from). None for the cast: only the words say how they look."""
     staged=bool(stage.start(s)) and models.has("references")  # only that model can follow the mannequins
     if not (staged or drawing(s) or with_klein(ctx,s)): return staged,(),None
-    placed={p["who"] for p in s["stage"]} if staged else {w for w in s["sketch"]["who"] if w} if drawing(s) else (); return staged,placed,sorted(seen(ctx,s),key=lambda c:(c["id"] not in placed,planner.KINDS.index(c["kind"])))[:4]  # more references than that blur into each other
+    placed={p["who"] for p in s["stage"]} if staged else (); return staged,placed,sorted(seen(ctx,s),key=lambda c:(c["id"] not in placed,planner.KINDS.index(c["kind"])))[:4]  # more references than that blur into each other
 def presented(here, placed, first): return "".join((f"{c['name']} is the {c['kind']}" if c["kind"]=="person" else f"The {c['kind']} is the one")+f" from image {n}. " for n,c in enumerate(here,first) if c["id"] not in placed)
 def tells(ctx, i):
     """What the models are told about scene i, for the page: {picture, movement}, each {parts: see wording(), before, after: what Slate Studio itself adds} or {none: why nothing is told}.
@@ -1399,9 +1398,10 @@ def tells(ctx, i):
     if s["continues"] and i: out["picture"]={"none":"before"}
     elif s["own"]: out["picture"]={"none":"own"}
     else:
-        staged,placed,here=shown(ctx,s); drawn_from=here is not None; f=drawing(s); n=1+staged+bool(f)
-        put("picture",lambda log: picture_words(ctx,s,here or (),n,log),nameless(ctx,(figures(ctx,s,here,n) if staged else "")+(composed(ctx,s,f,here,n,staged) if f else ""),here or (),n)+presented(here,placed,n) if drawn_from else "","" if drawn_from else P.FINE)
+        s=as_drawn(ctx,s); staged,placed,here=shown(ctx,s); drawn_from=here is not None; f=drawing(s); n=1+staged+bool(f)
+        put("picture",lambda log: picture_words(ctx,s,here or (),n,log),nameless(ctx,(figures(ctx,s,here,n) if staged else "")+(layout.told(staged) if f else ""),here or (),n)+presented(here,placed,n) if drawn_from else "","" if drawn_from else P.FINE)
         out["picture"]["later"]=any(english(ctx,*x) is None for x in drawn_words(ctx,s))  # the writer puts them into English before it is drawn
+        s=ctx["scenes"][i]
     if s["photo"]: out["movement"]={"none":"photo"}
     elif mouth(ctx,s): put("movement",lambda log: spoken(ctx,s,log))
     elif led(s): put("movement",lambda log: prompt(ctx,s,still=True,log=log))
@@ -1456,14 +1456,14 @@ def automatic(ctx):
 
 def draw(j, ctx, s):
     """Draw a new start image for the scene; returns its file name."""
-    P.check_stop(); j["scene"]=s["id"]; staged,placed,here=shown(ctx,s)
+    P.check_stop(); j["scene"]=s["id"]; own_scene,s=s,as_drawn(ctx,s); staged,placed,here=shown(ctx,s)
     if here is not None:
         for c in here:
             if not (c["image"] and (OUTDIR/c["image"]).is_file()): portrait(j,ctx,c)
         turned={b.who["who"] for v in [stage.setting(s,*frame_size(ctx))] for b in v[0] if not b.box and stage.away(b,v[1],v[0])} if staged else ()
         P.check_stop(); j["step"]="Drawing the first image"; refs=[OUTDIR/c["image"] for c in here]; mine=drawing(s); n=1+staged+bool(mine); plan,who=sketch(ctx,s,here,n) if staged else (None,""); own=None
         if mine:
-            im,how=layout.fitted(faces.read(mine),*frame_size(ctx)); own=OUTDIR/f"{ctx['fid']}_{s['id']}_{uuid.uuid4().hex[:6]}_sketch.png"; own.write_bytes(cv2.imencode(".png",im)[1].tobytes()); who+=composed(ctx,s,mine,here,n,staged)
+            im,how=layout.fitted(faces.read(mine),*frame_size(ctx)); own=OUTDIR/f"{ctx['fid']}_{s['id']}_{uuid.uuid4().hex[:6]}_sketch.png"; own.write_bytes(cv2.imencode(".png",im)[1].tobytes()); who+=layout.told(staged)
         who+=presented(here,placed,n); refs=[f for f in (plan,own) if f]+refs
         people={c["id"]:OUTDIR/c["image"] for c in here if c["kind"]=="person"} if faces.ready() else {}
         for c in here if s["shot"] not in ("extreme wide","wide","full") else []:  # there a close-up makes the person appear twice
@@ -1472,7 +1472,7 @@ def draw(j, ctx, s):
         def likest(): pic,who_=faces.likest(lambda: drawn(lambda w,h: P.klein(nameless(ctx,who,here,n)+picture_words(ctx,s,here,n),refs,w,h),*frame_size(ctx)),people,alone(ctx,s,here)); like.update(who_); return pic
         try: img=pictured(ctx,s["id"],likest)
         finally: [rid(f) for f in (plan,own) if f]
-        s["likeness"]={"image":img,"who":like}; return img
+        own_scene["likeness"]={"image":img,"who":like}; return img
     st=ctx["settings"]; mdl,lora,fits=picks(ctx,s); auto=drawer(ctx,s)=="auto"
     if not auto and (not lora or mdl.startswith(rig.MARK)):
         j["step"]="Drawing the first image"; return pictured(ctx,s["id"],lambda: COMFY_IN/_retry(lambda: P.first_frame(picture_words(ctx,s),mdl,*frame_size(ctx),f"{ctx['fid']}{s['id']}",lora,st.get("lora_weight",0.8))))

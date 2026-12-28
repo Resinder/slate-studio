@@ -483,7 +483,7 @@ A rough drawing says best what stands where. Open a film, choose a scene, and pr
 
 You can also lay a photo or a comic panel under it, or drop or paste one there. Slate Studio keeps only its lines: how it is composed, not its colours or its style. The photo itself is not kept. With the pose reader from the Models page it finds up to four people, and you say who is who. Rub out speech balloons with the eraser.
 
-“Use it and place the people” opens “Position and pose” with a proposal: everybody stands about where you drew them, and takes the pose they have in the photo. Change what you like, then press “Use this”. “Only the sketch” leaves the people to the picture model. When the scene has a camera angle, the angle counts: from high up, who is farther away stands higher in the picture.
+“Use it and place the people” opens “Position and pose” with a proposal: everybody stands about where you drew them, and takes the pose they have in the photo. Change what you like, then press “Use this”. “Only the sketch” leaves “Position and pose” empty: Slate Studio then places the people as you drew them for this picture only, and does so anew when you change the sketch. When the scene has a camera angle, the angle counts: from high up, who is farther away stands higher in the picture.
 
 “Move the frame”, in “Position and pose”, shifts what the camera sees without moving anybody, for example to put one person at the edge.
 
