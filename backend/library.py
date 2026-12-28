@@ -13,7 +13,8 @@ import config, faces, film, planner, trash
 KINDS = (*planner.KINDS,"voice")
 FACTS = {"person":("who","age","face","eyes","skin","height","build","hair","marks","clothes","rest"), "place":("what","building","colours","light","around","rest"),
          "object":("what","material","colour","shape","size","marks","rest")}  # who, what: a noun, which the picture model needs first. rest: what fits nowhere else
-MORE = {"facts":{},"said":None,"looks":[],"pictures":[],"samples":[],"tags":[],"liked":False,"from":None,"sight":None,"sorted":None,"asks":{}}  # what an older entry does not have. said: the look that the facts make; sorted: a look without facts in fields, for the words of its looks; sight: what the writer saw in the picture of a place; asks: how the voice was described when it was made
+MORE = {"facts":{},"said":None,"looks":[],"pictures":[],"samples":[],"tags":[],"liked":False,"from":None,"sight":None,"sorted":None,"asks":{},"young":None}  # what an older entry does not have. said: the look that the facts make; sorted: a look without facts in fields, for the words of its looks; sight: what the writer saw in the picture of a place; asks: how the voice was described when it was made; young: whom this one is as a child or a youth, see young()
+AGES = {"child":(8,3,12), "youth":(16,13,19)}  # the usual years, the fewest, the most
 LISTS = {"looks":("file",40),"pictures":("file",20),"samples":("wav",12)}  # where the name of their file is, and how many there can be
 ROLES = ("","face","front","side","back","body")
 SMALL = 400  # pixels
@@ -43,6 +44,11 @@ def usual(e):
     """The look in fields: the facts, or what the writer made of the look (looks.usual) as long as it is the same text. {}: nobody has sorted it."""
     x=e["sorted"] or {}; return e["facts"] or (x["facts"] if x.get("of")==e["look"][:1000] else {})
 def asks(given): return {**{k:given[k] for k,words in config.VOICE_DESIGN.items() if given.get(k) in words},**({"own":own} if (own:=text(given.get("own") or "",200)) else {})}
+def young(x):
+    """The tie of a child to who they are later: of: the grown one's entry; as: one of AGES; pic: the picture of theirs it was drawn from, and drawn: what came out, so that a newer one can be told."""
+    if not x: return None
+    if x["as"] not in AGES or not re.fullmatch("[0-9a-f]{12}",x["of"]): raise ValueError("unknown age")
+    return {"of":x["of"],"as":x["as"],"pic":text(x.get("pic") or "",40),"drawn":text(x.get("drawn") or "",40)}
 def extras(e): return [x[key] for k,(key,_) in LISTS.items() for x in e.get(k) or [] if x.get(key)]
 
 def folder(eid):
@@ -68,6 +74,15 @@ def entries():
             except KeyError: print("library: cannot read",d)
     return sorted(out,key=lambda e:-e["at"])
 
+def grown(e):
+    """The grown one this entry belongs to, or None: also when that one was deleted."""
+    try: g=get(e["young"]["of"]) if e["young"] else None
+    except KeyError: return None
+    return g if g and g["kind"]==e["kind"]=="person" else None
+def ages(eid):
+    """The same person at other ages, the youngest first."""
+    return sorted((e for e in entries() if e["kind"]=="person" and (e["young"] or {}).get("of")==eid),key=lambda e: [*AGES].index(e["young"]["as"]))
+
 def put(eid="", image=None, sample=None, **more):
     """Create an entry (without eid), or change one. image: a file; sample: {wav: a file, name, sec}. Both are copied; False removes.
     looks, pictures and samples are the whole list; the file in one is a Path that is copied, or the name it has here already. facts, unless empty, become the look."""
@@ -86,6 +101,7 @@ def put(eid="", image=None, sample=None, **more):
         if more.get("kind",e["kind"])!=e["kind"]: more={"sorted":None,**more}  # other fields
         if "sorted" in more: more["sorted"]=in_fields(more["sorted"],more.get("kind",e["kind"]))
         if "tags" in more: more["tags"]=tags(more["tags"])
+        if "young" in more: more["young"]=young(more["young"])
         here=set(extras(e))
         for k,(key,most) in LISTS.items():
             if k not in more: continue
@@ -120,7 +136,7 @@ def twin(d, name, e):
     e={**e,"id":uuid.uuid4().hex[:12],"name":e["name"][:55]+" copy","at":time.time()}; to=d.with_name(e["id"]); shutil.copytree(d,to,ignore=shutil.ignore_patterns(name,"*.tmp"))
     (to/name).write_text(json.dumps(e),encoding="utf-8"); return e
 def copy(eid):
-    with lock: return twin(folder(eid),"entry.json",{**get(eid),"from":None})  # the user made this one
+    with lock: return twin(folder(eid),"entry.json",{**get(eid),"from":None,"young":None})  # the user made this one
 
 def small(eid, name):
     """The picture as the lists need it, made once. The picture itself when that fails."""
