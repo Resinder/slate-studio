@@ -16,11 +16,15 @@ SAYS = {"recap":{"en":"Previously","tr":"Önceki bölümlerde","es":"Anteriormen
         "next":{"en":"Next time","tr":"Gelecek bölümde","es":"En el próximo episodio","de":"Nächstes Mal","fr":"Prochainement","it":"Nel prossimo episodio","pt":"No próximo episódio","ru":"В следующей серии","ja":"次回","zh":"下集预告","ar":"في الحلقة القادمة","hi":"अगली बार"}}
 def says(part, lang): return SAYS[part].get(lang,SAYS[part]["en"])
 
+def root(ctx): return (ctx.get("root") or {}).get("film") or ctx["fid"]
+def named(ctx):
+    """The name of the series that this film is an episode of, "" for none. Every answer that shows a film asks this, so it opens no other film."""
+    here=projects.all_(); of_=here.get(root(ctx)); name=here.get(ctx["fid"]) or of_
+    return name if ctx["mode"]!="ad" and name==of_ and name in series.all_() and film.manifest(root(ctx)).is_file() else ""
 def of(ctx):
     """(the name of the series, its episodes, which of them this film is), or ("",[],0) when it is in none. A version of an episode counts as that episode."""
-    here=projects.all_(); root=(ctx.get("root") or {}).get("film") or ctx["fid"]; name=here.get(ctx["fid"]) or here.get(root) or ""
-    if ctx["mode"]=="ad" or name not in series.all_(): return "",[],0
-    films=series.episodes(name); n=next((n for n,x in enumerate(films) if x["fid"]==root),None)
+    if not (name:=named(ctx)): return "",[],0
+    films=series.episodes(name); n=next((n for n,x in enumerate(films) if x["fid"]==root(ctx)),None)
     return ("",[],0) if n is None else (name,films,n)
 def told(ctx, s): return " ".join(x["narration"] for x in film.turns(s))
 def mark(e): return hashlib.sha1(json.dumps(e,sort_keys=True).encode()).hexdigest()[:12]

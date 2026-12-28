@@ -22,7 +22,7 @@ def get_film(fid):
     if not ctx: raise HTTPException(404,"This film does not exist any more.")
     return ctx
 def show(ctx): return viewed(ctx, running(ctx["fid"]))
-def viewed(ctx, job): return {**film.view(ctx,job),"series":ends.of(ctx)[0]}
+def viewed(ctx, job): return {**film.view(ctx,job),"series":ends.named(ctx)}
 BACK={}  # {name: (film, film.snapshot)}: how films were before the server changed them, for undo. shortcut: gone after a restart and after film_clear_out, the page says so
 def shown(ctx, was):
     """The changed film for the page, with a name under which it can go back to what it was."""

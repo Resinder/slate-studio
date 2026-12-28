@@ -28,6 +28,9 @@ def test_ends():
     get=lambda f: api("GET","/film/"+f); see=lambda f,fail=None: api("GET",f"/film/{f}/ends",fail=fail); put=lambda f,fail=None,**w: api("POST",f"/film/{f}/ends",{"want":w},fail)
     one=rendered(); see(one,404); assert get(one)["series"]==""
     api("POST","/projects",{"ids":[one],"name":N}); api("POST","/series",{"name":N}); two=rendered(series=N); assert get(two)["series"]==N and all(not s["part"] for s in get(two)["scenes"])
+    # the page needs only the name of the series: showing a film opens no other episode
+    real,opened=series.episodes,[]; series.episodes=lambda *a,**k: (opened.append(a),real(*a,**k))[1]
+    assert get(two)["series"]==N and not opened,opened; see(two); assert opened; series.episodes=real
 
     # a scene is marked while the film is made, and saving something else does not lose it
     v=get(one); a,b=[s["id"] for s in v["scenes"]][:2]; api("POST","/film/"+one,{"scenes":[{**s,"recall":s["id"]==a} for s in v["scenes"]]}); assert [s["recall"] for s in get(one)["scenes"]][:2]==[True,False]
