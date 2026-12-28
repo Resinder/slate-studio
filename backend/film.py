@@ -6,7 +6,7 @@ from collections import Counter
 from pathlib import Path
 import cv2
 import numpy as np
-import captions, faces, finish, grade, levels, made, models, moments, motion, moved, origin, pace, planner, proof, props, reviewer, rig, stage, stretch, times, titles
+import captions, faces, finish, grade, levels, made, models, moments, motion, moved, origin, pace, planner, proof, props, reviewer, rig, stage, stretch, sung, times, titles
 import stills as sizes  # stills() here gives scenes their first picture
 import pipeline as P
 from config import *
@@ -979,7 +979,7 @@ def view(ctx, job=None, brief=False):
     built=bool(f and set(states)<={"ok"} and ctx.get("built")==signature(ctx))  # the file has every change in it, also while a job makes something from it
     status=("running" if job else "done" if built else "changed" if f else "partial" if set(states)-{"new"} else "draft")
     return {**{k:ctx.get(k) for k in ("fid","title","synopsis","mode","cta","style","levels","settings","error","failed","brand")},"sounds":ctx.get("sounds",[]),"threads":ctx.get("threads",[]),**{k:(ctx.get(k) or {}).get("name") for k in ("song","narrator")},"fonts":ctx.get("fonts") or {},"narrator_file":(ctx.get("narrator") or {}).get("wav"),"narrator_saved":(ctx.get("narrator") or {}).get("saved"),"teller":None if ctx["settings"]["voice"] or ctx.get("narrator") else (teller(ctx) or {}).get("wav"),"logo":ctx.get("logo"),"music":(m if (m:=ctx.get("score")) and m["tags"]==music_key(ctx) else None) or ctx.get("song"),"subtitles":list(subtitles(ctx)) if f else [],"holds":holds(ctx),**{k:kept.get(k) for k in ("post","cover","review")},"file":f,"checked":ctx.get("checked") if built else None,"built":built,"exports":[x for x in ctx.get("exports",[]) if x["film"]==f],"status":status,"interrupted":None if job else interrupted(ctx,status,states),
-            "cast":[{**c,"fits":first_voice(c["look"])} for c in ctx["cast"]],"tunes":[{"wav":t["wav"],"sec":t["sec"],"used":t["wav"]==(ctx.get("score") or {}).get("wav"),"told":{k:v for k,v in (t.get("told") or {}).items() if k!="of"} or None} for t in ctx["tunes"]],"references":with_klein(ctx),"auto":auto,"same":compared(ctx),
+            "cast":[{**c,"fits":first_voice(c["look"])} for c in ctx["cast"]],"tunes":[{"wav":t["wav"],"sec":t["sec"],"used":t["wav"]==(ctx.get("score") or {}).get("wav"),"told":{k:v for k,v in (t.get("told") or {}).items() if k!="of"} or None,"sung":t.get("sung")} for t in ctx["tunes"]],"references":with_klein(ctx),"auto":auto,"same":compared(ctx),
             "size":frame_size(ctx),**({} if brief else {"change_time":round(change_time(ctx)),"estimate":round(estimate(ctx)),"guessed":guessed(ctx,[s for s in ctx["scenes"] if to_render(ctx,s) or job and job.get("what") in ("take","animate","rest") and s["id"]==job.get("scene")]),"rev":mark(ctx)}),"scenes":scenes,
             "job":job and {"what":job.get("what"),"part":job.get("part"),"step":job["step"],"scene":job.get("scene"),"eta":left(ctx,job)}}
 def interrupted(ctx, status, states):
@@ -1997,17 +1997,17 @@ def effects(j, ctx, again=None):
 def composes(ctx): return not ctx.get("song") or bool(ctx["settings"].get("remix",0))
 def compose(j, ctx, dur, told=None):
     """Another version of the film's music, dur seconds long; it is the one in the film from now on. told: what music_brief said, when it was asked before."""
-    P.check_stop(); song=ctx.get("song"); change=ctx["settings"].get("remix",0); cut=None
+    P.check_stop(); song=ctx.get("song"); change=ctx["settings"].get("remix",0); cut=part=None
     j["step"]="Composing music" if not song else "Remixing your music" if change else "Fitting your music"
     if composes(ctx): told=told or music_brief(ctx,dur)
     try:
         src=cut=P.own_sound(OUTDIR/song["wav"], OUTDIR/f"{ctx['fid']}_song.wav", dur, loop=True) if song else None
         with made.noting() as by:
-            if told: src=P.g_music(told["caption"], dur, *([src,change] if song else []), **{**music_options(ctx),**{k:told[k] for k in ("tempo","key","beat","course")}})
+            if told: src,part=sung.compose(j, told["caption"], dur, *([src,change] if song else []), **{**music_options(ctx),**{k:told[k] for k in ("tempo","key","beat","course")}})
         dst=OUTDIR/f"{ctx['fid']}_{uuid.uuid4().hex[:6]}_score{src.suffix}"; shutil.copy(src,dst); keep_credit(ctx,dst.name,made.got(by,src,*(credit(ctx,song["wav"]) or [made.own("music")] if song else [])))
     finally:
         if cut: rid(cut)
-    m=ctx["score"]={"tags":music_key(ctx),"wav":dst.name,"sec":P.ff_dur(dst),**({"told":told} if told else {})}; ctx["tunes"].append(m)
+    m=ctx["score"]={"tags":music_key(ctx),"wav":dst.name,"sec":P.ff_dur(dst),**({"told":told} if told else {}),**({"sung":round(part,2)} if part is not None else {})}; ctx["tunes"].append(m)
     while len(ctx["tunes"])>8: discard(ctx["tunes"].pop(0)["wav"])
     save(ctx); return m
 

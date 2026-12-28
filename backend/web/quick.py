@@ -1,7 +1,7 @@
 """Slate Studio — HTTP: a video, picture, song, sound or voice from one form."""
 import os, json, shutil, uuid
 from pathlib import Path
-import animate, draw, film, library, made, origin, planner, rig
+import animate, draw, film, library, made, origin, planner, rig, sung
 import models as M
 import motion as moving
 import pipeline as P
@@ -22,7 +22,7 @@ def brief(j, p, sec, **more):
     told=P.music_brief(words=p["musicstyle"] or p["topic"],seconds=round(sec),fixed=p["musicbrief"],**said,**more); P.check_stop(); j["step"]=was; return told
 def score(told): return {k:told[k] for k in ("tempo","key","beat","course")}
 def run_job(j, jid, p):
-    clip=False; told=None
+    clip=False; told=part=None
     src=p["src"]; draws,moves=works(p,src and P.probe(src)[0])
     for model,as_,on in ((p["imgmodel"],"picture",draws),(p["vidmodel"],"video",moves)):
         if on and model.startswith(rig.MARK): j["step"]="Checking your workflow"; rig.ready(model,as_,p["lora"] if as_=="picture" and rig.takes(model,p["lora"]) else "")
@@ -31,7 +31,7 @@ def run_job(j, jid, p):
     if p["kind"]=="music":
         j["step"]="Remixing your music" if src else "Composing music"; args=[]
         if src: args=[P.own_sound(src,OUTDIR/f"{jid}_song.wav",p["musicseconds"],loop=True),p["change"]]
-        told=brief(j,p,p["musicseconds"],ends=True); a=P.g_music(told["caption"], p["musicseconds"], *args, ends=True, **{**p["song"],**score(told)}); dst=OUTDIR/f"{jid}_made{a.suffix}"; shutil.copy(a,dst)
+        told=brief(j,p,p["musicseconds"],ends=True); a,part=sung.compose(j,told["caption"], p["musicseconds"], *args, ends=True, **{**p["song"],**score(told)}); dst=OUTDIR/f"{jid}_made{a.suffix}"; shutil.copy(a,dst)
     elif p["kind"]=="voice":
         j["step"]="Speaking"; a=P.g_voice(p["topic"],**p["speech"]); dst=OUTDIR/f"{jid}_made.wav"; os.replace(a,dst)
     elif p["kind"]=="image":
@@ -66,7 +66,7 @@ def run_job(j, jid, p):
         if p["detail"]: tmp.append(video); video=P.detail(video,OUTDIR/f"{jid}_large.mp4",fps,lambda part:j.__setitem__("step","Drawing fine detail"+(f", {part}" if part else "")))
         dur=P.ff_dur(video); tmp.append(video)
         if p["sfx"]: j["step"]="Making sound effects"; sfx=P.g_sfx(p["topic"],dur)
-        if p["music"]: j["step"]="Composing music"; told=brief(j,p,dur,spoken=bool(voice)); music=P.g_music(told["caption"],dur,**{**p["song"],**score(told)})
+        if p["music"]: j["step"]="Composing music"; told=brief(j,p,dur,spoken=bool(voice)); music,part=sung.compose(j,told["caption"],dur,**{**p["song"],**score(told)})
         j["step"]="Mixing the sound"; mixed=P.master_mix(video,voice,music,sfx,OUTDIR/f"{jid}_mixed.mp4"); tmp.append(mixed)
         dst=OUTDIR/f"{jid}_made.mp4"
         short=film.LARGE.get(p["upscale"],0)
@@ -76,7 +76,7 @@ def run_job(j, jid, p):
     who=set().union(*map(origin.who,[src]*bool(src)+p["refs"]))
     if not (p["kind"]=="image" and not p["topic"] or p["kind"]=="video" and clip and not (p["restyle"] or voice or music or p["sfx"] or p["detail"])): who.add("ai")  # else the user's own, only cut out, cut to size or enlarged
     given=[e for f,job in [(src,{"music":"music","image":"pictures"}.get(p["kind"]) or ("video" if clip else "pictures")),*((f,"pictures") for f in p["refs"])] if f for e in made.given(f,job)]
-    P.check_stop(); origin.put(dst,origin.source(who),origin.named()); (OUTDIR/f"{jid}.json").write_text(json.dumps({"title":(p["topic"] or p["name"])[:200],"kind":p["kind"],"asked":p["asked"],"credits":made.got(made.here(),a if p["kind"] in ("music","image") else "",*given),**({"take":p["take"]} if p["take"] else {}),**({"told":told} if told else {})}),encoding="utf-8")
+    P.check_stop(); origin.put(dst,origin.source(who),origin.named()); (OUTDIR/f"{jid}.json").write_text(json.dumps({"title":(p["topic"] or p["name"])[:200],"kind":p["kind"],"asked":p["asked"],"credits":made.got(made.here(),a if p["kind"] in ("music","image") else "",*given),**({"take":p["take"]} if p["take"] else {}),**({"told":told} if told else {}),**({"sung":round(part,2)} if part is not None else {})}),encoding="utf-8")
     os.replace(dst,kept:=OUTDIR/f"{jid}{dst.suffix}"); return kept.name  # last and at once: a list never shows half a file, and none stays after a failure
 
 def speech(voice, instruct, speed, effect, seed, how):

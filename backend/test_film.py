@@ -493,6 +493,11 @@ def test_direction():
     had=len(v["tunes"]); first=v["tunes"][-1]["wav"]; v=run(v,"score"); assert len(v["tunes"])==had+1 and v["tunes"][-1]["used"] and CALLS==["music"] and v["status"]=="changed", v
     v=edit(v,tune=first); assert v["tunes"][-2]["used"]; v=run(v); assert not CALLS and v["status"]=="done", CALLS; api("POST",f"/film/{fid}",{"tune":"x"},fail=400)
     v=run(edit(v,settings={"tempo":90,"key":config.KEYS[0],"lyrics":"la la"})); assert CALLS==["music"] and ASKED[0][1]=={"tempo":90,"key":config.KEYS[0],"beat":"4","course":"","lyrics":"la la","language":"tr"} and len(v["tunes"])==had+2, ASKED
+    # nobody could listen to the song; with ears it is composed until its words are heard, and the share stays on the tune
+    assert v["tunes"][-1]["sung"] is None; sung=film.sung; was=sung.dub.hears,sung.words; takes=["","la la"]; sung.dub.hears=lambda: True; sung.words=lambda f,lang,alone: takes.pop(0)
+    try: w=run(edit(v,settings={"lyrics":"la la la"}))
+    finally: sung.dub.hears,sung.words=was
+    assert CALLS==["music"]*2 and not takes and w["tunes"][-1]["sung"]==.67 and w["tunes"][-2]["sung"] is None and film.load(fid)["score"]["sung"]==.67,(CALLS,takes,w["tunes"]); v=edit(w,tune=v["tunes"][-1]["wav"],settings={"lyrics":"la la"})
     # what the composer is told is kept, and the user's own words are used as they are
     told=v["tunes"][-1]["told"]; assert ASKED[0][0]==told["caption"] and told["by"]=="rule" and (told["tempo"],told["key"])==(90,config.KEYS[0]) and "of" not in told,told
     v=run(edit(v,settings={"musicbrief":" Solo harp, dry "})); assert CALLS==["music"] and ASKED[0][0]=="Solo harp, dry" and v["tunes"][-1]["told"]["by"]=="user"; v=run(edit(v,settings={"musicbrief":""})); assert v["tunes"][-1]["told"]["by"]=="rule"

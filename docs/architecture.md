@@ -10,7 +10,7 @@ backend/    (one short group per line: add a file to its group, so that two bran
             titles.py, grade.py, finish.py, levels.py, export.py, review.py (with review.html)
             logo.py, poster.py, brands.py, typefaces.py
             solid.py
-            dub.py, split.py, natural.py, spoken.py, enhance.py, improve.py, captions.py, stretch.py, pace.py
+            dub.py, split.py, sung.py, natural.py, spoken.py, enhance.py, improve.py, captions.py, stretch.py, pace.py
             library.py, keeper.py, looks.py, ages.py, faces.py
             webpage.py, screenplay.py, scriptfile.py
             projects.py, series.py, presets.py, stars.py, trash.py
@@ -100,6 +100,8 @@ Look here first, then at the module below. The largest files have parts, each un
   the painted part is put into the picture, with an edge that gets soft inwards, so every other pixel is the same as before (`test_paint.py`). To take something out, its place is filled from its surroundings first: the model would draw again what it sees.
   `web/paint.py`: `POST /paint` makes a picture to look at (`paint_<job>.png`, the last ten stay) and changes nothing else. `/paint/keep`, `/film/{fid}/painted`, `/poster/{id}/picture` (`placed`) or a photo of the library take it.
 - **tune.py**: what the music model is told, without naming a model: one English description, tempo, key, time and the course of the piece. `brief` asks the writer (`planner.music`), checks its answer (`checked`) and works by rule when nobody answers (`by_rule`, with a small Turkish table). Moods that clash become an order in time. What the user set or wrote counts first. A film keeps it as `told` on each tune, a result in its note; `music_key` does not know of it, so older films stay up to date.
+- **sung.py**: are the words of a song sung? `compose` stands in front of `g_music` for films and single pieces: up to `TAKES` takes, whisper (`dub.listen`, in the song's language, the whole sound) writes down the mix and, when that is not `GOOD`, the voice alone (`dub.separate`).
+  `share` counts the letters of the words found in their order; the best take stays, and its share is kept as `sung` on the tune or in the note of the result. Without words or without ears (`dub.hears`) it is one take, and nothing is said. `captions.heard_in` is not used: it leaves out what does not look like speech.
 - **pipeline.py**: the media engine. Runs graphs (`comfy_run`), pictures (`picture`), clips (`comfy_i2v`), generators
   (`g_music`, `g_sfx`, `g_voice`), pictures drawn from reference pictures, lip sync, ffmpeg helpers (`concat_clips`, `upscale_video`, `detail`, `build_track`, `master_mix`), and
   `render_one_scene`, which splits a long scene into chained clips. `probe` and the `own_*` helpers turn an uploaded

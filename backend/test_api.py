@@ -68,6 +68,10 @@ def test_jobs():
     refused(400,"bad_request",ask("POST",V+"/jobs",{"kind":"image","start":pic["id"],"cutout":True}))   # its model is missing; words are not
     HAVE.add("references"); ASKED.clear(); end(make(kind="image",prompt="image 1 and image 2",refs=[pic["id"],pic["id"]],**SMALL)); assert len(ASKED[0][1])==2,ASKED
     m=end(make(kind="music",prompt="lo-fi",seconds=6,start=tune["id"])); assert (m["kind"],m["files"][0]["type"],MUSIC[-1])==("music","audio",(6,.5)),(m,MUSIC)
+    was=quick.sung.dub.hears,quick.sung.words; quick.sung.dub.hears=lambda: True; quick.sung.words=lambda f,lang,alone: "bir iki"
+    try: s=end(make(kind="music",prompt="folk",seconds=6,lyrics="bir iki",lyrics_lang="tr"))
+    finally: quick.sung.dub.hears,quick.sung.words=was
+    of=lambda id: next(x for x in api("GET","/gallery")["items"] if x["id"]==id); assert of(s["id"])["sung"]==1 and "sung" not in of(m["id"]),of(s["id"])
     w=end(make(kind="voice",prompt="Hello.",how="whispering")); assert w["kind"]=="voice" and w["files"][0]["type"]=="audio" and ASKED[-1][0]=="Hello.",(w,ASKED)
     x=end(make(kind="video",prompt="a fox",seconds=1,**SMALL)); assert x["files"][0]["type"]=="video",x
     assert end(make(kind="video",prompt="a fox",start=up["id"],voicetext="Hello there.",music=True,**SMALL))["status"]=="done"

@@ -259,7 +259,7 @@ def g_music(tags, seconds, song=None, change=0.5, tempo=0, key="", beat="4", lyr
         more,plan=(0,0) if song else (5,5) if ends or lyrics.strip() else (15,30)
         g={"ck":N("CheckpointLoaderSimple",ckpt_name="ace_step_1.5_turbo_aio.safetensors"),
            "te":N("TextEncodeAceStepAudio1.5",clip=["ck",1],tags=tags,lyrics=lyrics.strip() or course or "[Instrumental]",seed=seed,bpm=int(tempo) or tune.tempo(tags),duration=float(seconds+plan),timesignature=str(beat),language=language,
-                  keyscale=key or tune.key(tags),generate_audio_codes=not song,cfg_scale=2.0,temperature=0.85,top_p=0.9,top_k=0,min_p=0.0),
+                  keyscale=key or tune.key(tags),generate_audio_codes=not song,cfg_scale=2.0,temperature=0.85,top_p=1.0,top_k=0,min_p=0.0),  # no top_p: the makers' engine never applies the .9 they name; with it 9 of their 12 ballads got stuck, without it 2 (ACE-Music-V1-Flash, PR 283)
            "zo":N("ConditioningZeroOut",conditioning=["te",0]),"la":N("EmptyAceStep1.5LatentAudio",seconds=float(seconds+more),batch_size=1),"ms":N("ModelSamplingAuraFlow",model=["ck",0],shift=3.0),
            "ks":N("KSampler",model=["ms",0],positive=["te",0],negative=["zo",0],latent_image=["la",0],seed=seed,steps=8,cfg=1.0,sampler_name="euler",scheduler="simple",denoise=1.0),
            "da":N("VAEDecodeAudio",samples=["ks",0],vae=["ck",2]),"sa":N("SaveAudio",audio=["da",0],filename_prefix="slate_music")}
