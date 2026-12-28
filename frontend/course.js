@@ -1,7 +1,7 @@
 "use strict";
 // The course of the story, over the cards of the storyboard: the tension of each scene as a line, who appears where, the moods, and which threads are open.
 // The writer guesses (writer.course); what the user has said stays (tension_own, own of a thread). On the page of a series: all its episodes in a row.
-let courseOn=false, courseHeld=false;   // is it on show; a point of the line is being dragged, so nothing is painted under the finger
+let courseOn=false, courseHeld=false;   // is it on show; a point of the line or a button is being pressed, so nothing is painted under the finger: a button painted anew before it is let go gets no click
 try{courseOn=localStorage.getItem("slate.course")==="1";}catch{}
 const THREADS_MAX=40, threadScene=id=>F.scenes.findIndex(s=>s.id===id);
 const stretches=list=>list.reduce((all,v,i)=>{const last=all.at(-1); if(last&&last.v===v) last.to=i; else all.push({v,from:i,to:i}); return all;},[]).filter(r=>r.v);  // neighbours with the same value, as one piece
@@ -39,7 +39,7 @@ document.addEventListener("input",e=>{ // before the page's own listener has the
   else{const t=F.threads.find(t=>t.id===d.thread); t[d.part]=el.value; t.own=true;}
   dirty();
 });
-document.addEventListener("pointerdown",e=>{if(e.target.dataset?.tension) courseHeld=true;});
+document.addEventListener("pointerdown",e=>{if(e.target.closest?.(".course :is(button,[data-tension])")) courseHeld=true;});
 for(const kind of ["pointerup","pointercancel"]) document.addEventListener(kind,()=>{if(courseHeld){courseHeld=false; setTimeout(()=>page==="film"&&paintCourse());}});
 for(const kind of ["change","focusout"]) document.addEventListener(kind,e=>{if(e.target.dataset?.thread) setTimeout(()=>page==="film"&&F&&paintCourse());});
 
