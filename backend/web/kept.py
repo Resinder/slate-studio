@@ -1,7 +1,7 @@
 """Slate Studio — HTTP: what is kept for every film: the library, brands, presets and how names are said, and all of it as one file."""
 import json, re, time, uuid
 from urllib.parse import quote
-import backup, brands, faces, film, keeper, library, logo, looks, planner, poster, presets, reviewer, setup, spoken, typefaces, webpage
+import ages, backup, brands, faces, film, keeper, library, logo, looks, planner, poster, presets, projects, reviewer, series, setup, spoken, typefaces, webpage
 import models as M
 import pipeline as P
 from config import OUTDIR
@@ -21,6 +21,17 @@ def by_hand(e):
 
 @router.get("/library")
 def library_all(): return {"items":[library.show(e) for e in library.entries()],"keeps":keeper.on()}
+
+@router.get("/library/uses")
+def library_uses():
+    """What each project uses: {name: ids of entries}. A series also has what no episode shows yet."""
+    uses={}
+    for fid,name in projects.all_().items():
+        if not film.manifest(fid).is_file(): continue
+        try: uses.setdefault(name,set()).update(library.used(film.load(fid)))
+        except Exception as e: print("library: uses:",fid,repr(e)[:200])  # one film that is broken must not hide the others
+    for name,s in series.all_().items(): uses.setdefault(name,set()).update(c["id"] for c in s["cast"])
+    here={e["id"] for e in library.entries()}; return {"uses":{n: sorted(ids&here) for n,ids in uses.items() if ids&here}}
 
 @router.post("/library/keeps")
 def library_keeps(on:bool=Body(...,embed=True)):
@@ -83,6 +94,21 @@ def look_draw(id:str, ideas:list[str]=Body([]), words:str=Body(""), name:str=Bod
         try: return by_hand(looks.make(j,id,ideas,words,name.strip(),look,after))
         except KeyError: raise RuntimeError("This is not there any more.")
     return start_job(uuid.uuid4().hex[:12],work)
+@router.post("/library/{id}/ages")
+def age_make(id:str, stage:str=Body(...), years:int=Body(0), name:str=Body(""), text:str=Body("")):
+    """Make a person as a child or a youth (stage, GET /options: ages): an entry of its own, drawn from their picture, with a voice that says the text first. When there is one, only its picture is drawn again. A job; its result is that entry."""
+    from_library(ages.checked,id,stage,years)
+    def work(j):
+        try: return library.show(ages.make(j,id,stage,years," ".join(name.split()),text))
+        except KeyError: raise RuntimeError("This is not there any more.")
+        except ValueError as e: raise RuntimeError(str(e))
+    return start_job(uuid.uuid4().hex[:12],work)
+@router.post("/library/{id}/tie")
+def age_tie(id:str, entry:str=Body(...), stage:str=Body(...)):
+    """Somebody who is in the library already (entry) is this person as a child or a youth."""
+    return library.show(from_library(ages.tie,id,entry,stage))
+@router.delete("/library/{id}/tie")
+def age_untie(id:str): return library.show(from_library(library.put,id,young=None))
 @router.post("/library/{id}/ambience")
 def ambience_make(id:str, words:str=Body("",embed=True)):
     """Record the sound of a place, one that runs on under every scene there: what is heard, or without words what it looks like. A job; its result is the entry."""

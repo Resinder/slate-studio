@@ -7,7 +7,7 @@ let cardAt=null;                     // the card that the Tab key goes to
 let hand=null, dropped2=false;       // the cards that the pointer holds; dropped2: this click ended a drag
 try{if(localStorage.getItem("slate.board")==="small") boardAs="small";}catch{}
 const onBoard=()=>board&&!watching&&!checkOn;
-const BOARD=`<div class="board" role="group" aria-label="Scenes"></div>`;
+const BOARD=`<div class="onboard"><div class="course" role="group" aria-label="${tr("Course")}" hidden></div><div class="board" role="group" aria-label="Scenes"></div></div>`;
 const cards=()=>[...document.querySelectorAll(".board .card")], cardOf=id=>$(`.board .card[data-id="${id}"]`);
 const showCard=id=>cardOf(id)?.scrollIntoView({block:"nearest"});
 
@@ -16,7 +16,7 @@ const moves=s=>s.motion==="static"?"Still camera":s.motion==="crash zoom"?"Jumps
 function cardHtml(s){ // without what a move or a click changes: the number and the frame around it
   const p=thumb(s), t=current(s), words=says(s), here=F.cast.filter(c=>s.cast.includes(c.id)), who=here.filter(c=>c.kind!=="place"), where=here.filter(c=>c.kind==="place").map(nameless).join(", ");
   const notes=todo(s).length, pics=s.takes.length+(next(s)?1:0), badge=(pic,n,what)=>`<span class="tally" title="${n} ${what}">${icon(pic)}<span aria-hidden="true">${n}</span><span class="sr">${n} ${what}</span></span>`;
-  return `<span class="frame">${p?`<img src="${url(p)}" alt="" loading="lazy" decoding="async" draggable="false">`:icon("picture")}<span class="no"></span><span class="meta"><span>${clock(s.state!=="new"&&t?lasts(t):s.seconds)}</span>${stateOf(s,p)}</span></span>
+  return `<span class="frame">${p?`<img src="${url(p)}"${levelTone(s)} alt="" loading="lazy" decoding="async" draggable="false">`:icon("picture")}<span class="no"></span>${levelBadge(s)}<span class="meta"><span>${clock(s.state!=="new"&&t?lasts(t):s.seconds)}</span>${stateOf(s,p)}</span></span>
     <span class="words"><span class="sees">${esc(s.visual)||`Empty scene. ${noMouse?"Tap":"Click"} to describe it.`}</span><span class="says">${words?quote(s):""}</span>
     ${staysCard(s)}<span class="moves">${icon("motion")}<span class="sr">Camera: </span>${esc(moves(s))}</span>
     <span class="foot">${who.length?`<span class="folk">${who.map(c=>`<span class="one" title="${esc(nameless(c))}">${c.image?`<img src="${url(c.image)}" alt="" loading="lazy" draggable="false">`:`<i aria-hidden="true">${esc(nameless(c).slice(0,1))}</i>`}<span class="sr">${esc(nameless(c))}</span></span>`).join("")}</span>`:""}<span class="where">${esc(where)}</span>${notes?badge("notes",notes,notes>1?"notes":"note"):""}${pics>1?badge("picture",pics,"pictures"):""}</span></span>`;
@@ -31,6 +31,7 @@ function sayHtml(s,tab){ // is the picture fine: the same answers as on the larg
   return !from.image&&!isMade(from)?"":one("fine","check",tr("Fine"))+(own&&!s.own?one("redo","redo",tr("New picture")):"");
 }
 function paintBoard(){ // only the cards that changed are written again, and a card that moved is moved: its picture stays loaded
+  paintCourse();
   const box=$(".board"); if(!box||hand?.on) return; const shoot=phase==="shoot"; box.classList.toggle("small",shoot||boardAs==="small"); box.classList.toggle("shooting",shoot);
   const run=busy(), chosen=new Set(held()), old=new Map(cards().map(c=>[c.dataset.id,c])), a=document.activeElement, kept=box.contains(a)&&a;
   if(!F.scenes.some(s=>s.id===cardAt)) cardAt=sel||F.scenes[0]?.id;
@@ -79,7 +80,7 @@ function boardBar(){ // over the storyboard: how large, and what belongs to it. 
   const step=(act,name,key,off)=>`<button class="icon" data-act="${act}" data-k="b${act}" title="${name} (${keysHere(key)})" aria-label="${name}"${off?" disabled":""}>${icon(act)}</button>`;
   if(now==="shoot"){const all=F.scenes.length, made=F.scenes.filter(isMade).length; return `<label class="howfar"><span>${made===all?tr("Every scene is animated."):tr("{n} of {all} scenes done",{n:made,all})}</span><progress max="${all}" value="${made}"></progress></label>`;}
   if(now!=="board") return "";
-  return `<div class="seg" role="group" aria-label="${tr("Size of the cards")}">${as("small",tr("Small"))}${as("cards",tr("Medium"))}${as("large",tr("Large"))}</div>`+(on?`${step("undo","Undo","Ctrl+Z",run||!past.length)}${step("redo","Redo","Ctrl+Y",run||!future.length)}${n>1?`<span class="small many">${n} selected</span>`:""}<span class="grow"></span><button data-act="printboard" data-k="print" title="On paper or as a PDF, for whoever has to approve it">${icon("download")}<span>Print or PDF</span></button>`:"");
+  return `<div class="seg" role="group" aria-label="${tr("Size of the cards")}">${as("small",tr("Small"))}${as("cards",tr("Medium"))}${as("large",tr("Large"))}</div>`+(on?`${courseButton()}${step("undo","Undo","Ctrl+Z",run||!past.length)}${step("redo","Redo","Ctrl+Y",run||!future.length)}${n>1?`<span class="small many">${n} selected</span>`:""}<span class="grow"></span><button data-act="printboard" data-k="print" title="On paper or as a PDF, for whoever has to approve it">${icon("download")}<span>Print or PDF</span></button>`:"");
 }
 function goBoard(on){ // what is chosen stays chosen, and the board is where it was
   still(); checkOn=false; board=on; watching=false; if(on) tone=block=null; paint(); paintFields(); if(on) $(".board")&&sel&&showCard(sel); else{follow(true); $(`#strip [data-k="${sel}"]`)?.scrollIntoView({block:"nearest",inline:"nearest"});}

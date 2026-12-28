@@ -74,6 +74,11 @@ def test_series():
     # an ad and a version of an episode are no episodes
     ctx=film.load(x["fid"]); filmfile.copy(ctx,"German"); ad=film.load(fid); ad.update(fid="ab"*6,mode="ad"); film.save(ad); projects.put(["ab"*6],N); assert len(one()["episodes"])==4
 
+    # what the story leaves open goes into the next episode, to the writer and to the page; what a later one closes is closed
+    eps=one()["episodes"]; first,last=film.load(eps[0]),film.load(eps[-1]); assert len(eps)>1; first["threads"]=film.threads([{"id":"aaaaaa","text":"The key","from":first["scenes"][0]["id"]},{"id":"bbbbbb","text":"The letter","to":first["scenes"][0]["id"]},{"id":"dddddd","text":"The map"}]); first["scenes"][0]["tension"]=7; film.save(first)
+    assert [t["id"] for t in series.earlier(eps[-1])]==["aaaaaa","dddddd"] and series.earlier(eps[0])==[]==series.earlier("0"*12) and "waits for an answer: The key; The map" in series.before(N)
+    series.begin(last,N,{}); assert [(t["id"],t["from"],t["to"]) for t in last["threads"]]==[("aaaaaa","",""),("dddddd","","")]; last["threads"][0]["to"]=last["scenes"][-1]["id"]; film.save(last)
+    s=one(); assert s["threads"]==[{"from":eps[0],"text":"The key","to":eps[-1]},{"from":eps[0],"text":"The letter","to":eps[0]},{"from":eps[0],"text":"The map","to":""}] and s["course"][0]["tension"][0]==7,s["threads"]
     # another name, and Undo of "Remove the project"; a series stays without an episode
     api("POST","/projects/name",{"was":N,"name":"Ferry"}); assert names()==["Ferry"]; api("POST","/projects/name",{"was":N,"name":"Boat"},fail=404); assert names()==["Ferry"]; was=one("Ferry"); gone=api("DELETE","/projects?name=Ferry"); assert names()==[]
     api("POST","/projects",{"ids":gone["ids"],"name":"Ferry","was":gone["was"]}); assert one("Ferry")=={**was,"older":None}; api("POST","/projects",{"ids":gone["ids"][:1],"name":"Other","was":{"cast":5}},400)

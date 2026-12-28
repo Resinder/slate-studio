@@ -20,7 +20,7 @@ import api, copies, engines, fresh, mcp, phones, place, report, setup, trash, wo
 import models as M
 import psutil
 from config import DATA, FRONTEND, INDEX_HTML
-from web import dubs, files, films, flows, jobs, kept, logos, nights, objects, packages, paint, posters, quick, serials, sheets, stages, store, studio, voices
+from web import dubs, ends, files, films, flows, jobs, kept, logos, nights, objects, packages, paint, posters, quick, serials, sheets, stages, store, studio, voices
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, JSONResponse
@@ -54,7 +54,7 @@ app.mount("/static", StaticFiles(directory=FRONTEND))
 @app.get("/", response_class=HTMLResponse)
 def index(request:Request): return words.page(INDEX_HTML,request)
 
-for m in (jobs,quick,logos,objects,flows,posters,paint,files,dubs,films,sheets,nights,packages,kept,serials,voices,stages,store,studio,api,mcp): app.include_router(m.router)
+for m in (jobs,quick,logos,objects,flows,posters,paint,files,dubs,films,ends,sheets,nights,packages,kept,serials,voices,stages,store,studio,api,mcp): app.include_router(m.router)
 for e in (StarletteHTTPException,RequestValidationError,Exception): app.add_exception_handler(e,api.failed)
 
 PORT=setup.PORT; HOME=f"http://127.0.0.1:{PORT}"

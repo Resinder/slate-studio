@@ -33,11 +33,12 @@ def like(clip, still):
     (m,s),(want,wide)=look; k=np.clip(wide/np.maximum(s,1),.6,1.6)
     return "lutrgb="+":".join(f"{c}='clip(val*{a:.4f}+{b:.3f},0,255)'" for c,a,b in zip("rgb",k,want-m*k))
 
-def gains(looks, secs, lights, joined, strength, tones=None):
+def gains(looks, secs, lights, joined, strength, tones=None, worlds=None):
     """(red, green, blue) gain of every take. Each one moves towards the average of the film, in which takes count less the more they
     differ from it, and not at all when both name a light and it is not the same one: a night beside a dawn stays a night.
     joined: takes that go on from the last frame of the one before; they share one gain. tones: the levels() of the takes, to match black and
-    contrast as well: then (red, green, blue, contrast, black), the last two the same for all colours, so that they change none."""
+    contrast as well: then (red, green, blue, contrast, black), the last two the same for all colours, so that they change none.
+    worlds: takes of different ones (see levels.py) are meant to look different, so they do not count for each other."""
     shots=[]
     for i,j in enumerate(joined): shots[-1].append(i) if j and i else shots.append([i])
     long=np.array([sum(secs[i] for i in s) for s in shots]); look=np.array([np.average([looks[i] for i in s],axis=0,weights=[secs[i] for i in s]) for s in shots])
@@ -45,7 +46,7 @@ def gains(looks, secs, lights, joined, strength, tones=None):
     for n,s in enumerate(shots):
         far=look-look[n]; bright=far.mean(1); tint=np.linalg.norm(far-bright[:,None],axis=1); w=long*np.exp(-(bright/NEAR)**2-(tint/TINT)**2)
         for m,o in enumerate(shots):
-            if (a:=lights[s[0]]) and (b:=lights[o[0]]) and a!=b: w[m]=0
+            if (a:=lights[s[0]]) and (b:=lights[o[0]]) and a!=b or worlds and worlds[s[0]]!=worlds[o[0]]: w[m]=0
         by=(w@far)/w.sum(); by*=min(1,MOST/max(abs(by).max(),1e-9))*strength
         if finish.ON and (green:=by[1]-by[0])>GREEN: by=by.mean()+(by-by.mean())*GREEN/green
         gain=tuple(float(x) for x in 2**by)

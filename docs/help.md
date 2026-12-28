@@ -101,7 +101,7 @@ On the large cards, by keyboard: the arrows go from scene to scene, Space is “
 
 ## The storyboard of a film
 <!-- cards #/make/film -->
-<!-- words: storyboard card move order reorder several select print pdf kart taşı sırala sıra seç yazdır storyboard'u -->
+<!-- words: storyboard card move order reorder several select print pdf course tension mood thread arc gerilim gidişat hava ip merak kart taşı sırala sıra seç yazdır storyboard'u -->
 The storyboard shows every scene as a card. Click a card and the scene opens in the panel beside it; the board stays where it is.
 
 Name somebody or something from the cast in a scene’s words, also with a Turkish ending (Kaya’nın), and it is in the scene a moment later. Whoever you take off a scene stays off. Words under Sound that begin with a name, like “Kaya: Come on!”, offer “Kaya says this”.
@@ -109,6 +109,8 @@ Name somebody or something from the cast in a scene’s words, also with a Turki
 A card says who is in the scene and where it is, how the camera moves, how long it lasts, whether it is rendered, and how many notes and pictures it has. “Small” shows only the pictures, so that more fit on the screen; “Large” is for looking closely.
 
 To move a scene, drag its card; on a phone, hold it first. With the keyboard, Alt and an arrow moves it, and the arrows alone go from card to card. “Move to…”, beside the scene's name, puts it at a place far away. Ctrl or Shift and a click chooses several, which move together. A picture or video dropped on a card is for that scene; beside the cards it becomes a new one.
+
+**The course of the story.** “Course”, over the cards, shows the whole story at once: the tension of each scene as a line, the moods of the music, who appears where, and the threads, which are what the story has begun and the viewer waits for. “Let the writer guess” reads the scenes and fills it in. Drag a point up or down, or use the arrow keys on it; type a thread, and say in which scene it opens and closes. What you set yourself stays when the writer guesses again. A number at the top opens its scene. Nothing here has to be rendered again, and pictures and music do not follow it by themselves.
 
 “Print or PDF”, over the cards, puts the storyboard on paper: every scene with its picture, its words and its length, the cast, and a line to sign. In the print window, choose “Save as PDF” to send it to somebody who has to approve it.
 
@@ -310,7 +312,7 @@ The licence of the model in it is yours to read before you use the result for pa
 
 ## Your work
 <!-- work #/work -->
-<!-- words: delete deleted restore trash bin recover project series episode dizi bölüm favourite folder sil çöp geri getir kurtar proje klasör sırala ara bul favori yaptıklarım işlerim -->
+<!-- words: delete deleted restore trash bin recover project favourite folder sil çöp geri getir kurtar proje klasör sırala ara bul favori yaptıklarım işlerim -->
 Everything you made, in one place.
 
 1. **Find something.** This field searches only your work: in the names, and in what you asked for or what a film is about. <!-- #seek -->
@@ -319,19 +321,32 @@ Everything you made, in one place.
 
 A project keeps together what belongs together, like the film, poster and music of one client. Put things in from their three dots. Open the project here to rename it, download it, or “Make something for it”: until you press Stop, all you make goes in.
 
-**A series.** Open a project and press “Make this a series”. It keeps who is in it, how each one looks now, the places and things, a preset and theme music. Whoever an episode shows comes in by itself, and into your library. “Episode 2” begins with all of that: hair that was cut in the last scene is still short. “What has happened so far” holds a few sentences for each episode. The writer adds them and reads them before the next one. What you write there yourself is never written over. A film keeps its own copies: when somebody is newer in the library, Cast in the film says so, and you compare, take it over or leave it.
-
 To do one thing with many, click the round mark at the top left of a tile, then the others. Hold Shift to choose everything in between. The bar at the bottom works on all of them. Esc ends it.
 
 What you delete can be brought back for 30 days: press Undo at once, or open “Recently deleted” here. Until then it takes space on your disk; “Delete all for good” frees it. The same holds for the library, brands, presets, fonts and workflows.
 
+## Series
+<!-- series #/work -->
+<!-- words: series episode previously recap opening intro credits teaser secret spoiler notes truth reveal thread önceki açılış jenerik fragman dizi bölüm sır gizli gerçek not ipucu -->
+Films that go on from each other. Open a project and press “Make this a series”. It keeps who is in it, how each one looks now, the places and things, a preset and theme music. Whoever an episode shows comes in by itself, and into your library. “Episode 2” begins with all of that: hair that was cut in the last scene is still short. “What has happened so far” holds a few sentences for each episode. The writer adds them and reads them before the next one. What you write there yourself is never written over. “The course of the series” shows the tension of every episode in a row and which threads are open. A new episode begins with the open ones, and its writer knows them. A film keeps its own copies: when somebody is newer in the library, Cast in the film says so, and you compare, take it over or leave it.
+
+**How an episode begins and ends.** Open an episode, then its three dots and “Start and end”. The + at the beginning and at the end of the timeline has it too. <!-- #ends -->
+
+- **Previously**: choose scenes of earlier episodes. Write what the narrator says over each one, or let the writer propose the lines. Without a line you hear the scene as it was. To find a scene again later, open it and press “Recall later”: it then waits here with a star.
+- **Opening** and **End credits** are kept with the series, and every new episode gets them. Keep scenes of this film as one of them, or write words on black or add your own video on the page of the series. `{series}`, `{episode}`, `{title}` and `{cast}` in the words are filled in for each episode.
+- **Next time**: scenes of the episode after this one, or one line on black when it is not made yet.
+
+All of it goes into the film as ordinary scenes: move, cut or change them. Open “Start and end” again to choose others. If you change the opening of the series, an episode that has it stays as it is until you choose “Take it from the series again”.
+
+**What only you know.** “Your own notes”, on the page of a series, holds its secrets: what is really true, the episode in which it may come out, what the viewers see until then, and who knows it since when. Before that episode the writer is not told the secret, so it cannot give it away. It hears what is seen for now, and that somebody keeps something back. From that episode on it hears everything, also when you let it change a scene. Without an episode it never hears it. “Open threads” are the questions the story still has to answer; the writer reads them every time. The writer also reads what you type for an episode, what you write under “What has happened so far” and what is true about somebody in your library: keep the secret out of those. A finished script that you paste stays as you wrote it.
+
 ## Library
 <!-- library #/library -->
-<!-- words: import export folder several video aktar klasör toplu taşı character person people place room night rain light side view back ambience clothes hair older ill look reuse series karakter kişi insan mekan yer oda gece yağmur ışık arka taraf ortam sesi eşya kıyafet elbise saç yaşlı hasta görünüm kütüphane tekrar kullan dizi -->
+<!-- words: import export folder several video aktar klasör toplu taşı character person people place room night rain light side view back ambience clothes hair older younger child youth flashback memory ill look reuse series karakter kişi insan mekan yer oda gece yağmur ışık arka taraf ortam sesi eşya kıyafet elbise saç yaşlı çocuk çocukluk genç gençlik anı hasta görünüm kütüphane tekrar kullan dizi -->
 People, places, things and voices to use again, in any film.
 
 1. **Add someone or something.** A photo and a description; for a voice, a recording. You can record up to 29 seconds here. “Voice studio” makes a voice up, or changes the one that is there. From a video Slate Studio takes the face, and the voice too. For many at once, drop the files or a folder on this page: each picture becomes an entry, and a recording with the same name is its voice. <!-- [data-act=entry] -->
-2. **Use it again.** Open an entry to change it. “Sort this into fields” lets you change only the hair. “Another look” draws the same person with short hair, in a coat, ill or older; a place at night, in the rain or from the other side; the back of a thing. Each scene says which, under Picture. Tags help to find it. Choose “From your library” when you start a film or an ad. In an open film, choose “Add from your library” under Cast. The three dots rename, copy, delete or mark it, or choose several. “Save as a file” takes one or all that you chose to another computer: drop the file on any page there. <!-- #kept -->
+2. **Use it again.** Open an entry to change it. “Sort this into fields” lets you change only the hair. “Another look” draws the same person with short hair, in a coat, ill or older; a place at night, in the rain or from the other side; the back of a thing. Each scene says which, under Picture. “As a child” and “As a youth” make the same person years ago, with a voice of their own; you judge whether it is them, and the writer uses them when a scene is a memory. Tags help to find it, and “All projects” above the list shows only what one project or series uses. Choose “From your library” when you start a film or an ad. In an open film, choose “Add from your library” under Cast. The three dots rename, copy, delete or mark it, or choose several. “Save as a file” takes one or all that you chose to another computer: drop the file on any page there. <!-- #kept -->
 
 **From your films.** Everybody and everything a film draws comes here by itself, with the voice that was made up for them. They stand apart from your own, and each says which film it is from. Save a change, or mark one as a favourite, and it is your own. When the library has the name already, the film asks under Cast: “Is this your Ayşe?” Say yes and it takes the one from the library; say no and both are kept. A new picture in the film also goes to the library, but the film asks first when the entry is your own or something else uses it. Deleting a film keeps its people here, and deleting them here keeps the film. “Keep the cast of your films here”, below the list, turns this off.
 
@@ -478,7 +493,7 @@ When the film is put together, Slate Studio looks at it once more: is it as long
 
 ## Position, pose and movement of people
 <!-- stage #/make/film -->
-<!-- words: head neck chin nod tilt baş boyun kafa çene pose stand position arm place gesture poz duruş konum yerleştir kol bacak dur oturt ayakta hareket camera crane zoom out kamera uzaklaş -->
+<!-- words: head neck chin nod tilt baş boyun kafa çene pose stand position arm place gesture poz duruş konum yerleştir kol bacak dur oturt ayakta hareket moment blow punch hit dodge fight an vuruş yumruk kaçış dövüş camera crane zoom out kamera uzaklaş -->
 Open a film and choose a scene. Under Picture, the button “Position and pose” opens the stage: what the camera sees, and a plan from above. Up to four people and things can stand on it.
 
 To place somebody, drag them on the plan. “Turned” and “Looks” set where the body and the eyes point. To choose a pose, click the picture of the pose and search, for example for “phone”, “jab” or “yumruk”. For a fight there are punches, slips, a guard, being hit and going down. “Orthodox” boxes with the left foot in front, “southpaw” with the right one. A jab and a cross are there twice: as they land, with the arm still bent, and at full reach. To move one arm, one leg, the head or the upper body, drag its dot in the picture; “Nearer” and “Farther” move it toward the camera or away from it. The three sliders “Head turned to their left”, “Head tilted to their left” and “Head down” set the head on its own, as far as a neck goes; below zero it goes the other way. Then “Looks” moves only the eyes. “Take the pose from a photo” reads how somebody in a photo holds their body. This needs the pose reader from the Models page, a small download.
@@ -490,6 +505,34 @@ For a movement, choose something under “What happens until the end”, or plac
 When the camera goes up or down, pulls back (“zoom out”) or flies (“aerial”), Slate Studio draws a last picture from the first one, and the video goes from one to the other. You see both under Movement. This needs FLUX.2 klein and the video model on Automatic. A last picture of your own, or people placed for the end, go before it.
 
 To show the movement yourself, open Movement in the scene and choose a video under “Movement from a video”. Film yourself or somebody else, up to 30 seconds, with the whole body in the picture. The people in the scene then move the same way. With several people, the one on the left follows the one on the left. Lips do not follow the voice in such a scene. This needs SCAIL-2 from the Models page.
+
+## Sketch the picture yourself
+<!-- sketch #/make/film -->
+<!-- words: sketch draw drawing composition layout comic panel manga photo reference frame çiz çizim taslak eskiz kompozisyon düzen çizgi roman kare fotoğraf kadraj -->
+A rough drawing says best what stands where. Open a film, choose a scene, and press “Your sketch” under Picture. Stick figures are enough. Every person of the scene has their own colour, and the place and the things are grey. On a keyboard the arrows move the pen, Space makes a dot, and Shift with an arrow draws a line.
+
+You can also lay a photo or a comic panel under it, or drop or paste one there. Slate Studio keeps only its lines: how it is composed, not its colours or its style. The photo itself is not kept. With the pose reader from the Models page it finds up to four people, and you say who is who. Rub out speech balloons with the eraser.
+
+“Use it and place the people” opens “Position and pose” with a proposal: everybody stands about where you drew them, and takes the pose they have in the photo. Change what you like, then press “Use this”. “Only the sketch” leaves “Position and pose” empty: Slate Studio then places the people as you drew them for this picture only, and does so anew when you change the sketch. When the scene has a camera angle, the angle counts: from high up, who is farther away stands higher in the picture.
+
+“Move the frame”, in “Position and pose”, shifts what the camera sees without moving anybody, for example to put one person at the edge.
+
+This needs FLUX.2 klein. A scene that goes on from the one before, or shows your own picture, has no sketch.
+## Time inside a scene
+<!-- time #/make/film -->
+<!-- words: slow motion speed ramp freeze hold still moment fast punch hit ağır çekim yavaşlat hızlandır dondur an zaman yumruk vuruş -->
+A hit lands in slow motion, a look holds for a second, a run speeds up. This works in every scene that has a video: one that Slate Studio made, and one of your own.
+
+Choose the scene, then “Slow motion, hold, speed up” under Movement. Pull the line under the picture to the moment, for example to where the hit lands, and say what happens there: “Slow motion here”, “Hold it here” or “Faster from here”. Each puts points on the line. Choose a point to change when it is, how fast time runs there, and how long it stands still. Between two points the speed changes evenly.
+
+The play button shows it at once, without sound. “Make it” makes a new take.
+
+“The sound slows down with it” is for the sound of the video and the effects: they get deeper where it is slow, and are silent while a moment stands still. Off, they go on as they were. Voice and music never change.
+
+The take from before stays, and “Run evenly again” goes back to it. A take that is made new later begins at normal speed. In a scene whose lips follow the voice, time cannot change; and a scene cannot get shorter than what is said in it. The slow part is smoothest with the model Wan 2.2, which draws the pictures in between.
+For what happens in between, press the plus between “At the start” and “At the end”: that is a key moment. Choose its second, then place everybody as they are then, or press “A blow at this moment” and choose who strikes whom, with what, where it goes, and whether the other one is hit, blocks or gets out of the way. Under the picture you read when something does not work, for example when a blow comes too soon. “Play” shows the whole movement with mannequins.
+
+Key moments need SCAIL-2 (Models page) to be followed exactly; without it the video model only reads them as words. The lips of somebody who speaks do not follow the voice in such a scene. When you change one moment, only that part of the video is made again, as long as the camera stands still.
 
 ## What the model gets
 <!-- told #/make/film -->
@@ -511,7 +554,7 @@ With the model Dubbing, Slate Studio listens to the narrator, the characters and
 
 In an upright film, “Buttons of the apps” shows about where TikTok, Reels and Shorts put theirs. Captions stay out of all three, and what you see there is never drawn into the film.
 
-Words on one scene are set in the scene itself, under Text.
+Words on one scene are set in the scene itself, under Text. “Rolls up” lets them move from the bottom to the top, as end credits do.
 
 ## Your own fonts
 <!-- fonts #/brands -->
@@ -530,6 +573,35 @@ When a font is deleted, everything that used it still opens and is drawn in Mode
 <!-- finish #/make/film -->
 <!-- words: look tone colour color grade vintage cinematic black white görünüm renk ton sinematik siyah beyaz -->
 Look of the whole film, under Finish, gives all scenes one tone: natural, warm, cool, vintage, or black and white. You see it at once, and no scene is rendered again.
+
+## Now, memories and dreams
+<!-- levels #/make/film -->
+<!-- words: level reality memory flashback dream imagined shadow ghost double katman gerçeklik anı hatıra rüya hayal gölge hayalet eş geçmiş -->
+A film can move between what happens now, what somebody remembers and what they only imagine. Each of these is a level, with a tone, a sound and, if you like, a style of its own.
+
+1. **Set the levels.** With no scene chosen, open Look: under “Levels of reality” are Memory and Imagined to begin with. Change them, copy them, remove them, or add your own. <!-- [data-act=leveladd] -->
+2. **Say which scene is which.** Choose a scene; under Picture, “Level of reality” has them all. Without one, a scene is now. Its card on the storyboard shows the name of its level. <!-- [data-act=level] -->
+
+Another tone or sound changes every scene of that level when you update the film, and nothing is drawn or spoken again. Only another style draws its scenes again. The tone is seen at once; “Hear it” plays the sound, which comes into the film when it is rendered, not into the quick preview. It is laid on who speaks in the scene, on the effects and on the place. Who only tells the film stands outside of it: a line without a speaker stays clear, also when somebody of the cast tells the film. Music stays as it is.
+
+A new episode of a series begins with the levels of the last one.
+
+A living shadow, a ghost or a reflection is a double: open the person under Cast and press “Make a double”. It is drawn from their picture and speaks with their voice, unless you give it another one, and it can stand beside them in a scene. Say in its description how it is drawn. When their picture changes, the double is drawn again too.
+
+## One style turns into another
+<!-- styles #/make/film -->
+<!-- words: style turn change slowly real photo anime cartoon drawing mix blend transition stil tarz dönüş dönüşüm geçiş yavaş gerçek fotoğraf çizim karışım -->
+A scene is drawn in the style of its level, or of the film. It can also have a style of its own, and it can turn into another one: any style into any other, for example from a photo into anime.
+
+1. **Choose the scenes.** On the storyboard, choose all scenes the turn should last for. The more there are, the slower it is. <!-- .board,#strip -->
+2. **Say which style it becomes.** Under Picture, open “Style of this scene” and choose the other style, or write it in your own words. Slate Studio spreads the way evenly: the first scene is still in the first style, the last one wholly in the other. <!-- [data-turn=to] -->
+3. **Change a step by hand.** Each scene says how much of the other style there is at its beginning and at its end, and whether the place or the people turn first. <!-- [data-turn=from] -->
+
+A step in between is drawn in the first style, and then once more from that picture, wholly in the other one. The second is laid into the first as far as the share says, so every step is as large as the one before, and place and people stay the same. The storyboard shows on each card how far a scene has turned.
+
+With one scene chosen, it turns while you watch. The video model goes from the first picture to a last one in the other style, and mostly turns near the end. When the people follow a video of yours, the scene is filmed once in each style and turns evenly from beginning to end. A scene with moving lips stays in the style it begins in.
+
+This needs FLUX.2 klein from the Models page, and SCAIL-2 when the place or the people should turn first. A style of the scene's own does not.
 
 ## Voices and moving lips in a film
 <!-- lips #/make/film -->

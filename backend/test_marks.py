@@ -57,7 +57,7 @@ def test_next_episode():
     away=ring(2)[0]; away["cast"][0]["saved"]="k"*12
     for s in away["scenes"]: s["cast"]=[]
     assert marks.left([one,away],"k"*12)  # an episode without him heals nothing
-    two=ring(3)[0]; two["cast"][0]["saved"]="k"*12; old=series.episodes,series.get; series.episodes=lambda *a: [one]; series.get=lambda n: {"theme":None}
+    two=ring(3)[0]; two["cast"][0]["saved"]="k"*12; old=series.episodes,series.get; series.episodes=lambda *a: [one]; series.get=lambda n: {"theme":None,"order":[]}
     try: series.begin(two,"S",{},[[],[two["cast"][0]["id"]],[]])
     finally: series.episodes,series.get=old
     assert words(two)==["a scab","","a scab"] and two["cast"][0]["marks"][0]["stays"],words(two)  # the second scene is a flashback

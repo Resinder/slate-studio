@@ -55,6 +55,7 @@ const ICONS={
   plaster:'<rect x="2" y="8" width="20" height="8" rx="4" transform="rotate(-45 12 12)"/><path d="M12 10v.01M14 12v.01M12 14v.01M10 12v.01" stroke-width="2"/>',
   brush:'<path d="M20 3.500c-4 1.500-8 5.500-10 9.500l1.500 1.500c4-2 7.500-6.500 8.500-11zM9 14.200c-2.300-.200-4 1.300-4 3.300c0 1.200-.700 2-2 2.500c3.500 1.300 7.500 0 7.500-3.500c0-1-.500-1.900-1.500-2.300z"/>',
   pen:'<path d="M4 20l1-4.5L16.5 4l3.5 3.5L8.5 19z"/>',
+  pace:'<path d="M3 7h4c3 0 2.500 10 5.500 10S15 7 18 7h3"/>',
   freeze:'<rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M10 9.5v5M14 9.5v5"/>',
   split:'<path d="M12 3v18M8.5 7H4v10h4.5M15.5 7H20v10h-4.5"/>',
   cutbefore:'<path d="M9 3v18M13 7h7v10h-7"/><path d="M5.5 7H3M5.5 17H3M3 11v2" opacity=".55"/>',
