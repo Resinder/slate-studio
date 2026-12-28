@@ -71,4 +71,9 @@ def test_asked():
         planner._llm_chat=lambda m,**k: json.dumps(GOOD); assert P.music_brief(words="umutlu piyano",seconds=30)["by"]=="writer"  # asked again when it is back
     finally: planner._llm_chat,P.release=real
 
-test_writer(); test_rule(); test_refused(); test_asked(); print("ok: the writer's words, the rules without it, and what the user set")
+def test_whole():
+    """A piece of its own: whole bars fill its length, but a tempo that the user set stays."""
+    b=tune.brief(words="folk guitar",seconds=30,ends=True,whole=28,ask=lambda *a: None); n=28/tune.bars.long(b["tempo"],b["beat"]); assert abs(n-round(n))<.15,b
+    assert [tune.brief(words=w,seconds=30,whole=28,ask=lambda *a: None,**k)["tempo"] for w,k in (("folk guitar",{"tempo":97}),("folk guitar 97 bpm",{}))]==[97,97]
+
+test_writer(); test_rule(); test_refused(); test_asked(); test_whole(); print("ok: the writer's words, the rules without it, and what the user set")

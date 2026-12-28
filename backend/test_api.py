@@ -67,7 +67,7 @@ def test_jobs():
     assert end(make(kind="image",prompt="a cup",start=pic["id"],**SMALL))["status"]=="done"
     refused(400,"bad_request",ask("POST",V+"/jobs",{"kind":"image","start":pic["id"],"cutout":True}))   # its model is missing; words are not
     HAVE.add("references"); ASKED.clear(); end(make(kind="image",prompt="image 1 and image 2",refs=[pic["id"],pic["id"]],**SMALL)); assert len(ASKED[0][1])==2,ASKED
-    m=end(make(kind="music",prompt="lo-fi",seconds=6,start=tune["id"])); assert (m["kind"],m["files"][0]["type"],MUSIC[-1])==("music","audio",(6,.5)),(m,MUSIC)
+    m=end(make(kind="music",prompt="lo-fi",seconds=6,start=tune["id"])); assert (m["kind"],m["files"][0]["type"],MUSIC[-1])==("music","audio",(8,.5)),(m,MUSIC)
     was=quick.sung.dub.hears,quick.sung.words; quick.sung.dub.hears=lambda: True; quick.sung.words=lambda f,lang,alone: "bir iki"
     try: s=end(make(kind="music",prompt="folk",seconds=6,lyrics="bir iki",lyrics_lang="tr"))
     finally: quick.sung.dub.hears,quick.sung.words=was

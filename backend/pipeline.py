@@ -6,7 +6,7 @@ import cv2, psutil
 import numpy as np
 from pathlib import Path
 from config import *
-import animate, choice, draw, engines, finish, grade, made, models, motion, planner, remote, spoken, stills, tune
+import animate, bars, choice, draw, engines, finish, grade, made, models, motion, planner, remote, spoken, stills, tune
 from draw import N
 
 # ---- HTTP helpers ----
@@ -248,15 +248,25 @@ def flash(caption, seconds, bpm, key, beat, lyrics, language, seed):
         "zo":N("ConditioningZeroOut",conditioning=["te",0]),"la":N("EmptyAceMusicFlashLatentAudio",seconds=["te",1],batch_size=1),
         "ks":N("KSampler",model=["ck",0],positive=["te",0],negative=["zo",0],latent_image=["la",0],seed=seed,steps=15,cfg=1.0,sampler_name="ab3",scheduler="simple",denoise=1.0),
         "da":N("VAEDecodeAudio",samples=["ks",0],vae=["ck",2]),"sa":N("SaveAudio",audio=["da",0],filename_prefix="slate_music")}
+def room(way, song=False):
+    """Seconds that a piece of its own is made longer than wanted, see bars.WAYS. With 5 more, ACE-Step mostly came to its end at 38 to 44 of 40 seconds (T5472): it stops some seconds before its time is up. A loop and a part are cut out of it on bar lines."""
+    return 15 if way in ("loop","part") else 2 if way and song else 5
+def closed(f, way, seconds, bpm, beat):
+    """(the piece with the end it should have, how far that is from what was wanted: 0 is right). A piece that did not come to its end by itself dies away on its last bar line."""
+    a=bars.read(f); out=f.with_name(f.stem+"_cut.flac")
+    if way=="loop": return bars.write(bars.loop(a,seconds,bpm,beat),out),0
+    if way=="part": return bars.write(bars.part(a,seconds,bpm,beat),out),0
+    b,ended=bars.trimmed(a)
+    return bars.write(b if ended else bars.part(a,seconds,bpm,beat),out),max(0,seconds-6-len(b)/bars.RATE)+(not ended)
 def g_music(tags, seconds, song=None, change=0.5, tempo=0, key="", beat="4", lyrics="", language="en", ends=False, seed=None, course=""):
     """Music from a description, see music_brief. course: the sections of a piece without words. With song (a file as long as wanted), change says how far to move away from it (0-1).
     tempo 0 and key "" are chosen from the description; nobody sings without lyrics. ends: a piece of its own, about as
-    long as wanted, that comes to its end; without it the music plays all the time, to fade out with a film."""
-    seed=random.randint(1,2**31) if seed is None else seed; best=None
+    long as wanted: one of bars.WAYS, and its song is room() longer; without it the music plays all the time, to fade out with a film."""
+    seed=random.randint(1,2**31) if seed is None else seed; best=None; bpm=0 if song else int(tempo) or tune.tempo(tags)
     if models.has("music"):
         # The model ends a piece about 5 seconds early, up to 10, and leaves silence. So it gets more time, and what is too much is cut off.
         # Recorded and planned seconds more than wanted; measured: under a film the music then played to the end in 28 of 28 pieces, before in 3 of 32.
-        more,plan=(0,0) if song else (5,5) if ends or lyrics.strip() else (15,30)
+        more,plan=(room(ends,True) if ends else 0,)*2 if song else (room(ends),)*2 if ends=="end" or lyrics.strip() else (15,30)
         g={"ck":N("CheckpointLoaderSimple",ckpt_name="ace_step_1.5_turbo_aio.safetensors"),
            "te":N("TextEncodeAceStepAudio1.5",clip=["ck",1],tags=tags,lyrics=lyrics.strip() or course or "[Instrumental]",seed=seed,bpm=int(tempo) or tune.tempo(tags),duration=float(seconds+plan),timesignature=str(beat),language=language,
                   keyscale=key or tune.key(tags),generate_audio_codes=not song,cfg_scale=2.0,temperature=0.85,top_p=1.0,top_k=0,min_p=0.0),  # no top_p: the makers' engine never applies the .9 they name; with it 9 of their 12 ballads got stuck, without it 2 (ACE-Music-V1-Flash, PR 283)
@@ -266,21 +276,24 @@ def g_music(tags, seconds, song=None, change=0.5, tempo=0, key="", beat="4", lyr
         if choice.used("music")=="music_xl": g["xl"]=N("UNETLoader",unet_name="acestep_v1.5_xl_turbo_bf16.safetensors",weight_dtype="default"); g["ms"]["inputs"]["model"]=["xl",0]  # its makers compose with the same settings
         if song: g["lo"]=N("LoadAudio",audio=to_input(song,"song")); g["la"]=N("VAEEncodeAudio",audio=["lo",0],vae=["ck",2]); g["ks"]["inputs"]["denoise"]=float(change)
         new=choice.used("music")=="music_flash" and not song  # it cannot start from a song
+        # A piece of its own with 2 more ended at 32 to 42 seconds of 40, 37.6 in the middle (8 pieces, T5472), so it gets 4.
         # shortcut: 10 seconds more under a film are a guess, for it may end early; measure when it runs on a card (T5472)
-        if new: g=flash(tags,seconds+(2 if ends else 10),int(tempo) or tune.tempo(tags),key or tune.key(tags),str(beat),lyrics.strip(),language,seed)
-        cut=["-af","areverse,silenceremove=start_periods=1:start_threshold=-50dB:start_silence=0.3,areverse"] if ends else [*(["-af",f"apad=whole_dur={seconds:.3f}"] if new else []),"-t",f"{seconds:.3f}"]  # what is too short is as long as the film all the same, and pause() hears the silence
-        for n in range(3):  # one in five of the longer pieces has a pause that sounds like an error
+        if new: g=flash(tags,seconds+(4 if ends=="end" else 20 if ends else 10),int(tempo) or tune.tempo(tags),key or tune.key(tags),str(beat),lyrics.strip(),language,seed)
+        cut=[*(["-af",f"apad=whole_dur={seconds:.3f}"] if new else []),"-t",f"{seconds:.3f}"]  # what is too short is as long as the film all the same, and pause() hears the silence
+        for n in range(1 if ends and (song or lyrics.strip()) else 3):  # one in five of the longer pieces has a pause that sounds like an error, and some do not come to their end. sung.py orders several takes of a song itself, and what starts from a song never ends
             g["te"]["inputs"]["seed"]=g["ks"]["inputs"]["seed"]=seed+n
-            a=comfy_run(g); out=a.with_name(a.stem+"_cut.flac"); ff("-i",a,*cut,out); gap=0 if ends or song else pause(out)
+            a=comfy_run(g)
+            if ends: out,gap=closed(a,ends,seconds,bpm,beat)
+            else: out=a.with_name(a.stem+"_cut.flac"); ff("-i",a,*cut,out); gap=0 if song else pause(out)
             if not best or gap<best[0]: best=(gap,out)
-            if gap<=max(2,seconds/15): break
+            if gap<=(0 if ends else max(2,seconds/15)): break
         return best[1]
     # the older model, for who has not downloaded the new one: it knows tempo and key only as words
     tags=", ".join(x for x in (tags,f"{tempo} bpm" if tempo else "",key) if x)
     g={"ck":{"class_type":"CheckpointLoaderSimple","inputs":{"ckpt_name":OLD_MUSIC}},
        "te":{"class_type":"TextEncodeAceStepAudio","inputs":{"clip":["ck",1],"tags":tags,"lyrics":lyrics,"lyrics_strength":0.99}},
        "zo":{"class_type":"ConditioningZeroOut","inputs":{"conditioning":["te",0]}},
-       "la":{"class_type":"EmptyAceStepLatentAudio","inputs":{"seconds":float(seconds),"batch_size":1}},
+       "la":{"class_type":"EmptyAceStepLatentAudio","inputs":{"seconds":float(seconds+(room(ends) if ends else 0)),"batch_size":1}},
        "ms":{"class_type":"ModelSamplingSD3","inputs":{"model":["ck",0],"shift":5.0}},
        "ks":{"class_type":"KSampler","inputs":{"model":["ms",0],"positive":["te",0],"negative":["zo",0],"latent_image":["la",0],"seed":seed,"steps":50,"cfg":5.0,"sampler_name":"euler","scheduler":"simple","denoise":1.0}},
        "da":{"class_type":"VAEDecodeAudio","inputs":{"samples":["ks",0],"vae":["ck",2]}},
@@ -288,7 +301,7 @@ def g_music(tags, seconds, song=None, change=0.5, tempo=0, key="", beat="4", lyr
     if song:
         g["lo"]={"class_type":"LoadAudio","inputs":{"audio":to_input(song,"song")}}
         g["la"]={"class_type":"VAEEncodeAudio","inputs":{"audio":["lo",0],"vae":["ck",2]}}; g["ks"]["inputs"]["denoise"]=float(change)
-    return comfy_run(g)
+    a=comfy_run(g); return closed(a,ends,seconds,bpm,beat)[0] if ends else a
 
 SFX_MIN = 12  # seconds: shorter ones often miss what was asked for
 def g_sfx(words, seconds):

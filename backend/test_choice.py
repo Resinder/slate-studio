@@ -11,9 +11,9 @@ def refused(id, on):
     except models.Problem as e: return str(e)
 def composed(**how):
     """The graph of a piece of music, and who the credits name."""
-    seen=[]; run,P.comfy_run=P.comfy_run,lambda g,*a,**k: seen.append(g) or t.TMP/"x.flac"; ff,P.ff=P.ff,lambda *a: None; pause,P.pause=P.pause,lambda f: 0; to,P.to_input=P.to_input,lambda f,tag: "in.wav"
+    seen=[]; run,P.comfy_run=P.comfy_run,lambda g,*a,**k: seen.append(g) or t.TMP/"x.flac"; ff,P.ff=P.ff,lambda *a: None; closed,P.closed=P.closed,lambda f,*a: (f,0); pause,P.pause=P.pause,lambda f: 0; to,P.to_input=P.to_input,lambda f,tag: "in.wav"
     try: P.g_music("calm piano",5,**how)
-    finally: P.comfy_run,P.ff,P.pause,P.to_input=run,ff,pause,to
+    finally: P.comfy_run,P.ff,P.pause,P.to_input,P.closed=run,ff,pause,to,closed
     g=seen[-1]
     with made.noting() as by: made.graph(g,"a/x.flac")
     return g,[e["name"] for e in made.got(by)]
@@ -39,7 +39,7 @@ if __name__=="__main__":
     g,who=composed(seed=5,tempo=90,key="Bb minor",beat="6",course="[Intro]"); te=g["te"]["inputs"]; plan=te["plan_mode.plan"].split("\n")
     assert who==["ACE Music V1 Flash"]==[P.composer()] and asked[0].endswith("/object_info/TextEncodeAceMusicFlash") and te["caption"]=="calm piano. Instrumental." and te["lyrics"]=="" and te["duration"]==15,(who,te)
     assert plan==["bpm: 90",'caption: "calm piano. Instrumental."',"duration: 15","keyscale: B♭ minor",'language: "unknown"',"timesignature: 6/8"] and g["la"]["inputs"]["seconds"]==["te",1] and g["te"]["inputs"]["seed"]==g["ks"]["inputs"]["seed"]==5,plan
-    te=composed(lyrics="la "*1300,language="no",ends=True)[0]["te"]["inputs"]; assert te["duration"]==7 and 'language: "no"' in te["plan_mode.plan"] and "Instrumental" not in te["caption"] and len(te["caption"]+te["lyrics"])<=4096
+    te=composed(lyrics="la "*1300,language="no",ends="end")[0]["te"]["inputs"]; assert te["duration"]==9 and 'language: "no"' in te["plan_mode.plan"] and "Instrumental" not in te["caption"] and len(te["caption"]+te["lyrics"])<=4096
     with made.noting() as by: made.graph(g,"a/x.flac")
     e=made.got(by)[0]; assert e["url"]=="https://acemusic.ai" and "acemusic.ai" in e["credit"] and made.told([e])[0]["warn"]=="limit",e
     g,who=composed(song="a.wav"); assert g["ck"]["inputs"]["ckpt_name"].startswith("ace_step_1.5") and who==["ACE-Step 1.5"],who  # a song of the user's is changed by the usual one
