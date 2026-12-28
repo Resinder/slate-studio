@@ -13,11 +13,13 @@ The short version is in the [README](../README.md). How to do each of these is i
 - **Position and pose** — put up to four people and things on a stage: where they stand, how they sit, kneel, run or point, and where they
   look, at the beginning and the end of a scene. The camera of the scene looks at the same stage, so angle and pose always agree.
   Drag an arm or a leg where you want it, take the pose from a photo, or the whole movement from a video of yourself.
+- **Key moments** — say what happens at which second of a scene: who stands where, who strikes whom, and whether it lands, is blocked or missed.
+  Play it with mannequins first. Change one moment, and only that part of the clip is made again.
 - **Speech** — describe a voice, listen, keep it. Characters speak with their own voice, and their lips follow the words.
 - **Logos** — a mark from your words, your sketch or a logo you have, and a name in 14 fonts or your own. Both are real shapes: change
   words, layout and colours and see it at once, then take SVG and PNG for light and dark grounds. A film takes it as its logo.
 - **Posters and social pictures** — say what it is for: words, picture and layout come as one design in six sizes, from a square post
-  to A4 for print, in more of them, and in one of your own in pixels or mm, for a print shop with bleed and cut marks. Change words, colours, font and the place of the picture and see every size at once; take PNG and PDF.
+  to A4 for print, in more of them, and in one of your own in pixels or mm, for a print shop with bleed and cut marks. Change words, colours, font and the place of the picture and see every size at once, or put one size right by itself; take PNG and PDF.
   A post to swipe through has up to ten pictures, with one thought on each.
   “Another like this” makes the next one in the same design, with new words and a new picture; a brand offers its last one first.
 - **3D** — an object from words or a photo, to turn around in the browser and to download as GLB for Blender, game engines and web pages. The side in the

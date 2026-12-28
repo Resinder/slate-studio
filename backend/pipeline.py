@@ -796,10 +796,11 @@ def concat_clips(clips, out, fps=32, enter=(), fade=False, hold=0, cuts=(), gain
     comes in with, or "", and long: the seconds it takes. Meanwhile the clip before it goes on with what was cut off its end, and then holds its last
     frame: so a transition never changes how long the film is, and the sound stays in step. fade: from and to black, or (from, to). hold: seconds the
     last picture stays (the end card is drawn on it, and then fades instead). cuts: per clip the seconds to leave out at its start and end.
-    gains: per clip what its red, green and blue are multiplied with. look: one of finish.LOOKS, over all of it. last: nothing is encoded after this.
+    gains: per clip what its red, green and blue are multiplied with. look: one of finish.LOOKS, over all of it, or a list with one for each clip. last: nothing is encoded after this.
     closer: per clip by how many per cent it is seen larger, a little above the middle, where faces are.
     More than GROUP clips are joined in parts, which are then put together as they are, without encoding them again. late: for such a part, by how many seconds the film before it is too long, so that the next transition is in step again."""
     fade=fade if isinstance(fade,tuple) else (fade,fade); closer=closer or [0]*len(clips); cuts=cuts or [(0,0)]*len(clips); gains=gains or [(1,1,1)]*len(clips)
+    each=look if isinstance(look,list) else [look]*len(clips); look=each[0] if len({*each})==1 else "none"  # one look for all goes over everything at once, as before there were several
     if len(clips)==1 and not any(fade) and not hold and not any(cuts[0]) and set(gains[0])=={1} and not closer[0] and not finish.graph(look,2,2): shutil.copy(clips[0],out); return out
     cmd=[]; parts=[]; groups=[]; same=f"fps={fps},settb=1/{fps},format=yuv420p"  # groups: clips joined by cuts, [transition, labels, seconds, how long the transition takes]
     durs=[ff_dur(c) for c in clips]; secs=[d-a-b-(1/fps if i else 0) for i,(d,(a,b)) in enumerate(zip(durs,cuts))]
@@ -812,7 +813,7 @@ def concat_clips(clips, out, fps=32, enter=(), fade=False, hold=0, cuts=(), gain
                 if k<count:  # the last clip of a part goes on in the next one, from a picture in the middle of what no transition covers
                     start=cuts[i][0]+1/fps; at=(round((durs[i]-cuts[i][1])*fps)-max(1,int((secs[i]-mix[i])*fps/2)))/fps; some[-1]=(some[-1][0],durs[i]-at); cuts[i]=(at,cuts[i][1])
                 made.append(out.with_name(f"{out.stem}_part{k}.mp4"))
-                concat_clips(clips[a:b],made[-1],fps,enter[a:b],(fade[0] and k==1,fade[1] and k==count),hold if k==count else 0,some,gains[a:b],long[a:b],look,last,closer[a:b],off); a=i
+                concat_clips(clips[a:b],made[-1],fps,enter[a:b],(fade[0] and k==1,fade[1] and k==count),hold if k==count else 0,some,gains[a:b],long[a:b],each[a:b],last,closer[a:b],off); a=i
             names.write_text("".join(f"file '{p.name}'\n" for p in made),encoding="utf-8"); ff("-f","concat","-safe","0","-i",names,"-c","copy",out)
         finally:
             for p in (*made,names): rid(p)
@@ -821,8 +822,9 @@ def concat_clips(clips, out, fps=32, enter=(), fade=False, hold=0, cuts=(), gain
         first=bool(i)+round(a*fps); stop=f":end_frame={round((d-b+min(b,mix[i+1]))*fps)}" if b else ""
         cmd+=["-threads",2,"-i",c]; parts.append(f"[{i}:v]{f'fps={fps},trim=start_frame={first}{stop},' if first or stop else ''}setpts=PTS-STARTPTS,{same}"
             +(nearer(c,closer[i]) if closer[i] else "")+(","+tint(gain) if set(gain)!={1} else "")+f"[v{i}]")
+        if len({*each})>1 and (graded:=finish.graph(each[i],*ff_size(c),f"[v{i}]",f"[w{i}]")): parts.append(graded+f";[w{i}]{same}[z{i}]")
         if mix[i] or not i: groups.append([enter[i] if i else "","",0.0,mix[i]])
-        groups[-1][1]+=f"[v{i}]"; groups[-1][2]+=secs[i]
+        groups[-1][1]+=f"[{'z' if parts[-1].endswith(f'[z{i}]') else 'v'}{i}]"; groups[-1][2]+=secs[i]
     now=""; end=-late
     for n,(blend,labels,sec,took) in enumerate(groups):
         parts.append(labels+f"concat=n={labels.count('[')}:v=1,{same}"+(f",tpad=stop_mode=clone:stop_duration={groups[n+1][3]+0.2:.3f}" if n+1<len(groups) else "")+f"[g{n}]")
@@ -901,10 +903,16 @@ def change(src, words, out, fps, refs=(), status=lambda s:None):
     return out
 
 FOLLOW_AREA, FOLLOW_PIECE, FOLLOW_LAP = 832*480, 81, 5  # pixels SCAIL-2 draws; frames of one piece and how many of them the next one starts from, as it was trained
-def follow(start, lead, words, sec, w, h, out, fps):
-    """The people in the picture (in ComfyUI input) move like the people in the video lead, from left to right (SCAIL-2). words: what is seen, in English. Lasts at least sec; when lead is shorter, they stay as they are at its end."""
-    only("follow"); k=min(1,(FOLLOW_AREA/w/h)**.5); W,H=(max(256,round(x*k/32)*32) for x in (w,h)); rate=base_rate(fps); name=f"film_lead_{uuid.uuid4().hex[:6]}.mp4"
-    n=max(5,math.ceil((sec*rate-1)/4)*4+1)  # the model counts in fours
+def follow_size(w, h): k=min(1,(FOLLOW_AREA/w/h)**.5); return [max(256,round(x*k/32)*32) for x in (w,h)]
+FOLLOW_JOIN = 4  # pictures in which a part that is made again goes over into the old clip
+def follow(start, lead, words, sec, w, h, out, fps, masks=None, kept=None):
+    """The people in the picture (in ComfyUI input) move like the people in the video lead, from left to right (SCAIL-2). words: what is seen, in English. Lasts at least sec; when lead is shorter, they stay as they are at its end.
+    masks: a video as long as lead with one flat colour for each person, from left to right as SCAIL2ColoredMask has them, for a lead that Slate drew itself: nobody has to be looked for in it.
+    kept: (an earlier clip of this scene, from, to): only the pictures from..to at base_rate(fps) are made, out of the ones before them, and joined into that clip."""
+    only("follow"); W,H=follow_size(w,h); rate=base_rate(fps); name=f"film_lead_{uuid.uuid4().hex[:6]}.mp4"
+    n=max(5,math.ceil((sec*rate-1)/4)*4+1); a=0  # the model counts in fours
+    if kept:
+        old,a,b=kept; a=a if a>=FOLLOW_LAP else 0; total=n; n=min(n,b+FOLLOW_JOIN); n+=-(n-a-(not a))%4; ends=n>=total
     ff("-i",lead,"-an","-vf",f"{fill(W,H)},fps={rate},tpad=stop_mode=clone:stop_duration={sec+1:.3f}","-frames:v",str(n),"-c:v","libx264","-pix_fmt","yuv420p","-crf","12",COMFY_IN/name); seed=random.randint(1,2**31)
     g={"v":N("LoadVideo",file=name),"c":N("GetVideoComponents",video=["v",0]),"im":N("LoadImage",image=start),"ref":N("ImageScale",image=["im",0],upscale_method="lanczos",width=W,height=H,crop="center"),
        "sam":N("CheckpointLoaderSimple",ckpt_name="sam3.1_multiplex_fp16.safetensors"),"who":N("CLIPTextEncode",clip=["sam",1],text="person"),
@@ -917,10 +925,14 @@ def follow(start, lead, words, sec, w, h, out, fps):
        "u":N("UNETLoader",unet_name="wan2.1_14B_SCAIL_2_int8_convrot.safetensors",weight_dtype="default"),"m1":N("LoraLoaderModelOnly",model=["u",0],lora_name="wan2.1_SCAIL_2_DPO_lora_bf16.safetensors",strength_model=1.0),
        "m2":N("LoraLoaderModelOnly",model=["m1",0],lora_name="Wan21_I2V_14B_lightx2v_cfg_step_distill_lora_rank64.safetensors",strength_model=0.8),"m":N("ModelSamplingSD3",model=["m2",0],shift=5.0),
        "k":N("KSamplerSelect",sampler_name="euler"),"s":N("BasicScheduler",model=["m2",0],scheduler="simple",steps=6,denoise=1)}
+    if masks:
+        shutil.copy(masks,COMFY_IN/(own:=name.replace(".mp4","_masks.avi"))); g|={"mv":N("LoadVideo",file=own),"mc":N("GetVideoComponents",video=["mv",0])}; g.pop("tv"); g["mk"]["inputs"]["driving_track_data"]=["tr",0]
     done=0; whole=None
+    if a:
+        ff("-i",old,"-an","-vf",f"fps={rate},{fill(W,H)}","-frames:v",str(a),"-c:v","libx264","-pix_fmt","yuv420p","-crf","10",COMFY_IN/(was:=name.replace(".mp4","_was.mp4"))); g|={"kv":N("LoadVideo",file=was),"kc":N("GetVideoComponents",video=["kv",0])}; done=a; whole=["kc",0]
     while done<n:
         i=str(done); f=min(FOLLOW_PIECE,n-done+(FOLLOW_LAP if done else 0)); more={"previous_frames":whole} if done else {}
-        g["w"+i]=N("WanSCAILToVideo",positive=["p",0],negative=["q",0],vae=["vae",0],width=W,height=H,length=f,batch_size=1,pose_video=["c",0],pose_video_mask=["mk",0],replacement_mode=False,pose_strength=1.0,pose_start=0.0,pose_end=1.0,
+        g["w"+i]=N("WanSCAILToVideo",positive=["p",0],negative=["q",0],vae=["vae",0],width=W,height=H,length=f,batch_size=1,pose_video=["c",0],pose_video_mask=["mc",0] if masks else ["mk",0],replacement_mode=False,pose_strength=1.0,pose_start=0.0,pose_end=1.0,
                     reference_image=["ref",0],reference_image_mask=["mk",1],clip_vision_output=["see",0],video_frame_offset=done,previous_frame_count=FOLLOW_LAP,**more)
         g["d"+i]=N("SamplerCustom",model=["m",0],add_noise=True,noise_seed=seed,cfg=1,positive=["w"+i,0],negative=["w"+i,1],sampler=["k",0],sigmas=["s",0],latent_image=["w"+i,2])
         g["o"+i]=N("VAEDecode",samples=["d"+i,1],vae=["vae",0]); new=["o"+i,0]
@@ -928,8 +940,19 @@ def follow(start, lead, words, sec, w, h, out, fps):
             g|={"n"+i:N("ImageFromBatch",image=new,batch_index=FOLLOW_LAP,length=4096),"l"+i:N("ImageFromBatch",image=whole,batch_index=-1,length=1),
                 "x"+i:N("ColorTransfer",image_target=["n"+i,0],image_ref=["l"+i,0],method="reinhard_lab",source_stats="per_frame",strength=1.0),"b"+i:N("ImageBatch",image1=whole,image2=["x"+i,0])}; new=["b"+i,0]
         whole=new; done+=f-(FOLLOW_LAP if done else 0)
-    ff("-i",filmed(g,whole,fps),"-an","-vf",fill(w,h),*finish.encode(False,16),out)
-    return out
+    new=filmed(g,whole,fps)
+    if not kept: ff("-i",new,"-an","-vf",fill(w,h),*finish.encode(False,16),out); return out
+    return rejoined(old,new,round(a/rate*fps),None if ends else int((n-1)/rate*fps),round(FOLLOW_JOIN/rate*fps),w,h,out,fps)
+
+def rejoined(old, new, a, b, over, w, h, out, fps):
+    """The clip old with the pictures a..b (None: to its end) from the clip new, which begins at the same second. In the last ones before b it goes over into old again."""
+    even_=f"setpts=PTS-STARTPTS,fps={fps},settb=AVTB,format=yuv420p"  # fps after setpts, which forgets it in ffmpeg 7, and xfade wants to know it
+    parts=[f"[0:v]{even_},split=2[o][p]",f"[1:v]{fill(w,h)},{even_}[n]",f"[n]trim=start_frame={a}"+(f":end_frame={b}" if b else "")+f",{even_}[y]"]; got="[y]"
+    parts.append(f"[o]trim=end_frame={a},setpts=PTS-STARTPTS[x]" if a else "[o]nullsink")
+    if a: parts.append(f"[x][y]concat=n=2:v=1,{even_}[z]"); got="[z]"
+    if b: parts.append(f"[p]trim=start_frame={b-over},{even_}[q]"); parts.append(f"{got}[q]xfade=transition=fade:duration={over/fps:.5f}:offset={(b-over)/fps:.5f}[v]"); got="[v]"
+    else: parts.append("[p]nullsink")
+    ff("-i",old,"-i",new,"-filter_complex",";".join(parts),"-map",got,"-an","-frames:v",str(frames_in(old)),*finish.encode(False,16),out); return out
 
 def frame_at(mp4, t, out_png):
     """Extract the frame at t seconds from mp4 as an image (for QC / thumbnails)."""
@@ -985,6 +1008,12 @@ def photo(src, out, w, h, sec, fps, move="", whole=False):
        "-r",fps,"-frames:v",n,*finish.encode(False,16),out)
     return handheld(out) if move=="handheld" else out
 
+def through(wav, how, out):
+    """The sound as it is heard through these filters of ffmpeg, as loud as before."""
+    ff("-i",wav,"-af",how,"-c:a","pcm_f32le",out); a,b=(float(np.sqrt(np.mean(read_wav(f)**2)+1e-12)) for f in (wav,out)); raw=out.with_suffix(".raw.wav"); os.replace(out,raw)
+    try: ff("-i",raw,"-af",f"volume={min(8,a/b):.4f},alimiter=limit=0.95:level=false","-ar","48000","-c:a","pcm_s16le",out)
+    finally: rid(raw)
+    return out
 def build_track(items, total_dur, out):
     """items: [(wav|None, scene_seconds[, seconds of the wav to skip[, how loud (1: as it is)[, fade in and out; ((seconds, curve), (seconds, curve)): in and out like this]]])] for all scenes in order; negative seconds go back. Place each scene's audio (narration or SFX) at its scene offset; fit to total_dur. None if no audio."""
     cmd=[]; fc=[]; labels=[]; off=0.0; k=0

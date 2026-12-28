@@ -13,7 +13,7 @@ import config, faces, film, planner, trash
 KINDS = (*planner.KINDS,"voice")
 FACTS = {"person":("who","age","face","eyes","skin","height","build","hair","marks","clothes","rest"), "place":("what","building","colours","light","around","rest"),
          "object":("what","material","colour","shape","size","marks","rest")}  # who, what: a noun, which the picture model needs first. rest: what fits nowhere else
-MORE = {"facts":{},"said":None,"looks":[],"pictures":[],"samples":[],"tags":[],"liked":False,"from":None,"sight":None,"sorted":None,"asks":{}}  # what an older entry does not have. said: the look that the facts make; sorted: a look without facts in fields, for the words of its looks; sight: what the writer saw in the picture of a place; asks: how the voice was described when it was made
+MORE = {"facts":{},"said":None,"looks":[],"pictures":[],"samples":[],"tags":[],"liked":False,"from":None,"sight":None,"sorted":None,"asks":{},"double":""}  # what an older entry does not have. said: the look that the facts make; sorted: a look without facts in fields, for the words of its looks; sight: what the writer saw in the picture of a place; asks: how the voice was described when it was made; double: the entry whose shadow or ghost this one is
 LISTS = {"looks":("file",40),"pictures":("file",20),"samples":("wav",12)}  # where the name of their file is, and how many there can be
 ROLES = ("","face","front","side","back","body")
 SMALL = 400  # pixels
@@ -219,6 +219,11 @@ def show(e):
     at=lambda name: name and f"/library/{e['id']}/{name}"
     return {**e,"image":at(e["image"]),"small":e["image"] and at(e["image"])+"?small=1","sample":e["sample"] and {**e["sample"],"wav":at(e["sample"]["wav"])},**{k:[{**x,key:at(x[key]),**({"mark":mark(x,e),"small":x[key] and at(x[key])+"?small=1"} if k=="looks" else {})} for x in e[k]] for k,(key,_) in LISTS.items()}}
 
+def used(ctx):
+    """The entries a film shows or lets speak."""
+    voices=[ctx["settings"]["voice"],*(c["voice"] for c in ctx["cast"])]
+    return {i for i in (*(c.get("saved") for c in ctx["cast"]),*((c.get("sample") or {}).get("saved") for c in ctx["cast"]),(ctx.get("narrator") or {}).get("saved"),*(v[4:] for v in voices if v.startswith("lib:"))) if i}
+
 def voices():
     """Those of the user's own first: what came from films must not bury them."""
     return [{"id":"lib:"+e["id"],"name":e["name"]} for e in sorted(entries(),key=lambda e: bool(e["from"])) if e["sample"] and not e["sample"].get("air")]
@@ -247,7 +252,8 @@ def from_film(ctx, cid="", name="", itself=False):
         c={**film.new_member(kind="voice",name=name),"sample":link,"saved":(link or {}).get("saved"),"speed":(link or {}).get("speed",1.0)}
     sample=None if c["voice"] or bool((c["sample"] or {}).get("air"))!=(c["kind"]=="place") else c["sample"]  # its kind was changed: a voice is no sound of a place
     if not cid and not sample and not ctx["settings"]["voice"] and (t:=film.teller(ctx)): sample={"wav":t["wav"],"name":f"From “{ctx['title']}”","sec":t["sec"]}
-    if c["kind"] in ("person","voice") and not sample: sample=heard(ctx,cid)
+    of=film.owner(ctx,c) if cid else None  # a double speaks with the voice of whom it belongs to, in the next film too
+    if c["kind"] in ("person","voice") and not sample and not of: sample=heard(ctx,cid)
     if c["kind"]=="voice" and not sample: raise ValueError("The narrator has not said anything yet.")
     with lock:
         try: eid=get(c.get("saved") or "")["id"]
@@ -257,6 +263,12 @@ def from_film(ctx, cid="", name="", itself=False):
         e=put(eid, img if img and img.is_file() else False, sample or (None if c["kind"]=="place" else False), name=(name.strip() or c["name"] or "Someone")[:60], **{k:c[k] for k in ("kind","look","speed","own")},
             **({} if itself and eid else {"from":{"fid":ctx["fid"],"title":ctx["title"],"cid":cid} if itself else None}))
     if link: link["saved"]=e["id"]
+    if cid:
+        for d in ctx["cast"]:  # whichever of the two is saved last
+            o=film.owner(ctx,d) if d.get("saved") else None
+            if o and c in (d,o) and o.get("saved"):
+                try: get(d["saved"])["double"]==o["saved"] or put(d["saved"],double=o["saved"])
+                except KeyError: pass  # deleted there
     if cid:  # what the library has now is what this film shows
         c["base"]=c["image"]; c.pop("left",None); c["kept"]={"pic":c["image"],"said":speaks_as(ctx,cid)[1:3] if e["sample"] else None,"wav":(e["sample"] or {}).get("wav")}
         if c["sample"] and e["sample"]: c["sample"]={**c["sample"],"of":e["sample"]["wav"]}
@@ -283,3 +295,8 @@ def to_film(ctx, eid, cid="", voice=False):
         if e["kind"]=="place": air_to_film(ctx,c,e)
         dress(ctx,c,e,again)
         film.redrawn(ctx,c)
+        for d in ctx["cast"]:  # a double and whom it belongs to find each other, whichever of them comes first
+            if d["double"] or not d.get("saved") or d is not c and c["double"]: continue
+            try: o=next((o for o in ctx["cast"] if o is not d and not o["double"] and o.get("saved") and o["saved"]==get(d["saved"])["double"]),None)
+            except KeyError: continue
+            if o and c in (d,o): d["double"]=o["id"]

@@ -83,7 +83,7 @@ c,s=camera_scene("static"); c["settings"]["autofix"]=False; WAY[:]=[[("out",.5),
 assert s["reworded"]["camera"]=={"text":"The camera pulls back, then it moves closer.","of":config.MOTION_EN["dolly out"]} and not s["stale"] and not film.strays(c,s) and "then it moves closer" in film.prompt(c,s)
 
 # the first picture: what the action touches and it does not show is drawn into it, before anything is animated
-LOOKED=[]; MISS=[]; reviewer.missing=lambda pic,action,more=False: LOOKED.append(action) or (MISS.pop(0) if MISS else [])
+TWICE=[]; WHO=[]; reviewer.twice=lambda pic,who,more=False: WHO.append((who,more)) or (TWICE.pop(0) if TWICE else []); LOOKED=[]; MISS=[]; reviewer.missing=lambda pic,action,more=False: LOOKED.append(action) or (MISS.pop(0) if MISS else [])
 DRAWN=[]; film.draw=lambda j,c,s: DRAWN.append(film.prompt(c,s,still=True)) or (config.OUTDIR/f"p{len(DRAWN)}.png").write_bytes(b"x") and f"p{len(DRAWN)}.png"; film.to_english=lambda *a: None
 def picture_scene(): c,s=scene_of("person"); s.update(image=None,action="She turns the iron crank"); DRAWN.clear(); return c,s
 c,s=picture_scene(); MISS[:]=[["iron crank"]]; film.stills({},c,[s],vet=True); assert len(DRAWN)==2 and "iron crank" not in DRAWN[0] and "iron crank" in DRAWN[1] and s["image"]=="p2.png", (DRAWN,s["image"])
@@ -96,6 +96,17 @@ FREED=[]; reviewer.unload=lambda: FREED.append(1); real=reviewer.verify_scene; r
 c,s=picture_scene(); film.stills({},c,[s],vet=True); assert len(FREED)==1,FREED
 FREED.clear(); c,s=picture_scene(); t=picture_scene()[1]; t["id"]="second"; c["scenes"].append(t); film.stills({},c,[s,t],vet=True); assert len(FREED)==1,FREED
 reviewer.verify_scene=real; reviewer.unload=lambda: None
+
+# somebody who is in the first picture twice: it is weak and drawn again, whatever its score, and what is missing does not hide why. The checker stays for this question
+WHO.clear(); [name]=[x["name"] for x in picture_scene()[0]["cast"]]
+c,s=picture_scene(); TWICE[:]=[[name]]; film.stills({},c,[s],vet=True); assert len(DRAWN)==2 and s["image"]=="p2.png" and s["vet"]["first"]["issues"].startswith(f"In the picture more than once: {name}") and s["vet"]["first"]["match"]<c["settings"]["qc_threshold"],(DRAWN,s)
+assert [x[0] for x in WHO[0][0]]==[name] and WHO[0][1],WHO
+c,s=picture_scene(); TWICE[:]=[[name]]; MISS[:]=[["iron crank"]]; film.stills({},c,[s],vet=True); assert all(x in s["vet"]["first"]["issues"] for x in ("more than once","iron crank")),s["vet"]
+# nobody is asked where the words show somebody a second time, or cannot be read; and only about people with a name
+for words,asks in (("Elif looks into the mirror",0),("Two shadows on the wall, Elif sleeps",0),("Elif bakıyor",0),("Elif stands in the shadow of the house",1)):
+    c,s=picture_scene(); s["visual"]=words; WHO.clear(); film.look({},c,s,"p1.png","",still=True); assert len(WHO)==asks,(words,WHO)
+WHO.clear(); film.look({},c,s,"p1.png",""); c["cast"][0]["kind"]="object"; film.look({},c,s,"p1.png","",still=True); assert not WHO,WHO  # a clip's picture, a thing
+c["cast"][0]["kind"]="person"; FREED.clear(); reviewer.unload=lambda: FREED.append(1); reviewer.verify_scene=lambda *a: None; film.look({},c,s,"p1.png","",still=True); assert FREED==[1] and not WHO,FREED; reviewer.verify_scene=real; reviewer.unload=lambda: None
 
 assert "than two hands can, and say what each does" in planner.SCENE
 assert "from the first picture on" in planner.SCENE

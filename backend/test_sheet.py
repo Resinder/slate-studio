@@ -1,4 +1,4 @@
-"""Self-check for the page on which every scene is approved (sheet.py) and the report on the first page (night.py), through the HTTP API with fake engines. Run: python test_sheet.py [sheet] [taken] [meanwhile] [many] [night]"""
+"""Self-check for the page on which every scene is approved (sheet.py) and the report on the first page (night.py), through the HTTP API with fake engines. Run: python test_sheet.py [sheet] [preview] [taken] [meanwhile] [many] [night]"""
 import os, shutil, sys, time, traceback
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import test_film as t
@@ -13,6 +13,10 @@ def clips(): return [c for c in t.CALLS if c[0]=="clip"]
 def say(v, what, *ids, text="", fail=None): return api("POST",f"/film/{v['fid']}/sheet",{"scenes":list(ids),"what":what,"text":text},fail)
 def see(v): return api("GET",f"/film/{v['fid']}/sheet")
 def new(**st): return api("POST","/film",{"synopsis":"a robot","settings":{"fmt":"Custom","cw":64,"ch":64,"music":False,**st}})
+
+def test_preview():
+    """The job that draws only the pictures checks them as well: the film leaves pictures alone that are there."""
+    v=new(); SCORES[:]=[30,90,80]; v=run(v,"stills"); s=v["scenes"]; assert not SCORES and not clips() and t.CALLS.count("image")==3 and s[0]["vet"]["match"]==80 and s[0]["vet"]["first"]["match"]==30 and s[2]["vet"]["match"]==90, (SCORES,t.CALLS,s)
 
 def test_sheet():
     v=new(); fid=v["fid"]; a,b,c=(s["id"] for s in v["scenes"])  # b goes on from a; only a speaks
@@ -80,6 +84,6 @@ def test_night():
     api("POST","/night/read",{"upto":r["upto"]}); assert [f["fid"] for f in api("GET","/night")["films"]]==[w["fid"]]; api("DELETE",f"/item/{w['fid']}"); assert not api("GET","/night")["films"]; api("DELETE",f"/item/{v['fid']}")
 
 if __name__=="__main__":
-    try: start(); reviewer.verify_scene=judge; [globals()["test_"+n]() for n in sys.argv[1:] or ("sheet","taken","meanwhile","many","night")]
+    try: start(); reviewer.verify_scene=judge; [globals()["test_"+n]() for n in sys.argv[1:] or ("sheet","preview","taken","meanwhile","many","night")]
     except BaseException: traceback.print_exc(); sys.stderr.flush(); os._exit(1)
     print("ok: the page to approve, and the report",flush=True); P.STOP.set(); shutil.rmtree(t.TMP,ignore_errors=True); os._exit(0)
