@@ -11,6 +11,7 @@ The first number below is the version of this copy: the program shows it, and .g
 - Paint over a part of a picture, and only that part is drawn again or taken out.
 - Captions follow every spoken word, also on your own videos.
 - The camera arrives where it should when it goes up or down, or pulls back: Slate Studio draws the first and the last picture, and films the way between them.
+- See the course of the story over the storyboard: how tense each scene is, who appears where, and what is still open. The writer guesses, you move it, and the next episode of a series begins with what is open.
 - Scenes in which somebody speaks stay sharp. Before, small squares could cover the picture from beginning to end.
 - The film page has four steps, with one main button for what comes next.
 - A newer speed-up for Wan 2.2 can be downloaded on the Models page and used in place of the usual one.

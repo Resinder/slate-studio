@@ -92,7 +92,7 @@ On the large cards, by keyboard: the arrows go from scene to scene, Space is “
 
 ## The storyboard of a film
 <!-- cards #/make/film -->
-<!-- words: storyboard card move order reorder several select print pdf kart taşı sırala sıra seç yazdır storyboard'u -->
+<!-- words: storyboard card move order reorder several select print pdf course tension mood thread arc gerilim gidişat hava ip merak kart taşı sırala sıra seç yazdır storyboard'u -->
 The storyboard shows every scene as a card. Click a card and the scene opens in the panel beside it; the board stays where it is.
 
 Name somebody or something from the cast in a scene’s words, also with a Turkish ending (Kaya’nın), and it is in the scene a moment later. Whoever you take off a scene stays off. Words under Sound that begin with a name, like “Kaya: Come on!”, offer “Kaya says this”.
@@ -100,6 +100,8 @@ Name somebody or something from the cast in a scene’s words, also with a Turki
 A card says who is in the scene and where it is, how the camera moves, how long it lasts, whether it is rendered, and how many notes and pictures it has. “Small” shows only the pictures, so that more fit on the screen; “Large” is for looking closely.
 
 To move a scene, drag its card; on a phone, hold it first. With the keyboard, Alt and an arrow moves it, and the arrows alone go from card to card. “Move to…”, beside the scene's name, puts it at a place far away. Ctrl or Shift and a click chooses several, which move together. A picture or video dropped on a card is for that scene; beside the cards it becomes a new one.
+
+**The course of the story.** “Course”, over the cards, shows the whole story at once: the tension of each scene as a line, the moods of the music, who appears where, and the threads, which are what the story has begun and the viewer waits for. “Let the writer guess” reads the scenes and fills it in. Drag a point up or down, or use the arrow keys on it; type a thread, and say in which scene it opens and closes. What you set yourself stays when the writer guesses again. A number at the top opens its scene. Nothing here has to be rendered again, and pictures and music do not follow it by themselves.
 
 “Print or PDF”, over the cards, puts the storyboard on paper: every scene with its picture, its words and its length, the cast, and a line to sign. In the print window, choose “Save as PDF” to send it to somebody who has to approve it.
 
@@ -304,7 +306,7 @@ Everything you made, in one place.
 
 A project keeps together what belongs together, like the film, poster and music of one client. Put things in from their three dots. Open the project here to rename it, download it, or “Make something for it”: until you press Stop, all you make goes in.
 
-**A series.** Open a project and press “Make this a series”. It keeps who is in it, how each one looks now, the places and things, a preset and theme music. Whoever an episode shows comes in by itself, and into your library. “Episode 2” begins with all of that: hair that was cut in the last scene is still short. “What has happened so far” holds a few sentences for each episode. The writer adds them and reads them before the next one. What you write there yourself is never written over. A film keeps its own copies: when somebody is newer in the library, Cast in the film says so, and you compare, take it over or leave it.
+**A series.** Open a project and press “Make this a series”. It keeps who is in it, how each one looks now, the places and things, a preset and theme music. Whoever an episode shows comes in by itself, and into your library. “Episode 2” begins with all of that: hair that was cut in the last scene is still short. “What has happened so far” holds a few sentences for each episode. The writer adds them and reads them before the next one. What you write there yourself is never written over. “The course of the series” shows the tension of every episode in a row and which threads are open. A new episode begins with the open ones, and its writer knows them. A film keeps its own copies: when somebody is newer in the library, Cast in the film says so, and you compare, take it over or leave it.
 
 To do one thing with many, click the round mark at the top left of a tile, then the others. Hold Shift to choose everything in between. The bar at the bottom works on all of them. Esc ends it.
 

@@ -427,6 +427,14 @@ def film_rewrite(fid:str, wish:str=Body(""), scene:str=Body(""), add:bool=Body(F
     def work(j): j["step"]="Writing"; P.release("comfy"); got=writer.rewrite(ctx,wish,scene,add); OFFERED[fid]={v for x in got for k in WRITTEN if (v:=(x.get("set") or {}).get(k))}; return {"scenes":got}
     return start_job(uuid.uuid4().hex[:12],work)
 
+@router.post("/film/{fid}/course")
+def film_course(fid:str):
+    """The writer's guess of how the story runs: {tension: {scene: 1 to 10}, threads}. The film stays as it is: the UI puts it in, around what the user has said."""
+    idle(fid); ctx=get_film(fid)
+    if not any(s["visual"].strip() or film.turns(s) for s in ctx["scenes"]): raise HTTPException(400,"There is no story yet.")
+    def work(j): j["step"]="Reading"; P.release("comfy"); return writer.course(ctx,serial.earlier(fid))
+    return start_job(uuid.uuid4().hex[:12],work)
+
 @router.post("/film/{fid}/openings")
 def film_openings(fid:str):
     """Other first scenes for the film: [{name, set}]. The film stays as it is; POST /film/{fid}/copy makes one that begins like that."""
