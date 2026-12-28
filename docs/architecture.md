@@ -10,7 +10,7 @@ backend/    (one short group per line: add a file to its group, so that two bran
             titles.py, grade.py, finish.py, levels.py, export.py, review.py (with review.html)
             logo.py, poster.py, brands.py, typefaces.py
             solid.py
-            dub.py, split.py, natural.py, spoken.py, enhance.py, improve.py, captions.py, stretch.py
+            dub.py, split.py, natural.py, spoken.py, enhance.py, improve.py, captions.py, stretch.py, pace.py
             library.py, keeper.py, looks.py, faces.py
             webpage.py, screenplay.py, scriptfile.py
             projects.py, series.py, presets.py, stars.py, trash.py
@@ -25,7 +25,8 @@ frontend/   (plain JavaScript, no build step)
             index.html, pair.html, app.css, app.js, icons.js
             lang.js, lang/ (the translations)
             home.js, night.js, works.js, search.js, trash.js, kept.js
-            mentions.js, channels.js, timeline.js, insert.js, rough.js, finish.js, levels.js, trim.js, tones.js, stretch.js, enhance.js, improve.js, captions.js
+            mentions.js, channels.js, timeline.js, insert.js, rough.js, finish.js, trim.js, tones.js, stretch.js, enhance.js, improve.js, captions.js, pace.js
+            mentions.js, channels.js, timeline.js, insert.js, rough.js, finish.js, levels.js, styles.js, trim.js, tones.js, stretch.js, enhance.js, improve.js, captions.js
             panels.js, craft.js, stage.js, cast.js
             quick.js, pictures.js, brushes.js, paint.js, vector.js
             logo.js, poster.js, brands.js, print.js
@@ -53,6 +54,7 @@ Look here first, then at the module below. The largest files have parts, each un
 | The steps, the yellow button, the storyboard | `board.js`; `sheet.js` for the check before shooting | `film.py` “what is current, what is missing”, `sheet.py` | `test_film.py`, `test_sheet.py` |
 | The timeline and what is heard in it | `timeline.js`, `channels.js`, `tones.js`, `stretch.js` | `film.py` “rendering” (`tracks`, `mix`) | `test_audio.py`, `test_cuts.py` |
 | How a picture or a clip is made | `brushes.js` for the choice of the model | `draw.py`, `stills.py`, `animate.py`, `pipeline.py` | `test_stills.py`, `test_animate.py` |
+| Slow motion and held moments in a scene | `pace.js` | `pace.py`, `film.py` `repace` | `test_pace.py` |
 | How a line is spoken | `voice.js` | `pipeline.py`, `natural.py`, `spoken.py` | `test_voice.py`, `test_voices.py` |
 | A room for one thing | `quick.js`; `logo.js`, `poster.js`, `solid.js`, `dub.js`, `flow.js` for their results | `web/quick.py` and the module of that name | the test of that name |
 | The library, brands, presets | `library.js`, `looks.js`, `brands.js`, `presets.js` | `web/kept.py`, `library.py`, `brands.py`, `presets.py` | the test of that name |
@@ -191,6 +193,9 @@ Look here first, then at the module below. The largest files have parts, each un
   PyTorch together, and `renew_comfy` updates that), the writer's model
   through Ollama. Folders go to `data/settings.json`. Slate finds programs only when it starts, so `changed` makes
   `web/studio.py` start it again, once no job and no such download runs.
+- **pace.py**: time inside a scene. Points `[second of the clip, speed, seconds it stands still]`; `clock` makes them the seconds of the clip and of the scene, `there` and `back` go between the two. `film` writes the new clip picture by picture: `plan` says which one is seen when,
+  and only slow parts go to the frame interpolation model (`between`, in pieces that fit into the memory); without that file pictures are shown longer. `sound` plays a sound along, deeper where it is slow. `film.repace` makes the take: `pace` (the points), `sync` (the sound goes along), `plain`
+  (the clip, sound and length from before, which every change starts from) and `effects` (the scene's effects, made to fit). What joins scenes, and what is cut from the user's own file again, goes by `film.even_time(take)`: the take as it was.
 - **stretch.py**: a sound that lasts longer than its file. `seam` finds two places of it that have the same beat (how much louder five ranges of pitch get, compared with itself) and repeats what is between them;
   without a beat it crosses over from the end to the beginning. `fit` always starts from the file the sound came with (`base` in the film), so that no change is made on top of another.
 - **titles.py**: captions, opening title, words on a clip, logo and end card, drawn by libass in one last pass after enlarging, so the letters
@@ -302,6 +307,7 @@ Look here first, then at the module below. The largest files have parts, each un
 - **place.py**: where the films are: `outputs/` with `deleted/` beside it, in `backend/` or in a folder that the user chose (`films` in the settings; `config.OUTDIR` is read once, so a new folder counts from the next start on). `move` copies while Slate runs, `finish` copies what has changed since when the server has ended, and only then the setting changes: whatever goes wrong before, the old folder still counts and `undo` takes the copy away. The old copy stays until the user deletes it. When the disk is not there, `config.AWAY` holds the folder, `OUTDIR` is an empty one in `data/`, and `server.py` refuses everything that could write a film; when it is back, Slate starts again by itself.
 - **series.py**: a project whose episodes have the same cast, in `DATA/series.json`. `cast` reads who is in it from the episodes, and how each person looks from the last scene that shows them, unless the
   user said otherwise since. `keep` puts people that only an episode knows into the library, `begin` dresses a new episode. An ad, or a version of an episode, is none.
+  `notes` are what only the maker knows; `told_to` gives them to the writer of episode n. A local model cannot keep a secret, so before its episode the secret is not in the prompt at all.
   `tell` lets the writer sum up each episode, never over the user's words; `writers` gives a new episode at most 400 words of it and the cast as it looks now. The film's own synopsis does not hold them.
   `library.newer` compares a film's copies with the library (`base`, and `of` of looks and sounds); `take_newer` and `leave_newer` do what the user decides.
 - **trash.py**: what the user deletes moves to `deleted/<id>/` beside `outputs/`, all of its files or none, and is gone for good after 30 days. What is kept (library, brands, presets, workflows) goes there too: the name of the note in the folder says what it was, and its own module brings it back. **stars.py**: the ids of the favourites. **projects.py**: which project each id belongs to; a project is only a name. The page puts in what is new (`gather` in works.js, called wherever something is ordered); a copy, a poster of a film and a turntable follow their original (`projects.follow`).
@@ -349,6 +355,10 @@ memory.
   scene names one in `level` (empty: now). `levels.style` takes the place of the film's style wherever a scene is drawn, so another style outdates the scenes of that level alone. Tone and sound are laid on when the film is
   put together: `concat_clips` takes a look for each clip (one look for all is the old way, over the joined film), and `tracks` sends what is heard in the scene through `P.through`, but not a line without a speaker (`inside`): who tells the film stands outside of it. The recordings stay,
   so lips stay right. Scenes of different `world`s are not matched in colour. `series.begin` copies the levels of the last episode.
+- **Style of a scene, and turning into another** (`style`, `turn` of a scene): `levels.begun` is the style a scene begins in (its own words, else its level's, else the film's). `turn` is `{style, from, until, first}`: how much of the other style there is in the
+  first and in the last picture, in steps of 25. Equal shares are one step of a turn over several scenes; the page (`styles.js`, `spread`) only fills them in. `draw` draws such a picture in the first style and
+  `restyled` draws it once more from there, wholly in the other style, and lays that into the first picture as far as the share says: told a share in words, FLUX.2 klein draws all of it. `P.people` (SAM 3.1, part of SCAIL-2) says where the place or the people go ahead. Faces are looked at before, because the finder does not know drawn ones. Two shares are a turn inside the shot: `end_picture` gives the last picture the other style. Where a video leads the people no last picture
+  is possible, so `new_take` films the shot twice with one seed and `P.melt` lets one go over into the other, evenly; when the place or the people go ahead, `P.people` finds those of the first picture and follows them, but nobody under a tenth of the largest: they hang on a poster or sit far off. Clips with moving lips do not turn.
 - **Doubles** (`double` of a cast member: the id of its owner): a living shadow or a ghost is a member of its own, so that both can be in one scene. `portrait` draws it from the owner's picture, `says` gives it the
   owner's voice when it has none, `redrawn` draws it again with them. In the library `double` is the owner's entry, and `to_film` ties the two again.
 - **Matching colours** (`match`, on in new films, off in older ones): `grade.py` measures every take and gives it one gain for red, green and blue
@@ -392,6 +402,7 @@ memory.
   - `voice`, `sound`, `cast`, `end`, `score`: one spoken line, one scene's sound effects, one cast picture, one last picture, or another version of the music
   - `retouch`: change a picture with words; the rest of it stays
   - `speed`, `fit`: an uploaded clip faster or slower (0.25 to 8 times), or placed in the frame another way. Both are new takes cut from its `source`
+  - `pace`: time runs differently inside a scene, see **pace.py**
 - **Checking**: a new start picture is checked and redrawn before it is animated, then the clip is checked. A picture
   the user has already seen (previewed or uploaded) is never replaced.
 - **Continuous shots**: a take records which clip it follows (`follows`). A scene made again between two that stay starts from the
@@ -544,6 +555,11 @@ A second drawing that changed only the sky was tried on the card and taken out a
 
 **No writing in the pictures.** The picture models write names and logos into the picture, in letters nobody can read. `film.nameless` puts "the place from image 2" where the words for a picture name a place or a thing; people keep their names. The writer is told to leave logos and words out, and
 `planner.unlettered` takes them out of a new storyboard, unless the user's own text has such a word (`planner.LETTERED`). `reviewer.letters` looks at the first picture: letters nobody asked for make it weak, so it is drawn again. It says first what they stand on and whether that is in front: a blurred shop front behind a window does not count.
+A clip is looked at as well (`film.painted`), at .3 of it: LTX-2 paints false subtitles while somebody speaks, and they leave with the voice. Such a take is weak and is animated again from the same picture. Only what can be read counts, and not what the first picture has too.
+The spoken line is never in the words for the video model: quoted there it came out as writing in 4 of 12 clips, without it in 1 of 18. "There is no writing" made it 12 of 12. Leaving out "word" as well, or describing the people in English, changed nothing.
+
+**Nobody twice.** `faces.doubles` looks at faces only, and misses a second head seen from the side and a body without one. So `film.look` also asks the checker about every first picture (`reviewer.twice`): it lists whom it sees by the names of the cast, and a name that comes twice makes the picture weak. Measured with gemma4:12b on 101 pictures by klein, judged by eye before
+(1.1 s each on an RTX 5070 Ti): 7 of 7 doubles, 2 of 3 loose parts of a body (the third had no cast to name), and of 47 good ones with a cast only the scene with two shadows on the wall. Where the words speak of mirrors, twins, photos or shadows nobody is asked (`film.TWICE`). Asked straight out whether somebody is there twice, or whether a part of a body belongs to nobody, it said yes to 27 of 63 good pictures, and to all 51. Extra arms and gloves are not found.
 
 **Movement from a video.** A scene may have `follow`: a silent copy of the user's video, at most 30 s. `film.led` says whether it counts: not in a photo, and only with SCAIL-2 installed. `pipeline.follow`
 then makes the clip instead of the usual video model: SAM 3.1 finds the people in the video and in the first picture, both from left to right, and SCAIL-2 moves the second like the first, in pieces of 81 frames.
@@ -599,6 +615,7 @@ Somebody who says only a few words gets a voice that is less like theirs. The so
 - `rough.js`: the play head (`T`), and playing a film before it is rendered: the browser shows the clips, voices and music one after another, with the words
   on a clip and the user's own sounds, and blends them as the film will (`mixed` follows the paces of ffmpeg's xfade). Titles and
   captions come with the render. When the film is up to date, the player shows the finished file, and the play head follows it.
+- `pace.js`: the window for time inside a scene. The browser plays the clip from before faster, slower and not at all, so trying it out costs nothing; “Make it” orders the take.
 - `trim.js`: the two handles under the player.
 - `panels.js`: the settings of the film (look, cast, voice, music, finish, story) and of a scene (picture, movement, sound, text).
 - `craft.js`: choosing by example, listening, and `hue`, the one field for a colour with its panel (`#hues`): brands, last used (kept in the browser), a code, the browser's picker.

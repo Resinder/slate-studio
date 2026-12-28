@@ -7,14 +7,19 @@ The first number below is the version of this copy: the program shows it, and .g
 
 - This is the first version with a number. Setup shows it, tells what is new after an update, and can go back to the version before.
 - Say which scenes are now, a memory or only imagined: each level has its own tone, sound and style, and you can add your own.
+- Give a scene a style of its own, and let a film turn slowly from one style into another: from a photo into anime, over several scenes or while one is seen, with the same people all the way.
 - Give somebody a living shadow or a ghost: the same body and voice, drawn another way.
 - Render several films through the night, and read in the morning what was made and what needs a look.
 - See every picture and hear every line on one page before anything is animated.
+- Slow motion, a held moment or a faster part inside a scene, also in one that Slate Studio made: under Movement, with the sound along or as it was.
 - Set key moments inside a scene: who strikes whom at which second, and whether it lands. Change one, and only that part of the video is made again.
 - Paint over a part of a picture, and only that part is drawn again or taken out.
 - Captions follow every spoken word, also on your own videos.
 - The camera arrives where it should when it goes up or down, or pulls back: Slate Studio draws the first and the last picture, and films the way between them.
 - Scenes in which somebody speaks stay sharp. Before, small squares could cover the picture from beginning to end.
+- False subtitles in invented words are much rarer in scenes in which somebody speaks. Slate now also looks for them in every clip, and makes a clip that has them again.
+- Before a picture is animated, Slate Studio looks whether somebody of the cast is in it twice, or as a body without a head, and draws it again.
+- A series keeps your own notes: what is really true, and from which episode it may come out. Until then the writer does not hear it. The library can show only what one project or series uses.
 - The film page has four steps, with one main button for what comes next.
 - A newer speed-up for Wan 2.2 can be downloaded on the Models page and used in place of the usual one.
 - A larger music model, ACE-Step 1.5 XL, can be downloaded on the Models page and used in place of the usual one.

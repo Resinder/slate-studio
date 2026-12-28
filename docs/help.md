@@ -303,7 +303,7 @@ The licence of the model in it is yours to read before you use the result for pa
 
 ## Your work
 <!-- work #/work -->
-<!-- words: delete deleted restore trash bin recover project series episode dizi bölüm favourite folder sil çöp geri getir kurtar proje klasör sırala ara bul favori yaptıklarım işlerim -->
+<!-- words: delete deleted restore trash bin recover project series episode dizi bölüm secret spoiler notes truth reveal thread sır gizli gerçek not ipucu favourite folder sil çöp geri getir kurtar proje klasör sırala ara bul favori yaptıklarım işlerim -->
 Everything you made, in one place.
 
 1. **Find something.** This field searches only your work: in the names, and in what you asked for or what a film is about. <!-- #seek -->
@@ -313,6 +313,8 @@ Everything you made, in one place.
 A project keeps together what belongs together, like the film, poster and music of one client. Put things in from their three dots. Open the project here to rename it, download it, or “Make something for it”: until you press Stop, all you make goes in.
 
 **A series.** Open a project and press “Make this a series”. It keeps who is in it, how each one looks now, the places and things, a preset and theme music. Whoever an episode shows comes in by itself, and into your library. “Episode 2” begins with all of that: hair that was cut in the last scene is still short. “What has happened so far” holds a few sentences for each episode. The writer adds them and reads them before the next one. What you write there yourself is never written over. A film keeps its own copies: when somebody is newer in the library, Cast in the film says so, and you compare, take it over or leave it.
+
+**What only you know.** “Your own notes”, on the page of a series, holds its secrets: what is really true, the episode in which it may come out, what the viewers see until then, and who knows it since when. Before that episode the writer is not told the secret, so it cannot give it away. It hears what is seen for now, and that somebody keeps something back. From that episode on it hears everything, also when you let it change a scene. Without an episode it never hears it. “Open threads” are the questions the story still has to answer; the writer reads them every time. The writer also reads what you type for an episode, what you write under “What has happened so far” and what is true about somebody in your library: keep the secret out of those. A finished script that you paste stays as you wrote it.
 
 To do one thing with many, click the round mark at the top left of a tile, then the others. Hold Shift to choose everything in between. The bar at the bottom works on all of them. Esc ends it.
 
@@ -324,7 +326,7 @@ What you delete can be brought back for 30 days: press Undo at once, or open “
 People, places, things and voices to use again, in any film.
 
 1. **Add someone or something.** A photo and a description; for a voice, a recording. You can record up to 29 seconds here. “Voice studio” makes a voice up, or changes the one that is there. From a video Slate Studio takes the face, and the voice too. For many at once, drop the files or a folder on this page: each picture becomes an entry, and a recording with the same name is its voice. <!-- [data-act=entry] -->
-2. **Use it again.** Open an entry to change it. “Sort this into fields” lets you change only the hair. “Another look” draws the same person with short hair, in a coat, ill or older; a place at night, in the rain or from the other side; the back of a thing. Each scene says which, under Picture. Tags help to find it. Choose “From your library” when you start a film or an ad. In an open film, choose “Add from your library” under Cast. The three dots rename, copy, delete or mark it, or choose several. “Save as a file” takes one or all that you chose to another computer: drop the file on any page there. <!-- #kept -->
+2. **Use it again.** Open an entry to change it. “Sort this into fields” lets you change only the hair. “Another look” draws the same person with short hair, in a coat, ill or older; a place at night, in the rain or from the other side; the back of a thing. Each scene says which, under Picture. Tags help to find it, and “All projects” above the list shows only what one project or series uses. Choose “From your library” when you start a film or an ad. In an open film, choose “Add from your library” under Cast. The three dots rename, copy, delete or mark it, or choose several. “Save as a file” takes one or all that you chose to another computer: drop the file on any page there. <!-- #kept -->
 
 **From your films.** Everybody and everything a film draws comes here by itself, with the voice that was made up for them. They stand apart from your own, and each says which film it is from. Save a change, or mark one as a favourite, and it is your own. When the library has the name already, the film asks under Cast: “Is this your Ayşe?” Say yes and it takes the one from the library; say no and both are kept. A new picture in the film also goes to the library, but the film asks first when the entry is your own or something else uses it. Deleting a film keeps its people here, and deleting them here keeps the film. “Keep the cast of your films here”, below the list, turns this off.
 
@@ -484,6 +486,18 @@ When the camera goes up or down, pulls back (“zoom out”) or flies (“aerial
 
 To show the movement yourself, open Movement in the scene and choose a video under “Movement from a video”. Film yourself or somebody else, up to 30 seconds, with the whole body in the picture. The people in the scene then move the same way. With several people, the one on the left follows the one on the left. Lips do not follow the voice in such a scene. This needs SCAIL-2 from the Models page.
 
+## Time inside a scene
+<!-- time #/make/film -->
+<!-- words: slow motion speed ramp freeze hold still moment fast punch hit ağır çekim yavaşlat hızlandır dondur an zaman yumruk vuruş -->
+A hit lands in slow motion, a look holds for a second, a run speeds up. This works in every scene that has a video: one that Slate Studio made, and one of your own.
+
+Choose the scene, then “Slow motion, hold, speed up” under Movement. Pull the line under the picture to the moment, for example to where the hit lands, and say what happens there: “Slow motion here”, “Hold it here” or “Faster from here”. Each puts points on the line. Choose a point to change when it is, how fast time runs there, and how long it stands still. Between two points the speed changes evenly.
+
+The play button shows it at once, without sound. “Make it” makes a new take.
+
+“The sound slows down with it” is for the sound of the video and the effects: they get deeper where it is slow, and are silent while a moment stands still. Off, they go on as they were. Voice and music never change.
+
+The take from before stays, and “Run evenly again” goes back to it. A take that is made new later begins at normal speed. In a scene whose lips follow the voice, time cannot change; and a scene cannot get shorter than what is said in it. The slow part is smoothest with the model Wan 2.2, which draws the pictures in between.
 For what happens in between, press the plus between “At the start” and “At the end”: that is a key moment. Choose its second, then place everybody as they are then, or press “A blow at this moment” and choose who strikes whom, with what, where it goes, and whether the other one is hit, blocks or gets out of the way. Under the picture you read when something does not work, for example when a blow comes too soon. “Play” shows the whole movement with mannequins.
 
 Key moments need SCAIL-2 (Models page) to be followed exactly; without it the video model only reads them as words. The lips of somebody who speaks do not follow the voice in such a scene. When you change one moment, only that part of the video is made again, as long as the camera stands still.
@@ -543,6 +557,21 @@ Another tone or sound changes every scene of that level when you update the film
 A new episode of a series begins with the levels of the last one.
 
 A living shadow, a ghost or a reflection is a double: open the person under Cast and press “Make a double”. It is drawn from their picture and speaks with their voice, unless you give it another one, and it can stand beside them in a scene. Say in its description how it is drawn. When their picture changes, the double is drawn again too.
+
+## One style turns into another
+<!-- styles #/make/film -->
+<!-- words: style turn change slowly real photo anime cartoon drawing mix blend transition stil tarz dönüş dönüşüm geçiş yavaş gerçek fotoğraf çizim karışım -->
+A scene is drawn in the style of its level, or of the film. It can also have a style of its own, and it can turn into another one: any style into any other, for example from a photo into anime.
+
+1. **Choose the scenes.** On the storyboard, choose all scenes the turn should last for. The more there are, the slower it is. <!-- .board,#strip -->
+2. **Say which style it becomes.** Under Picture, open “Style of this scene” and choose the other style, or write it in your own words. Slate Studio spreads the way evenly: the first scene is still in the first style, the last one wholly in the other. <!-- [data-turn=to] -->
+3. **Change a step by hand.** Each scene says how much of the other style there is at its beginning and at its end, and whether the place or the people turn first. <!-- [data-turn=from] -->
+
+A step in between is drawn in the first style, and then once more from that picture, wholly in the other one. The second is laid into the first as far as the share says, so every step is as large as the one before, and place and people stay the same. The storyboard shows on each card how far a scene has turned.
+
+With one scene chosen, it turns while you watch. The video model goes from the first picture to a last one in the other style, and mostly turns near the end. When the people follow a video of yours, the scene is filmed once in each style and turns evenly from beginning to end. A scene with moving lips stays in the style it begins in.
+
+This needs FLUX.2 klein from the Models page, and SCAIL-2 when the place or the people should turn first. A style of the scene's own does not.
 
 ## Voices and moving lips in a film
 <!-- lips #/make/film -->

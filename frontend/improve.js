@@ -4,7 +4,7 @@ const FAULTS={noise:"Background noise",hum:"Hum",echo:"Echo",quiet:"Voice too qu
   dark:"Too dark",flat:"Pale and flat",cast:"Wrong colour",shaky:"Shaky camera",grainy:"Grain",detail:"Few details",upright:"Wide picture in an upright film"};
 const FORCE=[[.4,"Lightly"],[.7,"Clearly"],[1,"Strongly"]];
 let bettering=null;                                        // {id, got, on: the kinds to mend, by} while the choice is open
-const betterAble=s=>F.mode==="edit"&&!s.photo&&!!current(s)?.source&&current(s).source!==current(s).clip;
+const betterAble=s=>F.mode==="edit"&&!s.photo&&!!current(s)?.source&&current(s).source!==evenTake(current(s)).clip;
 const betterPanel=(s,run)=>{if(!betterAble(s)) return ""; const b=current(s).better;
   return (b?`<div class="mine better">${icon("check")}<span>Improved: ${esc(b.kinds.map(k=>(FAULTS[k]||k).toLowerCase()).join(", "))}</span><button type="button" class="quiet" data-act="unbetter" data-k="unbetter"${run}>Take back</button></div>`:"")
     +`<button class="wide" data-act="better" data-k="better"${run||(thinking?" disabled":"")} title="Slate Studio measures the clip and shows what could be better; nothing changes before you say so">${icon("spark")}${b?"Improve it differently":"Improve sound and picture"}</button>`;};
