@@ -194,7 +194,8 @@ async function newFilm(blank){
   if(!blank&&eachAd()) return writeAds();
   if(!blank&&scriptOn()&&SC.text===DRAFT.synopsis&&SC.got?.parts){toast("Choose a part first: each one becomes a film."); return $("#cuts .divided button")?.focus();}
   const sent=JSON.stringify(DRAFT), script=!blank&&scriptOn()&&DRAFT.synopsis; writing=true; paintBrief();
-  try{const v=pics.length?await filmFromPics():blank?await api("/film",{...DRAFT,cast:stars().map(e=>e.id),scenes:+DRAFT.scenes||4,blank}):await penned(await api("/film",{...DRAFT,cast:stars().map(e=>e.id),scenes:+DRAFT.scenes||4,later:true})); if(blank) untouched=v; if(!DRAFT.series) gather(v.fid); unseen(v); writing=false; if(script) longDone(script);
+  try{if(script&&SC.hand?.size&&SC.text!==script) await readScript();  // typed a moment ago: the cuts go with the new text
+    const v=pics.length?await filmFromPics():blank?await api("/film",{...DRAFT,cast:stars().map(e=>e.id),scenes:+DRAFT.scenes||4,blank}):await penned(await api("/film",{...DRAFT,cast:stars().map(e=>e.id),scenes:+DRAFT.scenes||4,...ownCuts(),later:true})); if(blank) untouched=v; if(!DRAFT.series) gather(v.fid); unseen(v); writing=false; if(script) longDone(script);
     const same=JSON.stringify(DRAFT)===sent; if(same) {Object.assign(DRAFT,{synopsis:"",cta:"",cast:[],exact:false}); noSerial();}  // else another film is being described meanwhile
     if(page==="films"&&same) location.hash="#/film/"+v.fid; else{copied=v.fid; toast(`The storyboard for “${v.title}” is ready.`,"opencopy","Open"); if(page==="films") paintBrief();}}
   catch(e){writing=false; oops(e); if(page==="films") paintBrief();}

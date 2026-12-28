@@ -54,11 +54,11 @@ def films():
     return {"items":out}
 
 @router.post("/film")
-def film_create(synopsis:str=Body(""), mode:str=Body("film"), cta:str=Body(""), scenes:int=Body(4), settings:dict=Body({}), style:str=Body(""), blank:bool=Body(False), brand:str=Body(""), cast:list[str]=Body([]), exact:bool=Body(False), later:bool=Body(False), series:str=Body(""), looks:dict[str,str]=Body({})):
-    """Start a film project: the AI writes the storyboard from the synopsis, or it starts with one empty scene. style: the look, when the user chose one. brand: the id of the brand it is for. cast: ids of the library, who and what it is about; when something is written about them there, the synopsis may be empty. exact: the synopsis is a finished script; it decides the scenes, and its words stay as they are. later: answer at once with a job whose result is the film's id; a slow computer writes longer than a browser waits."""
+def film_create(synopsis:str=Body(""), mode:str=Body("film"), cta:str=Body(""), scenes:int=Body(4), settings:dict=Body({}), style:str=Body(""), blank:bool=Body(False), brand:str=Body(""), cast:list[str]=Body([]), exact:bool=Body(False), later:bool=Body(False), series:str=Body(""), looks:dict[str,str]=Body({}), cuts:list[int]|None=Body(None)):
+    """Start a film project: the AI writes the storyboard from the synopsis, or it starts with one empty scene. style: the look, when the user chose one. brand: the id of the brand it is for. cast: ids of the library, who and what it is about; when something is written about them there, the synopsis may be empty. exact: the synopsis is a finished script; it decides the scenes, and its words stay as they are. cuts: where its scenes begin, see screenplay.cut. later: answer at once with a job whose result is the film's id; a slow computer writes longer than a browser waits."""
     known=chosen(cast)
     if not (blank or synopsis.strip() or not exact and any(e["about"] for e in known)): raise HTTPException(400,"Describe the film first.")
-    write=lambda fid="": new_film(synopsis,mode,cta,scenes,settings,style,blank,fid=fid,brand=brand,known=known,exact=exact and not blank,series=series,looks=looks)
+    write=lambda fid="": new_film(synopsis,mode,cta,scenes,settings,style,blank,fid=fid,brand=brand,known=known,exact=exact and not blank,series=series,looks=looks,cuts=cuts)
     if series: from_library(serial.get,series)
     if blank or not later: ctx=write(); film.save(ctx); joined(series,ctx["fid"]); return show(ctx)
     fid=uuid.uuid4().hex[:12]
@@ -75,13 +75,13 @@ def joined(name, fid):
     if name:
         try: serial.add(name,fid,running)
         except KeyError: print("series: gone:",fid)
-def script(text):
-    try: return screenplay.read(text)
+def script(text, cuts=None):
+    try: return screenplay.read(text,cuts)
     except screenplay.Problem as e: raise HTTPException(400,str(e))
 @router.post("/script")
-def script_read(text:str=Body(...,embed=True)):
-    """How a finished script would be divided into scenes: see screenplay.read; or into several films, when it is too long for one: see screenplay.parts. Nothing is kept and no model works."""
-    try: return screenplay.read(text)
+def script_read(text:str=Body(...,embed=True), cuts:list[int]|None=Body(None)):
+    """How a finished script would be divided into scenes: see screenplay.read; or into several films, when it is too long for one: see screenplay.parts. cuts: where the user wants its scenes to begin. Nothing is kept and no model works."""
+    try: return screenplay.read(text,cuts)
     except screenplay.TooLong as e:
         if parts:=screenplay.parts(text): return {"title":screenplay.opened(text)[0],"scenes":[],"parts":parts}
         raise HTTPException(400,str(e))
@@ -113,14 +113,14 @@ def look_at(e):
     try: return library.put(e["id"],look=reviewer.describe(library.folder(e["id"])/e["image"],e["kind"]))
     except (OSError,ValueError,KeyError) as err: print("describe:",repr(err)); return e  # the writer gets only the name
 
-def new_film(synopsis, mode, cta, scenes, settings, style, blank=False, seen=(), fid="", brand="", known=(), exact=False, series="", looks={}):
+def new_film(synopsis, mode, cta, scenes, settings, style, blank=False, seen=(), fid="", brand="", known=(), exact=False, series="", looks={}, cuts=None):
     """A film that is not saved yet. series, looks: see series.begin. seen: what the user's pictures and videos show, see planner.plan_film. fid: its id, when it has files already. known: see chosen(). exact: see film_create."""
     lang=settings.get("lang"); voice=str(settings.get("voice") or ""); ours=voice.startswith("lib:")
     if ours: from_library(library.get,voice[4:])  # before the writer works for minutes
     own=synopsis.strip()  # what the user wrote for this film; what is true about the chosen ones comes after it and stays with the film, for the writer's later work
     if not (blank or exact): synopsis="\n\n".join([own]*bool(own)+[f"About {e['name']}: {e['about']}" for e in known if e["about"]])
     b=from_library(brands.get,brand) if brand else None; asked=planner.for_brand(synopsis.strip(),b) if b else synopsis; now=()
-    lines=script(synopsis) if exact else None
+    lines=script(synopsis,cuts) if exact else None
     if blank: plan={"scenes":[{}]}
     else:
         if not synopsis.strip() and lang not in LANG_NAMES: lang="en"  # there are no words whose language it could follow
