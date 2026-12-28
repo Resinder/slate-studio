@@ -1,9 +1,9 @@
 """Slate Studio — HTTP: who stands where in a scene."""
-import base64, copy, uuid
-import moments, planner, posed, stage
+import base64, copy, json, uuid
+import layout, moments, planner, posed, stage
 import models as M
 import cv2, numpy as np
-from fastapi import APIRouter, Body, File, UploadFile, HTTPException
+from fastapi import APIRouter, Body, File, Form, UploadFile, HTTPException
 from web.common import inside, picture_in
 
 router=APIRouter()
@@ -52,3 +52,23 @@ def stage_photo(file:UploadFile=File(...)):
     finally: pic.unlink(missing_ok=True)
     if not got: raise HTTPException(422,"Nobody was found in this photo. Take one that shows a person from the head to the hips at least.")
     return stage.checked([got])[0]
+
+@router.post("/sketch/photo")
+def sketch_photo(file:UploadFile=File(...)):
+    """A photo or a comic panel as a drawing of its lines, and who is in it: {image, people: [{x, y, size, joints, pose, limbs, turn}]} (posed.everybody), places in shares of the picture. The photo is not kept."""
+    pic=picture_in(file,f"pose_{uuid.uuid4().hex[:8]}","photo")
+    try: im=cv2.imdecode(np.fromfile(pic,np.uint8),cv2.IMREAD_COLOR)
+    finally: pic.unlink(missing_ok=True)
+    h,w=im.shape[:2]; people=[{**p,"x":p["x"]/w,"y":p["y"]/h,"size":p["size"]/h,"joints":[j and [j[0]/w,j[1]/h] for j in p["joints"]]} for p in posed.everybody(im)] if M.has("pose") else []
+    return {"image":"data:image/png;base64,"+base64.b64encode(cv2.imencode(".png",layout.lines(im))[1]).decode(),"people":people}
+
+@router.post("/sketch/stage")
+def sketch_stage(file:UploadFile=File(...), said:str=Form("{}"), scene:str=Form("{}"), w:int=Form(832), h:int=Form(480)):
+    """The people of a drawing on the stage, as a proposal: {stage, shot, aim}. said: see layout.checked. Nothing is saved."""
+    try: said,scene=json.loads(said),json.loads(scene); s=planner.normalize_scene(scene)
+    except (ValueError,TypeError,AttributeError): raise HTTPException(400,"unknown sketch")
+    im=cv2.imdecode(np.frombuffer(file.file.read(40_000_001)[:40_000_000],np.uint8),cv2.IMREAD_COLOR); w,h=(max(64,min(4096,v)) for v in (w,h))
+    if im is None: raise HTTPException(400,"This is not a picture.")
+    got=layout.placed(im,layout.checked(said),s,w,h)
+    if not got: raise HTTPException(422,"Nobody is drawn in this sketch. Draw each person in their own colour.")
+    return got

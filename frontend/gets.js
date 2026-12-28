@@ -5,7 +5,8 @@ const GETS={open:false,key:"",out:null,error:"",edit:"",asked:0};
 const FREE=["style","shot","angle","light","lens"];  // left on Automatic, they are not mentioned
 const PARTED={style:["Look of the film"],shot:["Shot size","picture","[data-k=cshot]"],angle:["Camera angle","picture","[data-k=cangle]"],light:["Light","picture","[data-k=clight]"],lens:["Lens","picture","[data-k=clens]"],
   visual:["What we see","picture","[data-f=visual]"],where:["Position and pose","picture","#fields [data-act=stage],[data-f=blocking]"],camera:["Camera move","move","[data-k=cmotion]"],action:["What moves","move","[data-f=action]"],
-  moves:["Position and pose at the end","move","#fields [data-act=stage]"],ending:["How it ends","move","[data-f=ending]"],spoken:["Who speaks, and what","sound","[data-f=narration]"]};
+  moves:["Position and pose at the end","move","#fields [data-act=stage]"],ending:["How it ends","move","[data-f=ending]"],spoken:["Who speaks, and what","sound","[data-f=narration]"],
+  turn:[tr("On the way to the other style"),"picture","[data-turn=from]"],turning:[tr("Turning into the other style"),"picture","[data-turn=until]"]};
 const NOTHING={video:"Nothing: this is your own video.",own:"Nothing: this is your own picture.",before:"Nothing: the scene goes on from the last picture of the one before.",photo:"Nothing: the photo is moved without a model."};
 const getsPart=s=>joint(s)?"":`<details id="gets"${GETS.open?" open":""}><summary>What the model gets${Object.keys(s.reworded||{}).length?` <span class="dust small">partly in your words</span>`:""}</summary><div class="gets"></div></details>`;
 const partName=k=>PARTED[k]?.[0]||`How ${esc(nameless(F.cast.find(c=>"look_"+c.id===k)||{kind:"person"}))} looks`;

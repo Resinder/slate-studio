@@ -13,7 +13,8 @@ import config, faces, film, planner, trash
 KINDS = (*planner.KINDS,"voice")
 FACTS = {"person":("who","age","face","eyes","skin","height","build","hair","marks","clothes","rest"), "place":("what","building","colours","light","around","rest"),
          "object":("what","material","colour","shape","size","marks","rest")}  # who, what: a noun, which the picture model needs first. rest: what fits nowhere else
-MORE = {"facts":{},"said":None,"looks":[],"pictures":[],"samples":[],"tags":[],"liked":False,"from":None,"sight":None,"sorted":None,"asks":{},"double":""}  # what an older entry does not have. said: the look that the facts make; sorted: a look without facts in fields, for the words of its looks; sight: what the writer saw in the picture of a place; asks: how the voice was described when it was made; double: the entry whose shadow or ghost this one is
+MORE = {"facts":{},"said":None,"looks":[],"pictures":[],"samples":[],"tags":[],"liked":False,"from":None,"sight":None,"sorted":None,"asks":{},"young":None,"double":""}  # what an older entry does not have. said: the look that the facts make; sorted: a look without facts in fields, for the words of its looks; sight: what the writer saw in the picture of a place; asks: how the voice was described when it was made; young: whom this one is as a child or a youth, see young(); double: the entry whose shadow or ghost this one is
+AGES = {"child":(8,3,12), "youth":(16,13,19)}  # the usual years, the fewest, the most
 LISTS = {"looks":("file",40),"pictures":("file",20),"samples":("wav",12)}  # where the name of their file is, and how many there can be
 ROLES = ("","face","front","side","back","body")
 SMALL = 400  # pixels
@@ -43,6 +44,11 @@ def usual(e):
     """The look in fields: the facts, or what the writer made of the look (looks.usual) as long as it is the same text. {}: nobody has sorted it."""
     x=e["sorted"] or {}; return e["facts"] or (x["facts"] if x.get("of")==e["look"][:1000] else {})
 def asks(given): return {**{k:given[k] for k,words in config.VOICE_DESIGN.items() if given.get(k) in words},**({"own":own} if (own:=text(given.get("own") or "",200)) else {})}
+def young(x):
+    """The tie of a child to who they are later: of: the grown one's entry; as: one of AGES; pic: the picture of theirs it was drawn from, and drawn: what came out, so that a newer one can be told."""
+    if not x: return None
+    if x["as"] not in AGES or not re.fullmatch("[0-9a-f]{12}",x["of"]): raise ValueError("unknown age")
+    return {"of":x["of"],"as":x["as"],"pic":text(x.get("pic") or "",40),"drawn":text(x.get("drawn") or "",40)}
 def extras(e): return [x[key] for k,(key,_) in LISTS.items() for x in e.get(k) or [] if x.get(key)]
 
 def folder(eid):
@@ -68,6 +74,15 @@ def entries():
             except KeyError: print("library: cannot read",d)
     return sorted(out,key=lambda e:-e["at"])
 
+def grown(e):
+    """The grown one this entry belongs to, or None: also when that one was deleted."""
+    try: g=get(e["young"]["of"]) if e["young"] else None
+    except KeyError: return None
+    return g if g and g["kind"]==e["kind"]=="person" else None
+def ages(eid):
+    """The same person at other ages, the youngest first."""
+    return sorted((e for e in entries() if e["kind"]=="person" and (e["young"] or {}).get("of")==eid),key=lambda e: [*AGES].index(e["young"]["as"]))
+
 def put(eid="", image=None, sample=None, **more):
     """Create an entry (without eid), or change one. image: a file; sample: {wav: a file, name, sec}. Both are copied; False removes.
     looks, pictures and samples are the whole list; the file in one is a Path that is copied, or the name it has here already. facts, unless empty, become the look."""
@@ -86,6 +101,7 @@ def put(eid="", image=None, sample=None, **more):
         if more.get("kind",e["kind"])!=e["kind"]: more={"sorted":None,**more}  # other fields
         if "sorted" in more: more["sorted"]=in_fields(more["sorted"],more.get("kind",e["kind"]))
         if "tags" in more: more["tags"]=tags(more["tags"])
+        if "young" in more: more["young"]=young(more["young"])
         here=set(extras(e))
         for k,(key,most) in LISTS.items():
             if k not in more: continue
@@ -120,7 +136,7 @@ def twin(d, name, e):
     e={**e,"id":uuid.uuid4().hex[:12],"name":e["name"][:55]+" copy","at":time.time()}; to=d.with_name(e["id"]); shutil.copytree(d,to,ignore=shutil.ignore_patterns(name,"*.tmp"))
     (to/name).write_text(json.dumps(e),encoding="utf-8"); return e
 def copy(eid):
-    with lock: return twin(folder(eid),"entry.json",{**get(eid),"from":None})  # the user made this one
+    with lock: return twin(folder(eid),"entry.json",{**get(eid),"from":None,"young":None})  # the user made this one
 
 def small(eid, name):
     """The picture as the lists need it, made once. The picture itself when that fails."""
@@ -150,15 +166,26 @@ def worded(e, l):
     side=next((x["changes"] for x in e["looks"] if l.get("after") and x["id"]==l["after"]),{})
     new={**side,**(l["changes"] or {"state":l["words"] or l["name"]})}; gone={*new,*(("hair",) if "age" in new else ()),*(("face",) if "build" in new else ()),*(("light",) if e["kind"]=="place" and "state" in new else ())}
     return ". ".join(x for x in (said({k:v for k,v in facts.items() if k not in gone}) if facts else e["look"].rstrip(" ."),("" if facts else "Now different: ")+"; ".join(new.values())) if x)[:1000]
+def in_film(e, l, name):
+    """A look as a film has it. name: its copy there."""
+    return {"id":l["id"],"name":l["name"],"look":worded(e,l),"how":l["how"],"of":Path(l["file"]).name,"file":name}
+def one_look(ctx, cid, look):
+    """Copy this one look into the film when it is not there yet. The others stay as they are there: whether they grow old is the user's decision, see newer()."""
+    c=film.member(ctx,cid); mine=c.get("looks") or []
+    if any(l["id"]==look for l in mine): return
+    with lock:
+        e=get(c.get("saved") or ""); l=next((l for l in e["looks"] if l["id"]==look),None); f=l and l["file"] and file(e["id"],l["file"])
+        if not f: raise KeyError(look)
+        c["looks"]=[*mine,in_film(e,l,film.keep_picture(ctx,cid,f))]
 def dress(ctx, c, e, again=True):
     """Give a cast member copies of the looks its entry has. again: it came from this entry before. A copy that is there stays as long as its picture does; one that the library has no more stays while a scene shows it."""
     old={l["id"]:l for l in c.get("looks") or []}; new={}
     for l in e["looks"]:
         if not l["file"] or not (f:=file(e["id"],l["file"])): continue
         was=old.get(l["id"]); same=was and was["of"]==f.name and (film.OUTDIR/was["file"]).is_file()
-        new[l["id"]]={"id":l["id"],"name":l["name"],"look":worded(e,l),"how":l["how"],"of":f.name,"file":was["file"] if same else film.keep_picture(ctx,c["id"],f)}
+        new[l["id"]]=in_film(e,l,was["file"] if same else film.keep_picture(ctx,c["id"],f))
     for s in ctx["scenes"]:
-        i=(s.get("wears") or {}).get(c["id"])
+        i=film.look_in(s,c)
         if i in old and i not in new and again: new[i]=old[i]
         elif i in old and i in new and any(old[i][k]!=new[i][k] for k in ("look","file")): film.outdate(s)
     c["looks"]=list(new.values())
@@ -203,7 +230,7 @@ def all_newer(ctx):
         if not (what:=newer(ctx,c)): continue
         e=get(c["saved"]); at=lambda n: n and f"/library/{e['id']}/{n}?small=1"; mine={l["id"]:l for l in c.get("looks") or []}
         looks=[{"id":l["id"],"name":l["name"],"was":mine[l["id"]]["file"],"image":at(l["file"])} for l in e["looks"] if l["file"] and l["id"] in mine and Path(l["file"]).name!=mine[l["id"]]["of"]] if "looks" in what else []
-        again=[s for s in ctx["scenes"] if c["id"] in s["cast"] and not film.own_take(s) and ("picture" in what or (s.get("wears") or {}).get(c["id"]) in [l["id"] for l in looks])]
+        again=[s for s in ctx["scenes"] if c["id"] in s["cast"] and not film.own_take(s) and ("picture" in what or film.look_in(s,c) in [l["id"] for l in looks])]
         out.append({"id":c["id"],"what":what,"scenes":len(again),"lines":sum(x["speaker"]==c["id"] for s in ctx["scenes"] for x in film.turns(s)) if "voice" in what else 0,"sec":round(sum(film.cost(ctx,s) for s in again)),"image":at(e["image"]),"sample":e["sample"] and f"/library/{e['id']}/{e['sample']['wav']}","looks":looks})
     return out
 def take_newer(ctx, cid):
@@ -218,6 +245,11 @@ def leave_newer(ctx, cid): c=film.member(ctx,cid); c["left"]=stand(get(c.get("sa
 def show(e):
     at=lambda name: name and f"/library/{e['id']}/{name}"
     return {**e,"image":at(e["image"]),"small":e["image"] and at(e["image"])+"?small=1","sample":e["sample"] and {**e["sample"],"wav":at(e["sample"]["wav"])},**{k:[{**x,key:at(x[key]),**({"mark":mark(x,e),"small":x[key] and at(x[key])+"?small=1"} if k=="looks" else {})} for x in e[k]] for k,(key,_) in LISTS.items()}}
+
+def used(ctx):
+    """The entries a film shows or lets speak."""
+    voices=[ctx["settings"]["voice"],*(c["voice"] for c in ctx["cast"])]
+    return {i for i in (*(c.get("saved") for c in ctx["cast"]),*((c.get("sample") or {}).get("saved") for c in ctx["cast"]),(ctx.get("narrator") or {}).get("saved"),*(v[4:] for v in voices if v.startswith("lib:"))) if i}
 
 def voices():
     """Those of the user's own first: what came from films must not bury them."""
