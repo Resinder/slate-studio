@@ -25,7 +25,7 @@ frontend/   (plain JavaScript, no build step)
             index.html, pair.html, app.css, app.js, icons.js
             lang.js, lang/ (the translations)
             home.js, night.js, works.js, search.js, trash.js, kept.js
-            mentions.js, channels.js, timeline.js, insert.js, rough.js, finish.js, levels.js, trim.js, tones.js, stretch.js, enhance.js, improve.js, captions.js
+            mentions.js, channels.js, timeline.js, insert.js, rough.js, finish.js, levels.js, styles.js, trim.js, tones.js, stretch.js, enhance.js, improve.js, captions.js
             panels.js, craft.js, stage.js, cast.js
             quick.js, pictures.js, brushes.js, paint.js, vector.js
             logo.js, poster.js, brands.js, print.js
@@ -350,6 +350,10 @@ memory.
   scene names one in `level` (empty: now). `levels.style` takes the place of the film's style wherever a scene is drawn, so another style outdates the scenes of that level alone. Tone and sound are laid on when the film is
   put together: `concat_clips` takes a look for each clip (one look for all is the old way, over the joined film), and `tracks` sends what is heard in the scene through `P.through`, but not a line without a speaker (`inside`): who tells the film stands outside of it. The recordings stay,
   so lips stay right. Scenes of different `world`s are not matched in colour. `series.begin` copies the levels of the last episode.
+- **Style of a scene, and turning into another** (`style`, `turn` of a scene): `levels.begun` is the style a scene begins in (its own words, else its level's, else the film's). `turn` is `{style, from, until, first}`: how much of the other style there is in the
+  first and in the last picture, in steps of 25. Equal shares are one step of a turn over several scenes; the page (`styles.js`, `spread`) only fills them in. `draw` draws such a picture in the first style and
+  `restyled` draws it once more from there, wholly in the other style, and lays that into the first picture as far as the share says: told a share in words, FLUX.2 klein draws all of it. `P.people` (SAM 3.1, part of SCAIL-2) says where the place or the people go ahead. Faces are looked at before, because the finder does not know drawn ones. Two shares are a turn inside the shot: `end_picture` gives the last picture the other style. Where a video leads the people no last picture
+  is possible, so `new_take` films the shot twice with one seed and `P.melt` lets one go over into the other, evenly; when the place or the people go ahead, `P.people` finds those of the first picture and follows them, but nobody under a tenth of the largest: they hang on a poster or sit far off. Clips with moving lips do not turn.
 - **Doubles** (`double` of a cast member: the id of its owner): a living shadow or a ghost is a member of its own, so that both can be in one scene. `portrait` draws it from the owner's picture, `says` gives it the
   owner's voice when it has none, `redrawn` draws it again with them. In the library `double` is the owner's entry, and `to_film` ties the two again.
 - **Matching colours** (`match`, on in new films, off in older ones): `grade.py` measures every take and gives it one gain for red, green and blue

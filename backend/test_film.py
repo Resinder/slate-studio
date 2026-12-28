@@ -32,9 +32,11 @@ def fake_engines():
         else: P.ff("-f","lavfi","-i",f"sine=frequency={300+next(n)}:duration={sec}",f)
         return f
     def change(src,words,out,fps,refs=(),status=None): CALLS.append("change"); made.note("change",7); ASKED.append((words,[Path(r).name for r in refs])); P.ff("-i",src,"-vf","negate",out); return out
-    def follow(start,lead,words,sec,w,h,out,fps,masks=None,kept=None):
+    def follow(start,lead,words,sec,w,h,out,fps,masks=None,kept=None,seed=None):
         CALLS.append(("follow",Path(lead).name)); made.note("follow",7); ASKED.append((words,sec)); P.ff("-loop","1","-i",config.COMFY_IN/start,"-vf",f"scale={w}:{h},setsar=1","-r",fps,"-t",sec,"-pix_fmt","yuv420p",out); return Path(out)
-    P.follow=follow; P.change=change; P.release=lambda engine: None; reviewer.unload=lambda: None  # the real engines may be running
+    def people(src):  # in the middle, of a picture or a clip
+        f=TMP/f"people{next(n)}{'.mp4' if Path(src).suffix=='.mp4' else '.png'}"; P.ff("-i",src,"-vf","drawbox=0:0:iw:ih:black:fill,drawbox=iw/3:ih/4:iw/3:ih:white:fill",*["-frames:v","1"]*(f.suffix==".png"),f); return f
+    P.people=people; P.follow=follow; P.change=change; P.release=lambda engine: None; reviewer.unload=lambda: None  # the real engines may be running
     models.has=lambda sid: sid in HAVE or sid=="effects"; P.klein=klein; P.talk=talk
     film.proof.picture=lambda *a: []  # these clips are one picture, standing still
     P.detail=lambda src,out,fps,status=None: CALLS.append("large") or made.note("detail",7) or P.upscale_video(src,out,P.LARGE) or out; P.first_frame=image; P.comfy_i2v=clip; P.image_models=lambda lora="":["m"]
