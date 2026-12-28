@@ -111,6 +111,8 @@ def test_melt():
             a=OUT/"over.mp4"; shutil.copy(black,a); P.melt(a,white,first); pics=pictures(a); light=[p.mean() for p in pics]; mid=pics[15]
             assert len(pics)==30 and light[0]<3 and light[-1]>250 and all(y>=x-1 for x,y in zip(light,light[1:])),(first,light)
             assert abs(mid[:,:30].mean()-left)<14 and abs(mid[:,66:].mean()-right)<14,(first,mid[:,:30].mean(),mid[:,66:].mean())
+        moving=OUT/"moving.mp4"; P.ff("-f","lavfi","-i","color=black:s=96x64:r=30:d=1","-vf","drawbox=x=0:y=0:w=96:h=64:color=white:t=fill:enable='gte(n,20)'","-pix_fmt","yuv420p",moving)
+        for first in levels.FIRST: a=OUT/"over.mp4"; shutil.copy(moving,a); P.melt(a,moving,first); got=[p.mean()>127 for p in pictures(a)]; assert got==[n>=20 for n in range(30)],(first,got)  # the two stay in step
     finally: P.people=real
     assert not [*OUT.glob("over_*")]
 
