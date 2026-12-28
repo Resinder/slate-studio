@@ -120,11 +120,14 @@ def script(w, h, dur, st, lang, said, logo=False, words=()):
                     event("Caption",a,q[i+1][1] if i+1<len(q) else stop,grow+"".join(rf"{{\c{accent}&}}{x.strip()}{{\r}} " if k==i else x for k,(x,_,_) in enumerate(q)).strip())
             else: event("Caption",q[0][1],stop,joined)
     if words: style("Words",font,.085,"#ffffff",shadow=.004,outline=.0025,margin=h*.08)
-    for at,sec,text,place,size in words:  # on the layer of the captions: libass moves one of them when they would meet
+    for at,sec,text,place,size in words:
+        if place=="roll":  # end credits: from under the picture to over it while the scene lasts. How high they are is a guess where a line is too long and goes on in the next
+            big=TEXTS[size]*u*scale; many=sum(max(1,-(-len(x)*big*.5//(w*.86))) for x in text.splitlines()); event("Words",at,min(at+sec,end),rf"{{\an8\move({w/2:.0f},{h},{w/2:.0f},{-many*big:.0f})\fs{big:.1f}}}"+r"\N".join(plain(x.strip()) for x in text.splitlines())); continue
+        # on the layer of the captions: libass moves one of them when they would meet
         put={"bottom":2,"middle":5,"top":8}[place]
         event("Words",at,min(at+sec,end),rf"{{\an{put}\fs{TEXTS[size]*u*scale:.1f}\fad(300,300)}}"+r"\N".join(plain(x.strip()) for x in text.splitlines()))
     if st["title_text"].strip():
-        style("Title",font,.16,"#ffffff",shadow=.004,outline=.0015); event("Title",TITLE[0],min(TITLE[1],end),r"{\fad(600,500)}"+lines(st["title_text"],.17,.075),2)
+        style("Title",font,.16,"#ffffff",shadow=.004,outline=.0015); at=st.get("title_from",0); event("Title",at+TITLE[0],min(at+TITLE[1],end),r"{\fad(600,500)}"+lines(st["title_text"],.17,.075),2)
     if st["card"]:
         ink="#ffffff" if dark(st["card_color"]) else "#111111"; style("Card",font,.14,ink)
         event("Card",end,dur+1,rf"{{\an7\pos(0,0)\fad(350,0)\c{colour(st['card_color'])}&\p1}}m 0 0 l {w} 0 {w} {h} 0 {h}",5)

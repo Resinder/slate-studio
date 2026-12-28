@@ -1,5 +1,6 @@
 """Self-check for things that change while they are handled: what the model notes in three pictures of a clip, what counts as a change, and what the film does then. A fake model answers."""
 import os, sys
+from pathlib import Path
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import config, scratch; TMP=scratch.folder(); config.DATA=TMP/"data"; config.OUTDIR=TMP/"out"; config.COMFY_IN=TMP/"in"; config.OUTDIR.mkdir(); config.COMFY_IN.mkdir()
 import film, planner, props, reviewer, pipeline as P
@@ -65,6 +66,15 @@ c,s=camera_scene(); WAY[:]=[[("out",.5)]]; s["reworded"]={"camera":{"text":"The 
 # something comes out of nothing: weak, and the words say what
 c,s=camera_scene("static"); HAPPENS[:]=["Out of nowhere: branches"]; film.check({},c,0,True); q=s["takes"][0]["qc"]; assert q["issues"]=="Out of nowhere: branches" and q["match"]<c["settings"]["qc_threshold"] and s["take"]==1 and KEPT==["a.png"]
 
+# writing that the video model painted (T5576: the spoken line as a false subtitle): weak, and made again from the same picture; not when the scene asks for writing or the picture has it already
+PIC,CLIP=[],[]; reviewer.letters=lambda pic,more=False: (PIC if Path(pic).name=="a.png" else CLIP).pop(0)
+def lettered(clip="Be youn omow", picture="", **k): c,s=camera_scene("static",**k); CLIP[:]=[clip]; PIC[:]=[picture]; film.check({},c,0,False); return c,s["takes"][0]["qc"]
+c,q=lettered(); assert q["issues"]=="Letters that nobody asked for: Be youn omow" and q["match"]<c["settings"]["qc_threshold"],q
+assert "Be youn" in lettered(picture=reviewer.UNREAD)[1]["issues"] and "Be youn" in lettered(picture="CAFE")[1]["issues"]  # a tattoo or a shop sign in the picture does not hide a subtitle
+for k in ({"clip":""},{"clip":reviewer.UNREAD},{"clip":"Cafe Milano","picture":"CAFE"},{"visual":"Elif reads the sign"},{"action":"She holds up a poster"},{"ending":"a headline fills the picture"}): assert lettered(**k)[1]["issues"]=="none",k
+c,s=camera_scene("static"); CLIP[:]=["Be youn omow",""]; PIC[:]=[""]; film.check({},c,0,True); assert KEPT==["a.png"] and s["take"]==1 and s["takes"][1]["qc"]["match"]==95 and not CLIP,(KEPT,s["take"])
+reviewer.letters=lambda *a: ""
+
 # kept, and written into the storyboard: the take fits, and undo brings the note back
 c,s=camera_scene(); c["settings"]["autofix"]=False; WAY[:]=[[("out",.5)]]; film.check({},c,0,True); s=edited(c,s,filmed=True)
 assert s["motion"]=="dolly out" and not s["stale"] and not film.strays(c,s) and s["takes"][0]["qc"]["match"]==95, s
@@ -73,7 +83,7 @@ c,s=camera_scene("static"); c["settings"]["autofix"]=False; WAY[:]=[[("out",.5),
 assert s["reworded"]["camera"]=={"text":"The camera pulls back, then it moves closer.","of":config.MOTION_EN["dolly out"]} and not s["stale"] and not film.strays(c,s) and "then it moves closer" in film.prompt(c,s)
 
 # the first picture: what the action touches and it does not show is drawn into it, before anything is animated
-LOOKED=[]; MISS=[]; reviewer.missing=lambda pic,action,more=False: LOOKED.append(action) or (MISS.pop(0) if MISS else [])
+TWICE=[]; WHO=[]; reviewer.twice=lambda pic,who,more=False: WHO.append((who,more)) or (TWICE.pop(0) if TWICE else []); LOOKED=[]; MISS=[]; reviewer.missing=lambda pic,action,more=False: LOOKED.append(action) or (MISS.pop(0) if MISS else [])
 DRAWN=[]; film.draw=lambda j,c,s: DRAWN.append(film.prompt(c,s,still=True)) or (config.OUTDIR/f"p{len(DRAWN)}.png").write_bytes(b"x") and f"p{len(DRAWN)}.png"; film.to_english=lambda *a: None
 def picture_scene(): c,s=scene_of("person"); s.update(image=None,action="She turns the iron crank"); DRAWN.clear(); return c,s
 c,s=picture_scene(); MISS[:]=[["iron crank"]]; film.stills({},c,[s],vet=True); assert len(DRAWN)==2 and "iron crank" not in DRAWN[0] and "iron crank" in DRAWN[1] and s["image"]=="p2.png", (DRAWN,s["image"])
@@ -86,6 +96,17 @@ FREED=[]; reviewer.unload=lambda: FREED.append(1); real=reviewer.verify_scene; r
 c,s=picture_scene(); film.stills({},c,[s],vet=True); assert len(FREED)==1,FREED
 FREED.clear(); c,s=picture_scene(); t=picture_scene()[1]; t["id"]="second"; c["scenes"].append(t); film.stills({},c,[s,t],vet=True); assert len(FREED)==1,FREED
 reviewer.verify_scene=real; reviewer.unload=lambda: None
+
+# somebody who is in the first picture twice: it is weak and drawn again, whatever its score, and what is missing does not hide why. The checker stays for this question
+WHO.clear(); [name]=[x["name"] for x in picture_scene()[0]["cast"]]
+c,s=picture_scene(); TWICE[:]=[[name]]; film.stills({},c,[s],vet=True); assert len(DRAWN)==2 and s["image"]=="p2.png" and s["vet"]["first"]["issues"].startswith(f"In the picture more than once: {name}") and s["vet"]["first"]["match"]<c["settings"]["qc_threshold"],(DRAWN,s)
+assert [x[0] for x in WHO[0][0]]==[name] and WHO[0][1],WHO
+c,s=picture_scene(); TWICE[:]=[[name]]; MISS[:]=[["iron crank"]]; film.stills({},c,[s],vet=True); assert all(x in s["vet"]["first"]["issues"] for x in ("more than once","iron crank")),s["vet"]
+# nobody is asked where the words show somebody a second time, or cannot be read; and only about people with a name
+for words,asks in (("Elif looks into the mirror",0),("Two shadows on the wall, Elif sleeps",0),("Elif bakıyor",0),("Elif stands in the shadow of the house",1)):
+    c,s=picture_scene(); s["visual"]=words; WHO.clear(); film.look({},c,s,"p1.png","",still=True); assert len(WHO)==asks,(words,WHO)
+WHO.clear(); film.look({},c,s,"p1.png",""); c["cast"][0]["kind"]="object"; film.look({},c,s,"p1.png","",still=True); assert not WHO,WHO  # a clip's picture, a thing
+c["cast"][0]["kind"]="person"; FREED.clear(); reviewer.unload=lambda: FREED.append(1); reviewer.verify_scene=lambda *a: None; film.look({},c,s,"p1.png","",still=True); assert FREED==[1] and not WHO,FREED; reviewer.verify_scene=real; reviewer.unload=lambda: None
 
 assert "than two hands can, and say what each does" in planner.SCENE
 assert "from the first picture on" in planner.SCENE

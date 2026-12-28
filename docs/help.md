@@ -165,25 +165,31 @@ The download is a zip with SVG and PNG, in colour, white and black. A film can t
 
 ## Poster
 <!-- poster #/make/poster -->
-<!-- words: flyer social post carousel print size bleed cut marks business card a3 a5 banner afiş boyut matbaa baskı kartvizit el ilanı taşma payı kesim poster broşür gönderi kaydırmalı sosyal medya instagram -->
+<!-- words: flyer social post carousel print size afiş boyut baskı poster broşür gönderi kaydırmalı sosyal medya instagram -->
 Posters and pictures for social media: words, picture and layout as one design in every size you need.
 
 1. **Say what it is for.** The writer finds the words and the picture. Or write the words yourself. <!-- [name=topic] -->
 2. **One picture or several.** A post to swipe through has up to ten: a cover, and one thought on each picture after it. <!-- [name=pages] -->
 3. **Make it.** The same design comes in six sizes, from a square post to A4, and in others if you like. <!-- .send -->
-4. **Change what you like.** Words, colours, font, layout and the place of the picture: you see every size at once. <!-- #edit -->
+4. **Change what you like.** Words, colours, font, layout and the place of the picture: you see every size at once. One size can also be put right by itself. <!-- #edit -->
 
 Under the open poster, “Add a picture to swipe to” makes a post of any poster. Each picture has its own words, layout and, if you like, its own photo or drawing; colours, font and logo are shared. Earlier and Later change the order.
-
-**More sizes.** The poster begins with six. “More sizes”, at the end of their row, has more for the screen (YouTube cover, page header) and for print (A3, A4 lying, A5 flyer, business card, 2 × 1 m banner), and takes a size of your own in pixels or mm. A side has 250 to 8000 pixels or 40 to 3000 mm, and the longer one is at most three times the shorter one, because the words would not fit otherwise. A poster has up to 12 sizes, and you can take out those you do not need. A brand can have its own sizes too: choose them on its page, and its new posters come in them.
-
-**For a print shop.** “PDF to print” has the real size in mm: that of the size on show, or else the first one for print. Up to A3 it has 300 dots per inch; larger ones have fewer, because they are seen from further away. “3 mm bleed and cut marks” lets the picture go on 3 mm over each edge, as in a mirror, and shows where to cut. The colours are RGB, not CMYK: ask the print shop whether it takes that.
 
 **The same design again.** “Another like this”, under the open poster or in its three dots, makes the next one of a series: say what it is for, and the writer fills the same fields. Layout, colours, font, logo and the number of pictures stay. A new picture is drawn, or you bring your own; in a post, all pictures then show yours. Without the writer the fields are empty and wait for you. The first poster stays as it is. When you choose a brand in the form, “Your look” offers the last poster of this brand, or the newest one you marked as a favourite.
 
 When you have replaced or painted over a picture, “Bring back the picture before” gets the old one again. Press it once more to return to the new one.
 
 Downloads are a PNG for each size, a PDF for printing, or all chosen sizes as a zip. In the zip of a post to swipe through, the square, portrait and story sizes and your own in pixels are folders with the pictures in their order. LinkedIn takes such a post as one PDF: “PDF for LinkedIn”.
+
+## The sizes of a poster
+<!-- postersizes #/make/poster -->
+<!-- words: poster size sizes only one different bleed cut marks print shop business card a3 a5 banner afiş boyut tek yalnız matbaa baskı kartvizit el ilanı taşma payı kesim -->
+
+**More sizes.** The poster begins with six. “More sizes”, at the end of their row, has more for the screen (YouTube cover, page header) and for print (A3, A4 lying, A5 flyer, business card, 2 × 1 m banner), and takes a size of your own in pixels or mm. A side has 250 to 8000 pixels or 40 to 3000 mm, and the longer one is at most three times the shorter one, because the words would not fit otherwise. A poster has up to 12 sizes, and you can take out those you do not need. A brand can have its own sizes too: choose them on its page, and its new posters come in them.
+
+**One size by itself.** What looks right in the story can spoil the square. Click the size that needs something else and choose “Only this size” under the row: its layout, where the words stand, and the place and size of the picture then change only there, and it is marked “By itself”. Words, colours, font and logo stay the same in all sizes. “As the others” takes it back. In a post to swipe through, this is for each picture. When you draw or bring another picture, it is placed anew in every size.
+
+**For a print shop.** “PDF to print” has the real size in mm: that of the size on show, or else the first one for print. Up to A3 it has 300 dots per inch; larger ones have fewer, because they are seen from further away. “3 mm bleed and cut marks” lets the picture go on 3 mm over each edge, as in a mirror, and shows where to cut. The colours are RGB, not CMYK: ask the print shop whether it takes that.
 
 ## 3D
 <!-- object #/make/object -->
@@ -297,7 +303,8 @@ The licence of the model in it is yours to read before you use the result for pa
 
 ## Your work
 <!-- work #/work -->
-<!-- words: delete deleted restore trash bin recover project series episode dizi bölüm favourite folder sil çöp geri getir kurtar proje klasör sırala ara bul favori yaptıklarım işlerim -->
+<!-- words: delete deleted restore trash bin recover project series episode previously recap opening intro credits teaser önceki açılış jenerik fragman dizi bölüm favourite folder sil çöp geri getir kurtar proje klasör sırala ara bul favori yaptıklarım işlerim -->
+<!-- words: delete deleted restore trash bin recover project series episode dizi bölüm secret spoiler notes truth reveal thread sır gizli gerçek not ipucu favourite folder sil çöp geri getir kurtar proje klasör sırala ara bul favori yaptıklarım işlerim -->
 Everything you made, in one place.
 
 1. **Find something.** This field searches only your work: in the names, and in what you asked for or what a film is about. <!-- #seek -->
@@ -307,6 +314,15 @@ Everything you made, in one place.
 A project keeps together what belongs together, like the film, poster and music of one client. Put things in from their three dots. Open the project here to rename it, download it, or “Make something for it”: until you press Stop, all you make goes in.
 
 **A series.** Open a project and press “Make this a series”. It keeps who is in it, how each one looks now, the places and things, a preset and theme music. Whoever an episode shows comes in by itself, and into your library. “Episode 2” begins with all of that: hair that was cut in the last scene is still short. “What has happened so far” holds a few sentences for each episode. The writer adds them and reads them before the next one. What you write there yourself is never written over. “The course of the series” shows the tension of every episode in a row and which threads are open. A new episode begins with the open ones, and its writer knows them. A film keeps its own copies: when somebody is newer in the library, Cast in the film says so, and you compare, take it over or leave it.
+
+**How an episode begins and ends.** Open an episode, then its three dots and “Start and end”. The + at the beginning and at the end of the timeline has it too. <!-- #ends -->
+
+- **Previously**: choose scenes of earlier episodes. Write what the narrator says over each one, or let the writer propose the lines. Without a line you hear the scene as it was. To find a scene again later, open it and press “Recall later”: it then waits here with a star.
+- **Opening** and **End credits** are kept with the series, and every new episode gets them. Keep scenes of this film as one of them, or write words on black or add your own video on the page of the series. `{series}`, `{episode}`, `{title}` and `{cast}` in the words are filled in for each episode.
+- **Next time**: scenes of the episode after this one, or one line on black when it is not made yet.
+
+All of it goes into the film as ordinary scenes: move, cut or change them. Open “Start and end” again to choose others. If you change the opening of the series, an episode that has it stays as it is until you choose “Take it from the series again”.
+**What only you know.** “Your own notes”, on the page of a series, holds its secrets: what is really true, the episode in which it may come out, what the viewers see until then, and who knows it since when. Before that episode the writer is not told the secret, so it cannot give it away. It hears what is seen for now, and that somebody keeps something back. From that episode on it hears everything, also when you let it change a scene. Without an episode it never hears it. “Open threads” are the questions the story still has to answer; the writer reads them every time. The writer also reads what you type for an episode, what you write under “What has happened so far” and what is true about somebody in your library: keep the secret out of those. A finished script that you paste stays as you wrote it.
 
 To do one thing with many, click the round mark at the top left of a tile, then the others. Hold Shift to choose everything in between. The bar at the bottom works on all of them. Esc ends it.
 
@@ -318,7 +334,7 @@ What you delete can be brought back for 30 days: press Undo at once, or open “
 People, places, things and voices to use again, in any film.
 
 1. **Add someone or something.** A photo and a description; for a voice, a recording. You can record up to 29 seconds here. “Voice studio” makes a voice up, or changes the one that is there. From a video Slate Studio takes the face, and the voice too. For many at once, drop the files or a folder on this page: each picture becomes an entry, and a recording with the same name is its voice. <!-- [data-act=entry] -->
-2. **Use it again.** Open an entry to change it. “Sort this into fields” lets you change only the hair. “Another look” draws the same person with short hair, in a coat, ill or older; a place at night, in the rain or from the other side; the back of a thing. Each scene says which, under Picture. Tags help to find it. Choose “From your library” when you start a film or an ad. In an open film, choose “Add from your library” under Cast. The three dots rename, copy, delete or mark it, or choose several. “Save as a file” takes one or all that you chose to another computer: drop the file on any page there. <!-- #kept -->
+2. **Use it again.** Open an entry to change it. “Sort this into fields” lets you change only the hair. “Another look” draws the same person with short hair, in a coat, ill or older; a place at night, in the rain or from the other side; the back of a thing. Each scene says which, under Picture. Tags help to find it, and “All projects” above the list shows only what one project or series uses. Choose “From your library” when you start a film or an ad. In an open film, choose “Add from your library” under Cast. The three dots rename, copy, delete or mark it, or choose several. “Save as a file” takes one or all that you chose to another computer: drop the file on any page there. <!-- #kept -->
 
 **From your films.** Everybody and everything a film draws comes here by itself, with the voice that was made up for them. They stand apart from your own, and each says which film it is from. Save a change, or mark one as a favourite, and it is your own. When the library has the name already, the film asks under Cast: “Is this your Ayşe?” Say yes and it takes the one from the library; say no and both are kept. A new picture in the film also goes to the library, but the film asks first when the entry is your own or something else uses it. Deleting a film keeps its people here, and deleting them here keeps the film. “Keep the cast of your films here”, below the list, turns this off.
 
@@ -465,7 +481,7 @@ When the film is put together, Slate Studio looks at it once more: is it as long
 
 ## Position, pose and movement of people
 <!-- stage #/make/film -->
-<!-- words: head neck chin nod tilt baş boyun kafa çene pose stand position arm place gesture poz duruş konum yerleştir kol bacak dur oturt ayakta hareket camera crane zoom out kamera uzaklaş -->
+<!-- words: head neck chin nod tilt baş boyun kafa çene pose stand position arm place gesture poz duruş konum yerleştir kol bacak dur oturt ayakta hareket moment blow punch hit dodge fight an vuruş yumruk kaçış dövüş camera crane zoom out kamera uzaklaş -->
 Open a film and choose a scene. Under Picture, the button “Position and pose” opens the stage: what the camera sees, and a plan from above. Up to four people and things can stand on it.
 
 To place somebody, drag them on the plan. “Turned” and “Looks” set where the body and the eyes point. To choose a pose, click the picture of the pose and search, for example for “phone”, “jab” or “yumruk”. For a fight there are punches, slips, a guard, being hit and going down. “Orthodox” boxes with the left foot in front, “southpaw” with the right one. A jab and a cross are there twice: as they land, with the arm still bent, and at full reach. To move one arm, one leg, the head or the upper body, drag its dot in the picture; “Nearer” and “Farther” move it toward the camera or away from it. The three sliders “Head turned to their left”, “Head tilted to their left” and “Head down” set the head on its own, as far as a neck goes; below zero it goes the other way. Then “Looks” moves only the eyes. “Take the pose from a photo” reads how somebody in a photo holds their body. This needs the pose reader from the Models page, a small download.
@@ -477,6 +493,22 @@ For a movement, choose something under “What happens until the end”, or plac
 When the camera goes up or down, pulls back (“zoom out”) or flies (“aerial”), Slate Studio draws a last picture from the first one, and the video goes from one to the other. You see both under Movement. This needs FLUX.2 klein and the video model on Automatic. A last picture of your own, or people placed for the end, go before it.
 
 To show the movement yourself, open Movement in the scene and choose a video under “Movement from a video”. Film yourself or somebody else, up to 30 seconds, with the whole body in the picture. The people in the scene then move the same way. With several people, the one on the left follows the one on the left. Lips do not follow the voice in such a scene. This needs SCAIL-2 from the Models page.
+
+## Time inside a scene
+<!-- time #/make/film -->
+<!-- words: slow motion speed ramp freeze hold still moment fast punch hit ağır çekim yavaşlat hızlandır dondur an zaman yumruk vuruş -->
+A hit lands in slow motion, a look holds for a second, a run speeds up. This works in every scene that has a video: one that Slate Studio made, and one of your own.
+
+Choose the scene, then “Slow motion, hold, speed up” under Movement. Pull the line under the picture to the moment, for example to where the hit lands, and say what happens there: “Slow motion here”, “Hold it here” or “Faster from here”. Each puts points on the line. Choose a point to change when it is, how fast time runs there, and how long it stands still. Between two points the speed changes evenly.
+
+The play button shows it at once, without sound. “Make it” makes a new take.
+
+“The sound slows down with it” is for the sound of the video and the effects: they get deeper where it is slow, and are silent while a moment stands still. Off, they go on as they were. Voice and music never change.
+
+The take from before stays, and “Run evenly again” goes back to it. A take that is made new later begins at normal speed. In a scene whose lips follow the voice, time cannot change; and a scene cannot get shorter than what is said in it. The slow part is smoothest with the model Wan 2.2, which draws the pictures in between.
+For what happens in between, press the plus between “At the start” and “At the end”: that is a key moment. Choose its second, then place everybody as they are then, or press “A blow at this moment” and choose who strikes whom, with what, where it goes, and whether the other one is hit, blocks or gets out of the way. Under the picture you read when something does not work, for example when a blow comes too soon. “Play” shows the whole movement with mannequins.
+
+Key moments need SCAIL-2 (Models page) to be followed exactly; without it the video model only reads them as words. The lips of somebody who speaks do not follow the voice in such a scene. When you change one moment, only that part of the video is made again, as long as the camera stands still.
 
 ## What the model gets
 <!-- told #/make/film -->
@@ -498,7 +530,7 @@ With the model Dubbing, Slate Studio listens to the narrator, the characters and
 
 In an upright film, “Buttons of the apps” shows about where TikTok, Reels and Shorts put theirs. Captions stay out of all three, and what you see there is never drawn into the film.
 
-Words on one scene are set in the scene itself, under Text.
+Words on one scene are set in the scene itself, under Text. “Rolls up” lets them move from the bottom to the top, as end credits do.
 
 ## Your own fonts
 <!-- fonts #/brands -->
@@ -517,6 +549,35 @@ When a font is deleted, everything that used it still opens and is drawn in Mode
 <!-- finish #/make/film -->
 <!-- words: look tone colour color grade vintage cinematic black white görünüm renk ton sinematik siyah beyaz -->
 Look of the whole film, under Finish, gives all scenes one tone: natural, warm, cool, vintage, or black and white. You see it at once, and no scene is rendered again.
+
+## Now, memories and dreams
+<!-- levels #/make/film -->
+<!-- words: level reality memory flashback dream imagined shadow ghost double katman gerçeklik anı hatıra rüya hayal gölge hayalet eş geçmiş -->
+A film can move between what happens now, what somebody remembers and what they only imagine. Each of these is a level, with a tone, a sound and, if you like, a style of its own.
+
+1. **Set the levels.** With no scene chosen, open Look: under “Levels of reality” are Memory and Imagined to begin with. Change them, copy them, remove them, or add your own. <!-- [data-act=leveladd] -->
+2. **Say which scene is which.** Choose a scene; under Picture, “Level of reality” has them all. Without one, a scene is now. Its card on the storyboard shows the name of its level. <!-- [data-act=level] -->
+
+Another tone or sound changes every scene of that level when you update the film, and nothing is drawn or spoken again. Only another style draws its scenes again. The tone is seen at once; “Hear it” plays the sound, which comes into the film when it is rendered, not into the quick preview. It is laid on who speaks in the scene, on the effects and on the place. Who only tells the film stands outside of it: a line without a speaker stays clear, also when somebody of the cast tells the film. Music stays as it is.
+
+A new episode of a series begins with the levels of the last one.
+
+A living shadow, a ghost or a reflection is a double: open the person under Cast and press “Make a double”. It is drawn from their picture and speaks with their voice, unless you give it another one, and it can stand beside them in a scene. Say in its description how it is drawn. When their picture changes, the double is drawn again too.
+
+## One style turns into another
+<!-- styles #/make/film -->
+<!-- words: style turn change slowly real photo anime cartoon drawing mix blend transition stil tarz dönüş dönüşüm geçiş yavaş gerçek fotoğraf çizim karışım -->
+A scene is drawn in the style of its level, or of the film. It can also have a style of its own, and it can turn into another one: any style into any other, for example from a photo into anime.
+
+1. **Choose the scenes.** On the storyboard, choose all scenes the turn should last for. The more there are, the slower it is. <!-- .board,#strip -->
+2. **Say which style it becomes.** Under Picture, open “Style of this scene” and choose the other style, or write it in your own words. Slate Studio spreads the way evenly: the first scene is still in the first style, the last one wholly in the other. <!-- [data-turn=to] -->
+3. **Change a step by hand.** Each scene says how much of the other style there is at its beginning and at its end, and whether the place or the people turn first. <!-- [data-turn=from] -->
+
+A step in between is drawn in the first style, and then once more from that picture, wholly in the other one. The second is laid into the first as far as the share says, so every step is as large as the one before, and place and people stay the same. The storyboard shows on each card how far a scene has turned.
+
+With one scene chosen, it turns while you watch. The video model goes from the first picture to a last one in the other style, and mostly turns near the end. When the people follow a video of yours, the scene is filmed once in each style and turns evenly from beginning to end. A scene with moving lips stays in the style it begins in.
+
+This needs FLUX.2 klein from the Models page, and SCAIL-2 when the place or the people should turn first. A style of the scene's own does not.
 
 ## Voices and moving lips in a film
 <!-- lips #/make/film -->

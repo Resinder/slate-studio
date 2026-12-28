@@ -1,6 +1,7 @@
 """Slate Studio — posters and social pictures: a picture, words in a real font and a logo, laid out anew for every size.
 A design is what `bound` returns, kept in the note of the result; `draw` lays it out in one size, `kit` in all of them.
 A post to swipe through is one design with `pages`: each further picture has words, a layout and a place of its own (LEAF), and shares colours, lettering and logo.
+A size may be laid out by itself: `alone` holds its PLACED, and `at_size` puts it in the place of the shared one.
 Lengths are pixels of the size that is drawn; letters are measured by the height of a capital."""
 import io, re, threading, zipfile
 from concurrent.futures import ThreadPoolExecutor
@@ -42,8 +43,9 @@ STYLES = {"photo":"Full picture", "cut":"Cut out", "split":"Half and half", "fra
 SIDES = {"":"By itself", "start":"Top or left", "end":"Bottom or right"}  # where the words stand
 TEXTS = {"head":160, "text":400, "call":40, "small":160}  # the words, and how many letters each may have
 COLOURS = ("ground","ink","accent")
-DEFAULTS = {**dict.fromkeys(TEXTS,""),"style":"photo","font":"Heavy","textfont":"","upper":False,"side":"","at":None,"zoom":1.0,"logo":True,"sizes":[*FIRST],"bleed":False,"ground":"#101012","ink":"#f6f2ea","accent":"#ffcb3d","pages":[]}
-LEAF = (*TEXTS,"style","side","at","zoom")
+DEFAULTS = {**dict.fromkeys(TEXTS,""),"style":"photo","font":"Heavy","textfont":"","upper":False,"side":"","at":None,"zoom":1.0,"logo":True,"sizes":[*FIRST],"bleed":False,"ground":"#101012","ink":"#f6f2ea","accent":"#ffcb3d","alone":{},"pages":[]}
+PLACED = ("style","side","at","zoom")  # what one size may have for itself: alone={size: these}
+LEAF = (*TEXTS,*PLACED,"alone")
 
 # ---------------- colours ----------------
 def bgr(c): return np.float32([int(c[i:i+2],16) for i in (5,3,1)])
@@ -199,8 +201,8 @@ def subject(cut):
 
 large=threading.Semaphore(1)
 def draw(d, size, pic=None, cut=None, scale=1.0):
-    """One size of a design -> BGR. pic: BGR, cut: BGRA of the same picture; d["mark"]: ground -> the logo as BGRA, for that ground."""
-    _,W,H,*_=sized(size)[0]
+    """One size of a design, as it is laid out there -> BGR. pic: BGR, cut: BGRA of the same picture; d["mark"]: ground -> the logo as BGRA, for that ground."""
+    d=at_size(d,size); _,W,H,*_=sized(size)[0]
     with large if W*H*scale*scale>4e6 else nullcontext(): return laid(d,size,pic,cut,scale)  # a print takes a gigabyte while it is laid out: one at a time
 def laid(d, size, pic, cut, scale):
     (_,W,H,top,foot),_=sized(size); W,H=round(W*scale),round(H*scale); wide=W>1.25*H; u=.6*min(W,H)+.4*max(W,H); m=round(.07*min(W,H)); top=max(m,round(top*H)); foot=max(m,round(foot*H)); g=d["ground"]
@@ -264,20 +266,25 @@ def bound(d):
     d["sizes"],d["bleed"]=list(dict.fromkeys(d["sizes"])),bool(d["bleed"]); [sized(k) for k in d["sizes"]]
     if not 1<=len(d["sizes"])<=OWN["sizes"]: raise ValueError(f"A poster has 1 to {OWN['sizes']} sizes.")
     if len({*keys})<len(keys) or not all(k and re.fullmatch("[0-9a-f]{6}",k) for k in keys): raise ValueError("unknown choice")
-    d["pages"]=[{"p":k,**{n:v for n,v in bound({**DEFAULTS,"style":"words",**{n:p[n] for n in LEAF if n in p},"font":d["font"],"textfont":d["textfont"]}).items() if n in LEAF}} for k,p in zip(keys,d["pages"])]
+    if not isinstance(d["alone"],dict) or not all(isinstance(x,dict) for x in d["alone"].values()): raise ValueError("unknown choice")
+    d["alone"]={k:{n:v for n,v in bound({n:x.get(n,d[n]) for n in PLACED}).items() if n in PLACED} for k in d["sizes"] if (x:=d["alone"].get(k)) is not None}  # a size that is taken out takes its own layout along
+    d["pages"]=[{"p":k,**{n:v for n,v in bound({**DEFAULTS,"style":"words",**{n:p[n] for n in LEAF if n in p},"sizes":d["sizes"],"font":d["font"],"textfont":d["textfont"]}).items() if n in LEAF}} for k,p in zip(keys,d["pages"])]
     return d
 def page(d, n):
     """The design of one picture of a post, 0: the first."""
     return {**d,**d["pages"][n-1]} if n else d
+def at_size(d, size):
+    """The design as this size has it: laid out by itself, or as the others."""
+    return {**d,**d.get("alone",{}).get(size,{})}
 
-def signed(d, data): return origin.picture(data,*d.get("origin",("",())))  # origin: who made its picture, as origin.py takes it; beside the design, not kept with it
-def jpg(d, img, q=95): return signed(d,cv2.imencode(".jpg",img,[cv2.IMWRITE_JPEG_QUALITY,q])[1].tobytes())
+def signed(d, size, data): return origin.picture(data,*(d.get("origin",("",())) if at_size(d,size)["style"]!="words" else ("",())))  # origin: who made its picture, as origin.py takes it; beside the design, not kept with it. A size with words only shows none
+def jpg(d, size, img, q=95): return signed(d,size,cv2.imencode(".jpg",img,[cv2.IMWRITE_JPEG_QUALITY,q])[1].tobytes())
 def bled(size, img):
     """A picture with 3 mm more on each side, for a print shop: its edge goes on as in a mirror, so what is left after the cut is the poster as it was seen."""
     b=round(BLEED*img.shape[1]/sized(size)[1][0]); return cv2.copyMakeBorder(img,b,b,b,b,cv2.BORDER_REFLECT)
 def leaf(d, size, img):
     """A picture as a page of the PDF of this size takes it."""
-    return jpg(d,bled(size,img) if d["bleed"] and sized(size)[1] else img)
+    return jpg(d,size,bled(size,img) if d["bleed"] and sized(size)[1] else img)
 def pdf(size, pics, bleed=False):
     """Pictures of one size, as `leaf` gives them, each as a page in its real size: what a print shop takes, and what LinkedIn swipes through. bleed: they have 3 mm more on each side, and cut marks stand around them."""
     (_,W,H,*_),mm=sized(size); pt=72/25.4; w,h=(round(v*pt,2) for v in mm) if mm else (W*.75,H*.75); bleed=bleed and mm; box=f"/MediaBox[0 0 {w} {h}]"; x=y=0; pw,ph=w,h; marks=""
@@ -302,7 +309,7 @@ def kit(pages):
 def files(pages):
     """The chosen sizes, one after the other: (name, bytes). pages: (design, pic, cut) of each picture; when there are several, the sizes to swipe through have a folder with all of them."""
     sizes=pages[0][0]["sizes"]; many=len(pages)>1; papers={k:[] for k in sizes if sized(k)[1] or many and has_pdf(k)}
-    def one(job): k,n=job; d=pages[n][0]; img=draw(d,k,*pages[n][1:]); return signed(d,logo.coded(img)) if not n or swiped(k) else None,leaf(d,k,img) if k in papers else None
+    def one(job): k,n=job; d=pages[n][0]; img=draw(d,k,*pages[n][1:]); return signed(d,k,logo.coded(img)) if not n or swiped(k) else None,leaf(d,k,img) if k in papers else None
     jobs=[(k,n) for k in sizes for n in range(len(pages)) if not n or swiped(k) or k in papers]
     with ThreadPoolExecutor(3) as pool:
         for i in range(0,len(jobs),3):  # three at a time: what is finished leaves before the next ones are drawn

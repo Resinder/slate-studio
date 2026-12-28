@@ -309,7 +309,8 @@ VOICE_EFFECTS = {  # what the recording goes through -> ffmpeg's filters
     "warm":"equalizer=f=220:t=q:w=0.8:g=4,lowpass=f=9000", "bright":"equalizer=f=200:t=q:w=1:g=-2,equalizer=f=5000:t=q:w=0.8:g=4",
     "telephone":"highpass=f=400,highpass=f=400,lowpass=f=3200,lowpass=f=3200,acompressor=threshold=0.05:ratio=6",
     "old radio":"highpass=f=250,lowpass=f=4000,equalizer=f=1500:t=q:w=1:g=5,acrusher=bits=8:mode=log:mix=0.4",
-    "large room":"aecho=0.8:0.8:45|90|160|260:0.35|0.25|0.18|0.1", "through a wall":"lowpass=f=500,lowpass=f=700"}
+    "large room":"aecho=0.8:0.8:45|90|160|260:0.35|0.25|0.18|0.1", "through a wall":"lowpass=f=500,lowpass=f=700",
+    "far away":"highpass=f=200,lowpass=f=2400,aecho=0.8:0.8:70|140|230:0.4|0.28|0.18"}
 KEYS = [f"{n} {m}" for m in ("major","minor") for n in ("C","D","E","F","G","A","B","Bb","Eb","F#")]
 LANG_NAMES = {"en":"English","tr":"Turkish","es":"Spanish","de":"German","fr":"French",
     "it":"Italian","pt":"Portuguese","ru":"Russian","ja":"Japanese","zh":"Chinese","ar":"Arabic","hi":"Hindi"}

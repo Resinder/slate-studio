@@ -18,7 +18,7 @@ def only(some):
     return {**{k:[] for k in (*WITH_FILES,"presets","names","flows","series")},"library":[{**e,"from":None} for e in some]}
 def files(e): return [n for n in dict.fromkeys((e.get("image"),e.get("logo"),*(l["file"] for l in e.get("logos") or []),*((e.get(k) or {}).get("wav") for k in ("sample","voice") if not isinstance(e.get(k),str)),*library.extras(e),*(f["id"]+end for f in e.get("faces") or [] for end in (".ttf",".otf")))) if n]
 
-def themes(all): return [s["theme"]["wav"] for s in all if s["theme"]]
+def themes(all): return list(dict.fromkeys(n for s in all for n in series.media(s)))  # and the clips of their openings and end credits
 def pack(d):
     """The file, piece by piece. d: what kept() says."""
     out=filmfile.Out()
@@ -53,7 +53,7 @@ def an_entry(e, there):
     if e["kind"] not in library.KINDS: raise ValueError(e["kind"])
     lists={k:[{**library.one(k,x,e["kind"]),key:x[key] if there(x.get(key)) else None} for x in e.get(k) or []][:most] for k,(key,most) in library.LISTS.items()}
     lists={k:[x for x in v if k=="looks" or x[library.LISTS[k][0]]] for k,v in lists.items()}; f=e.get("from")  # a look without its picture still has its words
-    return {**film.new_member(),**lists,"sight":library.sight(e.get("sight")),"sorted":library.in_fields(e.get("sorted"),e["kind"]),"asks":library.asks(e.get("asks") or {}),"facts":library.facts(e.get("facts") or {},e["kind"]),"said":words(e.get("said") or "",1000) or None,"tags":library.tags(e.get("tags") or []),"liked":e.get("liked") is True,
+    return {**film.new_member(),**lists,"sight":library.sight(e.get("sight")),"sorted":library.in_fields(e.get("sorted"),e["kind"]),"asks":library.asks(e.get("asks") or {}),"facts":library.facts(e.get("facts") or {},e["kind"]),"said":words(e.get("said") or "",1000) or None,"tags":library.tags(e.get("tags") or []),"liked":e.get("liked") is True,"double":x if re.fullmatch("[0-9a-f]{12}",x:=str(e.get("double") or "")) else "",
             "from":{"fid":f["fid"],"title":words(f["title"],200),"cid":f["cid"] if re.fullmatch("[0-9a-f]{6}",f.get("cid") or "") else ""} if f and re.fullmatch("[0-9a-f]{12}",f["fid"]) else None,**base(e),"kind":e["kind"],"look":words(e["look"],1000),"about":words(e.get("about") or "",2000),"image":e["image"] if there(e["image"]) else None,"own":bool(e["own"]),
             "sample":sound(e["sample"],there),"speed":number(e["speed"],.5,1.5),"face":None if e.get("face") is None else bool(e["face"])}
 def a_brand(b, there):
