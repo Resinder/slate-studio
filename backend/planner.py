@@ -1,7 +1,7 @@
 """Writes the storyboard: synopsis -> scenes.
 Any OpenAI-compatible chat API works (local Ollama by default, others through SLATE_LLM_*)."""
 import http.client, os, re, json, queue, threading, uuid, urllib.error, urllib.request
-import draw, finish, stage
+import draw, finish, levels, moments, stage
 from config import ACTING, VOICE_HOW, MOTION_EN, SHOTS, ANGLES, LENSES, LIGHTS, TRANSITIONS, LANG_NAMES
 
 SAME = "the language of the text above"  # instead of the name of a language
@@ -95,7 +95,7 @@ def unload():
     except Exception as e: print("unload:", repr(e)[:200])
 
 REPLIES_MAX = 7
-PART = re.compile(r"style|shot|angle|visual|where|look_[0-9a-f]{6}|light|lens|camera|action|moves|ending|spoken")  # of what the models are told about a scene, see film.prompt
+PART = re.compile(r"style|turn|turning|shot|angle|visual|where|look_[0-9a-f]{6}|light|lens|camera|action|moves|ending|spoken")  # of what the models are told about a scene, see film.prompt
 def reworded(x):
     """{part: {text: what the user wants the models to be told instead, of: what it stood in for}}. An empty text leaves the part out."""
     return {k:{"text":v["text"].strip()[:2000],"of":str(v.get("of") or "")[:4000]} for k,v in x.items() if isinstance(k,str) and PART.fullmatch(k) and isinstance(v,dict) and isinstance(v.get("text"),str)} if isinstance(x,dict) else {}
@@ -105,14 +105,15 @@ def normalize_scene(s):
     pick=lambda k,table,none="": v if (v:=str(s.get(k) or "").lower().strip()) in table else none
     return {"visual":str(s.get("visual","")).strip(),"action":str(s.get("action") or "").strip()[:1000],"motion":pick("motion",MOTION_EN,"static"),"shot":pick("shot",SHOTS),"angle":pick("angle",ANGLES),
         "lens":pick("lens",LENSES),"light":pick("light",LIGHTS),"enter":pick("enter",TRANSITIONS),"enter_sec":round(max(0.2,min(3,float(s.get("enter_sec") or 0.6))),2),"blocking":str(s.get("blocking") or "").strip()[:500],"ending":str(s.get("ending") or "").strip()[:1000],
-        "cast":list(dict.fromkeys(str(c) for c in s.get("cast") or [] if isinstance(c,str)))[:8],"off":list(dict.fromkeys(c for c in s.get("off") or [] if isinstance(c,str)))[:40],"wears":{str(k):v for k,v in w.items() if isinstance(v,str)} if isinstance(w:=s.get("wears"),dict) else {},"speaker":str(s.get("speaker") or ""),"lips":s.get("lips") is not False,
+        "cast":list(dict.fromkeys(str(c) for c in s.get("cast") or [] if isinstance(c,str)))[:8],"off":list(dict.fromkeys(c for c in s.get("off") or [] if isinstance(c,str)))[:40],"wears":{str(k):v for k,v in w.items() if isinstance(v,str)} if isinstance(w:=s.get("wears"),dict) else {},"speaker":str(s.get("speaker") or ""),"level":str(s.get("level") or ""),"style":str(s.get("style") or "").strip()[:1000],"turn":levels.turned(s.get("turn")),"lips":s.get("lips") is not False,
         "photo":photo,"seconds":round(max(0.5,min(60,sec)),2) if photo else max(2,min(30,int(sec))),  # photo: a still picture, no video model
         "narration":str(s.get("narration","")).strip(),"how":str(s.get("how") or "").strip()[:120],"music_mood":"" if NO_MOOD.fullmatch(mood:=str(s.get("music_mood") or "").strip()) else mood,"sound":str(s.get("sound") or "").strip()[:500],
         "replies":[{"speaker":str(r.get("speaker") or ""),"narration":str(r.get("narration") or "").strip()[:1000],"how":str(r.get("how") or "").strip()[:120]} for r in s.get("replies") or [] if isinstance(r,dict)][:REPLIES_MAX],  # what is said after the first line, in the same fields
-        "stage":stage.checked(s.get("stage")),"stage_end":stage.checked(s.get("stage_end")),
+        "stage":stage.checked(s.get("stage")),"stage_end":stage.checked(s.get("stage_end")),"moments":moments.checked(s.get("moments")),
         "vol":100 if s.get("vol") is None else max(0,min(200,int(s["vol"]))),"fit":pick("fit",("fill","whole")),  # vol: how loud its own sound is; fit: how a photo sits in the frame, see film.whole
-        "text":str(s.get("text") or "").strip()[:300],"text_at":pick("text_at",("top","middle","bottom"),"bottom"),"text_size":pick("text_size",("small","medium","large"),"medium"),
-        "continues":str(s.get("continues","")).lower()=="true","reworded":reworded(s.get("reworded"))}
+        "text":str(s.get("text") or "").strip()[:2000 if s.get("text_at")=="roll" else 300],"text_at":pick("text_at",("top","middle","bottom","roll"),"bottom"),"text_size":pick("text_size",("small","medium","large"),"medium"),
+        "continues":str(s.get("continues","")).lower()=="true","reworded":reworded(s.get("reworded")),
+        "tension":min(10,round(float(v))) if re.fullmatch(r"\d{1,3}(\.\d+)?",v:=str(s.get("tension")).strip()) else 0,"tension_own":s.get("tension_own") is True}  # 0: nobody has said it; tension_own: the user did, so the writer leaves it
 
 KINDS = ("person","place","object")
 # Writing in a picture, in words of the writer or the user. The picture models draw letters that nobody can read.
@@ -139,6 +140,7 @@ def normalize_plan(plan):
         s["cast"]=[c for c in dict.fromkeys(who(n) for n in raw.get("cast") or []) if c]; s["speaker"]=who(raw.get("speaker"))
         s["replies"]=[{**r,"speaker":who(r["speaker"])} for r in s["replies"] if r["narration"]]
         s["wears"]={}  # asked apart, see who_wears
+        s["style"]=""; s["turn"]={}  # the user's: a writer who says the film's style again in every scene would tie them all to it
         for x in (s,*s["replies"]):
             if not x["speaker"]: x["how"]="" if any(w.strip().lower() in ACTING for w in x["how"].split(",")) else x["how"]  # a narrator tells it and does not act it, unless the user wants it otherwise
             elif x["speaker"] not in s["cast"]: s["cast"].insert(0,x["speaker"])
@@ -303,10 +305,11 @@ def for_brand(brief, b):
     return (f'for the brand "{b["name"]}".\n'+(f'[Background, only for true facts and for the way the brand talks: {b["about"]}]\n' if b.get("about") else "")
         +f"What is asked for: {brief or NO_WORDS}")
 
-def for_series(brief, before, now):
-    """The brief of a new episode, and above it what has happened so far and how people look by now (now: [(name, words)]). Like for_brand, it is for the writer only."""
+def for_series(brief, before, now, notes=""):
+    """The brief of a new episode, and above it what has happened so far and how people look by now (now: [(name, words)]), and the maker's notes (see series.told_to). Like for_brand, it is for the writer only."""
     return ((f"[What happened in the episodes before, only so that this one goes on from there; do not tell it again: {before}]\n" if before else "")
-        +(f"[How they look now, also in every \"visual\": {'; '.join(f'{n}: {w}' for n,w in now)}]\n" if now else "")+f"This is a new episode of a series. What happens in it: {brief or NO_WORDS}")
+        +(f"[How they look now, also in every \"visual\": {'; '.join(f'{n}: {w}' for n,w in now)}]\n" if now else "")+minded(notes)+f"This is a new episode of a series. What happens in it: {brief or NO_WORDS}")
+def minded(notes): return f"[The maker's own notes. Keep to them, and never quote them:\n{notes}]\n" if notes else ""
 def _text(ask):
     """An answer that is one text, or ValueError, URLError and the like."""
     got=json.loads(re.search(r"\{.*\}",_llm_chat([{"role":"system","content":"You keep the story of a series. Output ONLY valid JSON."},{"role":"user","content":ask+'\n\nReturn {"text":"..."}'}],as_json=True),re.S).group(0))["text"]
@@ -319,6 +322,14 @@ def recap(title, scenes, lang):
 def shorter(text, words):
     """Older episodes pulled together."""
     return _text(f"What happened in the first episodes of a series:\n{text}\n\nPull this together into one text of at most {words} words, in the same language. Keep who is who, what changed for good and what is still open. Add nothing.")
+def ends_lines(part, story, scenes, lang, one=False):
+    """What the narrator says before or after an episode, one line for each scene of [(what is seen, what is said)]; one: a single line about all of them."""
+    n=1 if one else len(scenes); seen="\n".join(f"{i}. {a}"+(f" | {b}" if b else "") for i,(a,b) in enumerate(scenes,1))
+    ask=("These scenes of earlier episodes are shown again before a new episode begins:" if part=="recap" else "This is the end of an episode:" if one else "These scenes show what comes in the next episode:")+f"\n{seen[:12000]}\n"+(f"\nThe story so far:\n{story}\n" if story else "")
+    how="Together they remind somebody who has forgotten it of what matters now, in the order of the scenes. Say what happened, not what is seen." if part=="recap" else "Make people want to see the next episode: ask what is open, and never tell how it ends or make anything up."
+    got=json.loads(re.search(r"\{.*\}",_llm_chat([{"role":"system","content":"You write the narrator of a series. Output ONLY valid JSON."},{"role":"user","content":f'{ask}\nWrite exactly {n} line{"s" if n>1 else ""} for the narrator in {lang}, {"one for each scene, " if n>1 else ""}6 to 14 words each. {how} Use the names as they stand.\n\nReturn {{"lines":["..."]}}'}],as_json=True),re.S).group(0))["lines"]
+    if not isinstance(got,list) or len(got)<n or not all(isinstance(x,str) for x in got): raise ValueError("not one line for each scene")
+    return [" ".join(x.split())[:300] for x in got[:n]]
 STORY = 1500  # characters for one episode
 
 def tongue(text):

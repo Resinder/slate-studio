@@ -1,7 +1,7 @@
 """Slate Studio — HTTP: what is kept for every film: the library, brands, presets and how names are said, and all of it as one file."""
 import json, re, time, uuid
 from urllib.parse import quote
-import ages, backup, brands, faces, film, keeper, library, logo, looks, planner, poster, presets, reviewer, setup, spoken, typefaces, webpage
+import ages, backup, brands, faces, film, keeper, library, logo, looks, planner, poster, presets, projects, reviewer, series, setup, spoken, typefaces, webpage
 import models as M
 import pipeline as P
 from config import OUTDIR
@@ -21,6 +21,17 @@ def by_hand(e):
 
 @router.get("/library")
 def library_all(): return {"items":[library.show(e) for e in library.entries()],"keeps":keeper.on()}
+
+@router.get("/library/uses")
+def library_uses():
+    """What each project uses: {name: ids of entries}. A series also has what no episode shows yet."""
+    uses={}
+    for fid,name in projects.all_().items():
+        if not film.manifest(fid).is_file(): continue
+        try: uses.setdefault(name,set()).update(library.used(film.load(fid)))
+        except Exception as e: print("library: uses:",fid,repr(e)[:200])  # one film that is broken must not hide the others
+    for name,s in series.all_().items(): uses.setdefault(name,set()).update(c["id"] for c in s["cast"])
+    here={e["id"] for e in library.entries()}; return {"uses":{n: sorted(ids&here) for n,ids in uses.items() if ids&here}}
 
 @router.post("/library/keeps")
 def library_keeps(on:bool=Body(...,embed=True)):

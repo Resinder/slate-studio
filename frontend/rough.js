@@ -55,12 +55,12 @@ function show(t=T){
   };
   const on=drawn(s,i,o), took=on?mixOf(s,i):0, was=o<took?drawn(F.scenes[i-1],i-1,span(F.scenes[i-1],i-1)+o,on):null, look=was?mixed(s.enter,o/took):[];
   if(!was&&F.scenes[i+1]) drawn(F.scenes[i+1],i+1,undefined,on);  // the next one waits at its first picture
-  for(const el of [...vids,...photos]){el.classList.toggle("on",el===on); el.classList.toggle("was",el===was); el.style.cssText=((el===on?look[0]:el===was?look[1]:"")||"")+nearer(el===on?s:el===was?F.scenes[i-1]:null); if(el!==on&&el!==was&&el.pause&&!el.paused) el.pause();}
-  box.style.background=look[2]||""; txt.hidden=!!on; if(!txt.hidden) txt.textContent=s.visual||(F.mode==="edit"?"An empty clip":`Scene ${i+1} is not rendered yet.`);
+  for(const el of [...vids,...photos]){el.classList.toggle("on",el===on); el.classList.toggle("was",el===was); const of=el===on?s:el===was?F.scenes[i-1]:null; el.style.cssText=((el===on?look[0]:el===was?look[1]:"")||"")+nearer(of)+(of?`;--look:${worn(toneOf(of))||" "}`:""); if(el!==on&&el!==was&&el.pause&&!el.paused) el.pause();}
+  box.style.background=look[2]||""; box.style.setProperty("--corners",darkCorners(toneOf(s))); txt.hidden=!!on; if(!txt.hidden) txt.textContent=s.visual||(F.mode==="edit"?"An empty clip":`Scene ${i+1} is not rendered yet.`);
   const words=F.settings.narrate?heardAt(s,i,o):""; said.hidden=!words; if(words&&said.textContent!==words) said.textContent=words; said.classList.toggle("up",!!s.text&&s.text_at==="bottom");
   put.hidden=!s.text; if(s.text){ // as titles.py writes it: a font size there is the height of a line
     const font=fontFamily(F.settings.lettering), high=(O.text_sizes[font]||O.text_sizes.Modern)[s.text_size]*(faceOf(font)?.scale??1)*100; if(put.textContent!==s.text) put.textContent=s.text; put.dataset.at=s.text_at;
-    put.style.cssText=`font-family:"slate ${font}";line-height:${high}cqmin;font-size:${high/letterFace(font)}cqmin;opacity:${rolling?Math.max(0,Math.min(1,o/.3,(span(s,i)-o)/.3)):1}`;
+    put.style.cssText=`font-family:"slate ${font}";line-height:${high}cqmin;font-size:${high/letterFace(font)}cqmin;opacity:${rolling&&s.text_at!=="roll"?Math.max(0,Math.min(1,o/.3,(span(s,i)-o)/.3)):1}`+(s.text_at==="roll"?`;transform:translateY(calc(${(1-o/span(s,i)).toFixed(4)}*100cqh - ${(o/span(s,i)).toFixed(4)}*100%))`:"");
   }
 }
 const faces=new Map();
