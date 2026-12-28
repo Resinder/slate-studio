@@ -48,7 +48,7 @@ def step():
     try:
         ctx=film.load(fid)
         if not ctx or film.view(ctx,brief=True)["status"]=="done": return tonight.change(fid,"")  # deleted, or made by hand meanwhile
-        held.discard(fid); tonight.change(fid,"making",tries=x["tries"]+1); film_render(fid,"film","","",[])
+        held.discard(fid); tonight.change(fid,"making",tries=x["tries"]+1); film_render(fid,"film","","",[],None)
     except HTTPException as e:
         if e.status_code==409: tonight.change(fid,"waiting",tries=x["tries"])  # somebody was quicker
         else: failed(fid,str(e.detail))
