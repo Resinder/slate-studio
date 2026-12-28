@@ -43,7 +43,7 @@ def glance(files):
     return [{"type":"image","mimeType":"image/jpeg","data":base64.b64encode(cv2.imencode(".jpg",img,[cv2.IMWRITE_JPEG_QUALITY,80])[1]).decode()}]
 async def get_job(request, q):
     j=await A.jobs_get(request,q.id,q.wait); return j,await run_in_threadpool(glance,j["files"])
-def get_options(request, q): return {k:v for k,v in A.options().items() if k not in ("poses","actions","gazes","most_on_stage","text_sizes")}  # those are for the pages
+def get_options(request, q): return {k:v for k,v in A.options().items() if k not in ("poses","actions","gazes","most_on_stage","most_moments","blows","targets","dodges","text_sizes")}  # those are for the pages
 
 MAKE={"make_clip":A.Clip,"make_logo":A.Logo,"make_poster":A.Poster,"make_object":A.Solid,"make_turntable":A.Turntable,"make_film":A.Film,"make_versions":A.Versions,"make_translation":A.Translation,"make_dub":A.Dub,"make_tidy":A.Tidy,"run_workflow":A.Workflow}
 TOOLS={**{k:(m,A.jobs_add) for k,m in MAKE.items()},"get_job":(GetJob,get_job),"list_jobs":(ListJobs,lambda r,q: A.jobs_all(r,q.limit)),"stop_job":(StopJob,lambda r,q: A.jobs_stop(r,q.id)),
