@@ -139,7 +139,7 @@ def unpack(src):
             if "looks" in c: c["looks"]=[{"id":l["id"],"file":l["file"],**{k:str(l.get(k) or "")[:n] for k,n in (("name",60),("look",1000),("how",120),("of",40))}} for l in c["looks"][:40] if re.fullmatch("[0-9a-f]{6}",l["id"]) and re.fullmatch(own(new),l["file"])]
         if "speed" in (n:=ctx.get("narrator") or {}): n["speed"]=max(.5,min(1.5,float(n["speed"])))
         ctx.update(credits={k:made.checked(v) for k,v in (d.get("credits") or {}).items() if re.fullmatch(r"\w{1,60}",k)},credited=made.checked(d.get("credited") or []))
-        film.edit(ctx,{k:ctx[k] for k in ("title","style","synopsis","settings","cast","scenes","sounds") if k in ctx})  # the same bounds as for what the page sends
+        film.edit(ctx,{k:ctx[k] for k in ("title","style","levels","synopsis","settings","cast","scenes","sounds") if k in ctx})  # the same bounds as for what the page sends
         if "heard" in ctx: ctx["heard"]=captions.checked(ctx["heard"])
         ctx.pop("fonts",None); away={}
         for n,name in named.items():
