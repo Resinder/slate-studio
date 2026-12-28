@@ -476,6 +476,19 @@ When the camera goes up or down, pulls back (“zoom out”) or flies (“aerial
 
 To show the movement yourself, open Movement in the scene and choose a video under “Movement from a video”. Film yourself or somebody else, up to 30 seconds, with the whole body in the picture. The people in the scene then move the same way. With several people, the one on the left follows the one on the left. Lips do not follow the voice in such a scene. This needs SCAIL-2 from the Models page.
 
+## Time inside a scene
+<!-- time #/make/film -->
+<!-- words: slow motion speed ramp freeze hold still moment fast punch hit ağır çekim yavaşlat hızlandır dondur an zaman yumruk vuruş -->
+A hit lands in slow motion, a look holds for a second, a run speeds up. This works in every scene that has a video: one that Slate Studio made, and one of your own.
+
+Choose the scene, then “Slow motion, hold, speed up” under Movement. Pull the line under the picture to the moment, for example to where the hit lands, and say what happens there: “Slow motion here”, “Hold it here” or “Faster from here”. Each puts points on the line. Choose a point to change when it is, how fast time runs there, and how long it stands still. Between two points the speed changes evenly.
+
+The play button shows it at once, without sound. “Make it” makes a new take.
+
+“The sound slows down with it” is for the sound of the video and the effects: they get deeper where it is slow, and are silent while a moment stands still. Off, they go on as they were. Voice and music never change.
+
+The take from before stays, and “Run evenly again” goes back to it. A take that is made new later begins at normal speed. In a scene whose lips follow the voice, time cannot change; and a scene cannot get shorter than what is said in it. The slow part is smoothest with the model Wan 2.2, which draws the pictures in between.
+
 ## What the model gets
 <!-- told #/make/film -->
 <!-- words: prompt exact words model told sent text rewrite istem komut modele giden metin ne söyleniyor -->

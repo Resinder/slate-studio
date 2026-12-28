@@ -6,7 +6,7 @@ from collections import Counter
 from pathlib import Path
 import cv2
 import numpy as np
-import captions, faces, finish, grade, made, models, motion, moved, origin, planner, proof, props, reviewer, rig, stage, times, titles
+import captions, faces, finish, grade, made, models, motion, moved, origin, pace, planner, proof, props, reviewer, rig, stage, stretch, times, titles
 import stills as sizes  # stills() here gives scenes their first picture
 import pipeline as P
 from config import *
@@ -374,6 +374,13 @@ def trim(t, ends):
     most=max(0,int((t["sec"]-KEEP)*fps)); a=min(most,round(max(0,min(a,t["sec"]))*fps)); b=min(most-a,round(max(0,min(b,t["sec"]))*fps))
     if a or b: t["trim"]=[round(a/fps,4),round(b/fps,4)]
 def ends(t): return t.get("trim") or [0,0]
+def even_time(t):
+    """A take in which time changes, as it was before (see repace), with what is trimmed off in its own seconds; any other take, or None, as it is. What joins one scene to the next goes by this one: the pictures at its ends are the same."""
+    if not t or not t.get("pace"): return t
+    p=t["plain"]; out={k:v for k,v in t.items() if k not in ("pace","plain","sync","effects","trim","length")}|{k:v for k,v in p.items() if k!="ends"}; a,b=now=ends(t)
+    if now==p.get("ends",[None])[0]: a,b=p["ends"][1]  # nothing was trimmed since: to the frame what it was
+    else: a,b=a and pace.back(t["pace"],p["sec"],a),b and p["sec"]-pace.back(t["pace"],p["sec"],t["sec"]-b)
+    trim(out,(a,b)); return out
 called=planner.called
 def length(t): return t["sec"]-sum(ends(t))
 def shown_whole(ctx, want, shape):
@@ -445,7 +452,8 @@ def sounds(ctx, s):
     return bool(s["sound"] if air(ctx,s) else heard(s)) and not clip_sound(take(ctx,s),s)
 def effect(ctx, s):
     """The sound effects made for this scene, if they still fit: made from the same words, and long enough."""
-    x=s.get("sfx") or {}; return x if x.get("of")==heard(s) and x["sec"]>=(take(ctx,s) or {"sec":s["seconds"]})["sec"] and (OUTDIR/x["wav"]).is_file() else None
+    x=s.get("sfx") or {}; x={**x,**{k:y[k] for y in (take(ctx,s) or {}).get("effects",[]) if y["of"]==x.get("wav") for k in ("wav","sec")}}  # in a scene where time changes, the version that was made for it
+    return x if x.get("of")==heard(s) and x["sec"]>=(take(ctx,s) or {"sec":s["seconds"]})["sec"] and (OUTDIR/x["wav"]).is_file() else None
 VERSIONS = 8  # of one sound that are kept, with the one in the film
 def noises(s):
     """Every version of the scene's sound effects, the oldest first; one of them is in the film (s["sfx"])."""
@@ -529,23 +537,23 @@ def with_klein(ctx, s=None):
     """Draw with the cast's pictures as references? One model draws the whole film, so that its scenes belong together, except for a scene (s) that has a model of its own."""
     st=ctx["settings"]; return bool(ctx["cast"] and st["consistent"] and (drawer(ctx,s) if s else st["imgmodel"])=="auto" and not st.get("lora") and models.has("references"))
 def prev_clip(ctx, i):
-    t=take(ctx, ctx["scenes"][i-1]) if i else None
+    t=even_time(take(ctx, ctx["scenes"][i-1])) if i else None
     return t and t["clip"]
 def cut_before(ctx, i):
     """Seconds left out at the end of the previous scene: what continues it goes on from the last frame that is shown."""
-    return ends(take(ctx, ctx["scenes"][i-1]) or {})[1] if i else 0
+    return ends(even_time(take(ctx, ctx["scenes"][i-1])) or {})[1] if i else 0
 def last_picture(ctx, i, tag):
     """The last frame that is shown of the scene before i, in ComfyUI's input folder."""
-    t=take(ctx,ctx["scenes"][i-1]); b=cut_before(ctx,i)
+    t=even_time(take(ctx,ctx["scenes"][i-1])); b=cut_before(ctx,i)
     return P.last_frame_to_input(OUTDIR/t["clip"], tag, round((t["sec"]-b)*t.get("fps",32))-1 if b else None)
 def jumps(ctx, i):
     """The scene goes on from the one before it, but its take does not start where that one ends now. They meet when it was made from there, or when the other was made to end here."""
-    s=ctx["scenes"][i]; t=take(ctx,s)
+    s=ctx["scenes"][i]; t=even_time(take(ctx,s))
     if t and i and not cut_before(ctx,i) and (take(ctx,ctx["scenes"][i-1]) or {}).get("leads")==[t["clip"],ends(t)[0]]: return False
     return bool(s["continues"] and t and not t.get("source") and i and (t["follows"]!=prev_clip(ctx,i) or t.get("follows_cut",0)!=cut_before(ctx,i) or ends(t)[0]))
 def arrives(ctx, i):
     """Where a new take of scene i has to end, when the next scene goes on from it and stays as it is: [its clip, the seconds left out at its start]. Else None."""
-    n=ctx["scenes"][i+1] if i+1<len(ctx["scenes"]) else None; t=n and n["continues"] and take(ctx,n)
+    n=ctx["scenes"][i+1] if i+1<len(ctx["scenes"]) else None; t=n and n["continues"] and even_time(take(ctx,n))
     return [t["clip"],ends(t)[0]] if t and not to_render(ctx,n) else None
 def ending(s): return [s["ending"],s["stage_end"],s["end"]]
 def ends_told(s): return bool(s["end_own"] or s["ending"] or s["stage_end"])  # the user said how the scene ends
@@ -744,7 +752,7 @@ def finer(ctx):
     st=ctx["settings"]; return st["detail"] and st["upscale"] in LARGE and min(frame_size(ctx))<P.LARGE
 def original(t):
     """The user's file or the picture that a take was made from; a take that was changed has none."""
-    f=t.get("photo") or t.get("source"); return f if f!=t["clip"] else None
+    f=t.get("photo") or t.get("source"); return f if f!=even_time(t)["clip"] else None
 def lines(ctx):
     """How many lines the clips are made with for the finished film; 0: they are joined as they are, and the film is enlarged as a whole."""
     n=LARGE.get(ctx["settings"]["upscale"],0)
@@ -965,19 +973,26 @@ def still(ctx, sid, at, out):
     s=next((s for s in ctx["scenes"] if s["id"]==sid),None)
     if not s: raise KeyError(sid)
     if not (t:=take(ctx,s)): raise ValueError("Render this scene first.")
-    fps=t.get("fps",32); at=(int(max(0,min(at,t["sec"]-1/fps))*fps+.01)-.5)/fps  # ffmpeg takes the first picture after it
-    for src,sec in ([(t["source"],at*t.get("speed",1))] if t.get("source") else [])+[(t["clip"],at)]:
+    plain=even_time(t); fps=t.get("fps",32); at=(int(max(0,min(at,t["sec"]-1/fps))*fps+.01)-.5)/fps  # ffmpeg takes the first picture after it
+    for src,sec in ([(t["source"],(pace.back(t["pace"],plain["sec"],at) if t.get("pace") else at)*t.get("speed",1))] if original(t) else [])+[(t["clip"],at)]:
         P.ff("-ss",f"{max(0,sec):.5f}","-i",OUTDIR/src,"-map","0:v:0","-vf",P.even(OUTDIR/src)+(P.sdr(OUTDIR/src) or "null"),"-frames:v","1",out)
         if out.is_file(): break  # the user's video can be shorter than its clip, which holds the last picture
     if who:=origin.source(seen_from(ctx,s,t)): origin.put(out,who)
     return {"of":sid,"fit":t.get("fit","")}
 
 def fit(ctx, t, src, sec=0):
-    """(Re)make the clip of an uploaded video in the film's format, at its speed, at least sec long."""
+    """(Re)make the clip of an uploaded video in the film's format, at its speed and with time running in it as its points say, at least sec long."""
     w,h=frame_size(ctx); t["blur"]=shown_whole(ctx,t.get("fit"),t.get("shape")); name=f"{ctx['fid']}_{uuid.uuid4().hex[:6]}_own"
-    fps=ctx["settings"]["fps"]; clip=P.own_clip(src, w, h, OUTDIR/f"{name}.mp4", sec, fps, t.get("speed",1), t["blur"], t.get("aim",(.5,.5))); d=P.ff_dur(clip)
-    old=t.get("clip"); t.update(clip=clip.name, thumb=P.frame_at(clip, d/2, OUTDIR/f"{name}.jpg").name, size=[w,h], sec=d, fps=fps); trim(t,t.get("trim"))
-    if old: renamed(ctx,old,clip.name)
+    fps=ctx["settings"]["fps"]; clip=plain=P.own_clip(src, w, h, OUTDIR/f"{name}.mp4", 0 if t.get("pace") else sec, fps, t.get("speed",1), t["blur"], t.get("aim",(.5,.5))); d=P.ff_dur(clip); old=(even_time(t) or {}).get("clip")
+    if t.get("pace"): t["plain"]={**{k:v for k,v in t["plain"].items() if k!="ends"},"clip":clip.name,"thumb":P.frame_at(clip,d/2,OUTDIR/f"{name}.jpg").name,"sec":d,"length":d}; name+="_paced"; clip=pace.film(clip,OUTDIR/f"{name}.mp4",t["pace"],fps,sec); d=P.ff_dur(clip)
+    t.update(clip=clip.name, thumb=P.frame_at(clip, d/2, OUTDIR/f"{name}.jpg").name, size=[w,h], sec=d, fps=fps); trim(t,t.get("trim"))
+    if old: renamed(ctx,old,plain.name)
+def resound(ctx, t, sound):
+    """The sound of the user's video (its file, as it came) at the speed of this take, and along with its picture where time changes in it."""
+    new=lambda: OUTDIR/f"{ctx['fid']}_{uuid.uuid4().hex[:6]}_sound.wav"; k=t.get("speed",1); t["sound0"]=sound; t["sound"]=sound if k==1 else P.paced(OUTDIR/sound,k,new()).name
+    if t.get("pace"):
+        t["plain"]={**t["plain"],"sound":t["sound"]}
+        if t.get("sync"): t["sound"]=pace.sound(OUTDIR/t["sound"],new(),t["pace"],t["plain"]["sec"]).name
 def renamed(ctx, old, new):
     """The same picture under a new name: what continues it still does."""
     for s in ctx["scenes"]:
@@ -987,15 +1002,48 @@ def renamed(ctx, old, new):
 
 def recut(j, ctx, s, what, value):
     """Another take of the user's video: faster or slower (speed), or seen whole or filling the frame (fit). One that was made before is used again. What is trimmed off stays off."""
-    t=s["takes"][s["take"]]; new={**t,what:value}; made=lambda x: [x.get("source"),x.get("better"),x.get("speed",1),x.get("fit",""),x["size"],x.get("fps",32)]; k=t.get("speed",1)/new.get("speed",1)
+    t=s["takes"][s["take"]]; t=even_time(t) if what=="speed" else t; new={**t,what:value}; made=lambda x: [x.get("source"),x.get("better"),x.get("speed",1),x.get("fit",""),x["size"],x.get("fps",32),x.get("pace"),x.get("sync")]; k=t.get("speed",1)/new.get("speed",1)
     n=next((n for n,x in enumerate(s["takes"]) if made(x)==made(new) and x["size"]==frame_size(ctx) and (OUTDIR/x["clip"]).is_file()),None)
     if n is None:
         P.check_stop(); j["step"]="Fitting your video"
         if what=="speed":
             for x in ("lead","said","small"): new.pop(x,None)
-            if t.get("sound"): new["sound0"]=t.get("sound0") or t["sound"]; new["sound"]=new["sound0"] if value==1 else P.paced(OUTDIR/new["sound0"],value,OUTDIR/f"{ctx['fid']}_{uuid.uuid4().hex[:6]}_sound.wav").name
+            if t.get("sound"): resound(ctx,new,t.get("sound0") or t["sound"])
         new.pop("trim",None); fit(ctx,new,OUTDIR/new["source"]); new["length"]=new["sec"]; n=len(s["takes"]); s["takes"].append(new)
     trim(s["takes"][n],[x*k for x in ends(t)]); s["take"]=n; s["stale"]=False
+
+def may_pace(ctx, s, points):
+    """The points for repace(), in their bounds. ValueError, in words for the user, when time cannot run differently in this scene."""
+    t=even_time(take(ctx,s))
+    if not t: raise ValueError("Render this scene first.")
+    points=pace.checked(points,t["sec"])
+    if points and t.get("lead"): raise ValueError("The lips follow the voice in this scene, so time runs evenly in it.")
+    if points and not t.get("source") and (say:=saying(ctx,s))>(sec:=pace.lasts(points,t["sec"])): raise ValueError(f"The voice in this scene needs {say:.1f} seconds, and the scene would last only {sec:.1f}.")
+    return points
+def repace(j, ctx, s, points, sync=True):
+    """Another take in which time runs as the points say (pace.py), also of a video that a model made; without points the take as it was. It keeps that one beside it (`plain`), and every change starts from there.
+    sync: the sound of the clip and the scene's effects slow down with the picture. Voice, music and the sound of the place never do."""
+    points=may_pace(ctx,s,points); old=even_time(take(ctx,s)); a,b=ends(old); j["scene"]=s["id"]
+    n=next((n for n,x in enumerate(s["takes"]) if (OUTDIR/x["clip"]).is_file() and (x.get("pace") or [])==points and even_time(x)["clip"]==old["clip"] and (not points or x["sync"]==sync)),None)
+    if n is None:
+        P.check_stop(); j["step"]="Changing the time"; new=old
+        if points:
+            name=f"{ctx['fid']}_{s['id']}_{uuid.uuid4().hex[:6]}_paced"; wav=lambda: OUTDIR/f"{ctx['fid']}_{s['id']}_{uuid.uuid4().hex[:6]}_paced.wav"; x=s.get("sfx") or {}
+            clip=pace.film(OUTDIR/old["clip"],OUTDIR/f"{name}.mp4",points,old.get("fps",32),tell=lambda part: j.__setitem__("step","Drawing the pictures in between"+(f", {part}" if part else ""))); sec=P.ff_dur(clip)
+            new={**{k:v for k,v in old.items() if k!="trim"},"pace":points,"sync":sync,"plain":{k:old[k] for k in ("clip","thumb","sec","length","sound") if k in old},"clip":clip.name,"thumb":P.frame_at(clip,sec/2,OUTDIR/f"{name}.jpg").name,"sec":sec}
+            if "length" in old: new["length"]=sec
+            if old.get("sound"):
+                new["sound0"]=old.get("sound0") or old["sound"]
+                if sync: new["sound"]=pace.sound(OUTDIR/old["sound"],wav(),points,old["sec"]).name
+            if x.get("wav") and (OUTDIR/x["wav"]).is_file():  # the same effects, not others
+                y=pace.sound(OUTDIR/x["wav"],wav(),points,old["sec"]) if sync else None
+                if not sync and x["sec"]<sec: y=wav(); stretch.longer(OUTDIR/x["wav"],y,sec)
+                if y: new["effects"]=[{"of":x["wav"],"wav":y.name,"sec":P.ff_dur(y)}]
+            by=credit(ctx,old["clip"]); by and keep_credit(ctx,clip.name,by)
+        n=len(s["takes"]); s["takes"].append(new)
+    t=s["takes"][n]; s["take"]=n
+    if points: trim(t,(a and pace.there(points,old["sec"],a),b and t["sec"]-pace.there(points,old["sec"],old["sec"]-b))); t["plain"]["ends"]=[ends(t),[a,b]]
+    else: trim(t,(a,b))
 
 def attach(ctx, use, sid, new, at=-1):
     """Put a prepared upload in the film. A picture or video without a scene goes to the first empty scene, or a new one; with at: to a new one at this place."""
@@ -1629,7 +1677,7 @@ def alter(j, ctx, s, text, who):
 
 def unchecked(ctx, s):
     """Also a take of which only the camera was measured, because no model answered (picture None): its picture was never looked at."""
-    t=take(ctx,s); return ctx["settings"]["qc_check"] and t and (not t["qc"] or t["qc"].get("picture",0) is None) and not t.get("source") and s["visual"] and not s["photo"]
+    t=take(ctx,s); return ctx["settings"]["qc_check"] and t and (not t["qc"] or t["qc"].get("picture",0) is None) and not t.get("source") and not t.get("pace") and s["visual"] and not s["photo"]  # a held moment stands still because the user wants it
 
 def handled(ctx, s): return [c["name"] for c in seen(ctx,s) if c["kind"]=="object" and c["name"]]  # the things in the scene that must stay as they are
 
@@ -1711,15 +1759,16 @@ def work(j, ctx, what="film", sid=None, text="", who=()):
     """film: render what is missing or edited, check, mix. take (new image) / animate (same image) / image: one scene.
     rest: this scene and those that continue its shot. stills: preview images. end: the picture a scene arrives at.
     voice: record one scene's line, or say it again when there is a recording that fits (text: the number of the line that is said again, when there are several). sound: other sound effects for one scene. score: compose another version of the music. cast: draw a cast member anew, or all that have no
-    picture. same: compare who and what is seen in several scenes. alike: see one_look(), text is the name and sid the scene. hear: see captions.py, text is the language. retouch: change the picture of a scene or cast member as the text says. change: change a scene's take, see alter(). speed, fit: see recut()."""
+    picture. same: compare who and what is seen in several scenes. alike: see one_look(), text is the name and sid the scene. hear: see captions.py, text is the language. retouch: change the picture of a scene or cast member as the text says. change: change a scene's take, see alter(). speed, fit: see recut(). pace: see repace(), text is {"points","sync"}."""
     scenes=ctx["scenes"]
-    if what in ("cast","retouch","end","voice","sound","score","speed","fit","same","alike","hear"):
+    if what in ("cast","retouch","end","voice","sound","score","speed","fit","pace","same","alike","hear"):
         j["eta"]=time.time()+15; s=next((s for s in scenes if s["id"]==sid),None); j["scene"]=s and sid
         if what=="score": compose(j,ctx,sum(length(take(ctx,x) or {"sec":x["seconds"]}) for x in scenes)+1+titles.card_sec(ctx["settings"]))
         elif what=="voice": narrations(j,ctx,[s],again=[int(text)] if text else range(len(turns(s))) if current(ctx,s) else ())
         elif what=="same": j["eta"]=time.time()+10+2*len(scenes); same(j,ctx,asked=True)
         elif what=="alike": one_look(j,ctx,text,sid)
         elif what in ("speed","fit"): recut(j,ctx,s,what,float(text) if what=="speed" else text)
+        elif what=="pace": repace(j,ctx,s,**json.loads(text))
         elif what=="sound": effects(j,ctx,s)
         elif what=="hear": captions.hear(j,ctx,sid,text)
         elif what=="cast":
@@ -1934,8 +1983,13 @@ def enlarge(j, ctx, takes):
         if redraws(ctx,t):
             with made.noting() as by: P.detail(OUTDIR/t["clip"],part,fps,lambda more:j.__setitem__("step",step+(f", {more}" if more else "")))
             keep_credit(ctx,dst.name,made.got(by))
-        elif src and t.get("photo"): P.photo(OUTDIR/src,part,w,h,t["sec"]-1/fps,fps,t["move"],t.get("blur",False))
-        else: P.own_clip(OUTDIR/(src or t["clip"]),w,h,part,t["sec"],fps,*((t.get("speed",1),t.get("blur",False),t.get("aim",(.5,.5))) if src else ()))
+        else:
+            whole_,to=(t["plain"]["sec"],dst.with_name(dst.stem+"_even.mp4")) if src and t.get("pace") else (t["sec"],part)  # time changes only once it has its size
+            if src and t.get("photo"): P.photo(OUTDIR/src,to,w,h,whole_-1/fps,fps,t["move"],t.get("blur",False))
+            else: P.own_clip(OUTDIR/(src or t["clip"]),w,h,to,whole_,fps,*((t.get("speed",1),t.get("blur",False),t.get("aim",(.5,.5))) if src else ()))
+            if to is not part:
+                try: pace.film(to,part,t["pace"],fps,t["sec"])
+                finally: rid(to)
         os.replace(part,dst); save(ctx)  # save: the time that is left counts from it
     return [large(ctx,t) for t in takes]
 def join(ctx, takes, clips, gains, out, last=False):

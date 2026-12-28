@@ -8,6 +8,7 @@ The first number below is the version of this copy: the program shows it, and .g
 - This is the first version with a number. Setup shows it, tells what is new after an update, and can go back to the version before.
 - Render several films through the night, and read in the morning what was made and what needs a look.
 - See every picture and hear every line on one page before anything is animated.
+- Slow motion, a held moment or a faster part inside a scene, also in one that Slate Studio made: under Movement, with the sound along or as it was.
 - Paint over a part of a picture, and only that part is drawn again or taken out.
 - Captions follow every spoken word, also on your own videos.
 - The camera arrives where it should when it goes up or down, or pulls back: Slate Studio draws the first and the last picture, and films the way between them.

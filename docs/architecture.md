@@ -10,7 +10,7 @@ backend/    (one short group per line: add a file to its group, so that two bran
             titles.py, grade.py, finish.py, export.py, review.py (with review.html)
             logo.py, poster.py, brands.py, typefaces.py
             solid.py
-            dub.py, split.py, natural.py, spoken.py, enhance.py, improve.py, captions.py, stretch.py
+            dub.py, split.py, natural.py, spoken.py, enhance.py, improve.py, captions.py, stretch.py, pace.py
             library.py, keeper.py, looks.py, faces.py
             webpage.py, screenplay.py, scriptfile.py
             projects.py, series.py, presets.py, stars.py, trash.py
@@ -25,7 +25,7 @@ frontend/   (plain JavaScript, no build step)
             index.html, pair.html, app.css, app.js, icons.js
             lang.js, lang/ (the translations)
             home.js, night.js, works.js, search.js, trash.js, kept.js
-            mentions.js, channels.js, timeline.js, insert.js, rough.js, finish.js, trim.js, tones.js, stretch.js, enhance.js, improve.js, captions.js
+            mentions.js, channels.js, timeline.js, insert.js, rough.js, finish.js, trim.js, tones.js, stretch.js, enhance.js, improve.js, captions.js, pace.js
             panels.js, craft.js, stage.js, cast.js
             quick.js, pictures.js, brushes.js, paint.js, vector.js
             logo.js, poster.js, brands.js, print.js
@@ -53,6 +53,7 @@ Look here first, then at the module below. The largest files have parts, each un
 | The steps, the yellow button, the storyboard | `board.js`; `sheet.js` for the check before shooting | `film.py` “what is current, what is missing”, `sheet.py` | `test_film.py`, `test_sheet.py` |
 | The timeline and what is heard in it | `timeline.js`, `channels.js`, `tones.js`, `stretch.js` | `film.py` “rendering” (`tracks`, `mix`) | `test_audio.py`, `test_cuts.py` |
 | How a picture or a clip is made | `brushes.js` for the choice of the model | `draw.py`, `stills.py`, `animate.py`, `pipeline.py` | `test_stills.py`, `test_animate.py` |
+| Slow motion and held moments in a scene | `pace.js` | `pace.py`, `film.py` `repace` | `test_pace.py` |
 | How a line is spoken | `voice.js` | `pipeline.py`, `natural.py`, `spoken.py` | `test_voice.py`, `test_voices.py` |
 | A room for one thing | `quick.js`; `logo.js`, `poster.js`, `solid.js`, `dub.js`, `flow.js` for their results | `web/quick.py` and the module of that name | the test of that name |
 | The library, brands, presets | `library.js`, `looks.js`, `brands.js`, `presets.js` | `web/kept.py`, `library.py`, `brands.py`, `presets.py` | the test of that name |
@@ -191,6 +192,9 @@ Look here first, then at the module below. The largest files have parts, each un
   PyTorch together, and `renew_comfy` updates that), the writer's model
   through Ollama. Folders go to `data/settings.json`. Slate finds programs only when it starts, so `changed` makes
   `web/studio.py` start it again, once no job and no such download runs.
+- **pace.py**: time inside a scene. Points `[second of the clip, speed, seconds it stands still]`; `clock` makes them the seconds of the clip and of the scene, `there` and `back` go between the two. `film` writes the new clip picture by picture: `plan` says which one is seen when,
+  and only slow parts go to the frame interpolation model (`between`, in pieces that fit into the memory); without that file pictures are shown longer. `sound` plays a sound along, deeper where it is slow. `film.repace` makes the take: `pace` (the points), `sync` (the sound goes along), `plain`
+  (the clip, sound and length from before, which every change starts from) and `effects` (the scene's effects, made to fit). What joins scenes, and what is cut from the user's own file again, goes by `film.even_time(take)`: the take as it was.
 - **stretch.py**: a sound that lasts longer than its file. `seam` finds two places of it that have the same beat (how much louder five ranges of pitch get, compared with itself) and repeats what is between them;
   without a beat it crosses over from the end to the beginning. `fit` always starts from the file the sound came with (`base` in the film), so that no change is made on top of another.
 - **titles.py**: captions, opening title, words on a clip, logo and end card, drawn by libass in one last pass after enlarging, so the letters
@@ -386,6 +390,7 @@ memory.
   - `voice`, `sound`, `cast`, `end`, `score`: one spoken line, one scene's sound effects, one cast picture, one last picture, or another version of the music
   - `retouch`: change a picture with words; the rest of it stays
   - `speed`, `fit`: an uploaded clip faster or slower (0.25 to 8 times), or placed in the frame another way. Both are new takes cut from its `source`
+  - `pace`: time runs differently inside a scene, see **pace.py**
 - **Checking**: a new start picture is checked and redrawn before it is animated, then the clip is checked. A picture
   the user has already seen (previewed or uploaded) is never replaced.
 - **Continuous shots**: a take records which clip it follows (`follows`). A scene made again between two that stay starts from the
@@ -579,6 +584,7 @@ Somebody who says only a few words gets a voice that is less like theirs. The so
 - `rough.js`: the play head (`T`), and playing a film before it is rendered: the browser shows the clips, voices and music one after another, with the words
   on a clip and the user's own sounds, and blends them as the film will (`mixed` follows the paces of ffmpeg's xfade). Titles and
   captions come with the render. When the film is up to date, the player shows the finished file, and the play head follows it.
+- `pace.js`: the window for time inside a scene. The browser plays the clip from before faster, slower and not at all, so trying it out costs nothing; “Make it” orders the take.
 - `trim.js`: the two handles under the player.
 - `panels.js`: the settings of the film (look, cast, voice, music, finish, story) and of a scene (picture, movement, sound, text).
 - `craft.js`: choosing by example, listening, and `hue`, the one field for a colour with its panel (`#hues`): brands, last used (kept in the browser), a code, the browser's picker.
