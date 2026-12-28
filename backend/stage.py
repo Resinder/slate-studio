@@ -35,6 +35,10 @@ def way(v):
     """A direction as the page sent it, one metre long; None when it is none."""
     return np.round(unit(V(*v)),3).tolist() if isinstance(v,(list,tuple)) and len(v)==3 and all(map(real,v)) and np.linalg.norm(v)>1e-3 else None
 
+def aimed(v):
+    """How far the frame is moved off the camera's own: [to the right, down, how much nearer], the first two in shares of the frame. As lenses that shift do, so nobody gets another shape by it."""
+    ok=isinstance(v,(list,tuple)) and len(v)==3 and all(map(real,v)); return [round(float(max(a,min(b,x))),3)+0. for x,(a,b) in zip(v if ok else (0,0,1),((-2,2),(-2,2),(.2,5)))]
+
 def checked(raw):
     """The people of a stage as the page sent them, with nothing impossible left in it."""
     out=[]
@@ -137,8 +141,8 @@ class Body:
         a=math.acos(max(-1,min(1,d@ahead))); most=math.radians(most)
         return d if a<=most else unit(ahead*math.cos(most)+unit(d-ahead*(d@ahead)+side*1e-6)*math.sin(most))
 
-def camera(bodies, shot="", angle="", lens="", w=832, h=480, motion="static", speaker=""):
-    """Where the camera is. motion: at the end of this movement; else before it begins."""
+def camera(bodies, shot="", angle="", lens="", w=832, h=480, motion="static", speaker="", aim=(0,0,1)):
+    """Where the camera is. motion: at the end of this movement; else before it begins. aim: see aimed()."""
     around,up=ANGLE[angle]; spin,rise,near=MOVE.get(motion,(0,0,1)); half=math.tan(math.radians(LENS[lens])/2); men=[b for b in bodies if not b.box]; things=[b for b in bodies if b.box]
     if shot=="insert" and things: men=[]
     elif shot in ALONE and men: one=next((b for b in men if speaker and b.who["who"]==speaker),men[0]).who["id"]; men=[b for b in men if b.who["id"]==one]
@@ -157,10 +161,10 @@ def camera(bodies, shot="", angle="", lens="", w=832, h=480, motion="static", sp
     if angle=="dutch": t=math.radians(14); right,top=right*math.cos(t)+top*math.sin(t),top*math.cos(t)-right*math.sin(t)
     if motion in SLIDE: pos=pos+right*SLIDE[motion]*2*half*np.linalg.norm(mid-pos)*w/h
     if motion in TURN: x,y=TURN[motion]; f=unit(f+right*x*2*half*w/h+top*y*2*half); right=unit(right-f*(right@f)); top=np.cross(right,f)
-    return {"pos":pos,"f":f,"right":right,"up":top,"k":h/2/half,"w":w,"h":h}
+    return {"pos":pos,"f":f,"right":right,"up":top,"k":h/2/half*aim[2],"w":w,"h":h,"cx":w*(.5+aim[0]),"cy":h*(.5+aim[1])}
 
 def project(c, p):
-    d=p-c["pos"]; z=max(d@c["f"],1e-3); return c["w"]/2+d@c["right"]*c["k"]/z,c["h"]/2-d@c["up"]*c["k"]/z,z
+    d=p-c["pos"]; z=max(d@c["f"],1e-3); return c["cx"]+d@c["right"]*c["k"]/z,c["cy"]-d@c["up"]*c["k"]/z,z
 
 def visible(b, cam):
     """Is anything of this body in the picture?"""
@@ -173,7 +177,7 @@ def start(scene):
 def setting(scene, w, h, end=False):
     """(bodies, camera) of a scene at its beginning or its end. A camera that goes along frames the people where they are; any other leaves room for all they do."""
     first,last=([Body(p) for p in who] for who in (start(scene),scene.get("stage_end") or [])); motion=scene.get("motion","static"); here=last if end and last else first
-    return here,camera(here if motion in WITH else first+last,scene.get("shot",""),scene.get("angle",""),scene.get("lens",""),w,h,motion if end else "static",scene.get("speaker",""))
+    return here,camera(here if motion in WITH else first+last,scene.get("shot",""),scene.get("angle",""),scene.get("lens",""),w,h,motion if end else "static",scene.get("speaker",""),scene.get("aim",(0,0,1)))
 
 # ---------------- the picture of the set ----------------
 def balls(b, g, e):
@@ -197,7 +201,7 @@ def balls(b, g, e):
 
 def picture(bodies, cam, ids=None):
     """The set as the camera sees it (BGR): a floor with a grid of metres, grey blocks to sit on, a mannequin in its own colour for each person. ids: gets the number of who is seen at each point, from 1; 0 is nobody."""
-    w,h=cam["w"],cam["h"]; ys,xs=np.mgrid[0:h,0:w]; rays=((xs-w/2)/cam["k"])[...,None]*cam["right"]-((ys-h/2)/cam["k"])[...,None]*cam["up"]+cam["f"]; rays/=np.linalg.norm(rays,axis=2,keepdims=True)
+    w,h=cam["w"],cam["h"]; ys,xs=np.mgrid[0:h,0:w]; rays=((xs-cam["cx"])/cam["k"])[...,None]*cam["right"]-((ys-cam["cy"])/cam["k"])[...,None]*cam["up"]+cam["f"]; rays/=np.linalg.norm(rays,axis=2,keepdims=True)
     Z=np.full((h,w),1e9); img=np.full((h,w,3),232.); o=cam["pos"]; down=rays[...,1]<-1e-4; t=np.where(down,-o[1]/np.where(down,rays[...,1],-1),1e9); hit=t<60; gx=o[0]+rays[...,0]*t; gz=o[2]+rays[...,2]*t
     line=np.minimum(abs(gx-np.round(gx)),abs(gz-np.round(gz)))<.012*np.maximum(1,t/6); fade=np.clip(t/25,0,1); img[hit]=(np.where(line,150,190)*(1-fade)+225*fade)[hit][:,None]; Z[hit]=t[hit]; sun=unit(cam["right"]*.4+cam["up"]*.8-cam["f"]*.6)
     def block(b, lo, hi, colour):
@@ -288,7 +292,7 @@ def pull(who, cam, grip, x=None, y=None, near=0):
     """Take a joint to a point of the picture (shares of its width and height), or nearer to the camera by some metres: the limbs that do it.
     An elbow, a knee and the neck turn around the joint before them; a hand or a foot takes the whole arm or leg along."""
     b=Body(who); J=b.J; at=J[grip]; a,mid,limb=GRIPS[grip]; a=J[a]; eye=cam["pos"]; to=at+unit(eye-at)*near; put=lambda **new: {**who.get("limbs",{}),**{k:way((b.R.T@v).tolist()) for k,v in new.items()}}
-    if x is not None: ray=unit(cam["f"]+cam["right"]*(x-.5)*cam["w"]/cam["k"]-cam["up"]*(y-.5)*cam["h"]/cam["k"]); to=eye+ray*((at-eye)@cam["f"])/(ray@cam["f"])
+    if x is not None: ray=unit(cam["f"]+cam["right"]*(x*cam["w"]-cam["cx"])/cam["k"]-cam["up"]*(y*cam["h"]-cam["cy"])/cam["k"]); to=eye+ray*((at-eye)@cam["f"])/(ray@cam["f"])
     if grip=="head":  # tilt and nod, as far as a neck goes, until the head is as near as it gets; how far it is turned stays
         v=V(*(posture(who).get("head") or (0,0,0))); where=lambda v: Body({**who,"limbs":{**who.get("limbs",{}),"head":v.tolist()}}).J["head"]
         for _ in range(8):

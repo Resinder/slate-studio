@@ -2,7 +2,7 @@
 Every file of a film begins with the film's id, and so does its name in the manifest: with another id in both, nothing has to be made again.
 A .slate file may come from a stranger, so nothing in it is believed: see checked()."""
 import datetime, json, re, shutil, uuid, zipfile
-import captions, film, improve, library, made, moved, pace, projects, review, typefaces
+import captions, film, improve, layout, library, made, moved, pace, projects, review, typefaces
 from config import *
 
 KNOWN = 2  # raise it when an older Slate Studio could not work with the file. 2: a film with fonts of the user's own; without them the file says 1
@@ -132,14 +132,20 @@ def unpack(src):
         ctx=film.complete({k:v for k,v in renamed(ctx,old,new).items() if k not in LEFT})
         for s in ctx["scenes"]:
             for t in s["takes"]: mended(t,new)
+            if x:=s["sketch"]:
+                if not re.fullmatch(own(new),x["image"]): raise ValueError("sketch")
+                s["sketch"]={"image":x["image"],**layout.checked(x,{c["id"] for c in ctx["cast"]})}
+            if s["part"] not in film.PARTS or not (isinstance(s["came"],list) and all(isinstance(x,str) and re.fullmatch("[0-9a-f]{0,12}",x) for x in s["came"])): s.update(part="",came=[])
         for c in ctx["cast"]:  # their files are named by whoever wrote this one
             c.pop("kept",None)
             try: c.get("saved") and library.get(c["saved"])
             except KeyError: del c["saved"]; c.pop("base",None)  # another computer's library: here they are new
             if "looks" in c: c["looks"]=[{"id":l["id"],"file":l["file"],**{k:str(l.get(k) or "")[:n] for k,n in (("name",60),("look",1000),("how",120),("of",40))}} for l in c["looks"][:40] if re.fullmatch("[0-9a-f]{6}",l["id"]) and re.fullmatch(own(new),l["file"])]
+        for s in ctx["scenes"]:  # the voices from a scene on, see onward.py
+            if "voiced" in s: s["voiced"]={k:{"wav":v["wav"],"name":str(v.get("name") or "")[:120],"sec":float(v["sec"]),"speed":max(.5,min(1.5,float(v["speed"]))),**({"said":str(v["said"])[:500]} if v.get("said") else {})} for k,v in s["voiced"].items() if re.fullmatch(own(new),v["wav"])}
         if "speed" in (n:=ctx.get("narrator") or {}): n["speed"]=max(.5,min(1.5,float(n["speed"])))
         ctx.update(credits={k:made.checked(v) for k,v in (d.get("credits") or {}).items() if re.fullmatch(r"\w{1,60}",k)},credited=made.checked(d.get("credited") or []))
-        film.edit(ctx,{k:ctx[k] for k in ("title","style","levels","synopsis","settings","cast","scenes","sounds") if k in ctx})  # the same bounds as for what the page sends
+        film.edit(ctx,{k:ctx[k] for k in ("title","style","levels","synopsis","settings","cast","scenes","sounds","threads") if k in ctx})  # the same bounds as for what the page sends
         if "heard" in ctx: ctx["heard"]=captions.checked(ctx["heard"])
         ctx.pop("fonts",None); away={}
         for n,name in named.items():

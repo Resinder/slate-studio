@@ -60,7 +60,7 @@ function show(t=T){
   const words=F.settings.narrate?heardAt(s,i,o):""; said.hidden=!words; if(words&&said.textContent!==words) said.textContent=words; said.classList.toggle("up",!!s.text&&s.text_at==="bottom");
   put.hidden=!s.text; if(s.text){ // as titles.py writes it: a font size there is the height of a line
     const font=fontFamily(F.settings.lettering), high=(O.text_sizes[font]||O.text_sizes.Modern)[s.text_size]*(faceOf(font)?.scale??1)*100; if(put.textContent!==s.text) put.textContent=s.text; put.dataset.at=s.text_at;
-    put.style.cssText=`font-family:"slate ${font}";line-height:${high}cqmin;font-size:${high/letterFace(font)}cqmin;opacity:${rolling?Math.max(0,Math.min(1,o/.3,(span(s,i)-o)/.3)):1}`;
+    put.style.cssText=`font-family:"slate ${font}";line-height:${high}cqmin;font-size:${high/letterFace(font)}cqmin;opacity:${rolling&&s.text_at!=="roll"?Math.max(0,Math.min(1,o/.3,(span(s,i)-o)/.3)):1}`+(s.text_at==="roll"?`;transform:translateY(calc(${(1-o/span(s,i)).toFixed(4)}*100cqh - ${(o/span(s,i)).toFixed(4)}*100%))`:"");
   }
 }
 const faces=new Map();

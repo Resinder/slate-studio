@@ -2,7 +2,7 @@
 // The stage: where the people of a scene stand, what pose they are in, where they look, and what they do until its end.
 // Between its beginning and its end a scene can have key moments: how everybody stands at a second, or a blow (backend/moments.py).
 // The server draws what the camera sees (backend/stage.py); the view from above is drawn here, in metres: x to the right, z toward the camera.
-const STAGE={s:null,from:"",later:false,talks:false,end:false,who:"",list:false,find:"",view:{},error:"",touched:false,drag:null,eye:null,asked:0,timer:0,grip:"",hold:null,at:null,film:null};  // at: the key moment that is shown; film: what is being played
+const STAGE={s:null,from:"",later:false,talks:false,end:false,who:"",list:false,find:"",view:{},error:"",touched:false,drag:null,eye:null,asked:0,timer:0,grip:"",hold:null,spots:{},at:null,film:null};  // at: the key moment that is shown; film: what is being played
 const FIGURES=["#5b8fdc","#e08a50","#57b56a","#b45fb0"];  // the mannequins' colours in backend/stage.py
 const LOOKING={ahead:"Straight ahead",camera:"Into the camera",left:"To their left",right:"To their right",up:"Up",down:"Down"};
 const HEAD=[["Head turned to their left",73,-73],["Head tilted to their left",40,-40],["Head down",60,-65]];  // how far a neck goes: NECK in backend/stage.py
@@ -23,7 +23,12 @@ const toward=(p,x,z)=>wrapTurn(Math.atan2(x-p.x,z-p.z)*180/Math.PI);
 const onSet=v=>+Math.max(-8,Math.min(8,v)).toFixed(2);
 const goesOn=s=>s.continues&&F.scenes[0]!==s;  // its first picture is there already, so only its end can be placed
 const onStage=s=>(goesOn(s)?0:s.stage.length)+s.stage_end.length>0;
-const newcomer=(who,pose,all)=>({id:[..."abcdefgh"].find(i=>all.every(p=>p.id!==i)),who,pose,x:all.length?onSet(Math.max(...all.map(p=>p.x))+.9):0,z:0,turn:0,gaze:"ahead",tall:poseOf(pose).tall});
+function tallOf(id){ // metres, from what the cast says about them: the height itself, or the age of a child. undefined: nobody said it
+  const look=F.cast.find(c=>c.id===id&&c.kind==="person")?.look||"", m=/\b([12][.,]\d{1,2}) ?m\b/i.exec(look)?.[1].replace(",","."), cm=/\b(\d{2,3}) ?cm\b/i.exec(look)?.[1]/100, near=v=>+(Math.round(v*20)/20).toFixed(2);
+  const age=/\bage (\d{1,2})\b|\b(\d{1,2})[- ]years?[- ]old|(\d{1,2}) yaşında|\b(?:boy|girl|child) of (\d{1,2})\b/i.exec(look)?.slice(1).find(Boolean);
+  return m?near(+m):cm>=.8&&cm<=2.3?near(cm):age<18?near(Math.min(1.7,.8+.06*age)):undefined;  // the same as ages.tall
+}
+const newcomer=(who,pose,all)=>({id:[..."abcdefgh"].find(i=>all.every(p=>p.id!==i)),who,pose,x:all.length?onSet(Math.max(...all.map(p=>p.x))+.9):0,z:0,turn:0,gaze:"ahead",tall:!poseOf(pose).thing&&tallOf(who)||poseOf(pose).tall});
 function everyone(s){ // the people of the scene side by side; nobody in the cast: somebody
   const all=[], here=F.cast.filter(c=>c.kind==="person"&&s.cast.includes(c.id)).map(c=>c.id).slice(0,O.most_on_stage);
   for(const id of here.length?here:[""]) all.push(newcomer(id,"stand",all));
@@ -44,22 +49,24 @@ const momentsCard=s=>`<button type="button" class="wide" data-act="stage" data-k
 const stageSeen={key:"",out:null};
 async function stageThumbs(){
   const s=scene(); if(!s||!document.querySelector("#fields [data-stage]")||!onStage(s)) return;
-  const ask={scene:{...words(s),continues:goesOn(s)},w:F.size[0],h:F.size[1]}, key=JSON.stringify([s.stage,s.stage_end,s.shot,s.angle,s.lens,s.motion,s.speaker,goesOn(s),F.size]);
+  const ask={scene:{...words(s),continues:goesOn(s)},w:F.size[0],h:F.size[1]}, key=JSON.stringify([s.stage,s.stage_end,s.shot,s.angle,s.lens,s.motion,s.speaker,goesOn(s),F.size,s.aim]);
   if(key!==stageSeen.key){let out; try{out=await api("/stage",ask);}catch{return;} stageSeen.key=key; stageSeen.out=out;}
   if(s===scene()) document.querySelectorAll("#fields [data-stage]").forEach(i=>{const v=stageSeen.out[i.dataset.stage]; if(v){i.src=v.image; i.hidden=false;}});
 }
 
 // ---- the dialog ----
-function stageDialog(end){
+function stageDialog(end,proposed=null){ // proposed: {stage, shot, aim}, from a sketch
   const s=scene(), d=$("#dialog"), T=STAGE, later=goesOn(s);
   Object.assign(T,{s:{...words(s),continues:later,seconds:+s.seconds||5},at:null,film:null,from:s.id,later,talks:s.talks,end:later||end,list:false,find:"",view:{},error:"",touched:false,drag:null,grip:"",hold:null});
-  if(!later&&!s.stage.length){T.s.stage=everyone(s); T.end=false;}
+  if(proposed) Object.assign(T.s,structuredClone(proposed)); else if(!later&&!s.stage.length){T.s.stage=everyone(s); T.end=false;}
   T.who=crowd()[0]?.id||""; d.className="onstage"; d.returnValue="";
   const pick4=[["shot","Shot size",O.shots],["angle","Camera angle",O.angles],["lens","Lens",O.lenses],["motion","Camera move",O.cameras]];
   d.innerHTML=`<div class="shead"><h2>Position and pose</h2><div class="seg" role="group" aria-label="Which moment"></div><button type="button" id="stageplay" data-act="stageplay" hidden></button><form method="dialog"><button class="icon quiet" aria-label="Close">${icon("x")}</button></form></div>
     <div class="set"><div class="views">
       <figure class="lookin" style="--shape:${F.size[0]/F.size[1]}"><img id="seen" alt="What the camera sees" hidden><canvas id="stagefilm" role="img" aria-label="${tr("The movement, played with mannequins")}" hidden></canvas><div id="grips" role="group" aria-label="Arms, legs and upper body"></div></figure><div id="gripbar"></div><div id="stagenote" role="status"></div>
+      ${proposed?`<p class="note small">${tr("This is a proposal from your sketch. Move, turn and change everybody as you like; nothing is placed before you choose “Use this”.")}</p>`:""}
       <div class="lenses">${pick4.map(([k,name,list])=>field(name,`<select data-t="${k}">${k==="motion"?"":opt("","Automatic",T.s[k])}${(Array.isArray(list)?list:Object.keys(list)).map(v=>opt(v,nameOf(k,v),T.s[k])).join("")}</select>`)).join("")}</div>
+      <details class="framing"${T.s.aim+""!=="0,0,1"?" open":""}><summary>${tr("Move the frame")}</summary><div id="framing"></div></details>
       <figure class="above"><svg id="above" role="group" aria-label="The stage from above"></svg><figcaption>From above. Drag people to move them, and the yellow dot to turn them.</figcaption></figure></div>
     <div id="person"></div></div>
     <form method="dialog" class="end">${onStage(s)?`<button type="button" class="quiet" data-act="stageoff">${icon("trash")}Clear the stage</button>`:""}<button class="primary" value="use">Use this</button></form>`;
@@ -68,7 +75,7 @@ function stageDialog(end){
 }
 function stageUsed(){
   const T=STAGE, s=page==="film"&&F.scenes.find(s=>s.id===T.from); if(!s) return;
-  change(()=>{for(const k of ["stage","stage_end","moments","shot","angle","lens","motion"]) s[k]=T.s[k]; for(const p of [...s.stage,...s.stage_end]) if(p.who&&!s.cast.includes(p.who)) s.cast.push(p.who);});
+  change(()=>{for(const k of ["stage","stage_end","moments","shot","angle","lens","motion","aim"]) s[k]=T.s[k]; for(const p of [...s.stage,...s.stage_end]) if(p.who&&!s.cast.includes(p.who)) s.cast.push(p.who);});
   document.querySelector(`#fields [data-k="stage"]`)?.focus();
 }
 function seeStage(wait=140){ // the newest picture wins; an older one that comes late is left out
@@ -89,7 +96,7 @@ function showSeen(){
     T.end&&all.length&&T.talks&&"Somebody speaks in this scene. The model that moves the lips gets this end in words, without a last picture."].filter(Boolean).map(t=>`<p class="note small">${t}</p>`).join("")+(T.s.moments.length&&!can("follow")?needs(tr("Moving exactly from moment to moment"),"SCAIL-2"):""));
 }
 function paintStage(){
-  paintTimes(); $("#dialog .above figcaption").hidden=!!STAGE.at?.blow; paintAbove(); paintPerson(); showSeen();
+  paintTimes(); $("#dialog .above figcaption").hidden=!!STAGE.at?.blow; paintFraming(); paintAbove(); paintPerson(); showSeen();
 }
 const momentName=m=>`${m.t} s${m.blow?" · "+esc(cap(m.blow.move.split(",")[0])):""}`;
 function paintTimes(){ // the beginning, each key moment, the end
@@ -121,14 +128,30 @@ async function playStage(){
 }
 
 // ---- the dots in the picture pull an arm, a leg or the upper body; the server knows the body and the camera ----
+const APART=26;  // pixels between two dots: 28 wide ones then keep more than the 24 that a finger needs
+const WAYS=Array.from({length:81*81},(_,i)=>[(i%81-40)*4,((i/81|0)-40)*4]).sort((a,b)=>Math.hypot(...a)-Math.hypot(...b)); // from a joint to a free place, the shortest first
+function gripSpots(dots,w,h,held){ // where the dots are shown, {joint: [x, y]} in shares of the picture. On a small figure the joints lie closer than fingers are wide. held: the one that is being pulled stays under the finger
+  const taken={}, free=(x,y)=>Object.values(taken).every(([X,Y])=>Math.abs(x-X)>=APART||Math.abs(y-Y)>=APART), xs=Object.values(dots).map(([a])=>a*w), middle=xs.reduce((a,b)=>a+b,0)/xs.length;
+  if(held&&dots[held.grip]) taken[held.grip]=[(dots[held.grip][0]+held.off[0])*w,(dots[held.grip][1]+held.off[1])*h];
+  for(const [g,[a,b]] of Object.entries(dots)) if(!taken[g]){
+    const x=a*w, y=b*h; let best=[0,0], least=Infinity;
+    for(const [dx,dy] of WAYS){ // across the body counts as farther: a left knee is looked for on the left
+      const far=Math.hypot(dx,dy); if(far>=least) break; const cost=far+(dx*(x-middle)<0?2*Math.abs(dx):0);
+      if(cost<least&&(!far||x+dx>=0&&x+dx<=w&&y+dy>=0&&y+dy<=h)&&free(x+dx,y+dy)){best=[dx,dy]; least=cost;}
+    }
+    taken[g]=[x+best[0],y+best[1]];
+  }
+  return Object.fromEntries(Object.entries(taken).map(([g,[x,y]])=>[g,[x/w,y/h]]));
+}
 function paintGrips(){
   const T=STAGE, p=picked(), at=p&&!$("#seen").hidden&&seenNow()?.camera.grips?.[p.id]||{}; if(!at[T.grip]&&!T.hold) T.grip="";
-  put($("#grips"),Object.entries(at).map(([g,[x,y]])=>`<button type="button" class="grip" data-k="grip${g}" data-act="grip" data-id="${g}" aria-pressed="${g===T.grip}" style="left:${x*100}%;top:${y*100}%" aria-label="${GRIPS[g]}. The arrow keys move it." title="${GRIPS[g]}"></button>`).join(""));
+  const {width:w,height:h}=$("#grips").getBoundingClientRect(), spots=T.spots=w&&h?gripSpots(at,w,h,T.hold):at, away=Object.keys(at).filter(g=>Math.hypot((spots[g][0]-at[g][0])*w,(spots[g][1]-at[g][1])*h)>3);
+  put($("#grips"),(away.length?`<svg aria-hidden="true">${["dark","light"].map(c=>away.map(g=>`<line class="${c}" x1="${at[g][0]*100}%" y1="${at[g][1]*100}%" x2="${spots[g][0]*100}%" y2="${spots[g][1]*100}%"/>`).join("")).join("")}</svg>`:"")+Object.keys(GRIPS).filter(g=>at[g]).map(g=>[g,spots[g]]).map(([g,[x,y]])=>`<button type="button" class="grip" data-k="grip${g}" data-act="grip" data-id="${g}" aria-pressed="${g===T.grip}" style="left:${x*100}%;top:${y*100}%" aria-label="${GRIPS[g]}. The arrow keys move it." title="${GRIPS[g]}"></button>`).join(""));
   put($("#gripbar"),!Object.keys(at).length?"":(T.grip?`<b>${GRIPS[T.grip]}</b><button type="button" data-act="gripnear" data-k="near" data-v=".08" title="Nearer to the camera">Nearer</button><button type="button" data-act="gripnear" data-k="far" data-v="-.08" title="Farther from the camera">Farther</button>`:"Drag a dot to move an arm, a leg, the head or the upper body.")
     +((T.at?.blow?T.at.people.some(o=>o.id===p.id&&o.limbs):p.limbs)?`<button type="button" class="quiet" data-act="gripsoff" data-k="gripsoff">${icon("undo")}${T.at?.blow?tr("Back to the move"):`Back to “${esc(p.pose)}”`}</button>`:""));
 }
 // Every pull is told from where the body was when it began, so nothing adds up. One request at a time; the newest point wins.
-function hold(grip){const T=STAGE; clearTimeout(T.timer); T.asked++; T.film=null; return T.hold={grip,id:picked().id,at:T.at,...momentNo(),end:T.end,scene:structuredClone(T.s),near:0,busy:false,more:false,done:false};}
+function hold(grip){const T=STAGE; clearTimeout(T.timer); T.asked++; T.film=null; return T.hold={grip,id:picked().id,at:T.at,...momentNo(),end:T.end,scene:structuredClone(T.s),near:0,busy:false,more:false,done:false,off:[0,1].map(k=>(T.spots[grip]?.[k]??0)-(seenNow().camera.grips[picked().id][grip]?.[k]??0))};}
 async function pullTo(h){
   const T=STAGE; h.more=true; if(h.busy) return; h.busy=true;
   while(h.more&&T.hold===h){
@@ -142,8 +165,9 @@ async function pullTo(h){
 function letGrip(h){h.done=true; if(h.busy||STAGE.hold!==h) return; STAGE.hold=null; changed(()=>{});}
 function bindGrips(el){
   const T=STAGE, at=e=>{const r=el.getBoundingClientRect(); return [(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height,r];};
-  el.onpointerdown=e=>{ // dots can lie close together: the nearest one
-    if(e.button||T.hold||!e.target.closest(".grip")) return; e.preventDefault(); const [x,y,r]=at(e), dots=seenNow().camera.grips[picked().id], far=g=>Math.hypot((dots[g][0]-x)*r.width,(dots[g][1]-y)*r.height), g=Object.keys(dots).sort((a,b)=>far(a)-far(b))[0];
+  new ResizeObserver(()=>{if(el.isConnected&&el.offsetWidth) paintGrips();}).observe(el);
+  el.onpointerdown=e=>{ // the nearest dot
+    if(e.button||T.hold||!e.target.closest(".grip")) return; e.preventDefault(); const [x,y,r]=at(e), dots=seenNow().camera.grips[picked().id], spots=T.spots, far=g=>Math.hypot((spots[g][0]-x)*r.width,(spots[g][1]-y)*r.height), g=Object.keys(dots).sort((a,b)=>far(a)-far(b))[0];
     T.grip=g; Object.assign(hold(g),{dx:dots[g][0]-x,dy:dots[g][1]-y}); el.setPointerCapture(e.pointerId); paintGrips(); el.querySelector(`[data-id=${g}]`)?.focus();
   };
   el.onpointermove=e=>{const h=T.hold; if(!h||h.dx===undefined||h.done) return; const [x,y]=at(e); h.x=x+h.dx; h.y=y+h.dy; pullTo(h);};
@@ -249,8 +273,13 @@ function takePose(p,name){
   const was=isThing(p), pose=poseOf(name); p.pose=name; delete p.limbs;
   if(was!==!!pose.thing){p.who=""; p.gaze="ahead";} if(was||pose.thing) p.tall=pose.tall;  // a thing has its own size; a person stays as tall as they are
 }
+const FRAMING=[[()=>tr("Everybody to the right"),0,100,-100,100,1],[()=>tr("Everybody higher"),1,-100,-100,100,1],[()=>tr("Closer"),2,100,20,500,5]];  // what it is called, which number of aim, how many percent of it are shown, from, to, step
+function paintFraming(){
+  const {aim}=STAGE.s; put($("#framing"),FRAMING.map(([name,n,k,least,most,step])=>slide(`data-t="aim${n}" data-k="aim${n}"`,name(),Math.round(aim[n]*k)+0,least,most,step,"%")).join("")+`<button type="button" class="quiet" data-act="aimoff" data-k="aimoff"${aim+""==="0,0,1"?" disabled":""}>${icon("undo")}${tr("Back to the middle")}</button>`);
+}
 function stageTyped(k,v){
   if(k==="find"){STAGE.find=v; findPose();}
+  else if(k.startsWith("aim")) changed(()=>{const aim=[...STAGE.s.aim]; aim[k[3]]=v/FRAMING[k[3]][2]; STAGE.s.aim=aim; $("#framing [data-act=aimoff]").disabled=aim+""==="0,0,1";},false);
   else if(k==="when") changed(()=>{STAGE.at.t=v; STAGE.s.moments.sort((a,b)=>a.t-b.t); paintTimes();},false);
   else if(k==="move") changed(()=>{STAGE.at.blow.move=v; STAGE.at.blow.at=O.blows.find(m=>m.name===v).at; STAGE.at.people=[];});
   else if(k.startsWith("head")) changed(()=>{const p=picked(), head=[...p.limbs?.head||[0,0,0]]; head[k[4]]=v; const {head:_,...rest}=p.limbs||{}, limbs=head.some(Boolean)?{...rest,head}:rest; if(Object.keys(limbs).length) p.limbs=limbs; else delete p.limbs;},false);
@@ -258,8 +287,9 @@ function stageTyped(k,v){
 }
 const stageActs={
   stage:b=>stageDialog(!!b.dataset.end),
-  stageoff:()=>{const T=STAGE; T.s.stage=[]; T.s.stage_end=[]; T.s.moments=[]; T.touched=true; $("#dialog").close(); toast("The stage is empty.","undo","Undo");},
+  stageoff:()=>{const T=STAGE; T.s.stage=[]; T.s.stage_end=[]; T.s.moments=[]; T.s.aim=[0,0,1]; T.touched=true; $("#dialog").close(); toast("The stage is empty.","undo","Undo");},
   stagetime:b=>{const v=b.dataset.v; showTime(v[0]==="m"?STAGE.s.moments[+v.slice(1)]:null,v==="1");},
+  aimoff:()=>changed(()=>{STAGE.s.aim=[0,0,1];}),
   momentadd:()=>{ // in the middle between the one that is shown and the next
     const T=STAGE, all=T.s.moments, n=T.at?all.indexOf(T.at):T.end?all.length-1:-1, from=all[n]?.t||0, t=+((from+(all[n+1]?.t??T.s.seconds))/2).toFixed(1); if(t-from<.1||t>T.s.seconds-.1) return toast(tr("There is no time left here for another moment."));
     const m={t,people:[]}; all.splice(n+1,0,m); T.touched=true; showTime(m,false);},
@@ -279,7 +309,7 @@ const stageActs={
   gripnear:b=>{const T=STAGE; if(T.hold||!T.grip) return; const h=Object.assign(hold(T.grip),{near:+b.dataset.v}); pullTo(h); letGrip(h);},
   gripsoff:()=>changed(()=>{const m=STAGE.at, p=picked(); if(m?.blow) m.people=m.people.filter(o=>o.id!==p.id); else delete p.limbs;}),
   posephoto:()=>$("#posephoto").click(),
-  stagewho:b=>changed(()=>{const id=b.dataset.id, me=picked().id; for(const o of [...STAGE.s.stage,...STAGE.s.stage_end]) if(o.id===me) o.who=id; else if(id&&o.who===id) o.who="";}),
+  stagewho:b=>changed(()=>{const id=b.dataset.id, me=picked().id; for(const o of [...STAGE.s.stage,...STAGE.s.stage_end]) if(o.id===me){o.who=id; o.tall=!isThing(o)&&tallOf(id)||o.tall;} else if(id&&o.who===id) o.who="";}),
   stagelook:b=>changed(()=>picked().gaze=b.dataset.id),
   stageturn:b=>{const p=picked(), o=crowd().find(o=>o.id===b.dataset.id), to=o?[o.x,o.z]:seenNow()?.camera.at; if(to) changed(()=>p.turn=toward(p,...to));},
   stageface:()=>changed(()=>{const [a,b]=crowd(); a.turn=toward(a,b.x,b.z); b.turn=toward(b,a.x,a.z); a.gaze=b.id; b.gaze=a.id;}),

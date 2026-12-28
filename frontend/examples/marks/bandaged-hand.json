@@ -1,0 +1,13 @@
+{
+ "name": "Bandaged hand",
+ "names": {
+  "tr": "Sargılı el"
+ },
+ "kind": "person",
+ "stays": true,
+ "steps": [
+  "bleeding knuckles on the right hand",
+  "a clean white bandage round the right hand",
+  "a dirty, loose bandage round the right hand"
+ ]
+}

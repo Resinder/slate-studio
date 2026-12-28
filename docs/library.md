@@ -30,7 +30,7 @@ A look states only what is different; everything else comes from the usual look.
 
 In a scene the face is compared with the picture of the look that is worn, because that is what the viewer saw before.
 
-**A child is an entry of its own.** A face at 8 and at 40 cannot be compared by the model, and voice and height differ too. The two can be tied together ("Ayşe as a child").
+**A child is an entry of its own.** A face at 8 and at 40 cannot be compared by the model, and voice and height differ too. The two are tied together ("Ayşe as a child"): one is made from the other, they stand side by side in the library, and the writer takes the right one in a flashback. Whether they look like one person is for the user to judge.
 
 **A film keeps its copies.** That is so today, and it is what a series needs: a finished episode never changes by itself. The copy remembers which files it came from. When the library has others now, the film says so and offers three things: compare, take it over (with the number of scenes that are drawn again and the time that takes), or leave this episode as it is. Only another picture, voice or look counts as newer; a new name or tag does not.
 
@@ -82,6 +82,7 @@ samples   [{id, mood, wav, name, sec}]  the same voice in other moods; gone when
 asks      {gender, age, pitch, timbre, energy, mood, accent, own}   how the voice was described when it was made
 sorted    {of, facts}      only without facts: the look in fields, as the writer sorted it before a look was drawn; of: the text it was made from
 sight     {of, inside, light, far, seen, opposite}      only of a place: what the writer saw in its picture
+young     {of, as, pic, drawn}      only of a child or a youth: of: the entry of the grown one; as: child, youth; pic: the picture of theirs it was drawn from; drawn: what came out. An entry that is gone ties nobody
 tags      [text]      liked  true/false      from  {fid, title, cid}   only when a film made it by itself; gone once the user changes it. cid: who it is in that film
 ```
 

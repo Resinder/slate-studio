@@ -54,6 +54,7 @@ assert M.tracks(scene(blow(1),stage=[*PAIR,{"id":"c","pose":next(n for n,p in st
 # a changed moment changes only its part
 a,b=scene(blow(1),blow(2.5)),scene(blow(1),blow(2.5,answer="duck under, orthodox")); part=M.changed(a,b,16,832,480); assert 28<part[0]<part[1]<=56,part
 assert M.changed(a,a,16,832,480) is None and M.changed(a,scene(blow(1),blow(2.5),angle="low"),16,832,480) is None and M.changed(a,scene(blow(1),blow(2.5),seconds=5),16,832,480) is None
+assert M.changed(a,{**b,"aim":[.1,0,1]},16,832,480) is None  # the frame was moved: everything stands elsewhere
 # the page plays it: joints inside the picture for a full shot, and it says who is who
 p=M.played(a,832,480); assert len(p["pictures"])==4*p["fps"]+1 and p["ids"]==["a","b"] and all(0<x<1 and 0<y<1 for J in p["pictures"][0] for x,y,_ in J.values())
 
