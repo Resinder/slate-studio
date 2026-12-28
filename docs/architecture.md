@@ -7,7 +7,7 @@ backend/    (one short group per line: add a file to its group, so that two bran
             planner.py, props.py, pens.py, writer.py, reviewer.py
             origin.py
             film.py, times.py, sheet.py, night.py, tonight.py, motion.py, stage.py, posed.py
-            titles.py, grade.py, finish.py, export.py, review.py (with review.html)
+            titles.py, grade.py, finish.py, levels.py, export.py, review.py (with review.html)
             logo.py, poster.py, brands.py, typefaces.py
             solid.py
             dub.py, split.py, natural.py, spoken.py, enhance.py, improve.py, captions.py, stretch.py
@@ -25,7 +25,7 @@ frontend/   (plain JavaScript, no build step)
             index.html, pair.html, app.css, app.js, icons.js
             lang.js, lang/ (the translations)
             home.js, night.js, works.js, search.js, trash.js, kept.js
-            mentions.js, channels.js, timeline.js, insert.js, rough.js, finish.js, trim.js, tones.js, stretch.js, enhance.js, improve.js, captions.js
+            mentions.js, channels.js, timeline.js, insert.js, rough.js, finish.js, levels.js, trim.js, tones.js, stretch.js, enhance.js, improve.js, captions.js
             panels.js, craft.js, stage.js, cast.js
             quick.js, pictures.js, brushes.js, paint.js, vector.js
             logo.js, poster.js, brands.js, print.js
@@ -345,6 +345,12 @@ memory.
   asks for another, `none` for drawn styles, for films cut from the user's own files and for films from before.
 - **Encoding**: every step on the way to the film is nearly without loss (`finish.encode(False)`, CRF 10), and only the last one is encoded for people (CRF 17). `mix`
   knows which one that is: the join, or the pass that draws the text or enlarges. `SLATE_FINISH=0` gives back the old encoding and matching, without looks; `tools/compare_finish.py` joins clips both ways.
+- **Levels of reality** (`levels`): `levels.py`. Now, memory, imagined are no cases in the code but entries of the film, `{id, name, style, finish, sound}`; `START` is only what a film begins with, and a
+  scene names one in `level` (empty: now). `levels.style` takes the place of the film's style wherever a scene is drawn, so another style outdates the scenes of that level alone. Tone and sound are laid on when the film is
+  put together: `concat_clips` takes a look for each clip (one look for all is the old way, over the joined film), and `tracks` sends what is heard in the scene through `P.through`, but not a line without a speaker (`inside`): who tells the film stands outside of it. The recordings stay,
+  so lips stay right. Scenes of different `world`s are not matched in colour. `series.begin` copies the levels of the last episode.
+- **Doubles** (`double` of a cast member: the id of its owner): a living shadow or a ghost is a member of its own, so that both can be in one scene. `portrait` draws it from the owner's picture, `says` gives it the
+  owner's voice when it has none, `redrawn` draws it again with them. In the library `double` is the owner's entry, and `to_film` ties the two again.
 - **Matching colours** (`match`, on in new films, off in older ones): `grade.py` measures every take and gives it one gain for red, green and blue
   from its first to its last frame, so nothing flickers. A take moves towards the average of the film, in which takes count less the more they differ
   from it (`NEAR`, `TINT`), and not at all when both scenes name a light and it is not the same one. So accidental differences get smaller, and a
