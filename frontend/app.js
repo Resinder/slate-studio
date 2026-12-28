@@ -379,7 +379,7 @@ function flush(){
   // files are named only when removed: a tab left open must not remove a newer one
   const sent={rev:f.rev,title:f.title,style:f.style,levels:f.levels,synopsis:f.synopsis,settings:f.settings,threads:f.threads,tune:f.tune,
     cast:f.cast.map(c=>({id:c.id,kind:c.kind,name:c.name,look:c.look,double:c.double,manner:c.manner,voice:c.voice,speed:c.speed,own:c.unown?false:c.back?.own,sample:c.unsaid?false:c.back?.sample})),
-    scenes:f.scenes.map(s=>({...words(s),id:s.id,like:s.like,seconds:+s.seconds||5,continues:s.continues,take:s.take,keep:s.keep,fine:s.fine,filmed:s.filmed,fits:s.fits,own:s.drop?false:s.back?.own,end_own:s.unend?false:s.back?.end_own,follow:s.unlead?false:s.back?.follow,recording:s.recording===false?false:s.back?.recording,mute:s.mute,speech:s.speech,recall:s.recall,closer:s.closer||0,trims:trims(s),noise:s.noise,spoken:s.spoken})),
+    scenes:f.scenes.map(s=>({...words(s),id:s.id,like:s.like,seconds:+s.seconds||5,continues:s.continues,take:s.take,keep:s.keep,fine:s.fine,filmed:s.filmed,fits:s.fits,own:s.drop?false:s.back?.own,end_own:s.unend?false:s.back?.end_own,follow:s.unlead?false:s.back?.follow,sketch:s.unsketch?false:s.back?.sketch,recording:s.recording===false?false:s.back?.recording,mute:s.mute,speech:s.speech,recall:s.recall,closer:s.closer||0,trims:trims(s),noise:s.noise,spoken:s.spoken})),
     sounds:f.sounds.map(({id,like,at,from,len,vol,talk,fade,fade_in,fade_out})=>({id,like,at,from,len,vol,talk,fade,fade_in:fade_in??null,fade_out:fade_out??null}))};
   for(const k of ["song","narrator","logo"]) if(f[k]===false) sent[k]=false; else if(f.back?.[k]) sent[k]=f.back[k];
   if(f.again) sent.narrator=f.again;  // undone
@@ -391,7 +391,7 @@ function flush(){
     v.scenes.forEach((n,i)=>{const s=f.scenes.find(x=>x.id===n.id); if(!s) return; delete s.like;
       if(s.take===sent.scenes[i].take) s.take=n.take;
       const cut=trims(s), moved=cut+""!==sent.scenes[i].trims+"";  // trimmed again since then
-      for(const k of ["takes","stale","state","broken","meets","lost","image","own","end","end_own","follow","line","effect","air","talks","still","recording","whole","acted","films","written","strays"]) if(k!=="recording"||s[k]!==false||sent.scenes[i][k]===false) s[k]=n[k];
+      for(const k of ["takes","stale","state","broken","meets","lost","image","own","end","end_own","follow","sketch","line","effect","air","talks","still","recording","whole","acted","films","written","strays"]) if(k!=="recording"||s[k]!==false||sent.scenes[i][k]===false) s[k]=n[k];
       if(moved) setTrims(s,cut);
       if(sent.scenes[i].filmed){s.motion=n.motion; s.reworded=n.reworded; if(F===f) paintFields();}});  // the storyboard says now what the take does
     if(!pending&&!grab?.on) f.sounds=v.sounds;
@@ -432,7 +432,7 @@ async function leap(from,to){
 // Files of the user's own that are in a film, a person or a scene: [what the server calls it, its name now, how to say that it is taken out]
 const FILES={film:[["song",f=>f.song,f=>{f.song=false;}],["logo",f=>f.logo?.image,f=>{f.logo=false;}]],
   cast:[["own",c=>c.own&&!c.unown&&c.image,c=>{c.unown=true;}],["sample",c=>c.sample?.wav,c=>{c.unsaid=true;}]],
-  scenes:[["own",s=>s.own&&!s.drop&&s.image,s=>{s.drop=true;}],["end_own",s=>s.end_own&&s.end,s=>{s.unend=true;}],["follow",s=>s.follow?.clip,s=>{s.unlead=true;}],["recording",s=>s.recording&&s.line?.wav,s=>{s.recording=false;}]]};
+  scenes:[["own",s=>s.own&&!s.drop&&s.image,s=>{s.drop=true;}],["end_own",s=>s.end_own&&s.end,s=>{s.unend=true;}],["follow",s=>s.follow?.clip,s=>{s.unlead=true;}],["sketch",s=>s.sketch?.image,s=>{s.unsketch=true;}],["recording",s=>s.recording&&s.line?.wav,s=>{s.recording=false;}]]};
 function fetchBack(kind,now,was){now.back={}; for(const [k,name,out] of FILES[kind]){const f=name(now); if(f) now.back[k]=f; else if(was&&name(was)) out(now);}}  // undo and redo: files have to come and go as well
 let typedLast="", typedTime=0;
 function typedStep(d){ // words typed without a long pause, or one drag of a slider, are one step to undo; to be called before F changes
@@ -497,7 +497,7 @@ function paintEngines(){
 
 // ================= events =================
 const together=(...parts)=>parts.reduce((all,p)=>{for(const k in p){if(k in all) throw new Error(`Two buttons are called ${k}`); all[k]=p[k];} return all;},{});
-const acts=together(finishActs,levelActs,styleActs,craftActs,brushActs,panelActs,mentionActs,getsActs,homeActs,worksActs,keptActs,quickActs,logoActs,posterActs,brandActs,solidActs,dubActs,flowActs,libraryActs,lookActs,ageActs,intakeActs,voiceActs,trimActs,toneActs,channelActs,timelineActs,boardActs,courseActs,sheetActs,nightActs,insertActs,stretchActs,endsActs,timeActs,tidyActs,betterActs,captionActs,writerActs,presetActs,fontActs,namesActs,pictureActs,castActs,scriptActs,exportActs,reviewActs,postActs,fileActs,parcelActs,stageActs,tellActs,trashActs,paintActs,{
+const acts=together(finishActs,levelActs,styleActs,craftActs,brushActs,panelActs,mentionActs,getsActs,homeActs,worksActs,keptActs,quickActs,logoActs,posterActs,brandActs,solidActs,dubActs,flowActs,libraryActs,lookActs,ageActs,intakeActs,voiceActs,trimActs,toneActs,channelActs,timelineActs,boardActs,courseActs,sheetActs,nightActs,insertActs,stretchActs,endsActs,timeActs,tidyActs,betterActs,captionActs,writerActs,presetActs,fontActs,namesActs,pictureActs,castActs,scriptActs,exportActs,reviewActs,postActs,fileActs,parcelActs,stageActs,tellActs,trashActs,paintActs,sketchActs,{
   skip:intoPage, tryagain:()=>route(), example:b=>{DRAFT.synopsis=b.textContent.trim(); paintBrief(); $("#synopsis").focus();}, 
   penstop:b=>{b.disabled=true; if(pen) api("/cancel/"+pen,{}).catch(oops);},
   blank:()=>DRAFT.mode==="edit"?startEdit([]):newFilm(true),
@@ -528,9 +528,9 @@ const acts=together(finishActs,levelActs,styleActs,craftActs,brushActs,panelActs
 });
 const newId=()=>[...crypto.getRandomValues(new Uint8Array(3))].map(b=>b.toString(16).padStart(2,"0")).join("");
 // everything the user says about a scene; its files and takes are the server's
-const WORDS={level:"",style:"",turn:{},wears:{},reworded:{},off:[],tension:0,tension_own:false,visual:"",action:"",motion:"static",narration:"",how:"",replies:[],music_mood:"",sound:"",shot:"",angle:"",lens:"",light:"",enter:"",enter_sec:.6,blocking:"",ending:"",speaker:"",lips:false,photo:false,cast:[],stage:[],stage_end:[],moments:[],vol:100,fit:"",text:"",text_at:"bottom",text_size:"medium",imgmodel:"",vidmodel:""};
+const WORDS={level:"",style:"",turn:{},wears:{},reworded:{},off:[],tension:0,tension_own:false,visual:"",action:"",motion:"static",narration:"",how:"",replies:[],music_mood:"",sound:"",shot:"",angle:"",lens:"",light:"",enter:"",enter_sec:.6,blocking:"",ending:"",speaker:"",lips:false,photo:false,cast:[],stage:[],stage_end:[],moments:[],aim:[0,0,1],vol:100,fit:"",text:"",text_at:"bottom",text_size:"medium",imgmodel:"",vidmodel:""};
 const words=s=>Object.fromEntries(Object.keys(WORDS).map(k=>[k,structuredClone(s[k])]));
-const blankScene=f=>({...words(WORDS),seconds:5,continues:false,...f,id:newId(),takes:[],take:null,stale:false,state:"new",broken:false,meets:false,image:null,own:false,end:null,end_own:false,follow:null,line:null,effect:null});
+const blankScene=f=>({...words(WORDS),seconds:5,continues:false,...f,id:newId(),takes:[],take:null,stale:false,state:"new",broken:false,meets:false,image:null,own:false,end:null,end_own:false,follow:null,sketch:null,line:null,effect:null});
 
 document.addEventListener("click",e=>{const b=e.target.closest("[data-act]"); if(b&&!b.disabled&&document.readyState!=="loading") acts[b.dataset.act](b,e);});  // before that some acts are not there yet
 document.addEventListener("submit",e=>{if(e.target.method==="dialog") return; e.preventDefault(); ({sheetform:sheetChange,getsform:()=>reword($("#getsform").dataset.gets,$("#getsword").value),brief:()=>newFilm(false),quick:quickGo,another:anotherGo,ownsize:sizeAdd,keepvoice:keepVoice,dubform:dubGo,flowadd:flowAdd,flowform:flowGo,find:()=>find(),keys:saveKeys,unlock:saveKeys,places:savePlaces,filmsto:moveFilms,copiesto:()=>copiesTo($("#copiesto [name=folder]").value.trim()),entry:saveEntry,intake:takeIn,pageform:usePage,siteform:useSite,helpform:askSlate,namesform:keepNames})[e.target.id](e.target);});

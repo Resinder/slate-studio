@@ -13,6 +13,8 @@ The short version is in the [README](../README.md). How to do each of these is i
 - **Position and pose** — put up to four people and things on a stage: where they stand, how they sit, kneel, run or point, and where they
   look, at the beginning and the end of a scene. The camera of the scene looks at the same stage, so angle and pose always agree.
   Drag an arm or a leg where you want it, take the pose from a photo, or the whole movement from a video of yourself.
+- **Your sketch** — draw with a few strokes how a scene's picture is composed, or lay a photo or a comic panel under it: only its lines stay.
+  The people are then put on the stage as you drew them.
 - **Key moments** — say what happens at which second of a scene: who stands where, who strikes whom, and whether it lands, is blocked or missed.
   Play it with mannequins first. Change one moment, and only that part of the clip is made again.
 - **Speech** — describe a voice, listen, keep it. Characters speak with their own voice, and their lips follow the words.

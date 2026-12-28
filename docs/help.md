@@ -497,6 +497,18 @@ When the camera goes up or down, pulls back (“zoom out”) or flies (“aerial
 
 To show the movement yourself, open Movement in the scene and choose a video under “Movement from a video”. Film yourself or somebody else, up to 30 seconds, with the whole body in the picture. The people in the scene then move the same way. With several people, the one on the left follows the one on the left. Lips do not follow the voice in such a scene. This needs SCAIL-2 from the Models page.
 
+## Sketch the picture yourself
+<!-- sketch #/make/film -->
+<!-- words: sketch draw drawing composition layout comic panel manga photo reference frame çiz çizim taslak eskiz kompozisyon düzen çizgi roman kare fotoğraf kadraj -->
+A rough drawing says best what stands where. Open a film, choose a scene, and press “Your sketch” under Picture. Stick figures are enough. Every person of the scene has their own colour, and the place and the things are grey. On a keyboard the arrows move the pen, Space makes a dot, and Shift with an arrow draws a line.
+
+You can also lay a photo or a comic panel under it, or drop or paste one there. Slate Studio keeps only its lines: how it is composed, not its colours or its style. The photo itself is not kept. With the pose reader from the Models page it finds up to four people, and you say who is who. Rub out speech balloons with the eraser.
+
+“Use it and place the people” opens “Position and pose” with a proposal: everybody stands about where you drew them, and takes the pose they have in the photo. Change what you like, then press “Use this”. “Only the sketch” leaves “Position and pose” empty: Slate Studio then places the people as you drew them for this picture only, and does so anew when you change the sketch. When the scene has a camera angle, the angle counts: from high up, who is farther away stands higher in the picture.
+
+“Move the frame”, in “Position and pose”, shifts what the camera sees without moving anybody, for example to put one person at the edge.
+
+This needs FLUX.2 klein. A scene that goes on from the one before, or shows your own picture, has no sketch.
 ## Time inside a scene
 <!-- time #/make/film -->
 <!-- words: slow motion speed ramp freeze hold still moment fast punch hit ağır çekim yavaşlat hızlandır dondur an zaman yumruk vuruş -->

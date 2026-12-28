@@ -6,6 +6,8 @@ backend/    (one short group per line: add a file to its group, so that two bran
             config.py, engines.py, choice.py, families.py, draw.py, stills.py, paint.py, animate.py, tune.py, pipeline.py
             planner.py, props.py, pens.py, writer.py, reviewer.py
             origin.py
+            film.py, times.py, sheet.py, night.py, tonight.py, motion.py, stage.py, posed.py, layout.py
+            titles.py, grade.py, finish.py, export.py, review.py (with review.html)
             film.py, times.py, sheet.py, night.py, tonight.py, motion.py, stage.py, posed.py
             titles.py, grade.py, finish.py, levels.py, export.py, review.py (with review.html)
             logo.py, poster.py, brands.py, typefaces.py
@@ -551,6 +553,11 @@ else it happens twice.
 
 `stage.held` says in words only what was moved well away from the pose, so the text and the mannequin agree here too.
 
+**A sketch.** `layout.py`: a scene's `sketch` is `{"image", "who", "found"}`, a drawing of the user in the film's format. Everybody in it has one of `stage.COLOURS` and all else is grey, so `layout.figures` reads who is where from the picture itself;
+`who` says whose colour it is, `found` holds whom the pose reader saw in a photo. Of a photo or a comic panel only the lines stay (`layout.lines`, without a model), so that its style, faces and colours cannot get into the film.
+Alone, a drawing with people in it comes out as a coloured pencil drawing; beside the mannequins nothing of its strokes stays (T5604, on the card). So `film.as_drawn` puts them on the stage for this one picture when nobody is placed: the mannequins are image 1 and the drawing, only for the place and the things, is image 2. A drawing without people is image 1 by itself. `layout.placed` proposes the stage from it (`POST /sketch/stage`): it moves people until the camera of the scene
+sees them where and as large as they were drawn. That camera always has the people in the middle, so what is left becomes the scene's `aim`: to the right, down (shares of the frame) and nearer, as a lens that shifts does it.
+
 **What the models are told.** `film.prompt` (and `film.spoken`, when lips move) sends every part through `film.wording`, which puts in what the user wants to say instead: `reworded` on a scene,
 `{part: {"text", "of"}}`. An empty `text` leaves the part out; `of` is what it stood in for, so the page can say when that has changed. `film.tells` runs the same functions and collects their parts for
 `GET /film/<id>/told/<scene>`, so the page (`gets.js`) cannot show anything else than what is sent. A new part needs its name in `planner.PART`, and in `film.STILL` when the picture is drawn from it.
@@ -642,6 +649,8 @@ Somebody who says only a few words gets a voice that is less like theirs. The so
 - `export.js`: the Export dialog; what is not the film or a platform is a `fold`. `review.js`: the notes, in the panel Notes, in the scene and as marks above the timeline (`/film/{fid}/notes`). `post.js`: title, text and tags for the place where a film is put online (`POST /film/{fid}/post`), a picture taken out of a video, in the browser, and the poster of a film: `POST /film/{fid}/poster` in `web/posters.py` takes everything from the finished film (`writer.poster` for the words), so that both say the same. The text and the cover are kept in `<id>_post.json` beside the manifest, because a running job saves the manifest as it was. `parcel.js`: everything of a film in one zip; `web/packages.py` finds the versions by `root` in their manifests, which a copy with a name of its own gets. `filmfile.js`: copying a film, saving it as a file and opening one. `print.js`: the storyboard on paper, laid out only while the browser prints.
 - `mentions.js`: whom the words of a scene name, also with Turkish endings: they are put into the scene while somebody types. `off` in a scene holds those the user took off.
 - `gets.js`: what the models are told about a scene, part by part.
+- `stage.js`: placing people: what the camera sees, a plan from above to drag them on, and the poses. The server draws and calculates (`POST /stage`, `/stage/pull`, `/stage/photo`).
+- `sketch.js`: the dialog where a scene's picture is sketched (`POST /sketch/photo`, `/sketch/stage`; the drawing is sent like any file of the user, `use=sketch`).
 - `stage.js`: placing people: what the camera sees, a plan from above to drag them on, the poses, and the key moments between beginning and end. The server draws and calculates (`POST /stage`, `/stage/play`, `/stage/pull`, `/stage/photo`); the page plays the movement from the joints.
 - `sheet.js`: the storyboard with large cards: every scene, to say fine, new picture or change before it is animated. What was said stands beside the film (`film.beside`, `POST /film/{fid}/sheet`) with a hash of the picture and the words, and counts only as long as they are the same.
   The checker's words about a picture are the scene's `vet`. A picture that is fine is not drawn again when its clip is weak (`j["fine"]`).
