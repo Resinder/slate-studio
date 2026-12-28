@@ -2,7 +2,7 @@
 Every file of a film begins with the film's id, and so does its name in the manifest: with another id in both, nothing has to be made again.
 A .slate file may come from a stranger, so nothing in it is believed: see checked()."""
 import datetime, json, re, shutil, uuid, zipfile
-import captions, film, improve, library, made, moved, projects, review, typefaces
+import captions, film, improve, layout, library, made, moved, projects, review, typefaces
 from config import *
 
 KNOWN = 2  # raise it when an older Slate Studio could not work with the file. 2: a film with fonts of the user's own; without them the file says 1
@@ -126,6 +126,9 @@ def unpack(src):
         ctx=film.complete({k:v for k,v in renamed(ctx,old,new).items() if k not in LEFT})
         for s in ctx["scenes"]:
             for t in s["takes"]: mended(t,new)
+            if x:=s["sketch"]:
+                if not re.fullmatch(own(new),x["image"]): raise ValueError("sketch")
+                s["sketch"]={"image":x["image"],**layout.checked(x,{c["id"] for c in ctx["cast"]})}
         for c in ctx["cast"]:  # their files are named by whoever wrote this one
             c.pop("kept",None)
             try: c.get("saved") and library.get(c["saved"])

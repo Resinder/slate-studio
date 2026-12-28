@@ -36,22 +36,24 @@ const stageCard=(s,end)=>{const all=end?s.stage_end:s.stage;
 const stageSeen={key:"",out:null};
 async function stageThumbs(){
   const s=scene(); if(!s||!document.querySelector("#fields [data-stage]")||!onStage(s)) return;
-  const ask={scene:{...words(s),continues:goesOn(s)},w:F.size[0],h:F.size[1]}, key=JSON.stringify([s.stage,s.stage_end,s.shot,s.angle,s.lens,s.motion,s.speaker,goesOn(s),F.size]);
+  const ask={scene:{...words(s),continues:goesOn(s)},w:F.size[0],h:F.size[1]}, key=JSON.stringify([s.stage,s.stage_end,s.shot,s.angle,s.lens,s.motion,s.speaker,goesOn(s),F.size,s.aim]);
   if(key!==stageSeen.key){let out; try{out=await api("/stage",ask);}catch{return;} stageSeen.key=key; stageSeen.out=out;}
   if(s===scene()) document.querySelectorAll("#fields [data-stage]").forEach(i=>{const v=stageSeen.out[i.dataset.stage]; if(v){i.src=v.image; i.hidden=false;}});
 }
 
 // ---- the dialog ----
-function stageDialog(end){
+function stageDialog(end,proposed=null){ // proposed: {stage, shot, aim}, from a sketch
   const s=scene(), d=$("#dialog"), T=STAGE, later=goesOn(s);
   Object.assign(T,{s:{...words(s),continues:later},from:s.id,later,talks:s.talks,end:later||end,list:false,find:"",view:{},error:"",touched:false,drag:null,grip:"",hold:null});
-  if(!later&&!s.stage.length){T.s.stage=everyone(s); T.end=false;}
+  if(proposed) Object.assign(T.s,structuredClone(proposed)); else if(!later&&!s.stage.length){T.s.stage=everyone(s); T.end=false;}
   T.who=crowd()[0]?.id||""; d.className="onstage"; d.returnValue="";
   const pick4=[["shot","Shot size",O.shots],["angle","Camera angle",O.angles],["lens","Lens",O.lenses],["motion","Camera move",O.cameras]];
   d.innerHTML=`<div class="shead"><h2>Position and pose</h2><div class="seg" role="group" aria-label="Which moment"></div><form method="dialog"><button class="icon quiet" aria-label="Close">${icon("x")}</button></form></div>
     <div class="set"><div class="views">
       <figure class="lookin" style="--shape:${F.size[0]/F.size[1]}"><img id="seen" alt="What the camera sees" hidden><div id="grips" role="group" aria-label="Arms, legs and upper body"></div></figure><div id="gripbar"></div><div id="stagenote" role="status"></div>
+      ${proposed?`<p class="note small">${tr("This is a proposal from your sketch. Move, turn and change everybody as you like; nothing is placed before you choose “Use this”.")}</p>`:""}
       <div class="lenses">${pick4.map(([k,name,list])=>field(name,`<select data-t="${k}">${k==="motion"?"":opt("","Automatic",T.s[k])}${(Array.isArray(list)?list:Object.keys(list)).map(v=>opt(v,nameOf(k,v),T.s[k])).join("")}</select>`)).join("")}</div>
+      <details class="framing"${T.s.aim+""!=="0,0,1"?" open":""}><summary>${tr("Move the frame")}</summary><div id="framing"></div></details>
       <figure class="above"><svg id="above" role="group" aria-label="The stage from above"></svg><figcaption>From above. Drag people to move them, and the yellow dot to turn them.</figcaption></figure></div>
     <div id="person"></div></div>
     <form method="dialog" class="end">${onStage(s)?`<button type="button" class="quiet" data-act="stageoff">${icon("trash")}Clear the stage</button>`:""}<button class="primary" value="use">Use this</button></form>`;
@@ -60,7 +62,7 @@ function stageDialog(end){
 }
 function stageUsed(){
   const T=STAGE, s=page==="film"&&F.scenes.find(s=>s.id===T.from); if(!s) return;
-  change(()=>{for(const k of ["stage","stage_end","shot","angle","lens","motion"]) s[k]=T.s[k]; for(const p of [...s.stage,...s.stage_end]) if(p.who&&!s.cast.includes(p.who)) s.cast.push(p.who);});
+  change(()=>{for(const k of ["stage","stage_end","shot","angle","lens","motion","aim"]) s[k]=T.s[k]; for(const p of [...s.stage,...s.stage_end]) if(p.who&&!s.cast.includes(p.who)) s.cast.push(p.who);});
   document.querySelector(`#fields [data-k="stage"]`)?.focus();
 }
 function seeStage(wait=140){ // the newest picture wins; an older one that comes late is left out
@@ -82,7 +84,7 @@ function showSeen(){
 function paintStage(){
   const T=STAGE;
   put($("#dialog .shead .seg"),T.later?"":[["","At the start"],["1","At the end"]].map(([v,n])=>`<button type="button" data-act="stagetime" data-v="${v}" aria-pressed="${T.end===!!v}">${n}</button>`).join(""));
-  $("#dialog .shead .seg").hidden=T.later; paintAbove(); paintPerson(); showSeen();
+  $("#dialog .shead .seg").hidden=T.later; paintFraming(); paintAbove(); paintPerson(); showSeen();
 }
 function changed(fn,form=true){fn(); STAGE.touched=true; form?paintStage():paintAbove(); seeStage();}
 
@@ -195,15 +197,21 @@ function takePose(p,name){
   const was=isThing(p), pose=poseOf(name); p.pose=name; delete p.limbs;
   if(was!==!!pose.thing){p.who=""; p.gaze="ahead";} if(was||pose.thing) p.tall=pose.tall;  // a thing has its own size; a person stays as tall as they are
 }
+const FRAMING=[[()=>tr("Everybody to the right"),0,100,-100,100,1],[()=>tr("Everybody higher"),1,-100,-100,100,1],[()=>tr("Closer"),2,100,20,500,5]];  // what it is called, which number of aim, how many percent of it are shown, from, to, step
+function paintFraming(){
+  const {aim}=STAGE.s; put($("#framing"),FRAMING.map(([name,n,k,least,most,step])=>slide(`data-t="aim${n}" data-k="aim${n}"`,name(),Math.round(aim[n]*k)+0,least,most,step,"%")).join("")+`<button type="button" class="quiet" data-act="aimoff" data-k="aimoff"${aim+""==="0,0,1"?" disabled":""}>${icon("undo")}${tr("Back to the middle")}</button>`);
+}
 function stageTyped(k,v){
   if(k==="find"){STAGE.find=v; findPose();}
+  else if(k.startsWith("aim")) changed(()=>{const aim=[...STAGE.s.aim]; aim[k[3]]=v/FRAMING[k[3]][2]; STAGE.s.aim=aim; $("#framing [data-act=aimoff]").disabled=aim+""==="0,0,1";},false);
   else if(k.startsWith("head")) changed(()=>{const p=picked(), head=[...p.limbs?.head||[0,0,0]]; head[k[4]]=v; const {head:_,...rest}=p.limbs||{}, limbs=head.some(Boolean)?{...rest,head}:rest; if(Object.keys(limbs).length) p.limbs=limbs; else delete p.limbs;},false);
   else changed(()=>(k==="turn"||k==="tall"?picked():STAGE.s)[k]=v,false);
 }
 const stageActs={
   stage:b=>stageDialog(!!b.dataset.end),
-  stageoff:()=>{const T=STAGE; T.s.stage=[]; T.s.stage_end=[]; T.touched=true; $("#dialog").close(); toast("The stage is empty.","undo","Undo");},
+  stageoff:()=>{const T=STAGE; T.s.stage=[]; T.s.stage_end=[]; T.s.aim=[0,0,1]; T.touched=true; $("#dialog").close(); toast("The stage is empty.","undo","Undo");},
   stagetime:b=>{STAGE.end=!!b.dataset.v; STAGE.list=false; paintStage(); document.querySelector("#dialog .seg [aria-pressed=true]").focus();},
+  aimoff:()=>changed(()=>{STAGE.s.aim=[0,0,1];}),
   stagepick:b=>{STAGE.who=b.dataset.id; paintStage();},
   stageadd:b=>changed(()=>{const all=crowd(), thing=b.dataset.id==="thing", free=F.cast.find(c=>(c.kind==="person")!==thing&&c.kind!=="place"&&STAGE.s.cast.includes(c.id)&&all.every(p=>p.who!==c.id)), n=newcomer(free?.id||"",thing?O.poses.find(p=>p.thing).name:"stand",all);
     if(thing){const {thing:[,deep],tall}=poseOf(n.pose); n.x=0; n.z=onSet(Math.min(...all.map(p=>p.z),0)-tall*deep/2-.6);}  // behind everyone, so that it hides nobody

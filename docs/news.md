@@ -9,6 +9,7 @@ The first number below is the version of this copy: the program shows it, and .g
 - Render several films through the night, and read in the morning what was made and what needs a look.
 - See every picture and hear every line on one page before anything is animated.
 - Paint over a part of a picture, and only that part is drawn again or taken out.
+- Sketch a scene with a few strokes, or lay a photo or a comic panel under it, and the picture is composed like that.
 - Captions follow every spoken word, also on your own videos.
 - The camera arrives where it should when it goes up or down, or pulls back: Slate Studio draws the first and the last picture, and films the way between them.
 - Scenes in which somebody speaks stay sharp. Before, small squares could cover the picture from beginning to end.

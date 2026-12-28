@@ -6,7 +6,7 @@ from collections import Counter
 from pathlib import Path
 import cv2
 import numpy as np
-import captions, faces, finish, grade, made, models, motion, moved, origin, planner, proof, props, reviewer, rig, stage, times, titles
+import captions, faces, finish, grade, layout, made, models, motion, moved, origin, planner, proof, props, reviewer, rig, stage, times, titles
 import stills as sizes  # stills() here gives scenes their first picture
 import pipeline as P
 from config import *
@@ -80,7 +80,7 @@ def all_films():
 
 def new_scene(sid=None, **fields):
     return {"id":sid or uuid.uuid4().hex[:6], **planner.normalize_scene({}), **fields,
-            "takes":[], "take":None, "stale":False, "image":None, "own":False, "end":None, "end_own":False, "follow":None, "imgmodel":"", "vidmodel":""}  # the last two: "" is what the film says
+            "takes":[], "take":None, "stale":False, "image":None, "own":False, "end":None, "end_own":False, "follow":None, "sketch":None, "imgmodel":"", "vidmodel":""}  # the last two: "" is what the film says
 
 SOUNDS_MAX = 60
 def lay_sounds(ctx, want):
@@ -202,7 +202,7 @@ def migrate(old):
         ctx["built"]=signature(ctx) if newest<=f.stat().st_mtime else None
     return ctx
 
-DRAWN = ("visual","shot","angle","lens","light","blocking","cast","wears","stage","stage_end")  # what a scene's picture is made from
+DRAWN = ("visual","shot","angle","lens","light","blocking","cast","wears","stage","stage_end","aim","sketch")  # what a scene's picture is made from
 STILL = re.compile("style|shot|angle|visual|where|look_.*|light|lens")  # the parts of the words that a picture is drawn from, see prompt()
 MOVED = ("motion","seconds","ending","photo","fit")                     # what its movement is made from, besides the picture
 def outdate(s, picture=True):
@@ -291,6 +291,8 @@ def edit(ctx, e):
             if was["vidmodel"]!=s["vidmodel"] and not s["photo"]: outdate(s,picture=False)
             if x.get("follow") is False and s.get("follow"): lay_by(ctx,"follow",s["follow"]["clip"],s["follow"]); s["follow"]=None; outdate(s,picture=False)
             elif not s.get("follow") and (p:=put_back(ctx,"follow",x.get("follow"))): s["follow"]=p; outdate(s,picture=False)
+            if x.get("sketch") is False and s["sketch"]: lay_by(ctx,"sketch",s["sketch"]["image"],s["sketch"]); s["sketch"]=None; outdate(s)
+            elif not s["sketch"] and (p:=put_back(ctx,"sketch",x.get("sketch"))): s["sketch"]=p; outdate(s)
             if x.get("end_own") is False and s["end_own"]: lay_by(ctx,"end",s["end"],s["end"]); s.update(end_own=False,end=None); outdate(s,picture=False)
             elif not s["end_own"] and (p:=put_back(ctx,"end",x.get("end_own"))): s.update(end_own=True,end=p); outdate(s,picture=False)
             if (was["ending"],was["stage_end"])!=(s["ending"],s["stage_end"]) and not s["end_own"]: s["end"]=None
@@ -937,7 +939,7 @@ def card(ctx, job=None):
 # ---------------- the user's own pictures, videos, music and voice ----------------
 def prepare(ctx, use, raw, name):
     """Turn an uploaded file into what the film needs; slow, so it runs before attach() and without the lock.
-    use: picture (or video; for a scene), end (picture a scene arrives at), cast (picture of a cast member), recording (a scene's
+    use: picture (or video; for a scene), end (picture a scene arrives at), sketch (how a scene's picture is composed, see layout.py), cast (picture of a cast member), recording (a scene's
     narration), follow (a video that shows a scene's people how to move), music, logo, voice (a sample of the narrator, or of a cast member), sound (a piece anywhere under the film)."""
     kind=P.probe(raw)[0]; by=made.given(raw,{"music":"music","sound":"effects","voice":"voice","recording":"voice"}.get(use) or ("video" if kind=="video" else "pictures"))  # before the file is moved
     return {**prepared(ctx,use,raw,name),"credits":by}
@@ -947,7 +949,7 @@ def prepared(ctx, use, raw, name):
         if kind!="video": raise ValueError("There is no video in this file.")
         clip=OUTDIR/f"{tag}_follow.mp4"; P.ff("-i",raw,"-t","30","-an","-vf",P.even(raw)+"scale='trunc(min(1280,iw)/2)*2':-2,setsar=1,"+(P.sdr(raw) or "null"),"-c:v","libx264","-pix_fmt","yuv420p","-preset","fast","-crf","18",clip)  # no scene is longer
         sec=P.ff_dur(clip); return {"clip":clip.name,"name":name,"sec":sec,"thumb":P.frame_at(clip,sec/2,OUTDIR/f"{tag}_follow.jpg").name}
-    if use not in ("picture","end","cast","logo"):
+    if use not in ("picture","end","cast","logo","sketch"):
         if not sound: raise ValueError("There is no sound in this file.")
         wav=(P.own_voice if use=="voice" else P.own_sound)(raw, OUTDIR/f"{tag}_{use}.wav"); src and origin.put(wav,src)
         return {"wav":wav.name,"name":name,"sec":P.ff_dur(wav)}
@@ -1024,6 +1026,8 @@ def attach(ctx, use, sid, new, at=-1):
     if use=="recording": s["narr"]={"own":new["name"],"key":None,"wav":new["wav"],"sec":new["sec"]}; ctx["settings"]["narrate"]=True; return
     if use=="follow": s.update(follow=new,photo=False,seconds=max(2,min(30,round(new["sec"])))); outdate(s,picture=False); return
     if use=="end": s.update(end=new["image"],end_own=True); outdate(s,picture=False); return
+    if use=="sketch":
+        s["sketch"]={"image":new["image"],**layout.checked(new.get("said"),{c["id"] for c in ctx["cast"] if c["kind"]=="person"})}; s["cast"]+=[w for w in s["sketch"]["who"] if w and w not in s["cast"]]; outdate(s); return
     s["image"]=new["image"]; s["own"]=True; image_changed(s)
     if "shape" in new: s["shape"]={new["image"]:new["shape"]}
     if not sid and "take" not in new: s["photo"]=ctx["mode"]=="edit"
@@ -1373,11 +1377,18 @@ def sketch(ctx, s, here, first, end=False):
     bodies,cam=stage.setting(s,*frame_size(ctx),end); f=OUTDIR/f"{ctx['fid']}_{s['id']}_{uuid.uuid4().hex[:6]}_stage.png"; f.write_bytes(stage.encoded(bodies,cam,".png"))
     return f,figures(ctx,s,here,first,end)
 
+def drawing(s):
+    """The user's own drawing of how the scene's picture is composed (its file), or None."""
+    f=s["sketch"] and OUTDIR/s["sketch"]["image"]; return f if f and f.is_file() and models.has("references") else None  # only that model can follow it
+def composed(ctx, s, f, here, first, beside):
+    """What the model is told about that drawing. here: see sketch(). beside: see layout.told()."""
+    cast={c["id"]:(n,c) for n,c in enumerate(here,first)}; who={n:f"{c['name']}, the person from image {at}" if c["name"] else f"the person from image {at}" for n,w in enumerate(s["sketch"]["who"]) if w in cast for at,c in [cast[w]]}
+    return layout.told(layout.fitted(faces.read(f),*frame_size(ctx))[0],who,beside)
 def shown(ctx, s):
     """(does it follow the mannequins, the ids of those who stand among them, the cast whose pictures the scene is drawn from). None for the cast: only the words say how they look."""
     staged=bool(stage.start(s)) and models.has("references")  # only that model can follow the mannequins
-    if not (staged or with_klein(ctx,s)): return staged,(),None
-    placed={p["who"] for p in s["stage"]} if staged else (); return staged,placed,sorted(seen(ctx,s),key=lambda c:(c["id"] not in placed,planner.KINDS.index(c["kind"])))[:4]  # more references than that blur into each other
+    if not (staged or drawing(s) or with_klein(ctx,s)): return staged,(),None
+    placed={p["who"] for p in s["stage"]} if staged else {w for w in s["sketch"]["who"] if w} if drawing(s) else (); return staged,placed,sorted(seen(ctx,s),key=lambda c:(c["id"] not in placed,planner.KINDS.index(c["kind"])))[:4]  # more references than that blur into each other
 def presented(here, placed, first): return "".join((f"{c['name']} is the {c['kind']}" if c["kind"]=="person" else f"The {c['kind']} is the one")+f" from image {n}. " for n,c in enumerate(here,first) if c["id"] not in placed)
 def tells(ctx, i):
     """What the models are told about scene i, for the page: {picture, movement}, each {parts: see wording(), before, after: what Slate Studio itself adds} or {none: why nothing is told}.
@@ -1388,8 +1399,8 @@ def tells(ctx, i):
     if s["continues"] and i: out["picture"]={"none":"before"}
     elif s["own"]: out["picture"]={"none":"own"}
     else:
-        staged,placed,here=shown(ctx,s); drawn_from=here is not None
-        put("picture",lambda log: picture_words(ctx,s,here or (),2 if staged else 1,log),nameless(ctx,figures(ctx,s,here,2) if staged else "",here or (),2)+presented(here,placed,2 if staged else 1) if drawn_from else "","" if drawn_from else P.FINE)
+        staged,placed,here=shown(ctx,s); drawn_from=here is not None; f=drawing(s); n=1+staged+bool(f)
+        put("picture",lambda log: picture_words(ctx,s,here or (),n,log),nameless(ctx,(figures(ctx,s,here,n) if staged else "")+(composed(ctx,s,f,here,n,staged) if f else ""),here or (),n)+presented(here,placed,n) if drawn_from else "","" if drawn_from else P.FINE)
         out["picture"]["later"]=any(english(ctx,*x) is None for x in drawn_words(ctx,s))  # the writer puts them into English before it is drawn
     if s["photo"]: out["movement"]={"none":"photo"}
     elif mouth(ctx,s): put("movement",lambda log: spoken(ctx,s,log))
@@ -1414,7 +1425,7 @@ def will_draw(ctx, s, by_words=by_words):
     """Which model draws the scene's first picture, for the page: {name, why, lacks: a model set that is not here}, or None when nothing is drawn. Why is a word that brushes.js has the sentence for."""
     if own_take(s) or s["own"] or s["continues"] and ctx["scenes"] and ctx["scenes"][0]["id"]!=s["id"]: return None
     staged,_,here=shown(ctx,s)
-    if here is not None: return {"name":models.titled("references"),"why":"stage" if staged else "cast","lacks":""}
+    if here is not None: return {"name":models.titled("references"),"why":"stage" if staged else "sketch" if drawing(s) else "cast","lacks":""}
     return by_words(ctx,s)
 def will_animate(ctx, s):
     """The same for the model that animates it, see filmed()."""
@@ -1450,15 +1461,17 @@ def draw(j, ctx, s):
         for c in here:
             if not (c["image"] and (OUTDIR/c["image"]).is_file()): portrait(j,ctx,c)
         turned={b.who["who"] for v in [stage.setting(s,*frame_size(ctx))] for b in v[0] if not b.box and stage.away(b,v[1],v[0])} if staged else ()
-        P.check_stop(); j["step"]="Drawing the first image"; refs=[OUTDIR/c["image"] for c in here]; plan,who=sketch(ctx,s,here,2) if staged else (None,"")
-        who+=presented(here,placed,2 if plan else 1); refs=[plan]*bool(plan)+refs
+        P.check_stop(); j["step"]="Drawing the first image"; refs=[OUTDIR/c["image"] for c in here]; mine=drawing(s); n=1+staged+bool(mine); plan,who=sketch(ctx,s,here,n) if staged else (None,""); own=None
+        if mine:
+            im,how=layout.fitted(faces.read(mine),*frame_size(ctx)); own=OUTDIR/f"{ctx['fid']}_{s['id']}_{uuid.uuid4().hex[:6]}_sketch.png"; own.write_bytes(cv2.imencode(".png",im)[1].tobytes()); who+=composed(ctx,s,mine,here,n,staged)
+        who+=presented(here,placed,n); refs=[f for f in (plan,own) if f]+refs
         people={c["id"]:OUTDIR/c["image"] for c in here if c["kind"]=="person"} if faces.ready() else {}
         for c in here if s["shot"] not in ("extreme wide","wide","full") else []:  # there a close-up makes the person appear twice
             if len(refs)<5 and c["id"] in people and c["id"] not in turned and (up:=faces.close_up(people[c["id"]])): refs.append(up); who+=f"Image {len(refs)} shows the face of {c['name']} up close. "
         like={}
-        def likest(): pic,who_=faces.likest(lambda: drawn(lambda w,h: P.klein(nameless(ctx,who,here,2 if plan else 1)+picture_words(ctx,s,here,2 if plan else 1),refs,w,h),*frame_size(ctx)),people,alone(ctx,s,here)); like.update(who_); return pic
+        def likest(): pic,who_=faces.likest(lambda: drawn(lambda w,h: P.klein(nameless(ctx,who,here,n)+picture_words(ctx,s,here,n),refs,w,h),*frame_size(ctx)),people,alone(ctx,s,here)); like.update(who_); return pic
         try: img=pictured(ctx,s["id"],likest)
-        finally: plan and rid(plan)
+        finally: [rid(f) for f in (plan,own) if f]
         s["likeness"]={"image":img,"who":like}; return img
     st=ctx["settings"]; mdl,lora,fits=picks(ctx,s); auto=drawer(ctx,s)=="auto"
     if not auto and (not lora or mdl.startswith(rig.MARK)):
@@ -1528,7 +1541,7 @@ def end_picture(j, ctx, s, start, new=False):
     there=s["stage_end"] if s["motion"]!="orbit" else []  # shortcut: the picture model cannot draw a place from its other side; there the words alone tell the end
     if not (s["ending"] or there) or not models.has("references"): return None
     done=wording(s,"ending",s["ending"].rstrip(" ."))  # with the words of the user, when they say it differently to the models
-    key=[done if s.get("reworded") else s["ending"],s["image"] if not s["continues"] else None,frame_size(ctx)]+([s[k] for k in ("stage_end","stage","shot","angle","lens","motion")] if there else [])
+    key=[done if s.get("reworded") else s["ending"],s["image"] if not s["continues"] else None,frame_size(ctx)]+([s[k] for k in ("stage_end","stage","shot","angle","lens","motion")]+[s["aim"]]*(s["aim"]!=[0,0,1]) if there else [])
     if new or s["continues"] or s.get("endkey")!=key or not (s["end"] and (OUTDIR/s["end"]).is_file()):
         if "ending" not in s.get("reworded",{}): to_english(j,ctx,[(s["ending"],"")]); done=english(ctx,done) or done  # not in the key: the picture stays when only the English is new
         P.check_stop(); j["step"]="Drawing the last image"
@@ -1693,7 +1706,7 @@ def workflows_ready(j, ctx, what, sid):
     for i,s in enumerate(ctx["scenes"]):
         if not (to_render(ctx,s) and not s["photo"] if what=="film" else not take(ctx,s) if what=="stills" else one is not None and one<=i<=last): continue
         goes=i and s["continues"] and what!="image"; has=s["own"] or s["image"] and (OUTDIR/s["image"]).is_file() and what not in ("take","image")
-        if not (goes or has or with_klein(ctx,s) or stage.start(s) and models.has("references")): asks.setdefault((drawer(ctx,s),"picture"),[]).append(i+1)
+        if not (goes or has or with_klein(ctx,s) or stage.start(s) and models.has("references") or drawing(s)): asks.setdefault((drawer(ctx,s),"picture"),[]).append(i+1)
         if what in ("film","take","animate","rest") and not (s["photo"] or led(s) or mouth(ctx,s)): asks.setdefault((mover(ctx,s),"video"),[]).append(i+1)
     for (model,as_),where in asks.items():
         if not model.startswith(rig.MARK): continue

@@ -482,6 +482,13 @@ def test_direction():
     v=run(v); assert v["status"]=="done" and ("follow",f["clip"]) in CALLS and not any(isinstance(c,tuple) and c[0] in ("clip","talk") for c in CALLS) and "in the end" not in ASKED[-1][0], (CALLS,ASKED)
     gone,v=swap(v,"scenes",1,"follow",f["clip"]); assert gone["state"]=="stale" and not gone["follow"] and v["scenes"][1]["follow"]==f and states(v)==["ok"]*2, v
     s=v["scenes"]; s[1]["follow"]=False; v=edit(v,scenes=s); assert v["scenes"][1]["follow"] is None and states(v)==["ok","stale"]; HAVE.discard("follow")
+    # a sketch says how the picture is composed: the model gets it with the cast, only klein can follow it, and it can be taken away and brought back
+    sheet=np.full((90,160,3),255,np.uint8); cv2.rectangle(sheet,(20,20),(45,80),stage.COLOURS[0][1],-1); draft=media("draft.png","-f","lavfi","-i","color=white:s=160x90"); cv2.imwrite(str(draft),sheet); had=set(HAVE); HAVE.add("references"); u=api("POST","/film",{"blank":True,"settings":{"music":False}}); u=edit(u,cast=[{"id":"abc123","kind":"person","name":"Kaya","look":"a boxer"}],scenes=[{"visual":"a ring","cast":[]}]); k,one=u["fid"],u["scenes"][0]["id"]
+    send(f"/film/{k}/upload",draft,400,use="sketch"); send(f"/film/{k}/upload",draft,400,use="sketch",scene=one,said="{"); u=send(f"/film/{k}/upload",draft,use="sketch",scene=one,said=json.dumps({"who":["abc123","ffffff"],"found":[{"x":1}]})); s=u["scenes"][0]
+    assert s["sketch"]["who"]==["abc123","","",""] and s["sketch"]["found"]==[] and s["cast"]==["abc123"],s
+    ctx=film.load(k); told=film.tells(ctx,ctx["scenes"][0]); text=json.dumps(told); assert "rough drawing" in text and "drawn in blue, on the left, is" in text and told["draws"]["why"]=="sketch",told
+    file=s["sketch"]["image"]; x=u["scenes"]; x[0]["sketch"]=False; u=edit(u,scenes=x); assert u["scenes"][0]["sketch"] is None and "rough drawing" not in json.dumps(film.tells(film.load(k),film.load(k)["scenes"][0])); x=u["scenes"]; x[0]["sketch"]={"image":file}; u=edit(u,scenes=x); assert u["scenes"][0]["sketch"]["who"][0]=="abc123" and (OUT/file).is_file()
+    x=u["scenes"]; x[0]["sketch"]={"image":"../../x.png"}; assert edit(u,scenes=x)["scenes"][0]["sketch"]["image"]==file; HAVE.clear(); HAVE.update(had)
     s=v["scenes"]; s[1].update(stage=[],stage_end=[],blocking="",cast=[attic["id"]]); v=edit(v,scenes=s); assert v["scenes"][1]["end"] is None; v=run(v); assert v["status"]=="done"
 
     # how scenes join, how loud the parts are and how the film ends need a new mix only

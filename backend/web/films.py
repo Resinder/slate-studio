@@ -477,10 +477,13 @@ def film_cover(fid:str, file:UploadFile=File(...)):
     return {"cover":f.name}
 
 @router.post("/film/{fid}/upload")
-def film_upload(fid:str, file:UploadFile|None=File(None), use:str=Form("picture"), scene:str=Form(""), at:float=Form(-1), of:str=Form(""), frame:float=Form(0)):
+def film_upload(fid:str, file:UploadFile|None=File(None), use:str=Form("picture"), scene:str=Form(""), at:float=Form(-1), of:str=Form(""), frame:float=Form(0), said:str=Form("")):
     """The user's own file. use: see film.prepare. scene: a scene, or for cast and voice a cast member. at: a picture or video becomes a new scene at this place; a sound starts at this second.
-    of: instead of a file, the picture that this scene shows at the second frame of its take; it becomes a photo at at."""
-    if use not in ("picture","end","follow","cast","recording","music","voice","logo","sound") or at!=at or frame!=frame: raise HTTPException(400,"unknown use")
+    of: instead of a file, the picture that this scene shows at the second frame of its take; it becomes a photo at at. said: for a sketch, JSON of who is who in it, see layout.checked."""
+    if use not in ("picture","end","sketch","follow","cast","recording","music","voice","logo","sound") or at!=at or frame!=frame: raise HTTPException(400,"unknown use")
+    try: said=json.loads(said or "{}")
+    except ValueError: raise HTTPException(400,"unknown sketch")
+    if use=="sketch" and not scene: raise HTTPException(400,"Choose a scene first.")
     if not (file or of and use=="picture" and not scene): raise HTTPException(422,"Choose a file.")
     idle(fid); ctx=get_film(fid)
     if file: raw=receive(file,fid)
@@ -488,6 +491,7 @@ def film_upload(fid:str, file:UploadFile|None=File(None), use:str=Form("picture"
     try:
         kept=None if file else film.still(ctx,of,frame,raw); new=film.prepare(ctx,use,raw,file and file.filename)
         if kept: new["still"]=kept
+        if use=="sketch": new["said"]=said
     except KeyError: raise HTTPException(404,"This scene does not exist any more.")
     except ValueError as e: raise HTTPException(400,str(e))
     except RuntimeError as e: print("upload:",e); no_room(e); raise HTTPException(400,"Slate Studio cannot read this file. Save it as JPG, PNG, MP4, MP3 or WAV and try again.")
