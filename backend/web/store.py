@@ -1,5 +1,6 @@
 """Slate Studio — HTTP: what there is to choose from, and models from Civitai and Hugging Face."""
 from pathlib import Path
+from typing import Annotated
 import animate, brands, choice, draw, dub, families, film, finds, finish, library, logo, looks, moments, planner, poster, rig, room, setup, stage, titles, typefaces
 import models as M
 import pipeline as P
@@ -61,7 +62,7 @@ def models_installed():
         i|={**{k:told[k] for k in ("name","by","about","base","words","images","ads","licence","url","site")},"kind":"video","works":True,"unused":None,"use":["vidmodel",n],"pair":n,"other":m["other"].rsplit("/",1)[-1],"fast":animate.fast(n,m),
             "halves":[{k:x[k] for k in ("path","file","size")} for x in both],"needs":[{"file":Path(f[1]).name,"size":f[3]} for f in animate.missing(n,m)],"size":sum(x["size"] for x in both),"fit":max((x["fit"] for x in both),key=M.FITS.index)}
         for x in both[1:]: r["items"].remove(x)
-    return {**r,"bases":bases(),"families":list(draw.OF_BASE),"parts":parts(),"own":finds.here(),"rows":room.rows(r)}
+    return {**r,"bases":bases(),"families":list(draw.OF_BASE),"parts":parts(),"own":finds.here(),"rows":room.rows(r),"deleted":room.deleted()}
 @router.get("/models/search")
 def models_search(site:str="civitai", q:str="", kind:str="picture", base:str="", cursor:str="", order:str="popular"): return ask_site(M.search,site,q.strip()[:200],kind,base,cursor,order)
 @router.get("/models/files")
@@ -77,12 +78,16 @@ def models_download(site:str=Body(...), id:str|int=Body(...), file:str=Body(""))
 def models_stop(did:str): M.stop(did); return M.downloads()
 @router.post("/models/again/{did}")
 def models_again(did:str): M.again(did); return M.downloads()
+@router.post("/models/named")
+def models_named(files:list[str]=Body(...,embed=True)):
+    """Which films and presets name one of these files, before they are deleted."""
+    return room.named(files)
 @router.post("/models/delete")
-def models_delete(what:list[str]=Body(...,embed=True)):
-    """what: ids of the rows of /models/installed."""
+def models_delete(what:list[str]=Body(...,embed=True), page:Annotated[str,Body(pattern=r"^[a-z]{0,20}$")]=""):
+    """what: ids of the rows of /models/installed. page: where it was pressed, for the log."""
     no_job("Delete models")
     if not GPU.acquire(blocking=False): no_job("Delete models"); raise HTTPException(409,"Something is being made. Try again in a moment.")
-    try: ask_site(room.clear,what,models_installed())
+    try: ask_site(room.clear,what,models_installed(),page)
     finally: GPU.release()
     return models_installed()
 @router.post("/models/fast")

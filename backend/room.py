@@ -1,7 +1,8 @@
-"""Slate Studio — room: deleting models. What goes with a model, which files another model still needs, and what that frees.
+"""Slate Studio — room: deleting models. What goes with a model, which files another model still needs, what that frees, who names them, and what was deleted last.
 The page (freeing.js) counts with the same rows and the same rule."""
+import json, time
 from pathlib import Path
-import animate, draw, engines, models
+import animate, draw, engines, film, models, presets
 import pipeline as P
 from config import *
 
@@ -33,6 +34,28 @@ def rows(r):
         out.append({"id":i["path"],"files":files,"needs":needs})
     return out
 
+def named(paths):
+    """Whose settings name a model or style add-on among these files: {films: [title], presets: [name]}. A brand names none."""
+    paths={*paths}; plain=lambda p: draw.plain(p.split("/",1)[-1]); addons={plain(p) for p in paths if p.startswith("loras/")}
+    made={plain(p) for p in paths if not p.startswith("loras/")}|{n for n,m in animate.all_models().items() if paths&{*animate.halves(m)}}
+    if any(f"{folder}/{Path(p).name}" in paths for s in MODEL_SETS if s["id"]=="quick" for _,p,folder,_ in s["files"] if folder not in AIDS): made.add(animate.QUICK)
+    says=lambda st,scenes=(): draw.plain(st.get("lora") or "") in addons or any(draw.plain(x.get(k) or "") in made for x in (st,*scenes) for k in ("imgmodel","vidmodel"))
+    return {"films":[c["title"] for c in film.all_films() if c and says(c["settings"],c["scenes"])],"presets":[p["name"] for p in presets.entries() if says(p["settings"])]}
+
+def deleted():
+    """The last times that models were deleted, the newest first: [{at, files: [{path, size, name, url}]}]."""
+    return read_own(DATA/"gone.json",[])
+def _tell(gone, held, size, r, page):
+    """One press of Delete: a line in Slate's log, and what the Models page shows of it."""
+    each=lambda ps: ", ".join(f"{p} ({size[p]/1e9:.2f} GB)" for p in ps)
+    print(f"models: Delete was pressed on the page “{page or 'not said'}”. {len(gone)} of {len(gone)+len(held)} files deleted, {sum(size[p] for p in gone)/1e9:.2f} GB: {each(gone) or 'none'}"+(f". Not deleted: {each(held)}" if held else ""))
+    if not gone: return
+    info={i["path"]:i for i in r["items"]}|{h["path"]:i for i in r["items"] for h in i.get("halves") or []}; sets={f["path"]:s for s in r["sets"] for f in s["files"]}
+    about=lambda p: next((x for x in (sets.get(p),info.get(p)) if x),{})
+    new={"at":time.time(),"files":[{"path":p,"size":size[p],"name":about(p).get("name") or "","url":about(p).get("url") or ""} for p in gone]}
+    try: DATA.mkdir(parents=True,exist_ok=True); put(DATA/"gone.json",json.dumps([new,*deleted()][:20]).encode())
+    except OSError as e: print("models: the list of what was deleted:",e)  # the log has it
+
 def _gone(paths):
     """Delete files; those that a program holds are given back."""
     held=[]
@@ -40,18 +63,21 @@ def _gone(paths):
         try: (MODELS/p).unlink(missing_ok=True)
         except OSError: held.append(p)
     return held
-def clear(ids, r):
-    """Delete what these rows bring. r: as for rows(). Not while a job runs: the caller sees to that."""
+def clear(ids, r, page=""):
+    """Delete what these rows bring. r: as for rows(). page: where Delete was pressed. Not while a job runs: the caller sees to that."""
     all_=rows(r); chosen=[x for x in all_ if x["id"] in ids]; kept={p for x in all_ if x["id"] not in ids for p in x["needs"]}
     if not chosen or len(chosen)<len(set(ids)): raise models.Problem("This model is not here any more. Look for new files on the Models page.")
     paths=[*dict.fromkeys(p for x in chosen for p in x["files"] if p not in kept)]
     if on:=coming()&{Path(p).name for x in chosen for p in (*x["files"],*x["needs"]) if p not in kept}: raise models.Problem(f"{sorted(on)[0]} is still being downloaded. Stop the download first.")
     if not paths: raise models.Problem("Another model still needs these files. Delete it with them.")
-    held=_gone(paths)
-    if held:  # an engine has them open: it lets them go when its memory is emptied
-        P.release("voice" if all(p.startswith("speech/") for p in held) else "comfy"); held=_gone(held)
-    if held:
-        P.release("voice"); e=engines.ALL["comfy"]; was=e.want; e.stop(); held=_gone(held)
-        if was: e.wake()
-    gone={*paths}-{*held}; models.forget(gone)
+    held=paths
+    try:
+        held=_gone(held)
+        if held:  # an engine has them open: it lets them go when its memory is emptied
+            P.release("voice" if all(p.startswith("speech/") for p in held) else "comfy"); held=_gone(held)
+        if held:
+            P.release("voice"); e=engines.ALL["comfy"]; was=e.want; e.stop(); held=_gone(held)
+            if was: e.wake()
+    finally:  # also when an engine did not answer: some files may be gone by then
+        gone=[p for p in paths if p not in held]; _tell(gone,held,{p:n for x in chosen for p,n in x["files"].items()},r,page); models.forget(gone)
     if held: raise models.Problem(f"{Path(held[0]).name} is open in another program. Close that program, then delete it again.{' The other files are deleted.' if gone else ''}")

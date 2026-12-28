@@ -3,7 +3,8 @@ import os, sys
 from pathlib import Path
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from test_animate import TMP, WAN, WHOLE  # it sets the folders of config
-import animate, config, draw, engines, models, room
+import contextlib, io, json
+import animate, config, draw, engines, film, models, presets, room
 import pipeline as P
 from web import jobs, store
 
@@ -60,6 +61,29 @@ if __name__=="__main__":
     vae=next(p for p in left() if p.startswith("vae/")); refused("still needs",vae)
     assert drop(halves[0])=={*halves} and drop(vae)=={vae}
 
+    # who names a model: by the film's settings, by a scene, by a preset; an add-on and a model of the same name are two things
+    film.OUTDIR=TMP/"films"; film.OUTDIR.mkdir()
+    def shot(n, scene={}, **st): (film.OUTDIR/f"{n*12}.job.json").write_text(json.dumps({"fid":n*12,"title":"Film "+n,"settings":{**film.DEFAULTS,**st},"scenes":[{**film.new_scene(),**scene}]}))
+    shot("a",lora="sub/ink"); shot("b",{"imgmodel":"ink"}); shot("c",vidmodel=animate.QUICK); shot("d")
+    presets.write([{"id":"1","name":"Inky","voice":"","style":"","settings":{"lora":"sub/ink"}},{"id":"2","name":"Plain","voice":"","style":"","settings":{}}])
+    by=lambda *p: (lambda r: (sorted(r["films"]),r["presets"]))(store.models_named([*p]))
+    assert by("loras/sub/ink.safetensors")==(["Film a"],["Inky"]) and by("diffusion_models/ink.safetensors","vae/x.safetensors")==(["Film b"],[]) and by("loras/ink.safetensors")==([],[])
+    assert by(*paths("quick"))==(["Film c"],[]) and by()==([],[])
+    for f in halves: put(f,WAN)
+    shot("d",vidmodel=next(iter(animate.all_models()))); assert by(halves[1])==(["Film d"],[]); drop(halves[0])
+
+    # every press is one line in the log and one entry for the page
+    def told(fn):
+        out=io.StringIO()
+        with contextlib.redirect_stdout(out): fn()
+        return [l for l in out.getvalue().splitlines() if "Delete was pressed" in l]
+    put("loras/m.safetensors"); put("loras/n.safetensors"); models.remember("loras/m.safetensors",{"name":"Mine","url":"https://x.org/m","words":[],"images":[]})
+    line,=told(lambda: store.models_delete(["loras/m.safetensors","loras/n.safetensors"],"models")); assert "page “models”. 2 of 2 files" in line and "loras/m.safetensors (" in line and "loras/n.safetensors (" in line,line
+    last=store.models_installed()["deleted"][0]; assert {f["path"]:(f["name"],f["url"],f["size"]) for f in last["files"]}=={"loras/m.safetensors":("Mine","https://x.org/m",len(WHOLE)),"loras/n.safetensors":("","",len(WHOLE))} and last["at"]
+    n=len(room.deleted()); assert not told(lambda: refused("not here any more","loras/none.safetensors")) and len(room.deleted())==n
+    for i in range(22): put("loras/n.safetensors"); drop("loras/n.safetensors")
+    assert len(room.deleted())==20
+
     # nothing outside of the list, and nothing while it is used
     put("loras/x.safetensors"); (TMP/"keep.txt").write_text("k")
     for bad in ("../keep.txt","loras/none.safetensors",""): refused("not here any more",bad); refused("not here any more","loras/x.safetensors",bad)
@@ -75,7 +99,14 @@ if __name__=="__main__":
         unlink(self,missing_ok)
     Path.unlink=held; P.release=lambda what: said.append(what); e.stop=lambda: said.append("stop"); e.wake=lambda: said.append("wake"); e.want=True
     try:
-        put("loras/y.safetensors"); assert refused("x.safetensors is open in another program","loras/x.safetensors","loras/y.safetensors")=={"loras/y.safetensors"} and said==["comfy","voice","stop","wake"],said
+        put("loras/y.safetensors"); line,=told(lambda: refused("x.safetensors is open in another program","loras/x.safetensors","loras/y.safetensors")); assert "loras/x.safetensors" in left() and "loras/y.safetensors" not in left() and said==["comfy","voice","stop","wake"],(left(),said)
+        assert "1 of 2 files" in line and "Not deleted: loras/x.safetensors (" in line and [f["path"] for f in room.deleted()[0]["files"]]==["loras/y.safetensors"],line
+        def broke(what): raise RuntimeError("no answer")
+        put("loras/y.safetensors"); P.release=broke
+        def half():  # an engine that does not answer ends the press half way
+            with contextlib.suppress(RuntimeError,store.HTTPException): store.models_delete(["loras/x.safetensors","loras/y.safetensors"])
+        line,=told(half); assert "1 of 2 files" in line and "loras/x.safetensors" in left() and "loras/y.safetensors" not in left(),line
+        P.release=lambda what: said.append(what)
         assert "d" in models.DOWNLOADS; said.clear(); e.stop=lambda: (said.append("stop"),free.append(1)); e.want=False
         assert drop("loras/x.safetensors")=={"loras/x.safetensors"} and said==["comfy","voice","stop"] and "d" not in models.DOWNLOADS
         free.clear(); P.release=lambda what: (said.append(what),free.append(1)); said.clear(); put("loras/x.safetensors"); drop("loras/x.safetensors"); assert said==["comfy"]
