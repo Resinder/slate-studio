@@ -4,7 +4,7 @@ from pathlib import Path
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import config, scratch
 TMP=scratch.folder(); config.DATA=TMP/"data"; config.OUTDIR=TMP/"out"; config.COMFY_IN=TMP/"in"; config.COMFY_OUT=TMP/"back"; config.OUTDIR.mkdir(); config.COMFY_IN.mkdir()  # before the imports below copy them
-import cv2, numpy as np, engines, faces, film, library, made, models, pipeline as P, planner, posed, projects, reviewer, server, stills, trash, uvicorn
+import cv2, numpy as np, engines, faces, film, library, made, models, pipeline as P, planner, posed, projects, reviewer, server, stage, stills, trash, uvicorn
 from web import quick as web_quick
 with socket.socket() as free: free.bind(("127.0.0.1",0)); PORT=free.getsockname()[1]  # several copies may be tested at once
 OUT=config.OUTDIR; CALLS=[]; SCORES=[]; LIKE=[]; MUSIC=[]; ASKED=[]; HAVE=set(); HOLD=threading.Event(); HOLD.set()
@@ -482,13 +482,6 @@ def test_direction():
     v=run(v); assert v["status"]=="done" and ("follow",f["clip"]) in CALLS and not any(isinstance(c,tuple) and c[0] in ("clip","talk") for c in CALLS) and "in the end" not in ASKED[-1][0], (CALLS,ASKED)
     gone,v=swap(v,"scenes",1,"follow",f["clip"]); assert gone["state"]=="stale" and not gone["follow"] and v["scenes"][1]["follow"]==f and states(v)==["ok"]*2, v
     s=v["scenes"]; s[1]["follow"]=False; v=edit(v,scenes=s); assert v["scenes"][1]["follow"] is None and states(v)==["ok","stale"]; HAVE.discard("follow")
-    # a sketch says how the picture is composed: the model gets it with the cast, only klein can follow it, and it can be taken away and brought back
-    sheet=np.full((90,160,3),255,np.uint8); cv2.rectangle(sheet,(20,20),(45,80),stage.COLOURS[0][1],-1); draft=media("draft.png","-f","lavfi","-i","color=white:s=160x90"); cv2.imwrite(str(draft),sheet); had=set(HAVE); HAVE.add("references"); u=api("POST","/film",{"blank":True,"settings":{"music":False}}); u=edit(u,cast=[{"id":"abc123","kind":"person","name":"Kaya","look":"a boxer"}],scenes=[{"visual":"a ring","cast":[]}]); k,one=u["fid"],u["scenes"][0]["id"]
-    send(f"/film/{k}/upload",draft,400,use="sketch"); send(f"/film/{k}/upload",draft,400,use="sketch",scene=one,said="{"); u=send(f"/film/{k}/upload",draft,use="sketch",scene=one,said=json.dumps({"who":["abc123","ffffff"],"found":[{"x":1}]})); s=u["scenes"][0]
-    assert s["sketch"]["who"]==["abc123","","",""] and s["sketch"]["found"]==[] and s["cast"]==["abc123"],s
-    ctx=film.load(k); told=film.tells(ctx,ctx["scenes"][0]); text=json.dumps(told); assert "rough drawing" in text and "drawn in blue, on the left, is" in text and told["draws"]["why"]=="sketch",told
-    file=s["sketch"]["image"]; x=u["scenes"]; x[0]["sketch"]=False; u=edit(u,scenes=x); assert u["scenes"][0]["sketch"] is None and "rough drawing" not in json.dumps(film.tells(film.load(k),film.load(k)["scenes"][0])); x=u["scenes"]; x[0]["sketch"]={"image":file}; u=edit(u,scenes=x); assert u["scenes"][0]["sketch"]["who"][0]=="abc123" and (OUT/file).is_file()
-    x=u["scenes"]; x[0]["sketch"]={"image":"../../x.png"}; assert edit(u,scenes=x)["scenes"][0]["sketch"]["image"]==file; HAVE.clear(); HAVE.update(had)
     s=v["scenes"]; s[1].update(stage=[],stage_end=[],blocking="",cast=[attic["id"]]); v=edit(v,scenes=s); assert v["scenes"][1]["end"] is None; v=run(v); assert v["status"]=="done"
 
     # how scenes join, how loud the parts are and how the film ends need a new mix only
@@ -527,6 +520,18 @@ def test_direction():
     look=v["style"]; assert states(edit(v,style="oil"))[1]=="ok"; v=edit(v,style=look)
     HAVE.clear(); v=api("GET",f"/film/{fid}"); assert not v["references"] and states(v)==["ok"]*2 and v["status"]=="done", v
     api("POST",f"/film/{fid}/render",{"what":"cast"},fail=400); assert api("DELETE",f"/item/{fid}")["ok"] and not list(OUT.glob(f"{fid}*"))
+
+def test_sketch():
+    """How the picture is composed, drawn by the user: the model gets the drawing before the cast, and only klein can follow it."""
+    sheet=np.full((90,160,3),255,np.uint8); cv2.rectangle(sheet,(20,20),(45,80),stage.COLOURS[0][1],-1); sheet=cv2.imencode(".png",sheet)[1].tobytes(); HAVE.clear(); HAVE.add("references")
+    v=api("POST","/film",{"blank":True,"settings":{"music":False,"narrate":False}}); v=edit(v,cast=[{"id":"abc123","kind":"person","name":"Kaya","look":"a boxer"}],scenes=[{"visual":"a ring","cast":[],"seconds":2}]); fid,one=v["fid"],v["scenes"][0]["id"]; first=lambda: (lambda c: (c,c["scenes"][0]))(film.load(fid)); send(f"/film/{fid}/upload",sheet,use="cast",scene="abc123")
+    send(f"/film/{fid}/upload",sheet,400,use="sketch"); send(f"/film/{fid}/upload",sheet,400,use="sketch",scene=one,said="{")
+    v=send(f"/film/{fid}/upload",sheet,use="sketch",scene=one,said=json.dumps({"who":["abc123","ffffff"],"found":[{"x":1}]})); s=v["scenes"][0]; assert s["sketch"]["who"]==["abc123","","",""] and s["sketch"]["found"]==[] and s["cast"]==["abc123"],s
+    assert film.will_draw(*first())["why"]=="sketch"; v=run(v,"stills"); words,refs=next(a for a in ASKED if isinstance(a[1],list)); assert v["scenes"][0]["image"] and "Image 1 is a rough drawing" in words and "drawn in blue, on the left, is Kaya, the person from image 2" in words and refs[0].endswith("_sketch.png") and refs[1]==v["cast"][0]["image"] and not list(OUT.glob("*_sketch.png")),(words,refs)
+    v=edit(v,scenes=[{**v["scenes"][0],"stage":[{"id":"a","who":"abc123","pose":"stand"}]}]); v=run(v,"image",one); words,refs=next(a for a in ASKED if isinstance(a[1],list)); assert "Image 2 is a rough drawing" in words and refs[1].endswith("_sketch.png") and refs[2]==v["cast"][0]["image"],(words,refs)
+    file=s["sketch"]["image"]; v=edit(v,scenes=[{**v["scenes"][0],"sketch":False}]); assert v["scenes"][0]["sketch"] is None and film.drawing(first()[1]) is None
+    v=edit(v,scenes=[{**v["scenes"][0],"sketch":"../../x.png"}]); assert v["scenes"][0]["sketch"] is None; v=edit(v,scenes=[{**v["scenes"][0],"sketch":file}]); assert v["scenes"][0]["sketch"]["who"][0]=="abc123" and (OUT/file).is_file()
+    HAVE.clear(); assert film.drawing(first()[1]) is None
 
 def test_trim():
     """The start and the end of a take are left out without a render: length, voice, captions, sound and what continues it."""
@@ -934,4 +939,4 @@ def test_interrupted():
 
 if __name__ == "__main__":
     stills.MP=0  # the films here are 64 pixels wide, and large pictures for them only take time; test_stills() has them
-    test_film(); test_stills(); test_small(); test_later(); test_media(); test_photos(); test_between(); test_uploads(); test_back(); test_direction(); test_talk(); test_again(); test_versions(); test_called(); test_cut_title(); test_words_stay(); test_trim(); test_motion(); test_match(); test_same(); test_leftovers(); test_quick(); test_migrate(); test_disk_full(); test_interrupted(); test_fitting_voice(); shutil.rmtree(TMP,ignore_errors=True); print("film self-check OK")
+    test_film(); test_stills(); test_small(); test_later(); test_media(); test_photos(); test_between(); test_uploads(); test_back(); test_direction(); test_sketch(); test_talk(); test_again(); test_versions(); test_called(); test_cut_title(); test_words_stay(); test_trim(); test_motion(); test_match(); test_same(); test_leftovers(); test_quick(); test_migrate(); test_disk_full(); test_interrupted(); test_fitting_voice(); shutil.rmtree(TMP,ignore_errors=True); print("film self-check OK")

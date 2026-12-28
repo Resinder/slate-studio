@@ -546,7 +546,7 @@ dialog .words{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 16px} .words code
 #sketching{width:min(96vw,900px);max-height:94dvh;margin-top:3dvh;overflow-y:auto} #sketching .shead{margin-bottom:6px} #sketching .end{margin-top:14px} #inks{margin:12px 0 0} #inks .i{width:14px;height:14px} #inks .dot{margin:0;box-shadow:0 0 0 1.5px #ffffff80}
 .easel.paper{width:min(100%,calc(48vh*var(--shape)));aspect-ratio:var(--shape);background:#fff} .easel.paper canvas{opacity:1;cursor:crosshair}
 .foundin{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin-top:10px} .foundin .field{margin:0} .framing{margin:0 0 12px} #framing{display:grid;gap:10px;margin-top:10px}
-@media (max-width:600px){#sketching{padding:16px} #sketching :is(.chip,.icon,.tools button,.easelbar button,.end button,select){min-height:44px} #sketching .icon{min-width:44px} #sketching .easelbar{flex-wrap:wrap;margin-top:12px} #sketching .easelbar .slide{flex:1 1 100%} #sketching .end>button{flex:1 1 40%} .easel.paper{width:min(100%,calc(44vh*var(--shape)))}}
+@media (max-width:600px){#sketching{padding:16px} #sketching :is(.chip,.icon,.tools button,.easelbar button,.end button,select){min-height:44px} #sketching .icon{min-width:44px} #sketching .easelbar{grid-template-columns:1fr 1fr;margin-top:12px} #sketching .easelbar .slide{grid-column:1/-1} #sketching .end>button{flex:1 1 40%} .easel.paper{width:min(100%,calc(44vh*var(--shape)))}}
 /* ---- the stage ---- */
 dialog.onstage{width:min(96vw,1180px);max-height:94vh;padding:0;overflow:hidden} dialog.onstage[open]{display:flex;flex-direction:column}
 .onstage .shead{margin:0;padding:18px 24px 14px} .onstage>.end{margin:0;padding:14px 24px;border-top:1px solid var(--line)} .onstage>.end .quiet{margin-right:auto}
