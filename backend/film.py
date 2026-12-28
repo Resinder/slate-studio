@@ -713,10 +713,11 @@ def rests(s):
     """Does a clip in which somebody speaks end as it began? Not when the user says how it ends, or says in other words what happens in it."""
     return not (s["ending"].strip(" .,") or s["stage_end"] or "spoken" in s.get("reworded",{}))
 def spoken(ctx, s, log=None):
-    """The words for a clip in which somebody speaks: only the people. More words, about the face or the light, made LTX-2 cut to a close-up of its own. Somebody alone goes without a name: a "Lighthouse Keeper" made the camera look for a lighthouse."""
+    """The words for a clip in which somebody speaks: only the people. More words, about the face or the light, made LTX-2 cut to a close-up of its own. Somebody alone goes without a name: a "Lighthouse Keeper" made the camera look for a lighthouse.
+    The line itself is in the sound only: quoted here it came out as a false subtitle in 4 of 12 clips, without it in 1 of 18, and "there is no writing" painted some into 12 of 12 (T5576). painted() finds the rest."""
     who=dressed(s,speaker(ctx,s)); how=acted(ctx,s); all_=people(ctx,s); look=who["look"].rstrip(" ."); names=[c["name"]+(f": {c['look'].rstrip(' .')}" if c["look"] else "") for c in all_]
     return wording(s,"spoken",(f"{len(all_)} people stay together in the picture. {'. '.join(names)}. {who['name']} speaks" if len(all_)>1 else f"{look}. This person speaks" if look else "The person speaks")+(f" ({how})" if how else "")+(
-        ", the lips clearly forming "+("the words: "+json.dumps(s["narration"],ensure_ascii=False) if s["narration"] else "every word"))+(f". In the end: {s['ending'].rstrip(' .,')}" if s["ending"].strip(" .,") else ""),log)
+        ", the lips clearly forming every word")+(f". In the end: {s['ending'].rstrip(' .,')}" if s["ending"].strip(" .,") else ""),log)
 def music_prompt(ctx):
     return ctx["settings"]["musicstyle"] or ", ".join(dict.fromkeys(s["music_mood"] for s in ctx["scenes"] if s["music_mood"])) or ctx["synopsis"] or "cinematic"
 def music_key(ctx):
@@ -1347,6 +1348,9 @@ def vetted(s, q, again):
     """Keep what the checker says about the scene's picture. again: it took the place of a weaker one, and first says what was wrong with that."""
     was=s.get("vet") if again else None; s["vet"]=q and {"image":s["image"],**q,**({"first":was.get("first") or {k:was[k] for k in ("match","issues")}} if was else {})}
 
+def wordless(s, *more):
+    """Nobody asked for writing in this scene. more: other words that tell what is seen in it."""
+    return not planner.LETTERED.search(" ".join([s["visual"],*(x["text"] for x in s.get("reworded",{}).values()),*more]))
 def stills(j, ctx, scenes, vet=False):
     """Give each of these scenes a start image: the user's own, the one already made, or a new one.
     vet: check the new ones and redraw the weak, because drawing takes seconds and animating takes minutes.
@@ -1361,7 +1365,7 @@ def stills(j, ctx, scenes, vet=False):
             try: pics=[draw(j,ctx,s) for s in new]
             except Exception as e: print("redraw:", repr(e)[:300]); return  # the first pictures are still there
         for s,name in zip(new,pics):
-            act=motion.action(s); last=s is new[-1]; plain=not planner.LETTERED.search(" ".join([s["visual"],*(x["text"] for x in s.get("reworded",{}).values())])); q=look(j,ctx,s,name,"Checking the picture before animating it",more=bool(act) or plain or not last,still=True); m=q["match"] if q else -1 if n else 100
+            act=motion.action(s); last=s is new[-1]; plain=wordless(s); q=look(j,ctx,s,name,"Checking the picture before animating it",more=bool(act) or plain or not last,still=True); m=q["match"] if q else -1 if n else 100
             if not q and last and (act or plain): reviewer.unload()  # it stayed for questions that nobody asks now, and an animation needs the whole card
             if q and act and (gone:=[x for x in reviewer.missing(str(OUTDIR/name),act,plain or not last) if not planner.LETTERED.search(x)]):  # the video model would move the camera to bring them in
                 s["needs"]={"of":act,"words":", ".join(gone)}; m=faulty(ctx,q,f"Not in the picture: {', '.join(gone)}")
@@ -1707,6 +1711,15 @@ def happenings(t, act, moves):
     finally:
         for p in pics: rid(p)
 
+def painted(t):
+    """The writing that the video model put into a take, or "": LTX-2 paints false subtitles, which come and go with the voice. At .3 all 21 of them were read and nothing in 76 clips without, in the middle only 14 (T5576).
+    What cannot be read is no subtitle but a tattoo or a label, and what the first picture has too is not the video model's."""
+    pic=OUTDIR/f"{uuid.uuid4().hex}.jpg"; can=lambda said: "" if said==reviewer.UNREAD else said
+    try: P.frame_at(OUTDIR/t["clip"],t["sec"]*.3,pic); said=can(reviewer.letters(str(pic),True))
+    finally: rid(pic)
+    had=can(reviewer.letters(str(OUTDIR/t["image"]),True)) if said and t["image"] else ""
+    return "" if {*said.lower().split()}&{*had.lower().split()} else said
+
 def check(j, ctx, i, fix, more=False):
     """QC a scene's take unless that is done; with fix, redo a low score from a new image and keep the best take. Between two scenes that stay it is only animated again, so that it still fits there."""
     s=ctx["scenes"][i]; t=take(ctx,s); st=ctx["settings"]
@@ -1720,6 +1733,7 @@ def check(j, ctx, i, fix, more=False):
         if things:
             j["step"]="Checking that things stay the same"; odd=props.look(OUTDIR/t["clip"],t["sec"],things,". ".join(x for x in (motion.action(s) or s["visual"],s["ending"]) if x),True)
             if odd: wrong.append(odd)
+        if q and wordless(s,act) and (said:=painted(t)): wrong.append(f"Letters that nobody asked for: {said}")
         if good_picture and (odd:=happenings(t,act,bool(way) or s["motion"] not in ("static","handheld"))): wrong.append(odd)
         if q and wrong: q["match"]=max(0,min(q["match"],good-1)); q["issues"]=". ".join(wrong+[q["issues"]]*(not re.match(r"none\b|$",q["issues"],re.I)))
         if q or stray or flaws: q={**(q or {"match":None,"depicts":"","issues":". ".join(wrong) or "none"}),"way":way}; q["picture"]=q["match"]  # what it is worth when the user says that the camera is right
