@@ -44,6 +44,10 @@ def test_qr():
             for size in sizes if style in ("photo","words") and len(text)<30 else ("square","link","1500x500px","85x55mm"):  # every size once; the rest where the room is least, a print takes seconds
                 got=read(poster.draw(d,size,pic,cut)); assert got==text[:300],(style,size,len(text),got[:40])
     assert read(poster.draw(poster.bound({"qr":"Merhaba dünya"}),"square"))=="Merhaba dünya"
+    for unit in ("Şöyle güçlü bir çiğköfte ığdır ","😀"):  # 300 letters, but far more bytes
+        try: poster.bound({"qr":(unit*300)[:300]}); assert 0,unit
+        except ValueError as e: assert str(e)=="This is too long for a QR code."
+        text=(unit*300)[:320//len(unit.encode())*len(unit)].strip(); assert len(poster.cells(text))==poster.CELLS and read(poster.draw(poster.bound({"qr":text}),"square"))==text,unit
     assert poster.bound({})["qr"]=="" and (poster.draw(poster.bound(WORDS),"square")==poster.draw(poster.bound({**WORDS,"qr":"  "}),"square")).all(),"without one a poster is as before"
 
 def test_design():

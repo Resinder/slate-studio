@@ -112,13 +112,13 @@ def mark(img):
     return put
 
 # ---------------- QR code ----------------
-QR = 300  # letters it may carry
+QR,CELLS = 300,69  # letters it may carry, and cells on a side: what 300 plain letters need, and it still fits on an end card 480 pixels high. A letter like ş counts as two there, an emoji as four
 @lru_cache(16)
 def cells(text):
     """A QR code as a picture of one pixel per cell, dark 0 on light 255, with the quiet edge of four cells that the standard asks. ValueError when the text is too much for one."""
     try: m=(getattr(cv2,"QRCodeEncoder_create",None) or cv2.QRCodeEncoder.create)().encode(text)
     except cv2.error: m=None
-    if m is None or not m.size: raise ValueError("This is too long for a QR code.")
+    if m is None or not m.size or len(m)+4>CELLS: raise ValueError("This is too long for a QR code.")
     return cv2.copyMakeBorder(m,2,2,2,2,cv2.BORDER_CONSTANT,value=255)  # OpenCV leaves two
 def code_side(text, least, wanted):
     """How large the code is drawn: whole pixels for each cell, at least `least` of them, so that a phone reads it."""

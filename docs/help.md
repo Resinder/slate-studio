@@ -177,7 +177,7 @@ Under the open poster, “Add a picture to swipe to” makes a post of any poste
 
 When you have replaced or painted over a picture, “Bring back the picture before” gets the old one again. Press it once more to return to the new one.
 
-**A QR code.** Put a web address, or any text up to 300 characters, into “QR code to” and every size carries a code that a phone reads, dark on a light plate. It is made on your computer and leads straight to what you wrote, with no link service in between.
+**A QR code.** Put a web address, or any text up to 300 characters, into “QR code to” and every size carries a code that a phone reads, dark on a light plate. It is made on your computer and leads straight to what you wrote, with no link service in between. Letters like ş or ğ and emoji take more room than plain ones, so a text with many of them has to be shorter; Slate Studio says so when it is too long.
 
 Downloads are a PNG for each size, a PDF for printing, or all chosen sizes as a zip. In the zip of a post to swipe through, the square, portrait and story sizes and your own in pixels are folders with the pictures in their order. LinkedIn takes such a post as one PDF: “PDF for LinkedIn”.
 

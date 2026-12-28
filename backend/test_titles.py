@@ -85,6 +85,9 @@ def test_card_code():
             out=TMP/"card.jpg"; st={**T.DEFAULTS,"card":True,"card_qr":text,"card_text":words}; T.bound(st)
             T.sample("card",None,out,w,h,st,"en","",logo); got=cv2.QRCodeDetector().detectAndDecode(cv2.imread(str(out)))[0]
             assert got==text[:300],(w,h,len(text),got[:40])
+    for text in ("ğ"*300,"😀"*300):
+        try: T.bound({**T.DEFAULTS,"card":True,"card_qr":text}); assert 0,text[0]
+        except ValueError as e: assert str(e)=="This is too long for a QR code."
     st={**T.DEFAULTS,"card":True}; assert "card_qr" not in T.key(st,None),"a film of before is not made again"
     assert T.key({**st,"card_qr":"x"},None)["card_qr"]=="x"
 
