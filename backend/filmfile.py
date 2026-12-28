@@ -102,8 +102,10 @@ def mended(t, fid):
     if any(d not in moved.DOES or type(far) not in (int,float) for d,far in q.get("way") or []) or type(q.get("picture",0)) not in (int,float,type(None)): raise ValueError("way")
     named=lambda n: isinstance(n,str) and re.fullmatch(own(fid),n)
     if {"pace","plain","effects"}&{*t}:
-        p=t["plain"]
-        if t["pace"]!=pace.checked(t["pace"],float(p["sec"])) or type(t["sync"]) is not bool or not (named(p["clip"]) and named(p["thumb"]) and (p.get("sound") is None or named(p["sound"]))) or not all(named(x["of"]) and named(x["wav"]) and float(x["sec"])>0 for x in t.get("effects",[])): raise ValueError("pace")
+        p=t["plain"]; number=lambda v: type(v) in (int,float) and 0<=v<1e5; pair=lambda v: isinstance(v,list) and len(v)==2
+        if not ({"clip","thumb","sec"}<={*p}<={"clip","thumb","sec","length","sound","ends"} and named(p["clip"]) and named(p["thumb"]) and (p.get("sound") is None or named(p["sound"])) and number(p["sec"]) and number(p.get("length",0))  # it is laid over the take
+                and ("ends" not in p or pair(p["ends"]) and all(pair(e) and all(map(number,e)) for e in p["ends"])) and type(t["sync"]) is bool and t["pace"] and t["pace"]==pace.checked(t["pace"],p["sec"])
+                and all({*x}=={"of","wav","sec"} and named(x["of"]) and named(x["wav"]) and number(x["sec"]) and x["sec"] for x in t.get("effects",[]))): raise ValueError("pace")
     if "better" not in t: return
     b=t["better"]; of=b["of"]
     if not (named(of["source"]) and (of["sound"] is None or named(of["sound"])) and {*b["kinds"]}<={*improve.SOUND,*improve.PICTURE} and type(b["strength"]) in (int,float) and 0<=b["strength"]<=1

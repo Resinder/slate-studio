@@ -80,6 +80,11 @@ def test_generated():
     v=run(v,"pace",b["id"],points()); t=v["scenes"][1]["takes"][-1]; assert not t.get("pace") and t["clip"]==b["takes"][0]["clip"] and "plain" not in t and not any(s["broken"] for s in v["scenes"]), t
     # as a file, and back
     import filmfile; f=TMP/"x.slate"; f.write_bytes(b"".join(filmfile.pack(film.load(fid)))); new=filmfile.unpack(f); t=film.take(new,new["scenes"][0]); assert (OUT/t["plain"]["clip"]).is_file() and t["pace"]==[[1,.5,0]] and new["fid"] in t["plain"]["clip"]
+    import copy; n=t["plain"]["clip"]; ok=lambda x: filmfile.mended(x,new["fid"]); ok(copy.deepcopy(t))
+    for bad in ({"plain":{**t["plain"],"better":{"of":{"source":"../x"}}}},{"plain":{**t["plain"],"source":"/etc/passwd"}},{"plain":{**t["plain"],"clip":"../x.mp4"}},{"plain":{**t["plain"],"sec":"2;x"}},{"plain":{**t["plain"],"sec":float("nan")}},{"plain":{**t["plain"],"ends":[["a",0],[0,0]]}},{"effects":[{"of":n,"wav":n,"sec":1,"x":1}]},{"pace":[[1,99,0]]}):
+        try: ok({**copy.deepcopy(t),**bad})
+        except (ValueError,TypeError): continue
+        raise AssertionError(bad)
 def test_own():
     # a video of the user's own, with its sound: along with the picture, or as it was
     v=api("POST","/film",{"blank":True,"mode":"edit","settings":{"fmt":"Custom","cw":256,"ch":144,"fps":24}}); fid=v["fid"]
