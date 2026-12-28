@@ -4,7 +4,7 @@ from pathlib import Path
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import config, scratch; config.OUTDIR=scratch.folder()  # before pipeline copies it: never the user's films
 config.COMFY_IN,config.MODELS=config.OUTDIR/"in",config.OUTDIR/"models"; config.COMFY_IN.mkdir(); (config.MODELS/"frame_interpolation").mkdir(parents=True)
-import pipeline as server, spoken
+import numpy as np, pipeline as server, spoken
 F, OUT = server.FFMPEG, server.OUTDIR
 
 def _mk(args, out):
@@ -163,7 +163,7 @@ def test_graphs():
             server.g_music("sad piano",5,tempo=90,key="D minor",lyrics="la la"); t=seen[-1]["te"]["inputs"]
             assert t["lyrics"]=="la la" and (t["bpm"]==90 and t["keyscale"]=="D minor" if new else "90 bpm, D minor" in t["tags"])
         server.models.has=lambda s: True
-        for want,how,plan,record,sec in ((10,{},40,25,10),(10,{"ends":True},15,15,7.3),(10,{"lyrics":"la la"},15,15,10),(10,{"song":wav},10,None,10)):  # the end of a piece is not silence
+        for want,how,plan,record,sec in ((10,{},40,25,10),(10,{"ends":"end"},15,15,7.3),(10,{"lyrics":"la la"},15,15,10),(10,{"song":wav},10,None,10)):  # the end of a piece is not silence
             f=server.g_music("calm piano",want,**how); g=seen[-1]
             assert g["te"]["inputs"]["duration"]==plan and g["la"]["inputs"].get("seconds")==record and abs(server.ff_dur(f)-sec)<0.1,(how,server.ff_dur(f))
         # music with a long pause is composed again, and of three the best is taken
@@ -171,7 +171,10 @@ def test_graphs():
         for tries,left,name in (([1,9,9],2,"2"),([5,1,9],1,"1"),([6,4,5],0,"1")): gaps[:]=tries; f=server.g_music("calm piano",10); assert len(gaps)==left and f.name==f"_t_tune{name}_cut.flac",(f,gaps)
         assert server.pause(_mk(["-f","lavfi","-i","sine=d=8,apad=pad_dur=2"],OUT/"_t_tune.flac"))==4  # silent at the end
         for f in OUT.glob("_t_tune*"): f.unlink()
-        seen.clear(); server.comfy_run=lambda g: seen.append(g) or _mk(["-f","lavfi","-i","sine=d=20"],OUT/"_t_tune.flac"); server.g_music("calm piano",5,ends=True,course="[Intro]"); server.g_music("calm piano",5,ends=True,course="[Intro]",lyrics="la"); assert [g["te"]["inputs"]["lyrics"] for g in seen]==["[Intro]","la"]
+        seen.clear(); server.comfy_run=lambda g: seen.append(g) or _mk(["-f","lavfi","-i","sine=d=20"],OUT/"_t_tune.flac"); f=server.g_music("calm piano",5,ends="end",course="[Intro]"); n=len(seen); server.g_music("calm piano",5,ends="end",course="[Intro]",lyrics="la"); assert [g["te"]["inputs"]["lyrics"] for g in seen]==["[Intro]"]*3+["la"] and n==3
+        assert abs(server.ff_dur(f)-5)<=2.5 and np.abs(server.bars.read(f)[-400:]).max()<.01  # it never came to its end: three tries, then it dies away. A song has one try here, sung.py orders the others
+        for way,sec,record in (("loop",(8,12),25),("part",(9,12.6),25)): seen.clear(); f=server.g_music("calm piano",10,tempo=120,ends=way); assert len(seen)==1 and seen[0]["la"]["inputs"]["seconds"]==record and sec[0]<=server.ff_dur(f)<=sec[1],(way,server.ff_dur(f))
+        seen.clear(); f=server.g_music("calm piano",18,song=wav,ends="end"); assert len(seen)==1 and seen[0]["te"]["inputs"]["duration"]==20 and np.abs(server.bars.read(f)[-400:]).max()<.01  # what starts from a song is never cut hard
     finally: server.comfy_run,server.to_input,server.release,server.models.has=real
     for f in ("_t_say.wav","_t_raw.mp4","_t_raw_n.mp4","_t_talk.mp4"): (OUT/f).unlink()
 

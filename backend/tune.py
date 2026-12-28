@@ -2,7 +2,7 @@
 The writer makes it from the user's words or from the moods of a film; without a writer the words are sorted out here. No model is named: pipeline.g_music puts it into the graph.
 What the user set always counts. Conflicting words give poor music, so moods that do not go together become an order in time."""
 import re, zlib
-import planner
+import bars, planner
 
 # How music of a mood is made: the words for it, tempo, keys, and instruments that go together. The first whose words come first in a text names its mood.
 MOODS = {
@@ -120,9 +120,9 @@ def checked(got, words):
     beat=str(got.get("beat") or "")[:1]; tags=[t for x in (got["sections"] if isinstance(got.get("sections"),list) else [])[:8] if (t:=" ".join(str(x).strip(" []").split())) and re.fullmatch(r"[A-Za-z][\w ,/-]{2,44}",t) and not SINGS.search(t)]
     return {"caption":text.rstrip(".")+".","tempo":bpm if 40<=bpm<=220 else 0,"key":named(str(got.get("key") or "").strip().replace("maj ","major").replace("min ","minor"))[2],"beat":beat if beat in ("2","3","4","6") else "","sections":tags}
 
-def brief(words="", parts=(), story="", seconds=30, spoken=False, ends=False, fixed="", ask=None, **said):
+def brief(words="", parts=(), story="", seconds=30, spoken=False, ends=False, fixed="", ask=None, whole=0, **said):
     """What the composer is told: {caption, tempo, key, beat, course, by: "user", "writer" or "rule"}. words: what the user wishes; without them parts, a film's moods as [(words, seconds)], or its story.
-    spoken: somebody talks over it. ends: a piece of its own. fixed: a description that the user wrote, used as it is. said: tempo, key, beat and lyrics as the user set them, which count before all else."""
+    spoken: somebody talks over it. ends: a piece of its own. fixed: a description that the user wrote, used as it is. whole: seconds that whole bars should fill, by a tempo next to the one chosen here; one that the user set stays. said: tempo, key, beat and lyrics as the user set them, which count before all else."""
     words=tidy(words); parts=[(tidy(w),s) for w,s in parts if w.strip()]; sung=bool(said.get("lyrics","").strip()); set_={k:v for k,v in said.items() if k in ("tempo","key","beat") and v}
     _,bpm,tone=named(words); set_={**({"tempo":bpm} if bpm else {}),**({"key":tone} if tone else {}),**set_}; plain=named(words)[0]
     if m:=re.search(r"\b([2346])/[48]\b|\b(?:waltz|vals)\b",words,re.I): set_={"beat":m[1] or "3",**set_}
@@ -133,4 +133,5 @@ def brief(words="", parts=(), story="", seconds=30, spoken=False, ends=False, fi
     feel=got.pop("for",got["caption"]); sections=got.pop("sections") or course([("",mood(feel),seconds)],seconds,ends)
     if sections[0].lower()!="instrumental": sections=["Instrumental",*sections]
     if not ends: sections=[x for x in sections if not re.match("outro|fade|end",x,re.I)]
-    return {"caption":got["caption"],"tempo":int(set_.get("tempo") or got["tempo"] or tempo(feel)),"key":set_.get("key") or got["key"] or key(feel),"beat":str(set_.get("beat") or got["beat"] or "4"),"course":"" if sung else "\n\n".join(f"[{x}]" for x in sections),"by":by}
+    beat=str(set_.get("beat") or got["beat"] or "4"); own=int(got["tempo"] or tempo(feel))
+    return {"caption":got["caption"],"tempo":int(set_.get("tempo") or (bars.fitted(own,beat,whole) if whole else own)),"key":set_.get("key") or got["key"] or key(feel),"beat":beat,"course":"" if sung else "\n\n".join(f"[{x}]" for x in sections),"by":by}

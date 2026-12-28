@@ -214,9 +214,11 @@ things do, print on it is garbled. A flat drawing stays flat. This needs the mod
 A song or a background for a film, from 5 to 240 seconds.
 
 1. **Say what it should sound like.** A style, instruments, a mood, in any language. One clear idea sounds best. <!-- [name=topic] -->
-2. **Set the length.** Tempo, key and time are optional. <!-- [name=musicseconds] -->
+2. **Set the length, and how it ends.** Tempo, key and time are optional. <!-- [name=musicseconds] -->
 3. **Add lyrics if someone should sing.** Leave them empty for music without singing. <!-- [name=lyrics] -->
 4. **Make it.** Order several versions and compare them. <!-- .send -->
+
+“How it ends” has three choices. “It comes to an end” makes a whole piece. When the model does not come to an end in time, Slate Studio tries again, up to three times, and else lets the piece fade out on a bar line. “A loop” is made of whole bars, and its end goes over into its beginning. “Part of a longer piece” stops on a bar line and dies away. So the piece can be some seconds shorter or longer than you asked for; its real length stands below it. A piece made from a song of yours always fades out, for the model does not write it an end.
 
 With the models for Dubbing, Slate Studio listens to every song: it composes up to four times and keeps the one in which most of your words are heard. So a song can take up to four times as long. Below the song you read how many. Singing is hard to write down, so take the number as a hint and trust your ear. Few words heard? Take fewer lines or more seconds.
 

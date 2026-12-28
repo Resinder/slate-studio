@@ -1,7 +1,7 @@
 """Slate Studio — HTTP: a video, picture, song, sound or voice from one form."""
 import os, json, shutil, uuid
 from pathlib import Path
-import animate, draw, film, library, made, origin, planner, rig, sung
+import animate, bars, draw, film, library, made, origin, planner, rig, sung
 import models as M
 import motion as moving
 import pipeline as P
@@ -30,8 +30,9 @@ def run_job(j, jid, p):
         j["step"]="Choosing an image model"; p["imgmodel"]=planner.pick_model(p["topic"], P.image_models(p["lora"]))
     if p["kind"]=="music":
         j["step"]="Remixing your music" if src else "Composing music"; args=[]
-        if src: args=[P.own_sound(src,OUTDIR/f"{jid}_song.wav",p["musicseconds"],loop=True),p["change"]]
-        told=brief(j,p,p["musicseconds"],ends=True); a,part=sung.compose(j,told["caption"], p["musicseconds"], *args, ends=True, **{**p["song"],**score(told)}); dst=OUTDIR/f"{jid}_made{a.suffix}"; shutil.copy(a,dst)
+        way,sec=p["musicend"],p["musicseconds"]
+        if src: args=[P.own_sound(src,OUTDIR/f"{jid}_song.wav",sec+P.room(way,True),loop=True),p["change"]]
+        told=brief(j,p,sec,ends=way=="end",whole=sec-2*(way=="end")); a,part=sung.compose(j,told["caption"], sec, *args, ends=way, **{**p["song"],**score(told)}); dst=OUTDIR/f"{jid}_made{a.suffix}"; shutil.copy(a,dst)
     elif p["kind"]=="voice":
         j["step"]="Speaking"; a=P.g_voice(p["topic"],**p["speech"]); dst=OUTDIR/f"{jid}_made.wav"; os.replace(a,dst)
     elif p["kind"]=="image":
@@ -76,7 +77,7 @@ def run_job(j, jid, p):
     who=set().union(*map(origin.who,[src]*bool(src)+p["refs"]))
     if not (p["kind"]=="image" and not p["topic"] or p["kind"]=="video" and clip and not (p["restyle"] or voice or music or p["sfx"] or p["detail"])): who.add("ai")  # else the user's own, only cut out, cut to size or enlarged
     given=[e for f,job in [(src,{"music":"music","image":"pictures"}.get(p["kind"]) or ("video" if clip else "pictures")),*((f,"pictures") for f in p["refs"])] if f for e in made.given(f,job)]
-    P.check_stop(); origin.put(dst,origin.source(who),origin.named()); (OUTDIR/f"{jid}.json").write_text(json.dumps({"title":(p["topic"] or p["name"])[:200],"kind":p["kind"],"asked":p["asked"],"credits":made.got(made.here(),a if p["kind"] in ("music","image") else "",*given),**({"take":p["take"]} if p["take"] else {}),**({"told":told} if told else {}),**({"sung":round(part,2)} if part is not None else {})}),encoding="utf-8")
+    P.check_stop(); origin.put(dst,origin.source(who),origin.named()); (OUTDIR/f"{jid}.json").write_text(json.dumps({"title":(p["topic"] or p["name"])[:200],"kind":p["kind"],"asked":p["asked"],"credits":made.got(made.here(),a if p["kind"] in ("music","image") else "",*given),**({"take":p["take"]} if p["take"] else {}),**({"told":told} if told else {}),**({"sung":round(part,2)} if part is not None else {}),**({"sec":round(P.ff_dur(dst),1)} if p["kind"]=="music" else {})}),encoding="utf-8")
     os.replace(dst,kept:=OUTDIR/f"{jid}{dst.suffix}"); return kept.name  # last and at once: a list never shows half a file, and none stays after a failure
 
 def speech(voice, instruct, speed, effect, seed, how):
@@ -117,12 +118,12 @@ def generate(kind:str=Form("video"),topic:str=Form(""),motion:str=Form("static")
     sfx:bool=Form(False),music:bool=Form(False),musicstyle:str=Form(""),musicbrief:str=Form(""),voicetext:str=Form(""),voice:str=Form(""),
     musicseconds:float=Form(30),fmt:str=Form("Square 1:1 (640²)"),cw:int=Form(0),ch:int=Form(0),upscale:str=Form("None"),detail:bool=Form(False),
     file:UploadFile=File(None),change:float=Form(0.5),restyle:bool=Form(False),cutout:bool=Form(False),refs:list[UploadFile]=File([]),look:str=Form(""),shot:str=Form(""),angle:str=Form(""),lens:str=Form(""),light:str=Form(""),fps:int=Form(24),lips:bool=Form(False),
-    tempo:int=Form(0),key:str=Form(""),beat:str=Form("4"),lyrics:str=Form(""),lyrics_lang:str=Form("en"),instruct:str=Form(""),how:str=Form(""),speed:float=Form(1.0),effect:str=Form(""),seed:int=Form(0),take:int=Form(0)):
+    tempo:int=Form(0),key:str=Form(""),beat:str=Form("4"),lyrics:str=Form(""),lyrics_lang:str=Form("en"),musicend:str=Form("end"),instruct:str=Form(""),how:str=Form(""),speed:float=Form(1.0),effect:str=Form(""),seed:int=Form(0),take:int=Form(0)):
     """file: the user's own picture (image, video), video (video) or song (music) to start from; change: how far a redraw or remix may go.
     refs: pictures to draw a new one from, or for restyle to put in the video, called image 1, image 2, ... in the topic. restyle: change the video as the topic says. kind voice: the topic is spoken.
     cutout: a picture with a clear ground; without a topic only the background of the file goes. take: which of several with the same words this is; its title says so."""
     asked={k:v for k,v in locals().items() if isinstance(v,(str,int,float)) and v and k!="take"}|{"files":bool(file and file.filename or any(f.filename for f in refs))}  # kept with the result, so that the page can ask again with a change
-    if kind not in ("video","image","music","voice") or fps not in FPS or motion not in MOTION_EN or beat not in ("2","3","4","6") or key not in ("",*KEYS): raise HTTPException(400,"unknown choice")
+    if kind not in ("video","image","music","voice") or fps not in FPS or motion not in MOTION_EN or beat not in ("2","3","4","6") or key not in ("",*KEYS) or musicend not in bars.WAYS: raise HTTPException(400,"unknown choice")
     cutout=cutout and kind=="image"; topic=topic.strip()
     if not (topic or cutout and file and file.filename): raise HTTPException(422,"Say in words what you want.")
     if cutout and not M.has("cutout"): raise HTTPException(400,"Removing a background needs the Cut-out models. You can download them on the Models page.")
@@ -151,7 +152,7 @@ def generate(kind:str=Form("video"),topic:str=Form(""),motion:str=Form("static")
     except HTTPException: swept(jid); raise  # the disk is full: what has come already goes too
     told=lambda *seen: ", ".join(x for x in (LOOKS.get(look),*seen,topic.rstrip(" ,"),LIGHTS.get(light),LENSES.get(lens),"on a plain light background, nothing else in the picture" if cutout else "") if x)
     p=dict(asked=asked,take=max(0,take),kind=kind,topic=topic,cutout=cutout,name=Path(file.filename).stem if src else "",restyle=restyle and topic.rstrip(" .")+(f". Give the whole video this look: {LOOKS[look]}" if look in LOOKS else ""),motion=motion,seconds=max(1,min(60,seconds)),imgmodel=imgmodel,vidmodel=vidmodel,lora=lora,sfx=sfx,music=music,musicstyle=musicstyle,musicbrief=musicbrief.strip()[:1000],
-        voicetext=voicetext,musicseconds=max(5,min(240,musicseconds)),w=w,h=h,upscale=upscale,detail=detail and upscale in film.LARGE and min(w,h)<P.LARGE,src=src,change=max(0.05,min(1,change)),
+        voicetext=voicetext,musicseconds=max(5,min(240,musicseconds)),musicend=musicend,w=w,h=h,upscale=upscale,detail=detail and upscale in film.LARGE and min(w,h)<P.LARGE,src=src,change=max(0.05,min(1,change)),
         fps=fps,lips=lips,scene=told(SHOTS.get(shot),ANGLES.get(angle)),first=told(*moving.begins(motion,shot,angle)),roomy=roomy(shot,src),refs=refs,
         song={k:v for k,v in (("tempo",tempo and max(40,min(220,tempo))),("key",key),("beat",beat if beat!="4" else ""),("lyrics",lyrics.strip()[:4000]),("language",lyrics_lang if lyrics.strip() else "")) if v},
         speech=said)

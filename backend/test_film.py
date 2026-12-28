@@ -292,7 +292,8 @@ def test_uploads():
         return r and (j["error"] or j["result"])
     CALLS.clear(); out=quick(video,kind="video"); assert not CALLS and 2.9<P.ff_dur(OUT/out)<3.1 and loud(out,0,3)>-30, (out,CALLS)
     out=quick(photo,kind="video",seconds=1); assert "image" not in CALLS and len(clips())==1 and out.endswith(".mp4"), (out,CALLS)
-    MUSIC.clear(); quick(rec,kind="music",musicseconds=8,change=0.3); assert MUSIC==[(8,0.3)], MUSIC
+    MUSIC.clear(); quick(rec,kind="music",musicseconds=8,change=0.3); assert MUSIC==[(10,0.3)], MUSIC  # two seconds more of the song, for its end
+    n=quick(None,kind="music",musicseconds=8,musicend="loop"); assert ASKED[-1][1]["ends"]=="loop" and [x["sec"] for x in api("GET","/gallery")["items"] if x["file"].endswith(n)]==[8.0],ASKED[-1]; quick(None,400,kind="music",musicend="never")
     sent=[]; P.picture=lambda *a,src=None,change=1: sent.append((src.read_bytes()[:4],change)) or TMP/"own.jpg"
     assert quick(photo,kind="image",change=0.7).endswith(".jpg") and sent==[(b"\x89PNG",0.7)], sent
     quick(video,400,kind="image"); quick(b"nothing",400,kind="video"); quick(photo,400,kind="music"); assert not list(OUT.glob("*_upload")), list(OUT.glob("*_upload"))
