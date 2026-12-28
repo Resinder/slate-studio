@@ -25,7 +25,7 @@ def stands(im, mid, far):  # somebody stands in the middle of every picture
     h,w=im.shape[:2]; J=stage.joints(stage.POSES["stand"])[0]; P=np.zeros((33,3)); pts=np.zeros((33,2)); here=np.zeros(33,bool)
     for n,j in mend.SEES.items(): P[n]=J[j]-J["pelvis"]; pts[n]=w/2+P[n][0]*h*.45,h*.5-P[n][1]*h*.45; here[n]=True
     return 1,P,here,(np.array([w/2,h*.5]),np.array([w/2,h*.1])),pts
-posed.view=stands; posed.people=lambda im: [stands(im,None,None)[3]]; mend.strips=lambda im: [(0,im)]
+posed.look=stands; posed.people=lambda im: [stands(im,None,None)[3]]; mend.strips=lambda im: [(0,im)]
 night.LONG=0; nights.start(); copies.EVERY=3; copies.start()  # nothing takes long here
 setup.get=setup.shortcut=fresh.get=fresh.back=no
 def counts(d, place=None):  # a download only counts up: the real one gets dozens of gigabytes
