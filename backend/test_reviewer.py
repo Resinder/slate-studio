@@ -70,6 +70,23 @@ def test_missing():
     finally: reviewer._ask,reviewer.unload=was
     print("missing self-check OK")
 
+def test_twice():
+    """Who is in a picture more than once: the model lists, the code counts. The answers are those of gemma4:12b about real pictures (T5577)."""
+    e=lambda who,where,looks="grey hair",head="seen",body="seen": {"who":who,"where":where,"looks":looks,"head":head,"body":body}; said={}; asked=[]
+    was=reviewer._ask; reviewer._ask=lambda content,form,pics=(),more=False,**o: asked.append((content,form,pics,more)) or said["all"]
+    cast=[("Kaya","a boxer"),("Hoca","a trainer")]; see=lambda *all_: said.update(all={"all":list(all_)}) or reviewer.twice("a.png",cast)
+    try:
+        assert see(e("Kaya","left"),e("Hoca","top right",body="missing"),e("Hoca","bottom right",body="missing"))==["Hoca"]  # two heads one over the other
+        assert see(e("Kaya","centre"),e("Kaya","bottom right","red gloves",head="missing"))==["Kaya"]                       # a neck without a head
+        assert see(e("Kaya","on the pier","a coat and jeans"),e("Kaya","on the pier","a coat and pants"))==["Kaya"]
+        assert see(e("Kaya","left"),e("Hoca","right"))==[] and see()==[]
+        assert see(e("Kaya","left"),e("somebody else","behind"),e("somebody else","at the edge",head="missing"))==[]         # somebody at the edge of the picture
+        assert see(*[e("Kaya","left")]*8)==[]                                                                                # one entry over and over
+        said["all"]=None; assert reviewer.twice("a.png",cast)==[]; said["all"]={"all":[{"who":"Kaya"}]}; assert reviewer.twice("a.png",cast,True)==[]
+        words,form,pics,more=asked[-1]; assert "Kaya: a boxer; Hoca: a trainer" in words and pics==["a.png"] and more and form["properties"]["all"]["items"]["properties"]["who"]["enum"]==["Kaya","Hoca","somebody else"]
+    finally: reviewer._ask=was
+    print("twice self-check OK")
+
 def test_happens():
     """Start, middle and end of a clip: each picture alone, then code decides what counts."""
     look=lambda **k: {"there":True,"near":False,"share":30,**k}; gone=look(there=False,share=0); said={}; asked=[]
@@ -96,4 +113,4 @@ def test_happens():
     print("happens self-check OK")
 
 if __name__ == "__main__":
-    test_parse(); test_improve(); test_same(); test_missing(); test_happens()
+    test_parse(); test_improve(); test_same(); test_missing(); test_twice(); test_happens()
