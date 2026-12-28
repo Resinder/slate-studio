@@ -497,7 +497,7 @@ function paintEngines(){
 
 // ================= events =================
 const together=(...parts)=>parts.reduce((all,p)=>{for(const k in p){if(k in all) throw new Error(`Two buttons are called ${k}`); all[k]=p[k];} return all;},{});
-const acts=together(finishActs,levelActs,craftActs,brushActs,panelActs,mentionActs,getsActs,homeActs,worksActs,keptActs,quickActs,logoActs,posterActs,brandActs,solidActs,dubActs,flowActs,libraryActs,lookActs,intakeActs,voiceActs,trimActs,toneActs,channelActs,timelineActs,boardActs,sheetActs,nightActs,insertActs,stretchActs,tidyActs,betterActs,captionActs,writerActs,presetActs,fontActs,namesActs,pictureActs,castActs,scriptActs,exportActs,reviewActs,postActs,fileActs,parcelActs,stageActs,tellActs,trashActs,paintActs,{
+const acts=together(finishActs,levelActs,styleActs,craftActs,brushActs,panelActs,mentionActs,getsActs,homeActs,worksActs,keptActs,quickActs,logoActs,posterActs,brandActs,solidActs,dubActs,flowActs,libraryActs,lookActs,intakeActs,voiceActs,trimActs,toneActs,channelActs,timelineActs,boardActs,sheetActs,nightActs,insertActs,stretchActs,tidyActs,betterActs,captionActs,writerActs,presetActs,fontActs,namesActs,pictureActs,castActs,scriptActs,exportActs,reviewActs,postActs,fileActs,parcelActs,stageActs,tellActs,trashActs,paintActs,{
   skip:intoPage, tryagain:()=>route(), example:b=>{DRAFT.synopsis=b.textContent.trim(); paintBrief(); $("#synopsis").focus();}, 
   penstop:b=>{b.disabled=true; if(pen) api("/cancel/"+pen,{}).catch(oops);},
   blank:()=>DRAFT.mode==="edit"?startEdit([]):newFilm(true),
@@ -528,7 +528,7 @@ const acts=together(finishActs,levelActs,craftActs,brushActs,panelActs,mentionAc
 });
 const newId=()=>[...crypto.getRandomValues(new Uint8Array(3))].map(b=>b.toString(16).padStart(2,"0")).join("");
 // everything the user says about a scene; its files and takes are the server's
-const WORDS={level:"",wears:{},reworded:{},off:[],visual:"",action:"",motion:"static",narration:"",how:"",replies:[],music_mood:"",sound:"",shot:"",angle:"",lens:"",light:"",enter:"",enter_sec:.6,blocking:"",ending:"",speaker:"",lips:false,photo:false,cast:[],stage:[],stage_end:[],vol:100,fit:"",text:"",text_at:"bottom",text_size:"medium",imgmodel:"",vidmodel:""};
+const WORDS={level:"",style:"",turn:{},wears:{},reworded:{},off:[],visual:"",action:"",motion:"static",narration:"",how:"",replies:[],music_mood:"",sound:"",shot:"",angle:"",lens:"",light:"",enter:"",enter_sec:.6,blocking:"",ending:"",speaker:"",lips:false,photo:false,cast:[],stage:[],stage_end:[],vol:100,fit:"",text:"",text_at:"bottom",text_size:"medium",imgmodel:"",vidmodel:""};
 const words=s=>Object.fromEntries(Object.keys(WORDS).map(k=>[k,structuredClone(s[k])]));
 const blankScene=f=>({...words(WORDS),seconds:5,continues:false,...f,id:newId(),takes:[],take:null,stale:false,state:"new",broken:false,meets:false,image:null,own:false,end:null,end_own:false,follow:null,line:null,effect:null});
 
@@ -541,11 +541,12 @@ document.addEventListener("input",e=>{
   if(el.name==="how") return formManners(el.form);
   if(d.f||d.c) document.querySelectorAll(`[data-with="${d.f||d.c}"]`).forEach(b=>b.disabled=!String(v).trim());  // buttons that need these words
   if(el.type==="range") el.previousElementSibling.textContent=v+d.unit;
-  if(d.g||d.c||d.a||d.f||d.s||d.y||d.level) typedStep(d);
+  if(d.g||d.c||d.a||d.f||d.s||d.y||d.level||d.turn) typedStep(d);
   if(d.d){if(d.d in DRAFT){DRAFT[d.d]=v; scriptRead(); if(d.d==="scenes") $("#roughly").textContent=roughly(); if(d.d==="brand"){const s=$("[data-d=voice]"); s.innerHTML=voices(s.value);}} else DRAFT.settings[d.d]=v;}
   else if(d.q) Q[d.q]=v;
   else if(d.g){F[d.g]=v; dirty();}
   else if(d.level) levelTyped(d,v);
+  else if(d.turn) styleTyped(d.turn,v,el);
   else if(d.l) typedEntry(d.l,v);
   else if(d.o) logoTyped(d.o,v,el);
   else if(d.b) posterTyped(d.b,v,el);

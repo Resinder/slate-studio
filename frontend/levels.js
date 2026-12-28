@@ -3,7 +3,7 @@
 let levelOpen=null;                   // the level whose fields are open
 const levelOf=s=>s?.level?F.levels.find(l=>l.id===s.level):undefined, toneOf=s=>levelOf(s)?.finish||F.settings.finish;
 const levelHue=l=>`hsl(${(F.levels.indexOf(l)*137+265)%360} 75% 75%)`, levelName=l=>({Memory:tr("Memory"),Imagined:tr("Imagined")})[l.name]||l.name||tr("No name yet");  // the two that every film begins with, until they are renamed
-const levelBadge=s=>{const l=levelOf(s); return l?`<span class="level" style="--of:${levelHue(l)}">${esc(levelName(l))}</span>`:"";};
+const levelBadge=s=>{const l=levelOf(s), all=[l&&levelName(l),styleSaid(s)].filter(Boolean).join(", "); return all?`<span class="level" style="--of:${l?levelHue(l):"#fff"}" title="${esc(all)}">${esc(all)}</span>`:"";};
 const levelTone=s=>{const k=levelOf(s)?.finish; if(k) hangLooks(); return worn(k)?` style="filter:${worn(k)}"`:"";};  // for a picture of the scene
 const levelPick=s=>`<span class="lab">${tr("Level of reality")}</span><div class="chips" role="group" aria-label="${tr("Level of reality")}">${[{id:"",name:tr("Now")},...F.levels].map(l=>`<button type="button" class="chip" data-act="level" data-v="${l.id}" data-k="level${l.id}" aria-pressed="${(levelOf(s)?.id||"")===l.id}">${l.id?`<i class="dab" style="--of:${levelHue(l)}"></i>`:""}${esc(levelName(l))}</button>`).join("")}<button type="button" class="chip" data-act="levels" data-k="levels">${icon("pen")}${tr("Edit levels")}</button></div>`;
 function levelsPart(){

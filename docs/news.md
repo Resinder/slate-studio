@@ -7,6 +7,7 @@ The first number below is the version of this copy: the program shows it, and .g
 
 - This is the first version with a number. Setup shows it, tells what is new after an update, and can go back to the version before.
 - Say which scenes are now, a memory or only imagined: each level has its own tone, sound and style, and you can add your own.
+- Give a scene a style of its own, and let a film turn slowly from one style into another: from a photo into anime, over several scenes or while one is seen, with the same people all the way.
 - Give somebody a living shadow or a ghost: the same body and voice, drawn another way.
 - Render several films through the night, and read in the morning what was made and what needs a look.
 - See every picture and hear every line on one page before anything is animated.

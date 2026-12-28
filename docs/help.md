@@ -530,6 +530,21 @@ A new episode of a series begins with the levels of the last one.
 
 A living shadow, a ghost or a reflection is a double: open the person under Cast and press “Make a double”. It is drawn from their picture and speaks with their voice, unless you give it another one, and it can stand beside them in a scene. Say in its description how it is drawn. When their picture changes, the double is drawn again too.
 
+## One style turns into another
+<!-- styles #/make/film -->
+<!-- words: style turn change slowly real photo anime cartoon drawing mix blend transition stil tarz dönüş dönüşüm geçiş yavaş gerçek fotoğraf çizim karışım -->
+A scene is drawn in the style of its level, or of the film. It can also have a style of its own, and it can turn into another one: any style into any other, for example from a photo into anime.
+
+1. **Choose the scenes.** On the storyboard, choose all scenes the turn should last for. The more there are, the slower it is. <!-- .card -->
+2. **Say which style it becomes.** Under Picture, open “Style of this scene” and choose the other style, or write it in your own words. Slate Studio spreads the way evenly: the first scene is still in the first style, the last one wholly in the other. <!-- [data-act=turnlook] -->
+3. **Change a step by hand.** Each scene says how much of the other style there is at its beginning and at its end, and whether the place or the people turn first. <!-- [data-turn=from] -->
+
+A step in between is drawn in the first style, and then once more from that picture, so the place stays the same. Of up to three drawings the one stays in which the people look most like their picture in the cast. The storyboard shows on each card how far a scene has turned.
+
+With one scene chosen, it turns while you watch. The video model goes from the first picture to a last one in the other style, and mostly turns near the end. When the people follow a video of yours, the scene is filmed once in each style and turns evenly from beginning to end. A scene with moving lips stays in the style it begins in.
+
+This needs FLUX.2 klein from the Models page. A style of the scene's own does not.
+
 ## Voices and moving lips in a film
 <!-- lips #/make/film -->
 <!-- words: narrator dialogue speak talk lip mouth emotion pronounce own voice dudak ağız anlatıcı diyalog konuş replik duygu telaffuz ses -->
