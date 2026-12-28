@@ -99,6 +99,12 @@ async function walk(name){
   await does("keeps the words about a new film when the page is loaded again",async()=>{
     await open("make/film"); await page.locator("#synopsis").fill("Bir robot çiçek bulur"); await page.reload(); await page.locator("#synopsis").waitFor(); assert.equal(await page.locator("#synopsis").inputValue(),"Bir robot çiçek bulur"); await page.locator("#synopsis").fill("");
   });
+  await does("joins and splits the scenes of a finished script, and keeps that while it is typed and loaded again",async()=>{
+    const text="[A ring]\n[A gong]\n[A face]\nAda: One.\nBo: Two.", scenes=n=>page.waitForFunction(n=>document.querySelector("#cuts summary")?.textContent.startsWith(n+" scene"),n);
+    await open("make/film"); await press("[data-act=exact]"); await page.locator("#synopsis").fill(text); await scenes(3); await press("[data-k=cut1]"); await scenes(2); await press("[data-k=cut4]"); await scenes(3);
+    await page.locator("#synopsis").fill("[A street]\n"+text); await scenes(4); await page.reload(); await scenes(4); assert.equal(await page.locator("[data-k=cut2]").getAttribute("data-on"),"1","the join is gone");
+    await page.locator("#synopsis").fill(""); await press("[data-act=exact]");
+  });
   await does("keeps what is typed in a room, and its model, when the page is loaded again",async()=>{
     const words=page.locator("#quick [name=topic]"), model=page.locator("#quick [name=vidmodel]"), form=page.locator("#flowform textarea"), id="0123456789ab", made="ba9876543210";
     await open("make/video"); await until("the models",()=>model.evaluate(e=>[...e.options].some(o=>o.value==="ltx-2"))); await words.fill("Buharı tüten bir fincan"); await model.evaluate(e=>{e.value="ltx-2";});
@@ -167,6 +173,11 @@ async function walk(name){
   });
   await does("makes the film",async()=>{
     await fetch(U+`film/${fid}/render`,{method:"POST",headers:{"Content-Type":"application/json"},body:'{"what":"film"}'}); await until("the film",async()=>(await get("film/"+fid)).file,90);
+  });
+  await does("corrects one moment of a finished clip by hand",async()=>{
+    await open("film/"+fid); await page.evaluate(()=>{pick(F.scenes[0].id); sheetMore=true; paintInfo();}); await press("[data-act=mend]"); const hand=page.locator("#mendgrips [data-id=rwri]"); await hand.waitFor(); assert(await page.locator("#mendgo").isDisabled());
+    const had=(await get("film/"+fid)).scenes[0].takes.length, was=await hand.boundingBox(); await hand.focus(); await page.keyboard.press("ArrowUp"); await until("the hand went up",async()=>!await page.locator("#mendgo").isDisabled()&&(await hand.boundingBox()).y<was.y);
+    await press("#mendgo"); await until("the corrected take",async()=>{const f=await get("film/"+fid), all=f.scenes[0].takes; return f.status!=="running"&&all.length===had+1&&all.at(-1).mended;},60);
   });
   await does("reports on the first page what was made",async()=>{
     await open(""); await page.locator("#night").getByText("scenes animated").first().waitFor(); await press("[data-act=nightread]"); await page.locator("#night section").waitFor({state:"detached"});

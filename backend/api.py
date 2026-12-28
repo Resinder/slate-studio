@@ -128,6 +128,7 @@ class Poster(BaseModel):
     kind:Literal["poster"]
     prompt:str=Field("",description="What it is for. The writer makes the words of it, unless you give your own.")
     head:str=Field("",max_length=160); text:str=Field("",max_length=400); call:str=Field("",max_length=40,description="The button."); small:str=Field("",max_length=160)
+    qr:str=Field("",max_length=poster.QR,description="Web address or other text that a QR code on the poster leads to.")
     picture:str=Field("",description="What the picture shows, in words. Without it the writer thinks of one."); style:str=Field("photo",description="One of poster_styles in /options."); font:str=Field("Heavy",description="One of lettering in /options.")
     start:str=Field("",description="Id of your own picture."); keep:bool=Field(True,description="false: do not use your picture as it is, but put what it shows into a new one."); logo:str=Field("",description="Id of a picture of your logo.")
     brand:str=Field("",description="Id of one of the brands in /options: its logo, colours, lettering and line. It comes before font. The writer knows what it says about itself.")

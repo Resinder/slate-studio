@@ -5,7 +5,9 @@ The first number below is the version of this copy: the program shows it, and .g
 
 ## 0.9
 
+- What happened to somebody stays: a cut, sweat or a torn shirt shows in every scene after it, changes and heals from scene to scene, and goes on into the next episode. The writer notes it, the storyboard shows it, and you can change all of it.
 - This is the first version with a number. Setup shows it, tells what is new after an update, and can go back to the version before.
+- Change one thing from a scene on, or in all scenes: a coat, a place, a person or a voice. You see first what would be made again and how long that takes.
 - An episode can begin with “Previously” and the opening of its series, and end with rolling credits and “Next time”.
 - Say which scenes are now, a memory or only imagined: each level has its own tone, sound and style, and you can add your own.
 - Give a scene a style of its own, and let a film turn slowly from one style into another: from a photo into anime, over several scenes or while one is seen, with the same people all the way.
@@ -14,7 +16,9 @@ The first number below is the version of this copy: the program shows it, and .g
 - See every picture and hear every line on one page before anything is animated.
 - Slow motion, a held moment or a faster part inside a scene, also in one that Slate Studio made: under Movement, with the sound along or as it was.
 - Set key moments inside a scene: who strikes whom at which second, and whether it lands. Change one, and only that part of the video is made again.
+- Correct a finished video by hand: stop it, drag the arm or the foot to where it belongs, and only those seconds are made again.
 - Paint over a part of a picture, and only that part is drawn again or taken out.
+- Sketch a scene with a few strokes, or lay a photo or a comic panel under it, and the picture is composed like that.
 - Captions follow every spoken word, also on your own videos.
 - The camera arrives where it should when it goes up or down, or pulls back: Slate Studio draws the first and the last picture, and films the way between them.
 - See the course of the story over the storyboard: how tense each scene is, who appears where, and what is still open. The writer guesses, you move it, and the next episode of a series begins with what is open.

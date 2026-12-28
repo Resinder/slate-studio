@@ -29,7 +29,7 @@ An idea becomes a storyboard: scenes with pictures, words and sounds that you ca
 1. **Say what it is about.** A few sentences are enough, in any language. The writer turns them into scenes. <!-- #synopsis -->
 2. **Choose look and shape.** A look gives all scenes the same style. The shape decides where the film fits: 9:16 for phones, others under “More”. <!-- .setup -->
 3. **Set scenes and language.** Say how many scenes there are, which language is spoken, and whether the people in the film talk. <!-- .bar -->
-4. **Begin with what you have.** “From your files”: up to 8 pictures or videos, and every file becomes one scene. “From your library”: people, places and things that the film is about. “Finished script”: paste it, or open a PDF, Word, Final Draft or text file. Every word stays as you wrote it, you see at once which scenes it makes, and a long one becomes more films. A preset brings the settings of an earlier film. <!-- .kind -->
+4. **Begin with what you have.** “From your files”: up to 8 pictures or videos, and every file becomes one scene. “From your library”: people, places and things that the film is about. “Finished script”: paste it, or open a PDF, Word, Final Draft or text file. Every word stays as you wrote it, you see at once which scenes it makes (“Split here” and “Join with scene” change that), and a long one becomes more films. A preset brings the settings of an earlier film. <!-- .kind -->
 5. **Write the storyboard.** The writer loads first, so this can take a minute. “Start blank” gives you an empty storyboard without the writer. <!-- .go .primary -->
 
 ## Ad
@@ -75,6 +75,15 @@ Under Voice, “Use your own voice” sounds most natural. Or say how the film i
 The cast holds people, places and things that come back. Slate Studio draws each one once and builds the scenes from that picture, so they stay the same; the time of day and the weather are those of the scene. This needs the model FLUX.2 klein.
 
 “Do they look the same?”, in the step Story under Cast, shows every person, thing and place that is seen in several scenes, side by side, and says where one looks different: another coat, another colour, a boy instead of a girl. Slate Studio checks this after each render. “Make scene 4 match” puts the right look into the cast and marks the scene; update the film to make it again. What comes from the library has “match the library” there: its picture counts. If the difference is meant, open the scene and press “It is fine like this”.
+
+## What happened stays
+<!-- stays #/make/film -->
+<!-- words: wound cut blood bruise sweat dirt torn broken heal continuity stays next scene yara kesik kan morluk ter kir yırtık kırık iyileşme devamlılık kalıcı sonraki sahne -->
+A cut above the eye, sweat, a torn shirt or a broken cup shows in every scene after it, until it changes or is over. For a new film the writer notes these by itself; for a film you have already, press “Let the writer find what stays” under Cast. Each card of the storyboard says what holds there, and “new” where it begins or changes.
+
+To set one yourself, open the scene in which it happens and press “Something happens here that stays”: choose a ready one or write your own, then say from which scene it looks different and from which it is over.
+
+For a memory, switch on “Before it happened to …” in that scene. In a series, what has not healed goes on into the next episode. Scenes that change by this are marked “Edited”.
 
 ## Check a film before it is animated
 <!-- check #/make/film -->
@@ -178,6 +187,8 @@ Under the open poster, “Add a picture to swipe to” makes a post of any poste
 **The same design again.** “Another like this”, under the open poster or in its three dots, makes the next one of a series: say what it is for, and the writer fills the same fields. Layout, colours, font, logo and the number of pictures stay. A new picture is drawn, or you bring your own; in a post, all pictures then show yours. Without the writer the fields are empty and wait for you. The first poster stays as it is. When you choose a brand in the form, “Your look” offers the last poster of this brand, or the newest one you marked as a favourite.
 
 When you have replaced or painted over a picture, “Bring back the picture before” gets the old one again. Press it once more to return to the new one.
+
+**A QR code.** Put a web address, or any text up to 300 characters, into “QR code to” and every size carries a code that a phone reads, dark on a light plate. It is made on your computer and leads straight to what you wrote, with no link service in between. Letters like ş or ğ and emoji take more room than plain ones, so a text with many of them has to be shorter; Slate Studio says so when it is too long.
 
 Downloads are a PNG for each size, a PDF for printing, or all chosen sizes as a zip. In the zip of a post to swipe through, the square, portrait and story sizes and your own in pixels are folders with the pictures in their order. LinkedIn takes such a post as one PDF: “PDF for LinkedIn”.
 
@@ -501,6 +512,18 @@ When the camera goes up or down, pulls back (“zoom out”) or flies (“aerial
 
 To show the movement yourself, open Movement in the scene and choose a video under “Movement from a video”. Film yourself or somebody else, up to 30 seconds, with the whole body in the picture. The people in the scene then move the same way. With several people, the one on the left follows the one on the left. Lips do not follow the voice in such a scene. This needs SCAIL-2 from the Models page.
 
+## Sketch the picture yourself
+<!-- sketch #/make/film -->
+<!-- words: sketch draw drawing composition layout comic panel manga photo reference frame çiz çizim taslak eskiz kompozisyon düzen çizgi roman kare fotoğraf kadraj -->
+A rough drawing says best what stands where. Open a film, choose a scene, and press “Your sketch” under Picture. Stick figures are enough. Every person of the scene has their own colour, and the place and the things are grey. On a keyboard the arrows move the pen, Space makes a dot, and Shift with an arrow draws a line.
+
+You can also lay a photo or a comic panel under it, or drop or paste one there. Slate Studio keeps only its lines: how it is composed, not its colours or its style. The photo itself is not kept. With the pose reader from the Models page it finds up to four people, and you say who is who. Rub out speech balloons with the eraser.
+
+“Use it and place the people” opens “Position and pose” with a proposal: everybody stands about where you drew them, and takes the pose they have in the photo. Change what you like, then press “Use this”. “Only the sketch” leaves “Position and pose” empty: Slate Studio then places the people as you drew them for this picture only, and does so anew when you change the sketch. When the scene has a camera angle, the angle counts: from high up, who is farther away stands higher in the picture.
+
+“Move the frame”, in “Position and pose”, shifts what the camera sees without moving anybody, for example to put one person at the edge.
+
+This needs FLUX.2 klein. A scene that goes on from the one before, or shows your own picture, has no sketch.
 ## Time inside a scene
 <!-- time #/make/film -->
 <!-- words: slow motion speed ramp freeze hold still moment fast punch hit ağır çekim yavaşlat hızlandır dondur an zaman yumruk vuruş -->
@@ -517,6 +540,13 @@ For what happens in between, press the plus between “At the start” and “At
 
 Key moments need SCAIL-2 (Models page) to be followed exactly; without it the video model only reads them as words. The lips of somebody who speaks do not follow the voice in such a scene. When you change one moment, only that part of the video is made again, as long as the camera stands still.
 
+## Correct one moment of a finished video
+<!-- mend #/make/film -->
+<!-- words: correct fix moment arm hand foot leg pose drag again seconds düzelt yanlış an kol el ayak bacak sürükle saniye yeniden elle -->
+To correct a finished video by hand, stop it at the moment you want to correct and press “Correct a moment”. A mannequin lies over each person in the picture. Drag a dot to where the hand, the elbow, the foot or the head belongs; the dot at the hips moves the whole body, and “Nearer” and “Farther” move a joint toward the camera or away from it. “Made again from” and “Made again to” say which seconds change. The people go on moving as before, with your correction in it; everything before and after stays, and so does the take you had. Several moments are corrected one after the other.
+
+This needs SCAIL-2 from the Models page and, unless the people were placed with key moments, the pose reader. Somebody who is small, covered or only partly in the picture may not be found: choose another moment. Only people can be moved, not things. In the corrected seconds the lips do not follow the voice, and a camera that moves may stand still.
+
 ## What the model gets
 <!-- told #/make/film -->
 <!-- words: prompt exact words model told sent text rewrite istem komut modele giden metin ne söyleniyor -->
@@ -532,6 +562,8 @@ What stands on Automatic is not said at all: there the model decides. A picture 
 <!-- text #/make/film -->
 <!-- words: subtitle caption title logo end card credits altyazı alt yazı başlık yazı kapanış jenerik -->
 Open a film, choose no scene, and open Text among the settings. There are captions in several styles and languages, an opening title, your logo and an end card. For subtitles as files (SRT), press Export.
+
+An end card can carry a QR code: write a web address or other text into “QR code to”. It stands at the bottom of the card.
 
 With the model Dubbing, Slate Studio listens to the narrator, the characters and your own videos, so that Pop and Sing-along follow every spoken word. Without it, it guesses from how long the words are.
 
@@ -557,6 +589,21 @@ When a font is deleted, everything that used it still opens and is drawn in Mode
 <!-- words: look tone colour color grade vintage cinematic black white görünüm renk ton sinematik siyah beyaz -->
 Look of the whole film, under Finish, gives all scenes one tone: natural, warm, cool, vintage, or black and white. You see it at once, and no scene is rendered again.
 
+## Change one thing from a scene on
+<!-- onward #/make/film -->
+<!-- words: coat clothes place voice later scenes all scenes from here swap replace somebody else wear hair palto kıyafet mekan ses sonraki sahneler bütün sahneler buradan sonra değiştir yerine başkası giy saç -->
+From one scene on, somebody wears a red coat, the story moves to another place, or the narrator has another voice. You change it once, not scene by scene.
+
+1. **Open the scene where it begins.** Under Picture, press “Change from here on”; for a voice, the same button is under Sound. <!-- [data-act=onward] -->
+2. **Choose who or what changes, and what it becomes.** A look, the light of a place, somebody or something else, or a voice, from this film or your library. Or say a new look in your own words, and Slate Studio draws it and keeps it in your library. <!-- .onpicks -->
+3. **Choose where.** From this scene on, or in all scenes. <!-- [data-act=onrange] -->
+4. **Read the list.** It says what would be made again in each scene, and how long that takes. Nothing has changed until you press “Change”, and then you can still undo it. “Update film” makes the scenes again. <!-- .onplan -->
+
+Scenes with a picture, a video or a recording of your own stay as they are, and the list says so. When the scene goes on from the one before without a cut, it begins with a cut then: nobody changes a coat in the middle of a shot.
+
+When somebody takes the place of somebody else, their name takes the place of the old one in what the pictures are made from, and they also speak the lines there. What is said aloud keeps its words. “The writer also goes over the words” is for descriptions such as “in his grey coat”.
+
+A scene that you add later does not know of the change: choose the look in it, or do it once more. The next episode of a series begins with the look of the last scene, but with the voice that is in the library.
 ## Now, memories and dreams
 <!-- levels #/make/film -->
 <!-- words: level reality memory flashback dream imagined shadow ghost double katman gerçeklik anı hatıra rüya hayal gölge hayalet eş geçmiş -->

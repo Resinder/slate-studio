@@ -10,7 +10,7 @@ import config, scratch
 home=scratch.folder(); config.MODELS=home/"models"; config.COMFY_APP=home/"none"; config.ENGINE=home/"engine"; config.DUB=home/"dub"; config.NATURAL_HOME=home/"natural"; config.SPEECH=home/"speech"/"llama-server"
 config.COMFY_PORT=17890; config.COMFY,config.VOICE,config.STEADY,config.ACTED,config.NATURAL=(f"http://127.0.0.1:{p}" for p in (17890,17891,17892,17893,17894))
 import test_film as t  # its engines and its own folders
-import captions, copies, dub, engines, faces, fresh, models, night, place, proof, setup, uvicorn
+import captions, copies, dub, engines, faces, fresh, mend, models, night, numpy as np, place, posed, proof, setup, stage, uvicorn
 from web import nights, studio
 
 t.fake_engines(); t.P.picture=lambda prompt,model,w,h,*a,**k: config.COMFY_IN/t.P.first_frame(prompt,model,w,h,"picture"); models.has=lambda sid: True; models.start_scan=lambda *a: None
@@ -22,6 +22,11 @@ dub.listen=lambda *a: ("",[])  # nobody hears words here; breaths and pauses are
 captions.heard_in=lambda sound,tag,lang,tell,apart=False: (lang or "en",[[w,round(n*.4,2),round(n*.4+.35,2)] for n,w in enumerate(("These are the words of the pretend studio. "*200).split()) if n*.4+.35<len(sound)/16000])  # but captions have some
 t.film.sung.words=lambda *a: ""; t.film.sung.share=lambda text,heard,lang: .84 if text.strip() else None  # a tone sings most of a song
 proof.words=lambda *a: []; proof.noise=lambda *a: []  # which are never the ones that are written
+def stands(im, mid, far):  # somebody stands in the middle of every picture
+    h,w=im.shape[:2]; J=stage.joints(stage.POSES["stand"])[0]; P=np.zeros((33,3)); pts=np.zeros((33,2)); here=np.zeros(33,bool)
+    for n,j in mend.SEES.items(): P[n]=J[j]-J["pelvis"]; pts[n]=w/2+P[n][0]*h*.45,h*.5-P[n][1]*h*.45; here[n]=True
+    return 1,P,here,(np.array([w/2,h*.5]),np.array([w/2,h*.1])),pts
+posed.view=stands; posed.people=lambda im: [stands(im,None,None)[3]]; mend.strips=lambda im: [(0,im)]
 night.LONG=0; nights.start(); copies.EVERY=3; copies.start()  # nothing takes long here
 setup.get=setup.shortcut=fresh.get=fresh.back=no
 def counts(d, place=None):  # a download only counts up: the real one gets dozens of gigabytes
