@@ -1,13 +1,13 @@
 """Slate Studio — HTTP: films and ads, from the storyboard to the export."""
-import hashlib, json, re, shutil, tempfile, uuid
+import functools, hashlib, json, re, shutil, tempfile, uuid
 from pathlib import Path
 from urllib.parse import quote
 import cv2
-import brands, captions, dub, ends, enhance, export, faces, film, filmfile, made, improve, keeper, levels, library, marks, onward, origin, planner, projects, review, reviewer, screenplay, scriptfile, series as serial, stars, stretch, titles, webpage, writer
+import brands, captions, dub, ends, enhance, export, faces, film, filmfile, made, improve, keeper, levels, library, marks, mend, onward, origin, planner, projects, review, reviewer, screenplay, scriptfile, series as serial, stage, stars, stretch, titles, webpage, writer
 import models as M
 import night, sheet
 import pipeline as P
-from config import FRONTEND, LANG_NAMES, MAX_PICTURES, MAX_SCENES, OUTDIR, PLATFORMS, VOICE_EFFECTS
+from config import FRONTEND, LANG_NAMES, MAX_PICTURES, MAX_SCENES, OUTDIR, PLATFORMS, VOICE_EFFECTS, base_rate
 from fastapi import APIRouter, Form, Body, File, UploadFile, HTTPException
 from fastapi.responses import FileResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field
@@ -341,12 +341,12 @@ def film_back(fid:str, to:str=Body(...,embed=True)):
     return shown(ctx,was)
 
 @router.post("/film/{fid}/render")
-def film_render(fid:str, what:str=Body("film"), scene:str=Body(""), text:str=Body(""), who:list[str]=Body([])):
+def film_render(fid:str, what:str=Body("film"), scene:str=Body(""), text:str=Body(""), who:list[str]=Body([]), moment:dict|None=Body(None)):
     """what: film (everything missing or edited, then the mix), sheet (what the page on which every scene is approved still lacks) / approved (animate the scenes that are fine there): see sheet.py; take / animate / image (one scene), rest (it and the scenes that continue its shot), stills (preview images);
-    end / voice / sound / score / cast / retouch / change / same / alike / hear (write down what is said in a video of the user's own, or in all of them; text: its language): see film.render. pace: time runs differently in a scene, text is {"points": [[second, speed 0.1 to 4, seconds it stands still]], "sync": the sound follows}; no points: evenly again. alike without a scene: as the library shows it. scene: also the id of a cast member, for cast and retouch. who: the cast members change puts in the video."""
+    end / voice / sound / score / cast / retouch / change / mend (moment: one moment of the scene's video, corrected by hand, see mend.py) / same / alike / hear (write down what is said in a video of the user's own, or in all of them; text: its language): see film.render. pace: time runs differently in a scene, text is {"points": [[second, speed 0.1 to 4, seconds it stands still]], "sync": the sound follows}; no points: evenly again. alike without a scene: as the library shows it. scene: also the id of a cast member, for cast and retouch. who: the cast members change puts in the video."""
     with film.lock:
         idle(fid); ctx=get_film(fid)
-        if what not in ("film","stills","sheet","approved","take","animate","image","rest","end","voice","sound","score","cast","retouch","change","speed","fit","pace","same","alike","hear"): raise HTTPException(400,"unknown render")
+        if what not in ("film","stills","sheet","approved","take","animate","image","rest","end","voice","sound","score","cast","retouch","change","mend","speed","fit","pace","same","alike","hear"): raise HTTPException(400,"unknown render")
         if what in ("end","cast","retouch","alike") and not M.has("references"): raise HTTPException(400,"This needs FLUX.2 klein. You can download it on the Models page.")
         someone=next((c for c in ctx["cast"] if c["id"]==scene),None) if what in ("cast","retouch") else None; one=next((s for s in ctx["scenes"] if s["id"]==scene),None)
         todo=sheet.ready(ctx) if what=="approved" else []
@@ -356,6 +356,7 @@ def film_render(fid:str, what:str=Body("film"), scene:str=Body(""), text:str=Bod
             if not (one and film.take(ctx,one)): raise HTTPException(400,"This scene has no video yet.")
             if len(who)>4 or not all(any(c["id"]==w and c["image"] for c in ctx["cast"]) for w in who): raise HTTPException(400,"Choose up to four of the cast who have a picture.")
             if not (text.strip() or who): raise HTTPException(400,"Say what should change.")
+        if what=="mend" and not (moment:=mending(ctx,one,moment))["people"]: raise HTTPException(400,"Move somebody first.")
         if what in ("speed","fit"):
             if not (one and film.own_take(one)): raise HTTPException(400,"This works with videos of your own.")
             if not (text in ("fill","whole") if what=="fit" else re.fullmatch(r"\d(\.\d+)?",text) and .25<=float(text)<=8): raise HTTPException(400,"unknown choice")
@@ -390,8 +391,8 @@ def film_render(fid:str, what:str=Body("film"), scene:str=Body(""), text:str=Bod
         else: todo=[s for s in ctx["scenes"] if s["id"]==scene]
         if not todo and not (what in ("sheet","approved","voice","sound","score","cast","same","alike","hear") or someone): raise HTTPException(400,"There is no scene to render.")
         for i,s in enumerate(ctx["scenes"]):
-            if s in todo and not (s["visual"] or s["own"] and what!="image" or what in ("retouch","change") or what in ("film","stills") and (film.own_take(s) or film.take(ctx,s))): raise HTTPException(400,f"Scene {i+1} has no description yet.")
-        if what in ("film","approved","take","animate","rest","change"):  # said now, not when the disk is full half-way
+            if s in todo and not (s["visual"] or s["own"] and what!="image" or what in ("retouch","change","mend") or what in ("film","stills") and (film.own_take(s) or film.take(ctx,s))): raise HTTPException(400,f"Scene {i+1} has no description yet.")
+        if what in ("film","approved","take","animate","rest","change","mend"):  # said now, not when the disk is full half-way
             try: filmfile.room(film.need({**ctx,"scenes":todo} if todo and what=="approved" else ctx,[s["id"] for s in todo] if what!="film" else ()))
             except filmfile.Problem as e: raise HTTPException(507,str(e))
         was=film.snapshot(ctx)
@@ -400,9 +401,29 @@ def film_render(fid:str, what:str=Body("film"), scene:str=Body(""), text:str=Bod
         def work(j):
             if what=="sheet": return sheet.make(j,ctx)
             if what=="approved": return sheet.animate(j,ctx,ids)
-            j["fine"]=sheet.fine(ctx); film.render(j,ctx,what,scene,text.strip()[:1000],who)
-        film_job(ctx, work, ["render",{"what":what,"scene":scene,"text":text,"who":who}], what=what, scene=scene or None)
+            j["fine"]=sheet.fine(ctx); film.render(j,ctx,what,scene,text.strip()[:1000],who,moment=moment)
+        film_job(ctx, work, ["render",{"what":what,"scene":scene,"text":text,"who":who,**({"moment":moment} if moment else {})}], what=what, scene=scene or None)
     return shown(ctx,was)
+
+def mending(ctx, s, m):
+    """The correction of one moment as the page sent it, with nothing impossible in it. Raises when this scene has none to correct, or a model is missing."""
+    t=s and film.take(ctx,s)
+    if not t: raise HTTPException(400,"This scene has no video yet.")
+    if t.get("photo"): raise HTTPException(400,"This scene shows a photo: nobody moves in it.")
+    if not M.has("follow"): raise HTTPException(400,"Correcting a moment needs SCAIL-2. You can download it on the Models page.")
+    if not mend.known(t) and not M.has("pose"): raise HTTPException(400,"Correcting a moment needs the pose reader. You can download it on the Models page.")
+    if not (m:=mend.checked(m,t["sec"])): raise HTTPException(400,"Say which moment.")
+    return m
+@functools.lru_cache(32)
+def moves(clip): return bool(film.camera_way({"clip":clip}))  # the camera, in a clip that never changes under its name
+@router.post("/film/{fid}/moment")
+def film_moment(fid:str, scene:str=Body(...), moment:dict=Body(...), id:str=Body(""), grip:str=Body(""), x:float|None=Body(None), y:float|None=Body(None), near:float=Body(0)):
+    """The people in one picture of a scene's video, with what was corrected so far. With grip: after somebody's joint was taken to a point of the picture (0 to 1), or nearer to the camera (metres). Nothing is saved."""
+    ctx=get_film(fid); s=next((s for s in ctx["scenes"] if s["id"]==scene),None); m=mending(ctx,s,moment); t=film.take(ctx,s); who,cam=mend.at_once(t,OUTDIR/t["clip"],m,base_rate(t.get("fps",32)))
+    if grip:
+        if grip not in mend.GRIPS or not any(w["id"]==id and "body" in w for w in who) or (x is None)!=(y is None) or not all(stage.real(v) for v in (near,x or 0,y or 0)): raise HTTPException(400,"There is nothing to move here.")
+        m=mend.checked(mend.pull(who,m,cam,id,grip,*(v if v is None else max(0,min(1,v)) for v in (x,y)),max(-1,min(1,near))),t["sec"])
+    return {"moment":m,"people":mend.shown(who,m,cam) if cam else [],"time":film.mend_time(ctx),"moves":not grip and moves(t["clip"])}
 
 @router.get("/film/{fid}/unused")
 def film_unused(fid:str):

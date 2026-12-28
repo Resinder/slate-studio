@@ -16,6 +16,7 @@ The first number below is the version of this copy: the program shows it, and .g
 - See every picture and hear every line on one page before anything is animated.
 - Slow motion, a held moment or a faster part inside a scene, also in one that Slate Studio made: under Movement, with the sound along or as it was.
 - Set key moments inside a scene: who strikes whom at which second, and whether it lands. Change one, and only that part of the video is made again.
+- Correct a finished video by hand: stop it, drag the arm or the foot to where it belongs, and only those seconds are made again.
 - Paint over a part of a picture, and only that part is drawn again or taken out.
 - Sketch a scene with a few strokes, or lay a photo or a comic panel under it, and the picture is composed like that.
 - Captions follow every spoken word, also on your own videos.

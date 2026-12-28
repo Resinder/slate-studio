@@ -168,6 +168,11 @@ async function walk(name){
   await does("makes the film",async()=>{
     await fetch(U+`film/${fid}/render`,{method:"POST",headers:{"Content-Type":"application/json"},body:'{"what":"film"}'}); await until("the film",async()=>(await get("film/"+fid)).file,90);
   });
+  await does("corrects one moment of a finished clip by hand",async()=>{
+    await open("film/"+fid); await page.evaluate(()=>{pick(F.scenes[0].id); sheetMore=true; paintInfo();}); await press("[data-act=mend]"); const hand=page.locator("#mendgrips [data-id=rwri]"); await hand.waitFor(); assert(await page.locator("#mendgo").isDisabled());
+    const had=(await get("film/"+fid)).scenes[0].takes.length, was=await hand.boundingBox(); await hand.focus(); await page.keyboard.press("ArrowUp"); await until("the hand went up",async()=>!await page.locator("#mendgo").isDisabled()&&(await hand.boundingBox()).y<was.y);
+    await press("#mendgo"); await until("the corrected take",async()=>{const f=await get("film/"+fid), all=f.scenes[0].takes; return f.status!=="running"&&all.length===had+1&&all.at(-1).mended;},60);
+  });
   await does("reports on the first page what was made",async()=>{
     await open(""); await page.locator("#night").getByText("scenes animated").first().waitFor(); await press("[data-act=nightread]"); await page.locator("#night section").waitFor({state:"detached"});
   });

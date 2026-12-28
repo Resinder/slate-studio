@@ -6,7 +6,7 @@ from collections import Counter
 from pathlib import Path
 import cv2
 import numpy as np
-import captions, faces, finish, grade, layout, levels, made, marks, models, moments, motion, moved, origin, pace, planner, proof, props, reviewer, rig, stage, stretch, times, titles
+import captions, faces, finish, grade, layout, levels, made, marks, mend, models, moments, motion, moved, origin, pace, planner, proof, props, reviewer, rig, stage, stretch, times, titles
 import stills as sizes  # stills() here gives scenes their first picture
 import pipeline as P
 from config import *
@@ -596,11 +596,15 @@ def last_picture(ctx, i, tag):
     """The last frame that is shown of the scene before i, in ComfyUI's input folder."""
     t=even_time(take(ctx,ctx["scenes"][i-1])); b=cut_before(ctx,i)
     return P.last_frame_to_input(OUTDIR/t["clip"], tag, round((t["sec"]-b)*t.get("fps",32))-1 if b else None)
+def same_edge(t, k):
+    """The names under which the first ("start") or last ("end") picture of a take is known: its clip, and the one that was corrected in between, see mended()."""
+    return {t["clip"],*(t.get("edges") or {}).get(k,[])} if t else set()
 def jumps(ctx, i):
     """The scene goes on from the one before it, but its take does not start where that one ends now. They meet when it was made from there, or when the other was made to end here."""
     s=ctx["scenes"][i]; t=even_time(take(ctx,s))
-    if t and i and not cut_before(ctx,i) and (take(ctx,ctx["scenes"][i-1]) or {}).get("leads")==[t["clip"],ends(t)[0]]: return False
-    return bool(s["continues"] and t and not t.get("source") and i and (t["follows"]!=prev_clip(ctx,i) or t.get("follows_cut",0)!=cut_before(ctx,i) or ends(t)[0]))
+    before=even_time(take(ctx,ctx["scenes"][i-1])) if i else None; leads=(before or {}).get("leads")
+    if t and i and not cut_before(ctx,i) and leads and leads[0] in same_edge(t,"start") and leads[1]==ends(t)[0]: return False
+    return bool(s["continues"] and t and not t.get("source") and i and (t["follows"] not in (same_edge(before,"end") or {None}) or t.get("follows_cut",0)!=cut_before(ctx,i) or ends(t)[0]))
 def arrives(ctx, i):
     """Where a new take of scene i has to end, when the next scene goes on from it and stays as it is: [its clip, the seconds left out at its start]. Else None."""
     n=ctx["scenes"][i+1] if i+1<len(ctx["scenes"]) else None; t=n and n["continues"] and even_time(take(ctx,n))
@@ -997,7 +1001,7 @@ def interrupted(ctx, status, states):
     if not (b:=ctx.get("began")): return None
     what,sid,again=b["what"],b["scene"],b["again"]; ids=[s["id"] for s in ctx["scenes"]]
     if sid and sid not in ids+[c["id"] for c in ctx["cast"]]: return None  # deleted since then
-    if what in ("take","animate","rest","change"):  # each of its scenes gets one take; those that have it are not made again
+    if what in ("take","animate","rest","change","mend"):  # each of its scenes gets one take; those that have it are not made again
         i=ids.index(sid); end=i+1
         while what=="rest" and end<len(ids) and ctx["scenes"][end]["continues"]: end+=1
         i+=max(0,sum(len(s["takes"]) for s in ctx["scenes"])-b["takes"])
@@ -1176,7 +1180,7 @@ def need(ctx, again=()):
     long+=titles.card_sec(st); size+=long*(2*W*H*DENSE["step"]+area*DENSE["film"])
     return round(size*st["fps"]+long*1e6)  # and a megabyte of sound for each second
 
-ONLY_NAMED = ("heard","follows","leads","built","notes","same","before","vet")  # here a file is only named, to compare it: it need not be there
+ONLY_NAMED = ("heard","follows","leads","edges","built","notes","same","before","vet")  # here a file is only named, to compare it: it need not be there
 def shows(x):
     """The names of all files that something in the manifest needs."""
     if isinstance(x,str): return {x}
@@ -1759,7 +1763,7 @@ def dance(ctx, s, step, start, image, sec, name, w, h, fps):
         for k in ("lead","masks"): (OUTDIR/f"{name}_stage_{k}.avi").unlink(missing_ok=True)
     if not part: times.learn("scail-2",w*h,(time.time()-t0)/sec)
     if glides(s): P.glide(clip,s["motion"])
-    return clip,{"danced":now,**({"part":part} if part else {})}
+    return clip,{"danced":now,**({"part":part,"mended":[m for m in t.get("mended") or [] if m["to"]*rate<=part[0] or m["from"]*rate>=part[1]]} if part else {})}  # what was corrected by hand elsewhere is still in the clip
 
 def new_take(j, ctx, i, chain=True, meet=True):
     """Render scene i once more and put that take in the film. It starts from the previous scene's last frame
@@ -1834,6 +1838,28 @@ def alter(j, ctx, s, text, who):
     if t.get("sound"): P.ff("-ss",f"{a:.4f}","-i",OUTDIR/t["sound"],"-t",f"{sec:.4f}",OUTDIR/f"{name}_sound.wav"); new["sound"]=f"{name}_sound.wav"
     s["takes"].append(new); s["take"]=len(s["takes"])-1; s["stale"]=False; save(ctx)
 
+def mend_time(ctx):
+    """[seconds to begin with, seconds for each second that is made again] of a correction by hand."""
+    w,h=frame_size(ctx); return [LOADS["scail-2"]+10,round(times.per("scail-2",w*h) or FIRST["scail-2"],1)]
+def mended(j, ctx, s, m):
+    """A new take: the one in the film with one moment corrected by hand, see mend.py. Only those seconds are made again. In all else it is the take it was: its sound, what is left out of it, what it goes on from."""
+    t=take(ctx,s); old=OUTDIR/t["clip"]; w,h=t["size"]; fps=t.get("fps",32); rate=base_rate(fps); name=f"{ctx['fid']}_{s['id']}_{uuid.uuid4().hex[:6]}"; first,each=mend_time(ctx)
+    all_=moments.frames({"seconds":t["sec"]},rate); a,b=mend.span(m,t["sec"],rate,all_); part=(b-a)/rate; ref=COMFY_IN/f"{name}.png"; was=taken_by(ctx,s,t)
+    j["scene"]=s["id"]; j["step"]="Reading the movement"; j["eta"]=time.time()+first+each*part; P.check_stop(); W,H=P.follow_size(w,h)
+    try:
+        lead,masks,at=mend.film(t,old,m,rate,(W//2,H//2),all_,(max(0,a-P.FOLLOW_LAP),b+P.FOLLOW_JOIN+4),OUTDIR/f"{name}_stage",P.check_stop); P.frame_at(old,at,ref)
+        j["step"]=f"Animating, {m['from']:.1f} to {m['to']:.1f} s again, the rest stays"
+        with made.noting() as by: clip=_retry(lambda: P.follow(ref.name,lead,prompt(ctx,s,still=True,goes=danced(s)),t["sec"],w,h,OUTDIR/f"{name}.mp4",fps,masks,(old,a,b)))
+    finally:
+        for f in (OUTDIR/f"{name}_stage_lead.avi",OUTDIR/f"{name}_stage_masks.avi",ref): f.unlink(missing_ok=True)
+    keep_credit(ctx,clip.name,made.got(by,"",*was)); new={k:copy.deepcopy(v) for k,v in t.items() if k not in ("flaws","better","again",*(("pace","plain","sync","danced") if t.get("pace") else ()))}; same=lambda k: sorted(same_edge(t,k)|same_edge(even_time(t),k))  # a slowed clip stays as slow as it is: from now on it is the clip itself
+    new.update(clip=clip.name,sec=P.ff_dur(clip),qc=None,part=[a,b],mended=[*(t.get("mended") or []),m],edges={"start":same("start"),**({"end":same("end")} if b<all_ else {})})
+    new["thumb"]=P.frame_at(clip,min(m["at"],new["sec"]-.05),OUTDIR/f"{name}.jpg").name
+    if t.get("source"):  # the user's own video: from now on this is the clip that is kept, as in alter()
+        for k in ("speed","sound0","fit","shape","blur","aim"): new.pop(k,None)
+        new.update(source=clip.name,of=sorted(seen_from(ctx,s,t)),changed=t.get("changed") or "Corrected by hand",length=new["sec"])
+    s["takes"].append(new); s["take"]=len(s["takes"])-1; save(ctx)
+
 def unchecked(ctx, s):
     """Also a take of which only the camera was measured, because no model answered (picture None): its picture was never looked at."""
     t=take(ctx,s); return ctx["settings"]["qc_check"] and t and (not t["qc"] or t["qc"].get("picture",0) is None) and not t.get("source") and not t.get("pace") and s["visual"] and not s["photo"]  # a held moment stands still because the user wants it
@@ -1886,7 +1912,7 @@ def check(j, ctx, i, fix, more=False):
         if not more: reviewer.unload()
         return q
     known=t.get("flaws"); q=verdict(t,more); torn=bool(t["flaws"])
-    if t.get("part"): return  # the user changed one moment and wants the rest as it was
+    if t.get("part") or t.get("mended"): return  # the user changed one moment and wants the rest as it was
     if not (q and fix and st["autofix"]) or q["picture"] is None and (known or not torn) or q["match"]>=st["qc_threshold"]: return  # None: nobody could say whether another take is better
     if s["id"] in j.get("fine",()) and (s.get("vet") or {}).get("match",good)<good: return  # the user took this picture although the checker did not: moving it once more changes nothing
     if more: reviewer.unload()
@@ -1925,11 +1951,11 @@ def render(j, ctx, *what, **more):
     try: work(j,ctx,*what,**more)
     finally:
         if (now:=sorted({*ctx.get("models",[]),*origin.named()}))!=ctx.get("models",[]): ctx["models"]=now; save(ctx)
-def work(j, ctx, what="film", sid=None, text="", who=()):
+def work(j, ctx, what="film", sid=None, text="", who=(), moment=None):
     """film: render what is missing or edited, check, mix. take (new image) / animate (same image) / image: one scene.
     rest: this scene and those that continue its shot. stills: preview images. end: the picture a scene arrives at.
     voice: record one scene's line, or say it again when there is a recording that fits (text: the number of the line that is said again, when there are several). sound: other sound effects for one scene. score: compose another version of the music. cast: draw a cast member anew, or all that have no
-    picture. same: compare who and what is seen in several scenes. alike: see one_look(), text is the name and sid the scene. hear: see captions.py, text is the language. retouch: change the picture of a scene or cast member as the text says. change: change a scene's take, see alter(). speed, fit: see recut(). pace: see repace(), text is {"points","sync"}."""
+    picture. same: compare who and what is seen in several scenes. alike: see one_look(), text is the name and sid the scene. hear: see captions.py, text is the language. retouch: change the picture of a scene or cast member as the text says. change: change a scene's take, see alter(). mend: correct one moment of it, see mended(). speed, fit: see recut(). pace: see repace(), text is {"points","sync"}."""
     scenes=ctx["scenes"]
     if what in ("cast","retouch","end","voice","sound","score","speed","fit","pace","same","alike","hear"):
         j["eta"]=time.time()+15; s=next((s for s in scenes if s["id"]==sid),None); j["scene"]=s and sid
@@ -1952,7 +1978,7 @@ def work(j, ctx, what="film", sid=None, text="", who=()):
             else: stills(j,ctx,[s]); start=OUTDIR/s["image"]
             end_picture(j,ctx,s,start,new=True); outdate(s,picture=False)
         save(ctx); return
-    if what!="change": workflows_ready(j,ctx,what,sid)
+    if what not in ("change","mend"): workflows_ready(j,ctx,what,sid)
     if what=="film":  # each kind of work for all scenes at once, as far as the scenes allow: every change of engine reloads gigabytes
         said=narrations(j,ctx,scenes)
         to_english(j,ctx,[x for s in scenes if to_render(ctx,s) and not own_take(s) for x in drawn_words(ctx,s,models.has("references"))])  # also the last pictures, which are drawn between the clips
@@ -1977,6 +2003,7 @@ def work(j, ctx, what="film", sid=None, text="", who=()):
         end=i+1
         while what=="rest" and end<len(scenes) and scenes[end]["continues"]: end+=1
         if what=="change": alter(j,ctx,s,text,who); end=i
+        if what=="mend": mended(j,ctx,s,moment); end=i
         for k in range(i,end): j["rest"]=scenes[k:end]; keeping(ctx,s,had,lambda: new_take(j,ctx,k,meet=what!="rest")); check(j,ctx,k,fix=False)
         same(j,ctx)
         if not ctx.get("file") or not all(take(ctx,x) for x in scenes): return  # no film yet to put it in
