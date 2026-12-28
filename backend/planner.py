@@ -273,10 +273,11 @@ def for_brand(brief, b):
     return (f'for the brand "{b["name"]}".\n'+(f'[Background, only for true facts and for the way the brand talks: {b["about"]}]\n' if b.get("about") else "")
         +f"What is asked for: {brief or NO_WORDS}")
 
-def for_series(brief, before, now):
-    """The brief of a new episode, and above it what has happened so far and how people look by now (now: [(name, words)]). Like for_brand, it is for the writer only."""
+def for_series(brief, before, now, notes=""):
+    """The brief of a new episode, and above it what has happened so far and how people look by now (now: [(name, words)]), and the maker's notes (see series.told_to). Like for_brand, it is for the writer only."""
     return ((f"[What happened in the episodes before, only so that this one goes on from there; do not tell it again: {before}]\n" if before else "")
-        +(f"[How they look now, also in every \"visual\": {'; '.join(f'{n}: {w}' for n,w in now)}]\n" if now else "")+f"This is a new episode of a series. What happens in it: {brief or NO_WORDS}")
+        +(f"[How they look now, also in every \"visual\": {'; '.join(f'{n}: {w}' for n,w in now)}]\n" if now else "")+minded(notes)+f"This is a new episode of a series. What happens in it: {brief or NO_WORDS}")
+def minded(notes): return f"[The maker's own notes. Keep to them, and never quote them:\n{notes}]\n" if notes else ""
 def _text(ask):
     """An answer that is one text, or ValueError, URLError and the like."""
     got=json.loads(re.search(r"\{.*\}",_llm_chat([{"role":"system","content":"You keep the story of a series. Output ONLY valid JSON."},{"role":"user","content":ask+'\n\nReturn {"text":"..."}'}],as_json=True),re.S).group(0))["text"]

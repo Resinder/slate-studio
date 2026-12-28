@@ -129,7 +129,7 @@ def new_film(synopsis, mode, cta, scenes, settings, style, blank=False, seen=(),
         known=[{**e,"looks":[l for l in e["looks"] if library.mark(l,e) in ("same","close","agreed","made","")]} for e in known]  # the writer takes none that looks like somebody else
         talk=settings.get("dialogue") is True; told=known
         if series:
-            before,now,told=from_library(serial.writers,series,known,looks); asked=planner.for_series(asked,before,now)
+            before,now,told,notes=from_library(serial.writers,series,known,looks); asked=planner.for_series(asked,before,now,notes)
         if exact:
             plan=planner.plan_script(lines["scenes"],mode=="ad",told); settings={**settings,"dialogue":any(l["speaker"] for s in lines["scenes"] for l in s["lines"])}
             if plan: plan["title"]=lines["title"] or plan["title"]
@@ -434,7 +434,7 @@ def film_rewrite(fid:str, wish:str=Body(""), scene:str=Body(""), add:bool=Body(F
     idle(fid); ctx=get_film(fid); wish=wish.strip()[:1000]
     if not (wish or add): raise HTTPException(400,"Say what should change.")
     if (scene or add) and not any(s["id"]==scene for s in ctx["scenes"]): raise HTTPException(404,"This scene does not exist any more.")
-    def work(j): j["step"]="Writing"; P.release("comfy"); got=writer.rewrite(ctx,wish,scene,add); OFFERED[fid]={v for x in got for k in WRITTEN if (v:=(x.get("set") or {}).get(k))}; return {"scenes":got}
+    def work(j): j["step"]="Writing"; P.release("comfy"); got=writer.rewrite(ctx,wish,scene,add,serial.hint(ctx)); OFFERED[fid]={v for x in got for k in WRITTEN if (v:=(x.get("set") or {}).get(k))}; return {"scenes":got}
     return start_job(uuid.uuid4().hex[:12],work)
 
 @router.post("/film/{fid}/openings")
@@ -442,7 +442,7 @@ def film_openings(fid:str):
     """Other first scenes for the film: [{name, set}]. The film stays as it is; POST /film/{fid}/copy makes one that begins like that."""
     idle(fid); ctx=get_film(fid)
     if not ctx["scenes"]: raise HTTPException(400,"There is no scene yet.")
-    def work(j): j["step"]="Writing"; P.release("comfy"); return {"openings":writer.openings(ctx)}
+    def work(j): j["step"]="Writing"; P.release("comfy"); return {"openings":writer.openings(ctx,serial.hint(ctx))}
     return start_job(uuid.uuid4().hex[:12],work)
 
 @router.post("/film/{fid}/shorter")
