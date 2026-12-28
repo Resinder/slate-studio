@@ -12,7 +12,7 @@ const QUICKTIME={ // what a button puts on the line at second u
 function timeOpen(){
   const s=scene(), t=s&&current(s); if(!t||busy()) return; if(t.lead) return toast(tr("The lips follow the voice in this scene, so time runs evenly in it."));
   const plain=evenTake(t); if(rolling) roll(false); pacing={id:s.id,t:plain,points:(t.pace||[]).map(x=>[...x]),at:t.pace?0:-1,sync:t.pace?t.sync:!s.speech,now:t.pace?t.pace[0][0]:plain.sec/2,was:!!t.pace,play:0};
-  const d=$("#dialog"), drawn=can("video"); d.className="time"; d._html=null;
+  const d=$("#dialog"), drawn=can("between"); d.className="time"; d._html=null;
   d.innerHTML=`<h2>${tr("Time in this scene")}</h2><form method="dialog"><video src="${url(plain.clip)}" poster="${url(plain.thumb)}" muted playsinline preload="auto" aria-label="${tr("The scene, without sound")}"></video>
     <div class="timebar"><button type="button" class="icon" data-act="timeplay" data-k="timeplay"></button><div class="timeway"><svg viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"></svg><input type="range" data-pace="now" min="0" max="${plain.sec}" step="0.01" aria-label="${tr("Moment in the scene")}"></div></div>
     <p class="dust small">${tr("Go to the moment, then choose what happens there.")}</p>

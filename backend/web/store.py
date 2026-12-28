@@ -22,7 +22,7 @@ def options():
 @router.get("/models")
 def models():
     names=draw.usable(); own=draw.best(names)
-    return {"image_models":names,"image_titles":draw.titles(),"image_about":draw.told({n:m for n,m in draw.all_models().items() if n in names}),"image_auto":own[0] if len(own)==1 else "","video_models":animate.usable(),"video_titles":animate.titles(),"video_about":animate.told(),"makes":{"music":P.composer(),"effects":M.titled("effects") if M.has("effects") else ""},"flows":rig.named(),"loras":rig.loras(),"voices":library.voices(),"brands":brands.listed(),"can":{k:M.has(k) for k in ("references","faces","lips","speech","steady","natural","music","effects","detail","dub","cutout","acting","pose","follow","solid","change")}|{"hears":dub.hears()}}
+    return {"image_models":names,"image_titles":draw.titles(),"image_about":draw.told({n:m for n,m in draw.all_models().items() if n in names}),"image_auto":own[0] if len(own)==1 else "","video_models":animate.usable(),"video_titles":animate.titles(),"video_about":animate.told(),"makes":{"music":P.composer(),"effects":M.titled("effects") if M.has("effects") else ""},"flows":rig.named(),"loras":rig.loras(),"voices":library.voices(),"brands":brands.listed(),"can":{k:M.has(k) for k in ("references","faces","lips","speech","steady","natural","music","effects","detail","dub","cutout","acting","pose","follow","solid","change")}|{"hears":dub.hears(),"between":P.smooths()}}
 
 def more_parts(path, half=False):
     """Download the text encoders, VAE and so on that a model (its path in MODELS) still needs; half: also the other half of a video model."""
