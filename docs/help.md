@@ -539,11 +539,11 @@ A scene is drawn in the style of its level, or of the film. It can also have a s
 2. **Say which style it becomes.** Under Picture, open “Style of this scene” and choose the other style, or write it in your own words. Slate Studio spreads the way evenly: the first scene is still in the first style, the last one wholly in the other. <!-- [data-turn=to] -->
 3. **Change a step by hand.** Each scene says how much of the other style there is at its beginning and at its end, and whether the place or the people turn first. <!-- [data-turn=from] -->
 
-A step in between is drawn in the first style, and then once more from that picture, so the place stays the same. Of up to three drawings the one stays in which the people look most like their picture in the cast. The storyboard shows on each card how far a scene has turned.
+A step in between is drawn in the first style, and then once more from that picture, wholly in the other one. The second is laid into the first as far as the share says, so every step is as large as the one before, and place and people stay the same. The storyboard shows on each card how far a scene has turned.
 
 With one scene chosen, it turns while you watch. The video model goes from the first picture to a last one in the other style, and mostly turns near the end. When the people follow a video of yours, the scene is filmed once in each style and turns evenly from beginning to end. A scene with moving lips stays in the style it begins in.
 
-This needs FLUX.2 klein from the Models page. A style of the scene's own does not.
+This needs FLUX.2 klein from the Models page, and SCAIL-2 when the place or the people should turn first. A style of the scene's own does not.
 
 ## Voices and moving lips in a film
 <!-- lips #/make/film -->

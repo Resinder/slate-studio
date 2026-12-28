@@ -3,7 +3,7 @@ import sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from test_film import *
 import faces, filmfile, levels
-HAVE.add("references")
+HAVE.add("references"); PEOPLE=P.people  # the real one, before fake_engines()
 SMALL={"fmt":"Custom","cw":64,"ch":64,"fps":30,"music":False,"sfx":False,"narrate":False,"match":False,"qc_check":False,"finish":"none"}
 def boxing(n=3): return film.create("x","film","",{**SMALL},{"title":"Ring","style":"photo of a gym","scenes":[{"visual":f"the round {i} in the gym","seconds":2} for i in range(n)]})
 def scenes(ctx, **more): return [{**s,**more.get(f"s{i}",{})} for i,s in enumerate(ctx["scenes"])]
@@ -25,9 +25,11 @@ def test_own_style():
 def test_turn_bounds():
     assert [levels.turned(x) for x in (None,"x",{},{"from":50},{"style":" "})]==[{}]*5
     assert levels.turned({"style":" ink ","from":"30","until":10,"first":"sky","more":1})=={"style":"ink","from":25,"until":25,"first":""}
-    say=lambda share,first="": levels.mixed({"first":first},share,"A","B"); assert len({say(x) for x in levels.STEPS})==5 and "A" not in say(100)
-    for first,ahead,behind in (("place","the place and everything in it","the people"),("people","the people","the place and everything in it")):
-        assert levels.HOW[100].format(ahead).rstrip(".") in say(50,first) and levels.HOW[0].format(behind).rstrip(".") in say(50,first) and levels.HOW[50].format(ahead).rstrip(".") in say(25,first) and levels.HOW[50].format(behind).rstrip(".") in say(75,first)
+    some=lambda first: [levels.shares({"first":first},x) for x in levels.STEPS]
+    assert some("")==[(0,0),(.25,.25),(.5,.5),(.75,.75),(1,1)] and some("place")==[(0,0),(.5,0),(1,0),(1,.5),(1,1)] and some("people")==[x[::-1] for x in some("place")]
+    for first in levels.FIRST:  # what is laid into a picture that is on the way already takes it exactly to the share it shall have
+        for was in levels.STEPS:
+            for share in [x for x in levels.STEPS if x>=was]: assert all(abs(a+(1-a)*k-b)<1e-9 for a,b,k in zip(levels.shares({"first":first},was),levels.shares({"first":first},share),levels.left({"first":first},was,share)))
 
 def test_what_is_made_again():
     """Another end makes only a new clip; another beginning a new picture too."""
@@ -44,21 +46,35 @@ def test_steps():
     film.portrait({"step":""},ctx,ctx["cast"][0]); face=ctx["cast"][0]["image"]
     def made(i): ASKED.clear(); s=ctx["scenes"][i]; s["image"]=film.draw({"step":""},ctx,s); return ASKED[:]
     a,b,c=(made(i) for i in range(3)); assert [len(x) for x in (a,b,c)]==[1,2,1] and "photo of a gym" in a[0][0] and "anime" not in a[0][0] and "anime" in c[0][0] and "photo" not in c[0][0]
-    assert face in b[0][1] and "Style one: photo of a gym. Style two: an anime drawing" in b[1][0] and "half way" in b[1][0]; [src]=b[1][1]; assert not (OUT/src).exists() and (OUT/ctx["scenes"][1]["image"]).is_file()
+    assert face in b[0][1] and "Draw all of it in this style: an anime drawing" in b[1][0] and "photo of a gym" not in b[1][0]; [src]=b[1][1]; assert not (OUT/src).exists() and (OUT/ctx["scenes"][1]["image"]).is_file()
     parts=film.tells(ctx,1)["picture"]["parts"]; assert parts[-1]["part"]=="turn"; film.edit(ctx,{"scenes":scenes(ctx,s1={"reworded":{"turn":{"text":"Like a poster","of":parts[-1]["slate"]}}})}); assert ctx["scenes"][1]["image"] is None and "Like a poster" in made(1)[1][0]
     had=set(HAVE); HAVE.discard("references")  # without klein nothing turns, and nothing is said about it
     try: s={**ctx["scenes"][1],"turn":turn(0,100)}; assert "turns slowly" not in film.prompt(ctx,s) and not film.melts(s)
     finally: HAVE.clear(); HAVE.update(had)
 
-def test_same_person():
-    """Of three drawings the one stays in which they are most like their own picture; the first that is good enough ends it."""
-    fake_engines(); ctx=boxing(1); s=ctx["scenes"][0]; film.edit(ctx,{"cast":[{"id":"aaaaaa","kind":"person","name":"Kaya","look":"a boxer"}],"scenes":scenes(ctx,s0={"cast":["aaaaaa"],"turn":turn(50,50)})}); film.portrait({"step":""},ctx,ctx["cast"][0])
-    was=faces.ready,faces.who,faces.find,faces.read; src=OUT/"src.png"; src.touch(); like=[]
-    faces.ready=lambda: True; faces.find=lambda im: im; faces.read=lambda p: p; faces.who=lambda people,seen: (lambda x: {"aaaaaa":(x,(0,0,9,9))} if x is not None else {})(like.pop(0))
+def test_shares():
+    """The other style is drawn once, wholly, and laid into the picture as far as the share says; with a mask the place or the people go ahead. Whose face it is stays what was found before."""
+    fake_engines(); ctx=boxing(1); s=ctx["scenes"][0]; src=OUT/"src.png"; cv2.imwrite(str(src),np.zeros((64,64,3),np.uint8)); had=set(HAVE); klein,people=P.klein,P.people; asked=[]
+    def white(words,refs,w,h,**k): asked.append(words); f=TMP/f"white{len(asked)}.png"; cv2.imwrite(str(f),np.full((h,w,3),200,np.uint8)); return f
+    def left(src): f=TMP/"mask.png"; m=np.zeros((64,64,3),np.uint8); m[:,:32]=255; cv2.imwrite(str(f),m); return f  # the people are on the left
+    def seen(share,first="",was=0): s["turn"]=turn(share,share,first); im=cv2.imread(str(OUT/film.restyled({"step":""},ctx,s,src,share,was))); w=im.shape[1]; return [round(float(im[:,x].mean())) for x in (w//8,-w//8)]
+    P.klein,P.people=white,left
     try:
-        for asked,n,kept in (([.8,.1,.25,None],3,.25),([.8,.31],1,.31),([.15,.16],1,.16),([None,None],1,None)):  # the first is the picture it is drawn from
-            like[:]=asked; ASKED.clear(); pic,got=film.restyled({"step":""},ctx,s,src,50); assert len(ASKED)==n and got.get("aaaaaa")==kept and not like,(asked,ASKED,got)
-    finally: faces.ready,faces.who,faces.find,faces.read=was
+        assert [seen(x) for x in (25,50,75,100)]==[[50,50],[100,100],[150,150],[200,200]] and len(asked)==4 and seen(50,was=25)==[67,67]
+        assert seen(50,"place")==[100,100]; HAVE.add("follow"); assert seen(50,"place")==[0,200] and seen(75,"place")==[100,200] and seen(25,"people")==[100,0]  # without SAM 3.1 everything goes together
+        film.edit(ctx,{"cast":[{"id":"aaaaaa","kind":"person","name":"Kaya","look":"a boxer"}],"scenes":scenes(ctx,s0={"cast":["aaaaaa"],"turn":turn(50,50)})}); real=film.drawn_first
+        def first(j,ctx,s): img=real(j,ctx,s); s["likeness"]={"image":img,"who":{"aaaaaa":.7}}; return img
+        film.drawn_first=first
+        try: s["image"]=film.draw({"step":""},ctx,s); assert s["likeness"]=={"image":s["image"],"who":{"aaaaaa":.7}} and film.strangers(ctx,s)==[]
+        finally: film.drawn_first=real
+    finally: P.klein,P.people=klein,people; HAVE.clear(); HAVE.update(had)
+
+def test_people_graph():
+    """Every input of the two graphs that find the people comes from a node that is there."""
+    (OUT/"who.png").touch(); (OUT/"who.mp4").touch(); got=[]; run=P.comfy_run; P.comfy_run=lambda g: got.append(g)
+    try: PEOPLE(OUT/"who.png"); PEOPLE(OUT/"who.mp4")
+    finally: P.comfy_run=run
+    assert ["SAM3_Detect" in str(g) for g in got]==[True,False] and all(v[0] in g for g in got for x in g.values() for v in x["inputs"].values() if isinstance(v,list))
 
 def test_in_the_shot():
     """The first picture in one style, the last one in the other, and the video model goes between; what the scene ends with is kept."""
@@ -89,11 +105,13 @@ def test_melt():
         v=cv2.VideoCapture(str(f)); out=[]
         while (got:=v.read())[0]: out.append(got[1].mean(2))
         return out
-    black=clip("black.mp4","black"); white=clip("white.mp4","white")
-    for first,ahead in (("place",1),("people",-1),("",0)):
-        a=OUT/"over.mp4"; shutil.copy(black,a); P.melt(a,white,first); pics=pictures(a); light=[p.mean() for p in pics]; mid=pics[15]
-        assert len(pics)==30 and light[0]<3 and light[-1]>250 and all(y>=x-1 for x,y in zip(light,light[1:])) and 60<light[15]<200,(first,light)
-        assert not ahead or ahead*(np.mean([mid[:8,:8].mean(),mid[-8:,-8:].mean()])-mid[24:40,36:60].mean())>60,first
+    black=clip("black.mp4","black"); white=clip("white.mp4","white"); P.ff("-i",black,"-vf","drawbox=0:0:48:64:white:fill",OUT/"mask.mp4"); real=P.people; P.people=lambda src: OUT/"mask.mp4"  # the people are on the left
+    try:
+        for first,left,right in (("",127,127),("place",0,255),("people",255,0)):
+            a=OUT/"over.mp4"; shutil.copy(black,a); P.melt(a,white,first); pics=pictures(a); light=[p.mean() for p in pics]; mid=pics[15]
+            assert len(pics)==30 and light[0]<3 and light[-1]>250 and all(y>=x-1 for x,y in zip(light,light[1:])),(first,light)
+            assert abs(mid[:,:30].mean()-left)<14 and abs(mid[:,66:].mean()-right)<14,(first,mid[:,:30].mean(),mid[:,66:].mean())
+    finally: P.people=real
     assert not [*OUT.glob("over_*")]
 
 def test_file():

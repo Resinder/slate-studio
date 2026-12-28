@@ -12,7 +12,7 @@ function spread(list,style,first=""){
 function stylePart(s){
   const n=held().length, t=s.turn?.style?s.turn:null, pick=(act,text,none)=>choice("look",lookOf(text)).replace(`data-act="choose"`,`data-act="${act}"`).replace(`data-k="clook"`,`data-k="${act}"`).replace("Automatic",text?tr("Your own words"):none);
   const shares=(k,label)=>field(label,`<select data-turn="${k}" data-k="turn${k}">${SHARES.map(([v,name])=>opt(v,name,t[k])).join("")}</select>`);
-  const how=!turnsIn(s)?t?.until&&t.until<100?tr("Drawn in the first style, then once more from that picture, so that place and people stay the same."):""
+  const how=!turnsIn(s)?t?.until&&t.until<100?tr("Drawn in the first style, then once more wholly in the other, and the second is laid into the first as far as the share says. Place and people stay the same."):""
     :s.talks?tr("The lips move in this scene, so it stays in the style it begins in. Let it be one step: the same at the beginning and at the end.")
     :s.follow?tr("It is filmed twice, once in each style, and one goes over into the other evenly. That takes twice as long.")
     :tr("The video model goes from the first picture to the last one, and mostly turns near the end. For a slow turn, choose several scenes.");
@@ -21,7 +21,7 @@ function stylePart(s){
     <span class="lab">${tr("Turns into another style")}</span>${!can("references")&&!t?needs("Turning into another style","FLUX.2 klein"):`${pick("turnlook",t?.style||"",tr("No"))}
     ${field(tr("The other style in words"),`<textarea data-turn="to" maxlength="1000" placeholder="${tr("Empty: it stays as it is")}">${esc(t?.style||"")}</textarea>`)}
     ${t?`<div class="pair">${shares("from",tr("At the beginning"))}${shares("until",tr("At the end"))}</div>
-    ${field(tr("What turns first"),`<select data-turn="first" data-k="turnfirst">${[["",tr("Everything together")],["place",tr("The place, then the people")],["people",tr("The people, then the place")]].map(([v,name])=>opt(v,name,t.first)).join("")}</select>`)}
+    ${!can("follow")&&!t.first?`<p class="dust small">${tr("To let the place or the people turn first, get SCAIL-2 on the Models page.")}</p>`:field(tr("What turns first"),`<select data-turn="first" data-k="turnfirst">${[["",tr("Everything together")],["place",tr("The place, then the people")],["people",tr("The people, then the place")]].map(([v,name])=>opt(v,name,t.first)).join("")}</select>`)}
     ${how?`<p class="note small">${how}</p>`:""}<div class="tools">${n>1?`<button type="button" data-act="turnspread" data-k="turnspread">${icon("copy")}${tr("Spread it over the {n} chosen scenes",{n})}</button>`:""}<button type="button" class="quiet" data-act="turnout">${icon("x")}${tr("Do not turn")}</button></div>`
       :n>1?"":`<p class="dust small">${tr("To turn slowly over several scenes, choose them all on the storyboard first.")}</p>`}`}</details>`;
 }

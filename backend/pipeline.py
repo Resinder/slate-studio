@@ -933,16 +933,20 @@ def follow(start, lead, words, sec, w, h, out, fps, seed=None):
     ff("-i",filmed(g,whole,fps),"-an","-vf",fill(w,h),*finish.encode(False,16),out)
     return out
 
+def people(src):
+    """Where the people are (SAM 3.1), white on black: of a picture a picture, of a clip a clip with as many pictures."""
+    g={"sam":N("CheckpointLoaderSimple",ckpt_name="sam3.1_multiplex_fp16.safetensors"),"who":N("CLIPTextEncode",clip=["sam",1],text="person"),"mi":N("MaskToImage",mask=["d",0])}
+    if Path(src).suffix!=".mp4": g|={"i":N("LoadImage",image=to_input(src,"who")),"d":N("SAM3_Detect",model=["sam",0],image=["i",0],conditioning=["who",0],threshold=0.5,refine_iterations=2,individual_masks=False),"o":N("SaveImage",images=["mi",0],filename_prefix="slate_who")}
+    else: g|={"v":N("LoadVideo",file=to_input(src,"who")),"c":N("GetVideoComponents",video=["v",0]),"t":N("SAM3_VideoTrack",images=["c",0],model=["sam",0],conditioning=["who",0],detection_threshold=0.5,max_objects=4,detect_interval=1),
+        "d":N("SAM3_TrackToMask",track_data=["t",0],object_indices=""),"cv":N("CreateVideo",images=["mi",0],fps=["c",2]),"o":N("SaveVideo",video=["cv",0],filename_prefix="slate_who",format="auto",codec="auto")}
+    return comfy_run(g)
+
 def melt(clip, other, first=""):
-    """One clip goes over into another of the same movement and size, in place, from its first picture to its last, in soft patches. first: what changes ahead, "place" (from the edges to the middle) or "people" (the other way).
-    shortcut: the people are taken to be around the middle; use their masks when somebody stands at the edge."""
-    w,h=ff_size(clip); n=frames_in(clip); y,x=np.mgrid[0:h,0:w]; far=np.hypot((x-w/2)/w,(y-h/2)/h); far/=far.max(); unit=lambda a: (a-a.min())/max(np.ptp(a),1e-6)
-    order=unit(cv2.GaussianBlur(np.random.default_rng(7).random((h,w)).astype(np.float32),(0,0),max(w,h)/38)); order=.35*order+.65*{"place":1-far,"people":far}[first] if first else order
-    order=(order.ravel().argsort().argsort()/(w*h-1)).reshape(h,w)  # when each spot changes, from 0 to 1, and in every picture as many as in the one before
-    pic=clip.with_name(clip.stem+"_o.png"); cv2.imencode(".png",np.rint(order*255).astype(np.uint8))[1].tofile(pic); out=clip.with_name(clip.stem+"_m.mp4")
-    try: ff("-i",clip,"-i",other,"-loop","1","-framerate",f"{n/ff_dur(clip):.5f}","-i",pic,"-filter_complex",f"[0:v]format=gbrp[a];[1:v]tpad=stop_mode=clone:stop=-1,format=gbrp[b];[2:v]format=gray,geq=lum='255*clip((N/{max(1,n-1)}*1.3-.15-lum(X,Y)/255)/.15+.5,0,1)',format=gbrp[m];[a][b][m]maskedmerge,format=yuv420p[v]",
-            "-map","[v]","-frames:v",n,*finish.encode(False,15),out)
-    finally: rid(pic)
+    """One clip goes over into another of the same movement and size, in place, evenly from its first picture to its last. first: what changes ahead, "place" or "people"; the other is done in the second half."""
+    n=frames_in(clip); out=clip.with_name(clip.stem+"_m.mp4"); t=f"min(1,T/{ff_dur(clip)*max(1,n-1)/n:.5f})"; ahead,behind=f"min(1,2*{t})",f"max(0,2*{t}-1)"; place,them=(ahead,behind) if first=="place" else (behind,ahead); w,_=ff_size(clip)
+    if first: more=["-i",people(clip)]; how=f"[2:v]tpad=stop_mode=clone:stop=-1,format=gbrp,format=gray,gblur={w/260:.2f},geq=lum='255*({place}+({them}-{place})*clip((lum(X,Y)-32)/190,0,1))',format=gbrp[m];[a][b][m]maskedmerge"
+    else: more=[]; how=f"[a][b]blend=all_expr='A+(B-A)*{t}':shortest=1"
+    ff("-i",clip,"-i",other,*more,"-filter_complex",f"[0:v]format=gbrp[a];[1:v]tpad=stop_mode=clone:stop=-1,format=gbrp[b];{how},format=yuv420p[v]","-map","[v]","-frames:v",n,*finish.encode(False,15),out)
     swap(out,clip); return clip
 
 def frame_at(mp4, t, out_png):

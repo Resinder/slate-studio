@@ -25,12 +25,10 @@ def begun(ctx, s):
     """The style the scene is in, before it turns into another."""
     return s.get("style") or of(ctx,s).get("style") or ctx["style"]
 def style(ctx, s):
-    """The style its first picture is drawn in. A picture on the way to another one is drawn in the first style, and then again from that: see mixed()."""
+    """The style its first picture is drawn in. A picture on the way to another one is drawn in the first style, and then the other one is laid into it: see film.restyled()."""
     t=s.get("turn"); return t["style"] if t and t["from"]==100 else begun(ctx,s)
 
-STEPS = (0,25,50,75,100)  # percent of the other style. No finer: the picture model is told in words, and there are no more words than these that it tells apart
-HOW = {0:"Draw {} wholly in style one.", 25:"Draw {} still in style one, but already with the colours and the light of style two.", 50:"Draw {} half way between the two: the proportions and the depth of style one, the surfaces and the colours of style two.",
-       75:"Draw {} in style two, but keep the real proportions and the depth of style one.", 100:"Draw {} wholly in style two."}
+STEPS = (0,25,50,75,100)  # percent of the other style
 FIRST = ("","place","people")
 def turned(x):
     """A turn from a page or a file, with nothing but what belongs there; {}: the scene stays in its style."""
@@ -45,12 +43,13 @@ def step(s):
 def turns(s):
     """Does it turn while it is seen?"""
     return bool(s.get("turn")) and s["turn"]["from"]<s["turn"]["until"]
-def mixed(turn, share, one, two):
-    """The words for a picture with this share of the other style. What goes ahead is done when the other begins."""
-    if share==100: return f"Draw all of it in this style: {two}"
-    place,people=(share,share) if not turn["first"] else (min(100,2*share),max(0,2*share-100))[::1 if turn["first"]=="place" else -1]
-    how=HOW[share].format("all of it") if place==people else f"{HOW[place].format('the place and everything in it')} {HOW[people].format('the people')}"
-    return f"Style one: {one}. Style two: {two}. {how}".rstrip(".")
+def shares(turn, share):
+    """How much of the other style (0-1) the place and the people have at this share. What goes ahead is done when the other begins."""
+    if not turn["first"]: return share/100,share/100
+    return (min(1,share/50),max(0,share/50-1))[::1 if turn["first"]=="place" else -1]
+def left(turn, was, share):
+    """The same for a picture that has the share `was` already: how much of what is missing in it has to come."""
+    return tuple((b-a)/(1-a) if a<1 else 0 for a,b in zip(shares(turn,was),shares(turn,share)))
 def look(ctx, s): return of(ctx,s).get("finish") or ctx["settings"]["finish"]
 def sound(ctx, s): return VOICE_EFFECTS.get(of(ctx,s).get("sound"),"")
 def world(ctx, s):

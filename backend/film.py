@@ -611,7 +611,7 @@ def english(ctx, text, who=""):
 def drawn_words(ctx, s, end=False):
     """The user's words that the picture of this scene is drawn from, each with whose look it is ("" when it is none), without those they said differently for the models. end: also those of its last picture."""
     parts=[("style",levels.style(ctx,s)),("visual",s["visual"]),("where","" if stage.start(s) or s["stage_end"] else s["blocking"]),*(("look_"+c["id"],c["look"],c["id"]) for c in seen(ctx,s)),("ending",s["ending"] if end and not s["end_own"] else ""),
-        *([("begun",levels.begun(ctx,s)),("other",s["turn"]["style"])] if levels.step(s) or end and levels.turns(s) else [])]
+        *([("other",s["turn"]["style"])] if levels.step(s) or end and levels.turns(s) else [])]
     return [(x,who[0] if who else "") for k,x,*who in parts if x and k not in s.get("reworded",{})]
 def to_english(j, ctx, texts):
     """Have the writer put these words into English, all at once: it and ComfyUI do not fit into the memory together. What it did not answer is not asked again in this job, and is drawn from as it is.
@@ -693,10 +693,9 @@ def steers(ctx, s):
     """Its movement comes from a voice, a video or a photo, so its clip arrives at no last picture."""
     return bool(s["photo"] or led(s) or mouth(ctx,s))
 REDRAWN = "Redraw image 1. The same people with the same faces, hair and clothes, in the same poses, at the same places in the frame, with the same framing. Nothing is added and nothing is left out. "
-def mixture(ctx, s, share, log=None):
-    """The words that turn a picture of the scene into this share of the other style. Said differently by the user, they are for its first picture."""
-    ways=[levels.mixed(s["turn"],share,*(put(x).rstrip(" .,") for x in (levels.begun(ctx,s),s["turn"]["style"]))) for put in (str,lambda x: english(ctx,x) or x)]
-    return wording(s,"turn",ways[0],log,ways[1]) if share==s["turn"]["from"] else ways[1]
+def other_style(ctx, s, log=None):
+    """The words that draw a picture of the scene wholly in the other style. How much of it is seen comes from the picture, see restyled(): told a share in words, the model draws all of it (measured, T5183)."""
+    say="Draw all of it in this style: {}".format; to=s["turn"]["style"].rstrip(" .,"); return wording(s,"turn",say(to),log,say((english(ctx,s["turn"]["style"]) or to).rstrip(" .,")))
 # Somebody besides the cast, or a second picture of them. shortcut: a list of words; one that is missing costs up to two more drawings, one too many only leaves a double unseen.
 MORE_PEOPLE = re.compile(r"\b(?:(?:wo)?m[ae]n|boys?|girls?|child(?:ren)?|kids?|bab(?:y|ies)|people|persons?|crowd(?:s|ed)?|audience|spectators?|onlookers?|passers?-?by|strangers?|guests?|visitors?|customers?|friends?|famil(?:y|ies)|couples?|"
     r"mother|father|parents?|brothers?|sisters?|sons?|daughters?|wife|husband|twins?|neighbou?rs?|opponents?|rivals?|enem(?:y|ies)|partners?|team(?:s|mates?)?|trainers?|coach(?:es)?|referees?|players?|fighters?|boxers?|dancers?|soldiers?|guards?|police(?:m[ae]n)?|officers?|"
@@ -1428,7 +1427,7 @@ def tells(ctx, i):
     elif s["own"]: out["picture"]={"none":"own"}
     else:
         staged,placed,here=shown(ctx,s); drawn_from=here is not None
-        put("picture",lambda log: (picture_words(ctx,s,here or (),2 if staged else 1,log),levels.step(s) and models.has("references") and mixture(ctx,s,s["turn"]["from"],log)),nameless(ctx,figures(ctx,s,here,2) if staged else "",here or (),2)+presented(here,placed,2 if staged else 1) if drawn_from else "","" if drawn_from else P.FINE)
+        put("picture",lambda log: (picture_words(ctx,s,here or (),2 if staged else 1,log),levels.step(s) and models.has("references") and other_style(ctx,s,log)),nameless(ctx,figures(ctx,s,here,2) if staged else "",here or (),2)+presented(here,placed,2 if staged else 1) if drawn_from else "","" if drawn_from else P.FINE)
         out["picture"]["later"]=any(english(ctx,*x) is None for x in drawn_words(ctx,s))  # the writer puts them into English before it is drawn
     if s["photo"]: out["movement"]={"none":"photo"}
     elif mouth(ctx,s): put("movement",lambda log: spoken(ctx,s,log))
@@ -1482,29 +1481,27 @@ def automatic(ctx):
         film[k]=summed(found or [tell({**c,"scenes":[]},new_scene(""))])
     return film,each
 
-def restyled(j, ctx, s, src, share):
-    """The picture src (a file) again with this share of the other style -> (its file name, {who: how much they look like their picture}).
-    Always from a picture in the first style: drawn from the step before, the fourth has coloured blotches (T5178). Of up to three the one stays in which the people are most like themselves."""
-    to_english(j,ctx,[(levels.begun(ctx,s),""),(s["turn"]["style"],"")]); words=REDRAWN+mixture(ctx,s,share)+"."
-    people={c["id"]:OUTDIR/c["image"] for c in seen(ctx,s) if c["kind"]=="person" and c["image"] and (OUTDIR/c["image"]).is_file()} if faces.ready() else {}
-    likeness=lambda pic: {p:round(score,2) for p,(score,_) in faces.who(people,faces.find(faces.read(pic))).items()} if people else {}
-    was=likeness(src); best=[]
-    def closest():
-        best.clear()  # tried again after an error
-        for _ in range(3):
-            P.check_stop(); j["step"]="Drawing it in the other style"; pic=drawn(lambda w,h: P.klein(words,[src],w,h),*frame_size(ctx)); like=likeness(pic)
-            lost=min((like.get(p,0)-min(score,faces.LIKELY) for p,score in was.items()),default=0)  # nobody can be more like themselves than before, and a drawing never quite is
-            if not best or lost>best[0]: best[:]=[lost,pic,like]
-            if lost>=0: break
-        return best[1]
-    return pictured(ctx,s["id"],closest,*(credit(ctx,Path(src).name) or [])),best[2]
+def restyled(j, ctx, s, src, share, was=0):
+    """The picture src (a file), which has the share `was` of the other style, with this share of it -> its file name. It is drawn once wholly in the other style, and that is laid into src as far as the share says,
+    so that every step is as large as the one before; the people's mask (SAM 3.1) says who gets how much when the place or the people go ahead. One drawing: the faces were looked at in src, and the finder does not know drawn ones."""
+    to_english(j,ctx,[(s["turn"]["style"],"")]); P.check_stop(); j["step"]="Drawing it in the other style"; place,people=levels.left(s["turn"],was,share); apart=place!=people and models.has("follow")
+    if not apart: place=people=levels.left({"first":""},was,share)[0]
+    mask=faces.read(P.people(src)) if apart else None
+    def laid():
+        new=drawn(lambda w,h: P.klein(REDRAWN+other_style(ctx,s)+".",[src],w,h),*frame_size(ctx))
+        if place==people==1: return new
+        b=faces.read(new).astype(np.float32); h,w=b.shape[:2]; a=cv2.resize(faces.read(src),(w,h),interpolation=cv2.INTER_AREA if faces.read(src).shape[1]>w else cv2.INTER_LANCZOS4)
+        m=cv2.GaussianBlur(cv2.resize(mask,(w,h)).astype(np.float32)/255,(0,0),w/260) if apart else 0; k=place+(people-place)*m
+        out=new.with_name(new.stem+"_part.png"); cv2.imencode(".png",np.rint(a+(b-a)*k).clip(0,255).astype(np.uint8))[1].tofile(out); return out
+    return pictured(ctx,s["id"],laid,*(credit(ctx,Path(src).name) or []))
 def draw(j, ctx, s):
     """Draw a new start image for the scene; returns its file name."""
     img=drawn_first(j,ctx,s)
     if not (levels.step(s) and models.has("references")): return img
-    try: new,like=restyled(j,ctx,s,OUTDIR/img,s["turn"]["from"])
+    try: new=restyled(j,ctx,s,OUTDIR/img,s["turn"]["from"])
     finally: discard(img)
-    s["likeness"]={"image":new,"who":like}; return new
+    if (l:=s.get("likeness")) and l["image"]==img: s["likeness"]={**l,"image":new}
+    return new
 def drawn_first(j, ctx, s):
     """The same, in the style the scene begins in."""
     P.check_stop(); j["scene"]=s["id"]; staged,placed,here=shown(ctx,s)
@@ -1588,10 +1585,10 @@ def end_picture(j, ctx, s, start, new=False):
     shortcut: a scene that begins on the way, or goes on from one that does, is one step further from the first style; begin it anew when the colours suffer."""
     if s["end_own"]: return OUTDIR/s["end"]
     if not (levels.turns(s) and models.has("references")): return arrival(j,ctx,s,start,new)
-    key=[levels.begun(ctx,s),s["turn"],s["image"] if not s["continues"] else None,frame_size(ctx),(s.get("reworded") or {}).get("ending"),*(s[k] for k in ("ending","stage_end","stage","shot","angle","lens","motion"))]
+    key=[levels.begun(ctx,s),s["turn"],s["image"] if not s["continues"] else None,frame_size(ctx),*((s.get("reworded") or {}).get(k) for k in ("ending","turn")),*(s[k] for k in ("ending","stage_end","stage","shot","angle","lens","motion"))]
     if not new and not s["continues"] and s.get("endkey")==key and s["end"] and (OUTDIR/s["end"]).is_file(): return OUTDIR/s["end"]
     s["endkey"]=None; plain=arrival(j,ctx,s,start,new)
-    s["end"],_=restyled(j,ctx,s,plain or start,s["turn"]["until"]); s["endkey"]=key; save(ctx)
+    s["end"]=restyled(j,ctx,s,plain or start,s["turn"]["until"],s["turn"]["from"]); s["endkey"]=key; save(ctx)
     if plain: discard(plain.name)
     return OUTDIR/s["end"]
 def arrival(j, ctx, s, start, new):
@@ -1665,7 +1662,7 @@ def new_take(j, ctx, i, chain=True, meet=True):
         with made.noting() as by: clip=lead_by(s,start,f"{name}.mp4")
         times.learn("scail-2",w*h,(time.time()-t0)/sec)
         if more:  # the same shot once more in the other style, with the same seed, so that the two lie on each other
-            pic,_=restyled(j,ctx,s,COMFY_IN/start,s["turn"]["until"]); step("the same shot in the other style"); other=OUTDIR/f"{name}_o.mp4"; last=credit(ctx,pic) or []
+            pic=restyled(j,ctx,s,COMFY_IN/start,s["turn"]["until"],s["turn"]["from"]); step("the same shot in the other style"); other=OUTDIR/f"{name}_o.mp4"; last=credit(ctx,pic) or []
             try: P.check_stop(); lead_by({**s,"turn":{**s["turn"],"from":100}} if s["turn"]["until"]>50 else s,P.to_input(OUTDIR/pic,f"{name}o"),other.name); step("one style goes over into the other"); P.melt(clip,other,s["turn"]["first"])
             finally: rid(other); discard(pic)
         if glides(s): P.glide(clip,s["motion"])
