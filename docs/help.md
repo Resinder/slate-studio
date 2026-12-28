@@ -535,8 +535,8 @@ A living shadow, a ghost or a reflection is a double: open the person under Cast
 <!-- words: style turn change slowly real photo anime cartoon drawing mix blend transition stil tarz dönüş dönüşüm geçiş yavaş gerçek fotoğraf çizim karışım -->
 A scene is drawn in the style of its level, or of the film. It can also have a style of its own, and it can turn into another one: any style into any other, for example from a photo into anime.
 
-1. **Choose the scenes.** On the storyboard, choose all scenes the turn should last for. The more there are, the slower it is. <!-- .card -->
-2. **Say which style it becomes.** Under Picture, open “Style of this scene” and choose the other style, or write it in your own words. Slate Studio spreads the way evenly: the first scene is still in the first style, the last one wholly in the other. <!-- [data-act=turnlook] -->
+1. **Choose the scenes.** On the storyboard, choose all scenes the turn should last for. The more there are, the slower it is. <!-- .board,#strip -->
+2. **Say which style it becomes.** Under Picture, open “Style of this scene” and choose the other style, or write it in your own words. Slate Studio spreads the way evenly: the first scene is still in the first style, the last one wholly in the other. <!-- [data-turn=to] -->
 3. **Change a step by hand.** Each scene says how much of the other style there is at its beginning and at its end, and whether the place or the people turn first. <!-- [data-turn=from] -->
 
 A step in between is drawn in the first style, and then once more from that picture, so the place stays the same. Of up to three drawings the one stays in which the people look most like their picture in the cast. The storyboard shows on each card how far a scene has turned.

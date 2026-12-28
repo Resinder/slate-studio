@@ -692,7 +692,7 @@ def turning(ctx, s, log=None):
 def steers(ctx, s):
     """Its movement comes from a voice, a video or a photo, so its clip arrives at no last picture."""
     return bool(s["photo"] or led(s) or mouth(ctx,s))
-KEEP = "Redraw image 1. The same people with the same faces, hair and clothes, in the same poses, at the same places in the frame, with the same framing. Nothing is added and nothing is left out. "
+REDRAWN = "Redraw image 1. The same people with the same faces, hair and clothes, in the same poses, at the same places in the frame, with the same framing. Nothing is added and nothing is left out. "
 def mixture(ctx, s, share, log=None):
     """The words that turn a picture of the scene into this share of the other style. Said differently by the user, they are for its first picture."""
     ways=[levels.mixed(s["turn"],share,*(put(x).rstrip(" .,") for x in (levels.begun(ctx,s),s["turn"]["style"]))) for put in (str,lambda x: english(ctx,x) or x)]
@@ -1485,7 +1485,7 @@ def automatic(ctx):
 def restyled(j, ctx, s, src, share):
     """The picture src (a file) again with this share of the other style -> (its file name, {who: how much they look like their picture}).
     Always from a picture in the first style: drawn from the step before, the fourth has coloured blotches (T5178). Of up to three the one stays in which the people are most like themselves."""
-    to_english(j,ctx,[(levels.begun(ctx,s),""),(s["turn"]["style"],"")]); words=KEEP+mixture(ctx,s,share)+"."
+    to_english(j,ctx,[(levels.begun(ctx,s),""),(s["turn"]["style"],"")]); words=REDRAWN+mixture(ctx,s,share)+"."
     people={c["id"]:OUTDIR/c["image"] for c in seen(ctx,s) if c["kind"]=="person" and c["image"] and (OUTDIR/c["image"]).is_file()} if faces.ready() else {}
     likeness=lambda pic: {p:round(score,2) for p,(score,_) in faces.who(people,faces.find(faces.read(pic))).items()} if people else {}
     was=likeness(src); best=[]

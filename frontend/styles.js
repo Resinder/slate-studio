@@ -12,7 +12,7 @@ function spread(list,style,first=""){
 function stylePart(s){
   const n=held().length, t=s.turn?.style?s.turn:null, pick=(act,text,none)=>choice("look",lookOf(text)).replace(`data-act="choose"`,`data-act="${act}"`).replace(`data-k="clook"`,`data-k="${act}"`).replace("Automatic",text?tr("Your own words"):none);
   const shares=(k,label)=>field(label,`<select data-turn="${k}" data-k="turn${k}">${SHARES.map(([v,name])=>opt(v,name,t[k])).join("")}</select>`);
-  const how=!turnsIn(s)?t.until&&t.until<100?tr("Drawn in the first style, then once more from that picture, so that place and people stay the same."):""
+  const how=!turnsIn(s)?t?.until&&t.until<100?tr("Drawn in the first style, then once more from that picture, so that place and people stay the same."):""
     :s.talks?tr("The lips move in this scene, so it stays in the style it begins in. Let it be one step: the same at the beginning and at the end.")
     :s.follow?tr("It is filmed twice, once in each style, and one goes over into the other evenly. That takes twice as long.")
     :tr("The video model goes from the first picture to the last one, and mostly turns near the end. For a slow turn, choose several scenes.");
