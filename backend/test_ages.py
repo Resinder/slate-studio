@@ -18,14 +18,14 @@ pic=lambda n: (f:=TMP/f"{n}.png").write_bytes(n.encode()) and f
 FACTS={"who":"boxer","age":"27","eyes":"green eyes","skin":"olive","hair":"short black hair","marks":"freckles, a tattoo on the arm","clothes":"red shorts, boxing gloves"}
 
 def test_made():
-    config.DATA=TMP/"ages"; fake_engines(); faces.ready=lambda: False; asked=[]; said=[]; n=iter(range(99)); chat=planner._llm_chat; speak=P.g_voice
-    def klein(prompt,refs,w,h): asked.append((prompt,[Path(r).name for r in refs])); return pic(f"young{next(n)}")
+    config.DATA=TMP/"ages"; fake_engines(); faces.ready=lambda: False; asked=[]; drawn=[]; said=[]; n=iter(range(99)); chat=planner._llm_chat; speak=P.g_voice
+    def klein(prompt,refs,w,h): asked.append((prompt,[Path(r).name for r in refs])); drawn.append(pic(f"young{next(n)}")); return drawn[-1]
     def g_voice(text,**k): said.append((text,k)); return speak(text)
     P.klein=klein; P.g_voice=g_voice; planner._llm_chat=lambda m,**k: json.dumps({"sex":"male","hair":"short black hair, a neat side parting","clothes":"a striped jumper and long trousers"})
     e=library.put(image=pic("kaya"),name="Kaya",kind="person",facts=FACTS); eid=e["id"]
     job=done(kept.age_make(eid,"child",8,"Küçük Kaya","Merhaba, ben Kaya.")); c=library.get(job["result"]["id"]); f=c["facts"]; words,refs=asked[0]
     assert c["name"]=="Küçük Kaya" and refs==[e["image"]] and f=={"who":"boy","age":"8","eyes":"green eyes","skin":"olive","height":"1.28 m","hair":"short black hair, a neat side parting","marks":"freckles","clothes":"a striped jumper and long trousers"},f
-    assert "at the age of 8, a boy" in words and "fully dressed in a striped jumper" in words and "glove" not in words and "red shorts" not in words,words
+    assert "at the age of 8, a boy" in words and "fully dressed in a striped jumper" in words and "on the skin: freckles;" in words and "tattoo on" not in words and "glove" not in words and "red shorts" not in words,words
     assert c["young"]=={"of":eid,"as":"child","pic":e["image"],"drawn":c["image"]} and c["asks"]=={"gender":"male","age":"child","pitch":"high pitch"} and c["sample"]["said"]=="Merhaba, ben Kaya." and said[0][1]["instruct"]=="male, child, high pitch"
     # without the writer: what the facts say, and always dressed. No voice: the picture stays
     def down(*a,**k): raise OSError("no Ollama")
@@ -33,8 +33,10 @@ def test_made():
     assert [x["id"] for x in library.ages(eid)]==[c["id"],y["id"]] and library.grown(c)["id"]==eid
     # again: the same entry, its own words, voice and facts stay
     library.put(c["id"],facts={**f,"hair":"curly black hair"},name="Kaya at 8"); r=ages.make({"step":""},eid,"child",text="x"); assert r["id"]==c["id"] and r["name"]=="Kaya at 8" and r["image"]!=c["image"]==c["young"]["drawn"] and r["young"]["drawn"]==r["image"] and "curly black hair" in asked[-1][0] and r["sample"]==library.get(c["id"])["sample"] and len(library.entries())==3
-    # still grown up: once more with stronger words; another face is no reason, nobody can tell
-    faces.ready=lambda: True; faces.known=lambda p: (1,(0,0,9,9)); scores=[.95,.1]; faces.alike=lambda a,b: scores.pop(0); asked.clear(); ages.make({"step":""},eid,"child"); assert len(asked)==2 and "not an adult" in asked[1][0] and "not an adult" not in asked[0][0] and not scores; faces.ready=lambda: False
+    # still grown up: only the face is shown to the picture model, and the second time the words make them small; another face is no reason, nobody can tell
+    faces.ready=lambda: True; faces.known=lambda p: (1,(0,0,9,9)); up=pic("face"); close=faces.close_up; faces.close_up=lambda p: up; scores=[.6,.2]; faces.alike=lambda a,b: scores.pop(0); asked.clear(); ages.make({"step":""},eid,"child"); assert not scores and [r for _,r in asked]==[["face.png"]]*2 and "whose face is in image 1" in asked[0][0] and "middle of the picture" in asked[1][0] and "middle of the picture" not in asked[0][0]
+    scores=[.7,.62,.65]; asked.clear(); r=ages.make({"step":""},eid,"youth"); assert not scores and len(asked)==3 and library.file(r["id"],r["image"]).read_bytes()==drawn[-2].read_bytes()  # never young enough: the one that changed most
+    scores=[.5]; ages.make({"step":""},eid,"youth"); assert not scores; faces.close_up=close; faces.ready=lambda: False
     # what cannot be
     bare=library.put(name="Bo",kind="person")["id"]; cup=library.put(name="Cup",kind="object",image=pic("cup"))["id"]; teen=library.put(name="Ece",kind="person",image=pic("ece"),facts={"who":"girl","age":"14"})["id"]
     for i,stage,years in ((bare,"child",8),(cup,"child",8),(eid,"baby",1),(c["id"],"child",8),(teen,"youth",16),(teen,"child",40)): refused(400,lambda: kept.age_make(i,stage,years,"",""))

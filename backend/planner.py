@@ -242,7 +242,7 @@ def who_is_young(plan, known, story=""):
         if not me or not can or not any(me["id"] in s["cast"] for s in plan["scenes"]): continue
         name=json.dumps(k["name"],ensure_ascii=False)
         ask=(f"\n\nThere are these pictures of {name}:\n- today"+(f" ({k['look'][:200]})" if k.get("look") else "")+"\n"+"".join(f"- {n}"+(f" ({a['look'][:80]})" if a.get("look") else "")+"\n" for n,a in can.items())
-            +f'\nFor EVERY scene, choose the picture that fits how old {name} is in it. A scene that plays today, or in which nothing is said about the time, is "today". Only a memory, a dream of earlier times or a scene that plays years ago shows them younger. '
+            +f'\nFor EVERY scene, choose the picture that fits how old {name} is in it. A scene that plays today, or in which nothing is said about the time, is "today". Only a memory, a dream of earlier times or a scene that plays years ago shows them younger. Who looks at an old photograph, or tells of the past, is "today". '
             +"Use exactly these names, without what is in brackets. Answer with JSON, one line for every scene: {"+",".join(f'"{n}":"name of the picture"' for n in range(1,len(plan["scenes"])+1))+"}")
         try: got=_by_scene(re.search(r"\{.*\}",_llm_chat([{"role":"system","content":"You watch over the continuity of a film: how old everybody is in each scene. Output ONLY valid JSON."},{"role":"user","content":_numbered(plan,story)+ask}],as_json=True),re.S).group(0),len(plan["scenes"]))
         except Exception as e: print("who_is_young:", repr(e)[:200]); continue
