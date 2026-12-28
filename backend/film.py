@@ -666,11 +666,18 @@ def prompt(ctx, s, still=False, before=False, log=None, plainly=False, bare=lamb
     style=ctx["style"].rstrip(" .,"); whole=", ".join(x for x in [wording(s,"style",style,log,put(style)), say("shot",seen_as[0]), say("angle",seen_as[1]), describe(ctx,s,still or before,log,put), still and needs(s) and "In the picture as well, clearly to be seen: "+put(needs(s)), say("light",LIGHTS.get(s["light"])), say("lens",LENSES.get(s["lens"]))] if x); end="" if still or before else ends_()
     if end and not act: whole=", ".join(x for x in (whole,f"in the end: {end}") if x)
     return motion.words(camera,act,end,whole) if act else camera+" "*bool(camera)+whole
+AGAIN = r"mirror(?:s|ed)?|reflect\w*|posters?|portraits?|photos?|photographs?|paintings?|statues?|screens?"  # words with which somebody is rightly seen a second time
+TWICE = re.compile(r"\b(?:"+AGAIN+r"|shadows|twins?|clones?|doubles?|copies|himself|herself|themselves)\b",re.I)
 # Somebody besides the cast, or a second picture of them. shortcut: a list of words; one that is missing costs up to two more drawings, one too many only leaves a double unseen.
 MORE_PEOPLE = re.compile(r"\b(?:(?:wo)?m[ae]n|boys?|girls?|child(?:ren)?|kids?|bab(?:y|ies)|people|persons?|crowd(?:s|ed)?|audience|spectators?|onlookers?|passers?-?by|strangers?|guests?|visitors?|customers?|friends?|famil(?:y|ies)|couples?|"
     r"mother|father|parents?|brothers?|sisters?|sons?|daughters?|wife|husband|twins?|neighbou?rs?|opponents?|rivals?|enem(?:y|ies)|partners?|team(?:s|mates?)?|trainers?|coach(?:es)?|referees?|players?|fighters?|boxers?|dancers?|soldiers?|guards?|police(?:m[ae]n)?|officers?|"
     r"doctors?|nurses?|patients?|teachers?|students?|pupils?|workers?|colleagues?|waiters?|drivers?|passengers?|figures?|faces|group|others|another|each other|someone|somebody|everyone|everybody|they|them|"
-    r"mirror(?:s|ed)?|reflect\w*|posters?|portraits?|photos?|photographs?|paintings?|statues?|screens?)\b",re.I)
+    +AGAIN+r")\b",re.I)
+def once(ctx, s):
+    """The people of the cast who may be only once in the scene's picture, as (name, look). Nobody when its words speak of mirrors, twins or the like, or are not in English and cannot be read for that."""
+    words=[wording(s,k,t,said=english(ctx,t)) for k,t in (("visual",s["visual"]),("where",where(ctx,s))) if t]
+    if any(english(ctx,w) is None or TWICE.search(w) for w in words): return []
+    return [(c["name"],(english(ctx,c["look"],c["id"]) or c["look"]).rstrip(" .")) for c in seen(ctx,s) if c["kind"]=="person" and c["name"] and c["look"]]
 def alone(ctx, s, here):
     """Only this one person is meant to be in the picture. Words that are not in English cannot be read for that, so they say no."""
     who=[c for c in here if c["kind"]=="person"]
@@ -1304,7 +1311,14 @@ def look(j, ctx, s, name, step, more=False, still=False):
     P.check_stop(); j["scene"]=s["id"]; j["step"]=step; P.release("comfy")
     goes="" if still else stage.moves(s,names(ctx))
     when=still and sky(ctx,s).get("sky")
-    return reviewer.verify_scene(str(OUTDIR/name), describe(ctx,s,still)+(f". Time of day and weather, which have to be seen in the picture, else the match is 40 at most: {when}" if when else "")+(f". During the scene: {goes}. The picture may show any moment before, during or after that" if goes else ""), " ".join(x["narration"] for x in turns(s)), more)
+    who=once(ctx,s) if still else []; q=reviewer.verify_scene(str(OUTDIR/name), describe(ctx,s,still)+(f". Time of day and weather, which have to be seen in the picture, else the match is 40 at most: {when}" if when else "")+(f". During the scene: {goes}. The picture may show any moment before, during or after that" if goes else ""), " ".join(x["narration"] for x in turns(s)), bool(who) or more)
+    if who and not q and not more: reviewer.unload()  # it stayed for a question that nobody asks now
+    if who and q and (two:=reviewer.twice(str(OUTDIR/name),who,more)): faulty(ctx,q,f"In the picture more than once: {', '.join(two)}")
+    return q
+
+def faulty(ctx, q, words):
+    """A fault that makes a picture weak, whatever its score. The words go first, because what the checker says is cut."""
+    q["match"]=max(0,min(q["match"],ctx["settings"]["qc_threshold"]-1)); q["issues"]=". ".join(x for x in (words,q["issues"].rstrip(" .")) if x and x.lower()!="none")[:200]; return q["match"]
 
 def vetted(s, q, again):
     """Keep what the checker says about the scene's picture. again: it took the place of a weaker one, and first says what was wrong with that."""
@@ -1327,9 +1341,9 @@ def stills(j, ctx, scenes, vet=False):
             act=motion.action(s); last=s is new[-1]; plain=not planner.LETTERED.search(" ".join([s["visual"],*(x["text"] for x in s.get("reworded",{}).values())])); q=look(j,ctx,s,name,"Checking the picture before animating it",more=bool(act) or plain or not last,still=True); m=q["match"] if q else -1 if n else 100
             if not q and last and (act or plain): reviewer.unload()  # it stayed for questions that nobody asks now, and an animation needs the whole card
             if q and act and (gone:=[x for x in reviewer.missing(str(OUTDIR/name),act,plain or not last) if not planner.LETTERED.search(x)]):  # the video model would move the camera to bring them in
-                s["needs"]={"of":act,"words":", ".join(gone)}; m=q["match"]=max(0,min(m,st["qc_threshold"]-1)); q["issues"]=f"Not in the picture: {', '.join(gone)}"
+                s["needs"]={"of":act,"words":", ".join(gone)}; m=faulty(ctx,q,f"Not in the picture: {', '.join(gone)}")
             if q and plain and (said:=reviewer.letters(str(OUTDIR/name),not last)):  # nobody asked for writing
-                m=q["match"]=max(0,min(m,st["qc_threshold"]-1)); q["issues"]=". ".join(x for x in (q["issues"].rstrip(" ."),f"Letters that nobody asked for: {said}") if x and x.lower()!="none")[:200]
+                m=faulty(ctx,q,f"Letters that nobody asked for: {said}")
             drop=name
             if not n or m>score[s["id"]]: drop=s["image"]; s["image"]=name; score[s["id"]]=m; vetted(s,q,n); save(ctx)
             if drop!=s["image"]: discard(drop)  # the page may be showing it
@@ -1749,7 +1763,7 @@ def work(j, ctx, what="film", sid=None, text="", who=()):
         for i in todo: check(j,ctx,i,fix=True,more=i!=todo[-1])
         same(j,ctx)
     elif what=="stills":
-        stills(j,ctx,[s for i,s in enumerate(scenes) if not take(ctx,s) and not (i and s["continues"])]); return
+        stills(j,ctx,[s for i,s in enumerate(scenes) if not take(ctx,s) and not (i and s["continues"])],vet=True); return
     else:
         i=next(k for k,s in enumerate(scenes) if s["id"]==sid); s=scenes[i]; j["scene"]=sid
         had=s["image"]
