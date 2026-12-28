@@ -518,6 +518,14 @@ def test_direction():
     v=run(v,"change",b["id"],who=[mara["id"]]); assert ASKED[0]==(f"Replace the main person with image 1. Image 1 shows a person: {mara['look']}",[mara["image"]]), ASKED
     v=run(v,"change",b["id"],f"put {mara['name']} on the stairs",[mara["id"]]); assert ASKED[0][0].startswith("put image 1 on the stairs. Image 1 shows"), ASKED
     look=v["style"]; assert states(edit(v,style="oil"))[1]=="ok"; v=edit(v,style=look)
+    # one moment corrected by hand: the page asks who is there and pulls a joint, and the job gets what came out
+    b=v["scenes"][1]; at={"at":.5,"from":.2,"to":.9,"people":[]}; ask={"scene":b["id"],"moment":at}; where=f"/film/{fid}/moment"; api("POST",where,ask,400); HAVE.add("follow"); api("POST",where,ask,400); HAVE.add("pose")
+    who=[{"id":"a","who":"","pose":"stand","gaze":"ahead","tall":1.75,"turn":0,"x":0,"z":0,"body":film.stage.posture({"pose":"stand"})}]; cam=film.stage.setting({"stage":who,"shot":"full"},64,64)[1]; film.mend.at_once=lambda *a: (who,cam)
+    got=api("POST",where,ask); assert [p["id"] for p in got["people"]]==["a"] and got["moment"]["people"]==[] and got["time"][1]>0 and got["moves"] is False,got; api("POST",where,{**ask,"scene":"nobody"},400); api("POST",where,{**ask,"moment":{}},400)
+    x,y,_=got["people"][0]["joints"]["rwri"]; pull={**ask,"id":"a","grip":"rwri","x":x-.05,"y":y-.2}; api("POST",where,{**pull,"grip":"tail"},400); api("POST",where,{**pull,"id":"b"},400); api("POST",where,{**pull,"y":None},400); done=api("POST",where,pull); J=done["people"][0]["joints"]["rwri"]; assert abs(J[0]-x+.05)<.01 and abs(J[1]-y+.2)<.01 and done["moment"]["people"][0]["limbs"],done
+    wish={"what":"mend","scene":b["id"],"moment":done["moment"]}; path=f"/film/{fid}/render"; api("POST",path,{**wish,"moment":at},400); api("POST",path,{**wish,"moment":None},400); LED=[]
+    def lead(t,clip,m,rate,size,all_,need,out,check): LED.append(m); files=[out.with_name(f"{out.name}_{k}.avi") for k in ("lead","masks")]; [f.touch() for f in files]; return (*files,0)
+    film.mend.film=lead; n=len(b["takes"]); CALLS.clear(); api("POST",path,wish); v=wait(fid); b=v["scenes"][1]; t=b["takes"][b["take"]]; assert len(b["takes"])==n+1 and LED==[done["moment"]] and t["mended"]==LED and v["status"]=="done" and [c[0] for c in CALLS if isinstance(c,tuple)]==["follow"],(v["error"],CALLS,LED)
     HAVE.clear(); v=api("GET",f"/film/{fid}"); assert not v["references"] and states(v)==["ok"]*2 and v["status"]=="done", v
     api("POST",f"/film/{fid}/render",{"what":"cast"},fail=400); assert api("DELETE",f"/item/{fid}")["ok"] and not list(OUT.glob(f"{fid}*"))
 

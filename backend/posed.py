@@ -24,11 +24,23 @@ def people(im):
 
 def look(im, mid, far):
     """One look at a person: how sure, the 33 points in metres around the hips (x to the right of the picture, y up, z toward the camera), which of them are in the picture, and where to look better."""
+    return view(im,mid,far)[:4]
+def view(im, mid, far):
+    """The same, and where the 33 points are in the picture, in pixels."""
     r=np.linalg.norm(far-mid)*1.25; a=math.atan2(far[0]-mid[0],mid[1]-far[1]); c,s=math.cos(a),math.sin(a); k=r/128
     M=np.array([[c*k,-s*k,mid[0]-128*k*(c-s)],[s*k,c*k,mid[1]-128*k*(s+c)]]); part=cv2.warpAffine(im,M,(256,256),flags=cv2.INTER_AREA|cv2.WARP_INVERSE_MAP)
     out={o.size:o.ravel() for o in run(nets()[1],cv2.cvtColor(part,cv2.COLOR_BGR2RGB)[None].astype(np.float32)/255)}
     marks=out[195].reshape(39,5); P=out[117].reshape(39,3)[:33]*(1,-1,-1); P[:,:2]=P[:,:2]@np.array([[c,-s],[s,c]])
-    return out[1][0],P,marks[:33,4]>math.log(SURE/(1-SURE)),marks[33:35,:2]@M[:,:2].T+M[:,2]
+    return out[1][0],P,marks[:33,4]>math.log(SURE/(1-SURE)),marks[33:35,:2]@M[:,:2].T+M[:,2],marks[:33,:2]@M[:,:2].T+M[:,2]
+
+def limbs_of(P, here):
+    """(limbs, turn) of a body that look() saw: each limb that is in the picture, told from the hips, and how those are turned to the camera."""
+    hips=here[[23,24]].all(); side=P[23]-P[24] if hips else P[11]-P[12]; turn=math.degrees(math.atan2(-side[2],side[0])); back=stage.ry(-turn); d=lambda a,b: back@(P[b]-P[a]); chest=d(12,11); limbs={}
+    if hips: limbs={"spine":(d(23,11)+d(24,12)).tolist(),"twist":math.degrees(math.atan2(-chest[2],chest[0]))}
+    for s,n in (("l",0),("r",1)):
+        for k,a,b in (("arm",11,13),("fore",13,15),("hand",15,19),("thigh",23,25),("shin",25,27),("foot",27,31)):
+            if here[a+n] and here[b+n]: limbs[s+k]=d(a+n,b+n).tolist()
+    return limbs,turn
 
 def read(im):
     """{pose, limbs, turn} of the largest person: every limb that is in the picture, the pose of the list that is closest, and the turn to the camera. None without anybody.
@@ -39,10 +51,6 @@ def read(im):
             if sure>=SURE: sure,P,here,_=look(im,*better)  # the second look is centred on what the first one saw
             if sure>=SURE and here[[11,12]].all(): break
         else: return None
-    hips=here[[23,24]].all(); side=P[23]-P[24] if hips else P[11]-P[12]; turn=math.degrees(math.atan2(-side[2],side[0])); back=stage.ry(-turn); d=lambda a,b: back@(P[b]-P[a]); chest=d(12,11); limbs={}
-    if hips: limbs={"spine":(d(23,11)+d(24,12)).tolist(),"twist":math.degrees(math.atan2(-chest[2],chest[0]))}
-    for s,n in (("l",0),("r",1)):
-        for k,a,b in (("arm",11,13),("fore",13,15),("hand",15,19),("thigh",23,25),("shin",25,27),("foot",27,31)):
-            if here[a+n] and here[b+n]: limbs[s+k]=d(a+n,b+n).tolist()
+    limbs,turn=limbs_of(P,here); hips="spine" in limbs
     pose=stage.nearest(limbs); a=stage.POSES[pose].get("hips",0)  # a photo is read from the hips; a pose may turn its own
     return {"pose":pose,"limbs":stage.turned(limbs,a) if hips else limbs,"turn":round(turn-a if hips else turn)}

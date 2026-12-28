@@ -181,14 +181,18 @@ def changed(old, new, rate, w, h):
     off=[i for i in range(n) if not all(same(p,q) for p,q in zip(bodies(old,x,i/rate),bodies(new,y,i/rate)))]; return (off[0],off[-1]+1) if off else None
 
 def film(scene, w, h, rate, out, sec=0, check=lambda: None):
-    """Draws the two videos that lead SCAIL-2: the mannequins, and one flat colour for each of them. out: a path without its ending -> (lead, masks). Lossless: a blurred edge between two colours is a third person."""
-    all_,_=tracks(scene); cam=camera(scene,w,h); n=max(frames(scene,rate),math.ceil(sec*rate))+4; files=[out.with_name(f"{out.name}_{k}.avi") for k in ("lead","masks")]; videos=[cv2.VideoWriter(str(f),cv2.VideoWriter_fourcc(*"FFV1"),rate,(w,h)) for f in files]; order=None
+    """Draws the two videos that lead SCAIL-2 through a scene -> (lead, masks). out: a path without its ending."""
+    all_,_=tracks(scene); last=scene["seconds"]
+    return draw(lambda i: bodies(scene,all_,min(i/rate,last)) if (i-1)/rate<last else None,camera(scene,w,h),max(frames(scene,rate),math.ceil(sec*rate))+4,rate,out,check)
+def draw(at, cam, n, rate, out, check=lambda: None, order=None):
+    """Two videos of n pictures: the mannequins, and one flat colour for each of them. at(i): the bodies in picture i, or None when it is the one before again. order: the numbers of the people as the start picture has them, from left to right.
+    Lossless: a blurred edge between two colours is a third person."""
+    w,h=cam["w"],cam["h"]; files=[out.with_name(f"{out.name}_{k}.avi") for k in ("lead","masks")]; videos=[cv2.VideoWriter(str(f),cv2.VideoWriter_fourcc(*"FFV1"),rate,(w,h)) for f in files]; last=None
     if not all(v.isOpened() for v in videos): raise RuntimeError("The movement of the mannequins could not be written.")
     try:
-        last=None
         for i in range(n):
-            check(); t=min(i/rate,scene["seconds"]); now=bodies(scene,all_,t)
-            if last is None or t<scene["seconds"] or i/rate-t<1/rate:
+            check(); now=at(i)
+            if now is not None or last is None:
                 ids=np.zeros((h,w),np.uint8); pic=stage.picture(now,cam,ids)
                 if order is None:  # from left to right as they are seen first; who is not in the first picture comes after them
                     men=[k for k,b in enumerate(now) if not b.box]; x=lambda k: np.mean(np.nonzero(ids==k+1)[1]) if (ids==k+1).any() else w+k; order=sorted(men,key=x)

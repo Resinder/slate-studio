@@ -486,6 +486,13 @@ For what happens in between, press the plus between “At the start” and “At
 
 Key moments need SCAIL-2 (Models page) to be followed exactly; without it the video model only reads them as words. The lips of somebody who speaks do not follow the voice in such a scene. When you change one moment, only that part of the video is made again, as long as the camera stands still.
 
+## Correct one moment of a finished video
+<!-- mend #/make/film -->
+<!-- words: correct fix moment arm hand foot leg pose drag again seconds düzelt yanlış an kol el ayak bacak sürükle saniye yeniden elle -->
+To correct a finished video by hand, stop it at the moment you want to correct and press “Correct a moment”. A mannequin lies over each person in the picture. Drag a dot to where the hand, the elbow, the foot or the head belongs; the dot at the hips moves the whole body, and “Nearer” and “Farther” move a joint toward the camera or away from it. “Made again from” and “Made again to” say which seconds change. The people go on moving as before, with your correction in it; everything before and after stays, and so does the take you had. Several moments are corrected one after the other.
+
+This needs SCAIL-2 from the Models page and, unless the people were placed with key moments, the pose reader. Somebody who is small, covered or only partly in the picture may not be found: choose another moment. Only people can be moved, not things. In the corrected seconds the lips do not follow the voice, and a camera that moves may stand still.
+
 ## What the model gets
 <!-- told #/make/film -->
 <!-- words: prompt exact words model told sent text rewrite istem komut modele giden metin ne söyleniyor -->
