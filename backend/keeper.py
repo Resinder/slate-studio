@@ -34,6 +34,7 @@ def voice(ctx, c, e):
     k=c.get("kept") or {}; there=(e["sample"] or {}).get("wav")
     if not c["kind"]==e["kind"]=="person" or k.get("wav") and (not there or k["wav"]==there and k.get("said")==library.speaks_as(ctx,c["id"])[1:3]): return None
     own=copied(c)
+    if not own and film.owner(ctx,c): return None  # a double: the voice is kept with whom it belongs to
     if own and own.get("of") or not (s:=library.heard(ctx,c["id"])): return None  # it came from the library: library.newer says when that has another one
     s=own or s; f=there and library.file(e["id"],there); return None if f and filecmp.cmp(film.OUTDIR/s["wav"],f,shallow=False) else s
 def copied(c):

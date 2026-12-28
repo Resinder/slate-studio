@@ -31,20 +31,21 @@ def mark_of(id, sign):
     """The logo of a poster for any ground, see poster.mark."""
     if not (f:=OUTDIR/f"{id}.logo_dark.png").is_file(): return poster.mark(sign)
     light,dark=poster.mark(sign),poster.mark(loaded(f,f.stat().st_mtime_ns)); return lambda ground: (dark if poster.on(ground)=="#ffffff" else light)(ground)
-def poster_of(id, d): pic,cut,sign=stuff(id,d.get("p","")); return {**d,"origin":shown_in(id,d.get("p","")) if d["style"]!="words" else ("",[]),"mark":mark_of(id,sign) if d["logo"] and sign is not None else None},pic,cut
+def poster_of(id, d): pic,cut,sign=stuff(id,d.get("p","")); return {**d,"origin":shown_in(id,d.get("p","")),"mark":mark_of(id,sign) if d["logo"] and sign is not None else None},pic,cut
 def keep_poster(id, d, note):
-    d=poster.bound(d); full,pic,cut=poster_of(id,d); film.put(OUTDIR/f"{id}.png",poster.signed(full,logo.coded(poster.draw(full,"portrait",pic,cut))))
+    d=poster.bound(d); full,pic,cut=poster_of(id,d); film.put(OUTDIR/f"{id}.png",poster.signed(full,"portrait",logo.coded(poster.draw(full,"portrait",pic,cut))))
     film.put(OUTDIR/f"{id}.json",json.dumps({**note,"title":note["title"] if note.get("named") else (" ".join(d["head"].split()) or note["asked"].get("topic") or "Poster")[:200],"kind":"poster","poster":d}).encode()); return d
 def read_poster(id):
     note=note_of(id)
     if not note.get("poster"): raise HTTPException(404,"There is no such poster.")
-    note["poster"]={**poster.DEFAULTS,**note["poster"]}; return note
+    d=note["poster"]={**poster.DEFAULTS,**note["poster"]}; d["pages"]=[{"alone":{},**p} for p in d["pages"]]; return note  # what a poster of before lacks
 def show_poster(id):
     note=read_poster(id); d=note["poster"]; pic,cut,sign=stuff(id)
     def seen(p=""): got=stuff(id,p); a,b,c,e=poster.subject(got[1])[0] if got[1] is not None else (.25,.25,.75,.75); at=f"{id}.{p}.picture.png"; return {"back":p in note.get("before",{}),"has":[k for k,x in zip(STUFF,got) if x is not None],"pic":at if p and (OUTDIR/at).is_file() else f"{id}.picture.png","focus":[(a+c)/2,(b+e)/2]}
     return {"id":id,"v":(OUTDIR/f"{id}.png").stat().st_mtime,**d,**seen(),"pages":[{**p,**seen(p["p"])} for p in d["pages"]],"palettes":poster.palettes(cut if cut is not None else pic,sign)}
 def leaf_of(d, p): return next((x for x in d["pages"] if x["p"]==p),None) if p else d
-def placed_as(x): return {k:x[k] for k in ("at","zoom","style")}
+def placed_as(x): return {k:x[k] for k in ("at","zoom","style","alone")}
+def pictured(x): return x["style"]!="words" or any(a["style"]!="words" for a in x["alone"].values())  # in one of its sizes at least
 def keep_before(id, p):
     """The picture that is about to go is kept with its cut-out and where it sat: one for each picture of a post."""
     if not all((OUTDIR/f"{id}.{k}").is_file() for k in ("picture.png","json")): return  # its first picture, or a poster that is being made: there is none before
@@ -129,8 +130,8 @@ def poster_another(id:str, topic:str=Form(""), picture:str=Form(""), small:str=F
     note=read_poster(id); d=note["poster"]; leaves=[d,*d["pages"]]; topic,picture=topic.strip()[:2000],picture.strip()[:1000]; mine=bool(file and file.filename); same=not (mine or write or picture or topic)
     if running(id): raise HTTPException(409,"This poster is being worked on.")
     if write and not topic: raise HTTPException(400,"Say what the new one is for.")
-    shows=[x for x in leaves if x["style"]!="words"]; own={x["p"] for x in d["pages"] if x in shows and (OUTDIR/f"{id}.{x['p']}.picture.png").is_file()}
-    if not same and any(x["style"]=="cut" for x in shows) and not M.has("cutout"): raise HTTPException(400,"Cutting out the subject needs the Cut-out models. You can download them on the Models page, or choose another style.")
+    shows=[x for x in leaves if pictured(x)]; own={x["p"] for x in d["pages"] if x in shows and (OUTDIR/f"{id}.{x['p']}.picture.png").is_file()}
+    if not same and any(a["style"]=="cut" for x in shows for a in (x,*x["alone"].values())) and not M.has("cutout"): raise HTTPException(400,"Cutting out the subject needs the Cut-out models. You can download them on the Models page, or choose another style.")
     if shows and not (same or mine or P.image_models("")): raise HTTPException(400,"No picture model is installed yet. Download one on the Models page, or use your own picture.")
     try: worn=brands.get(note.get("brand") or note["asked"].get("brand",""))
     except KeyError: worn=None  # none, or deleted since
@@ -146,7 +147,7 @@ def poster_another(id:str, topic:str=Form(""), picture:str=Form(""), small:str=F
     asked={"style":d["style"],"font":d["font"],"pages":len(leaves),"keep":True,"topic":topic,"picture":picture,"files":mine,"brand":worn["id"] if worn else ""}; projects.follow(id,jid)
     def work(j):
         by=[e for e in note.get("credits",[made.lost("pictures")]) if e["job"]!="writer"] if same else made.given(src,"pictures") if mine else []; told={}
-        for x in leaves: x.update(dict.fromkeys(poster.TEXTS,""),**({} if same or x["style"]=="cut" else {"at":None}))  # cut out, the place of the subject belongs to the design; else it was that of the old picture
+        for x in leaves: x.update(dict.fromkeys(poster.TEXTS,"")); [a.update(at=None) for a in (x,*x["alone"].values()) if not same and a["style"]!="cut"]  # cut out, the place of the subject belongs to the design; else it was that of the old picture
         d["small"]=small
         if write:
             j["step"]="Writing the words"; P.release("comfy"); words="\n".join(x for x in (topic,small.strip()) if x); ln=LANG_NAMES.get(planner.tongue(words) if worn and worn["about"] else "",planner.SAME); got=planner.poster(planner.for_brand(words,worn),ln,len(written),has); by.append(made.writer()); asked["picture"]=picture or got["picture"]
@@ -201,7 +202,9 @@ def poster_redraw(id:str, picture:str=Form(""), keep:bool=Form(True), page:str=F
         with poster_lock:
             n=read_poster(id); d=n["poster"]; n["asked"]|={"picture":picture.strip()[:1000]} if picture.strip() and not page else {}
             for x in [] if placed else d["pages"] if page else [d]:
-                if not page or x["p"]==page: x.update(at=None,zoom=1,style="photo" if x["style"]=="words" else x["style"])
+                if page and x["p"]!=page: continue
+                if x["style"]=="words": x["style"]="photo"
+                for a in (x,*x["alone"].values()): a.update(at=None,zoom=1)  # a size with words only by itself keeps them
             n["credits"]=made.got(made.here(),"",*n.get("credits",[made.lost("pictures")]),*(made.given(src,"pictures") if src else ()))  # shortcut: a poster names every model that ever worked on it, also of a picture that was replaced
             keep_poster(id,d,n)
         return f"{id}.png"
@@ -219,7 +222,7 @@ def poster_back(id:str, page:str=Body("",embed=True)):
             f,old,aside=(OUTDIR/f"{at}.{k}{n}.png" for n in ("","_was","_swap"))
             for a,b in ((f,aside),(old,f),(aside,old)):
                 if a.is_file(): swap(a,b)
-        note["before"][page]=placed_as(x); x.update(was); keep_poster(id,d,note)
+        note["before"][page]=placed_as(x); x.update({"alone":{},**was}); keep_poster(id,d,note)
     return show_poster(id)
 
 @router.post("/poster/{id}/logo")
@@ -268,4 +271,4 @@ def poster_file(id:str, size:str, ext:str, w:int=0, draft:str="", page:str=""):
         except (ValueError,TypeError,AttributeError): raise HTTPException(400,"unknown choice")
     else: d=poster.page(d,n)
     full,pic,cut=poster_of(id,d); img=poster.draw(full,size,pic,cut,scale=min(1,max(64,w)/W) if w else 1)
-    return Response(poster.signed(full,logo.coded(img)) if ext=="png" else poster.jpg(full,img,90),media_type=f"image/{'png' if ext=='png' else 'jpeg'}",headers={"Cache-Control":"max-age=3600"} if w else {})
+    return Response(poster.signed(full,size,logo.coded(img)) if ext=="png" else poster.jpg(full,size,img,90),media_type=f"image/{'png' if ext=='png' else 'jpeg'}",headers={"Cache-Control":"max-age=3600"} if w else {})

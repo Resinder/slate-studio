@@ -43,17 +43,30 @@ def test_design():
             w,h_=poster.SIZES[size][1:3]; a=poster.draw(d,size,pic,cut,.25); assert a.shape==(round(h_*.25),round(w*.25),3),(style,size,a.shape)
             b=poster.draw(empty,size,pic,cut,.25); assert np.abs(a.astype(int)-b).max()>60,(style,size)
     d=poster.bound({**WORDS,**sets[0]}); left,right=(poster.draw({**d,"at":[x,.5],"zoom":2,"mark":None},"wide",pic,cut,.2) for x in (.3,.7)); assert np.abs(left.astype(int)-right).mean()>3
-    b=poster.pdf("print",[poster.jpg(d,poster.draw({**d,"mark":None},"print",pic,cut,.1))]*2); at_=int(b.split(b"startxref\n")[1].split()[0]); places=re.findall(rb"(\d{10}) 00000 n",b[at_:]); assert b.startswith(b"%PDF") and b.count(b"/Type/Page/")==2 and len(places)==8 and all(b[int(p):].startswith(b"%d 0 obj"%i) for i,p in enumerate(places,1))
+    b=poster.pdf("print",[poster.jpg(d,"print",poster.draw({**d,"mark":None},"print",pic,cut,.1))]*2); at_=int(b.split(b"startxref\n")[1].split()[0]); places=re.findall(rb"(\d{10}) 00000 n",b[at_:]); assert b.startswith(b"%PDF") and b.count(b"/Type/Page/")==2 and len(places)==8 and all(b[int(p):].startswith(b"%d 0 obj"%i) for i,p in enumerate(places,1))
     for bad in ({"style":"round"},{"font":"Comic"},{"side":"left"},{"ink":"red"},{"zoom":"big"},{"at":[1]},{"head":"Жук","font":"Fashion"}):
         try: poster.bound({**d,**bad})
         except ValueError: continue
         raise AssertionError(bad)
     # a post to swipe through: a further picture has words and a place of its own, and shares the rest
     one={"p":"aaaaaa","head":" Neden  1","font":"Comic","ground":"red"}; m=poster.bound({**d,"pages":[one,{"p":"bbbbbb","style":"cut","zoom":9,"at":[2,.5]}]}); a,b=m["pages"]
-    assert a=={"p":"aaaaaa","head":"Neden 1","text":"","call":"","small":"","style":"words","side":"","at":None,"zoom":1} and (b["style"],b["zoom"],b["at"])==("cut",3,[1,.5]) and poster.page(m,1)["ground"]==d["ground"] and poster.page(m,0) is m and poster.bound(m)==m,m
+    assert a=={"p":"aaaaaa","head":"Neden 1","text":"","call":"","small":"","style":"words","side":"","at":None,"zoom":1,"alone":{}} and (b["style"],b["zoom"],b["at"])==("cut",3,[1,.5]) and poster.page(m,1)["ground"]==d["ground"] and poster.page(m,0) is m and poster.bound(m)==m,m
     for bad in ([one,one],[{"head":"x"}],["x"],[{**one,"p":"../../"}],[{**one,"style":"round"}],[{"p":f"{i:06}"} for i in range(poster.PAGES)]):
         try: poster.bound({**d,"pages":bad})
         except ValueError: continue
+        raise AssertionError(bad)
+
+def test_alone():
+    """One size laid out by itself: the others stay, words and colours are shared, and what a poster of before lacks is empty."""
+    own={"style":"split","side":"start","at":[.2,.3],"zoom":2}; d={**poster.bound({**WORDS,"zoom":1.5,"alone":{"story":own,"a3":own}}),"mark":None}; was={**d,"alone":{}}; see=lambda d,k: poster.draw(d,k,cup(),cup(True),.2)
+    assert d["alone"]=={"story":own} and poster.bound(d)=={k:v for k,v in d.items() if k!="mark"} and poster.bound({})["alone"]=={},"only the chosen sizes have one"
+    assert poster.bound({"zoom":1.5,"side":"end","alone":{"story":{"zoom":9}}})["alone"]=={"story":{"style":"photo","side":"end","at":None,"zoom":3}},"what it does not say is as in the others"
+    assert np.array_equal(see(d,"story"),see({**was,**own},"story")) and not np.array_equal(see(d,"story"),see(was,"story")) and np.array_equal(see(d,"square"),see(was,"square"))
+    for a,b in (({**d,"head":"Neu"},{**was,**own,"head":"Neu"}),({**d,"ground":"#aa2200"},{**was,**own,"ground":"#aa2200"})): assert np.array_equal(see(a,"story"),see(b,"story")),"words and colours are shared"
+    m=poster.bound({**d,"pages":[{"p":"aaaaaa","style":"photo"},{"p":"bbbbbb","alone":{"story":own,"a3":own}}]}); assert [p["alone"] for p in m["pages"]]==[{},{"story":own}] and poster.at_size(poster.page(m,1),"story")["zoom"]==1,"each picture of a post for itself"
+    for bad in (None,[1],{"story":1},{"story":{"style":"round"}},{"story":{"at":[1]}},{"story":{"zoom":"big"}}):
+        try: poster.bound({**d,"alone":bad})
+        except (ValueError,TypeError): continue
         raise AssertionError(bad)
 
 def test_sizes():
@@ -105,6 +118,15 @@ def test_order():
     api("POST",f"/item/{id}/name",{"title":"Final"}); api("POST","/poster/"+id,{"text":"Neu"}); g=api("GET","/gallery")["items"][0]; assert g["title"]=="Final" and g["asked"]["topic"]=="a small coffee house" and api("GET","/poster/"+id)["text"]=="Neu",g; after=fetch(f"/outputs/{id}.png")
     for bad in ({"style":"round"},{"zoom":"big"},{"at":5},{"head":"Жук","font":"Fashion"},{"ground":None}): api("POST","/poster/"+id,bad,400)
     assert fetch(f"/outputs/{id}.png")==after
+
+    # one size by itself: kept, in its file and in the zip, there after another picture is drawn and taken back
+    f=lambda k: fetch(f"/poster/{id}/{k}.png"); story,square=f("story"),f("square"); w=api("POST","/poster/"+id,{"alone":{"story":{"style":"split","side":"end","at":[.2,.3],"zoom":2},"wide":{"style":"words"}}})
+    mine=f("story"); assert w["alone"]["story"]["zoom"]==2 and w["zoom"]==1.4 and mine!=story and f("square")==square and zipfile.ZipFile(io.BytesIO(fetch(f"/poster/{id}.zip"))).read("Story 1080x1920.png")==mine,w["alone"]
+    done(many(f"/poster/{id}/picture",{"file":cv(cup()[...,::-1])})); v=api("GET","/poster/"+id)["alone"]; assert v=={"story":{"style":"split","side":"end","at":None,"zoom":1},"wide":{**w["alone"]["wide"],"at":None,"zoom":1}} and v["wide"]["style"]=="words",v
+    assert api("POST",f"/poster/{id}/back",{})["alone"]==w["alone"] and f("story")==mine; api("POST","/poster/"+id,{"alone":{"story":5}},400)
+    b,j=done(many(f"/poster/{id}/another",{},write="false")); assert api("GET","/poster/"+b)["alone"]==w["alone"]; api("DELETE","/item/"+b)
+    n=json.loads((OUT/f"{id}.json").read_text("utf-8")); del n["poster"]["alone"]; n["poster"]["pages"]=[{"p":"aaaaaa",**{k:poster.DEFAULTS[k] for k in poster.LEAF if k!="alone"}}]; (OUT/f"{id}.json").write_text(json.dumps(n),"utf-8")
+    v=api("GET","/poster/"+id); assert v["alone"]=={}==v["pages"][0]["alone"] and f("story")==story,"a poster of before"; api("POST","/poster/"+id,{"pages":[]})
 
     # its files
     look=lambda b: cv2.imdecode(np.frombuffer(b,np.uint8),-1).shape; assert look(fetch(f"/poster/{id}/story.png"))==(1920,1080,3) and look(fetch(f"/poster/{id}/wide.jpg?w=480"))==(270,480,3) and fetch(f"/poster/{id}/print.pdf")[:5]==b"%PDF-"
@@ -228,5 +250,5 @@ def test_another():
     planner.poster=fails; b,j=done(another(a,topic="x")); assert j["status"]=="error" and set(OUT.iterdir())==have; planner.poster=real
 
 if __name__=="__main__":
-    for t in (test_logo_on_ground,test_design,test_sizes,test_many_lines,test_order,test_another,test_film_poster): t(); print("ok:",t.__name__,flush=True)
+    for t in (test_logo_on_ground,test_design,test_alone,test_sizes,test_many_lines,test_order,test_another,test_film_poster): t(); print("ok:",t.__name__,flush=True)
     P.STOP.set(); shutil.rmtree(TMP,ignore_errors=True); os._exit(0)

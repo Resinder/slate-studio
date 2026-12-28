@@ -163,25 +163,31 @@ The download is a zip with SVG and PNG, in colour, white and black. A film can t
 
 ## Poster
 <!-- poster #/make/poster -->
-<!-- words: flyer social post carousel print size bleed cut marks business card a3 a5 banner afiş boyut matbaa baskı kartvizit el ilanı taşma payı kesim poster broşür gönderi kaydırmalı sosyal medya instagram -->
+<!-- words: flyer social post carousel print size afiş boyut baskı poster broşür gönderi kaydırmalı sosyal medya instagram -->
 Posters and pictures for social media: words, picture and layout as one design in every size you need.
 
 1. **Say what it is for.** The writer finds the words and the picture. Or write the words yourself. <!-- [name=topic] -->
 2. **One picture or several.** A post to swipe through has up to ten: a cover, and one thought on each picture after it. <!-- [name=pages] -->
 3. **Make it.** The same design comes in six sizes, from a square post to A4, and in others if you like. <!-- .send -->
-4. **Change what you like.** Words, colours, font, layout and the place of the picture: you see every size at once. <!-- #edit -->
+4. **Change what you like.** Words, colours, font, layout and the place of the picture: you see every size at once. One size can also be put right by itself. <!-- #edit -->
 
 Under the open poster, “Add a picture to swipe to” makes a post of any poster. Each picture has its own words, layout and, if you like, its own photo or drawing; colours, font and logo are shared. Earlier and Later change the order.
-
-**More sizes.** The poster begins with six. “More sizes”, at the end of their row, has more for the screen (YouTube cover, page header) and for print (A3, A4 lying, A5 flyer, business card, 2 × 1 m banner), and takes a size of your own in pixels or mm. A side has 250 to 8000 pixels or 40 to 3000 mm, and the longer one is at most three times the shorter one, because the words would not fit otherwise. A poster has up to 12 sizes, and you can take out those you do not need. A brand can have its own sizes too: choose them on its page, and its new posters come in them.
-
-**For a print shop.** “PDF to print” has the real size in mm: that of the size on show, or else the first one for print. Up to A3 it has 300 dots per inch; larger ones have fewer, because they are seen from further away. “3 mm bleed and cut marks” lets the picture go on 3 mm over each edge, as in a mirror, and shows where to cut. The colours are RGB, not CMYK: ask the print shop whether it takes that.
 
 **The same design again.** “Another like this”, under the open poster or in its three dots, makes the next one of a series: say what it is for, and the writer fills the same fields. Layout, colours, font, logo and the number of pictures stay. A new picture is drawn, or you bring your own; in a post, all pictures then show yours. Without the writer the fields are empty and wait for you. The first poster stays as it is. When you choose a brand in the form, “Your look” offers the last poster of this brand, or the newest one you marked as a favourite.
 
 When you have replaced or painted over a picture, “Bring back the picture before” gets the old one again. Press it once more to return to the new one.
 
 Downloads are a PNG for each size, a PDF for printing, or all chosen sizes as a zip. In the zip of a post to swipe through, the square, portrait and story sizes and your own in pixels are folders with the pictures in their order. LinkedIn takes such a post as one PDF: “PDF for LinkedIn”.
+
+## The sizes of a poster
+<!-- postersizes #/make/poster -->
+<!-- words: poster size sizes only one different bleed cut marks print shop business card a3 a5 banner afiş boyut tek yalnız matbaa baskı kartvizit el ilanı taşma payı kesim -->
+
+**More sizes.** The poster begins with six. “More sizes”, at the end of their row, has more for the screen (YouTube cover, page header) and for print (A3, A4 lying, A5 flyer, business card, 2 × 1 m banner), and takes a size of your own in pixels or mm. A side has 250 to 8000 pixels or 40 to 3000 mm, and the longer one is at most three times the shorter one, because the words would not fit otherwise. A poster has up to 12 sizes, and you can take out those you do not need. A brand can have its own sizes too: choose them on its page, and its new posters come in them.
+
+**One size by itself.** What looks right in the story can spoil the square. Click the size that needs something else and choose “Only this size” under the row: its layout, where the words stand, and the place and size of the picture then change only there, and it is marked “By itself”. Words, colours, font and logo stay the same in all sizes. “As the others” takes it back. In a post to swipe through, this is for each picture. When you draw or bring another picture, it is placed anew in every size.
+
+**For a print shop.** “PDF to print” has the real size in mm: that of the size on show, or else the first one for print. Up to A3 it has 300 dots per inch; larger ones have fewer, because they are seen from further away. “3 mm bleed and cut marks” lets the picture go on 3 mm over each edge, as in a mirror, and shows where to cut. The colours are RGB, not CMYK: ask the print shop whether it takes that.
 
 ## 3D
 <!-- object #/make/object -->
@@ -519,6 +525,20 @@ When a font is deleted, everything that used it still opens and is drawn in Mode
 <!-- finish #/make/film -->
 <!-- words: look tone colour color grade vintage cinematic black white görünüm renk ton sinematik siyah beyaz -->
 Look of the whole film, under Finish, gives all scenes one tone: natural, warm, cool, vintage, or black and white. You see it at once, and no scene is rendered again.
+
+## Now, memories and dreams
+<!-- levels #/make/film -->
+<!-- words: level reality memory flashback dream imagined shadow ghost double katman gerçeklik anı hatıra rüya hayal gölge hayalet eş geçmiş -->
+A film can move between what happens now, what somebody remembers and what they only imagine. Each of these is a level, with a tone, a sound and, if you like, a style of its own.
+
+1. **Set the levels.** With no scene chosen, open Look: under “Levels of reality” are Memory and Imagined to begin with. Change them, copy them, remove them, or add your own. <!-- [data-act=leveladd] -->
+2. **Say which scene is which.** Choose a scene; under Picture, “Level of reality” has them all. Without one, a scene is now. Its card on the storyboard shows the name of its level. <!-- [data-act=level] -->
+
+Another tone or sound changes every scene of that level when you update the film, and nothing is drawn or spoken again. Only another style draws its scenes again. The tone is seen at once; “Hear it” plays the sound, which comes into the film when it is rendered, not into the quick preview. It is laid on who speaks in the scene, on the effects and on the place. Who only tells the film stands outside of it: a line without a speaker stays clear, also when somebody of the cast tells the film. Music stays as it is.
+
+A new episode of a series begins with the levels of the last one.
+
+A living shadow, a ghost or a reflection is a double: open the person under Cast and press “Make a double”. It is drawn from their picture and speaks with their voice, unless you give it another one, and it can stand beside them in a scene. Say in its description how it is drawn. When their picture changes, the double is drawn again too.
 
 ## Voices and moving lips in a film
 <!-- lips #/make/film -->
