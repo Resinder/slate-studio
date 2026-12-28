@@ -161,6 +161,17 @@ there: true when it can be seen, also in part, small, in the dark or as somethin
     try: seen={x["name"] for x in got["things"] if x["there"]}; return [x for x in things if x not in seen]
     except (KeyError,TypeError,AttributeError): return []
 
+def twice(pic, who, more=False):
+    """The names of those who are in a picture more than once, also as a second head or a body without one. who: [(name, look)]. more: see verify_scene.
+    The model only lists whom it sees and the code counts: asked whether somebody is there twice, it said so of 27 good pictures out of 63, see docs/architecture.md."""
+    got=_ask("The people of this scene: "+"; ".join(f"{n}: {l}" for n,l in who)+""".
+List everybody who can be seen in this picture, going from the left to the right, each head and each body once. A head and the body under it are one entry; a second head is an entry of its own, also when it looks like the same person, touches the first one or is above or behind it. A crowd in the background is not listed.
+where: where in the picture, in at most six words. looks: hair and clothes, in at most eight words. who: which of the people it is, or looks like. head: seen, also from behind or the side; covered when something stands in front of it or it is outside of the picture; missing when there is a neck or a body and no head on it. body: seen, or missing when there is only a head.""",
+        _form(all=_list(8,where=_T,looks=_T,who={"type":"string","enum":[n for n,_ in who]+["somebody else"]},head={"type":"string","enum":["seen","covered","missing"]},body={"type":"string","enum":["seen","missing"]})),[pic],more)
+    try: seen=[n for n,_,_ in {(x["who"],x["where"],x["looks"]) for x in got["all"]}] if got else []  # it sometimes says one entry over and over
+    except (KeyError,TypeError): return []
+    return [n for n,_ in who if seen.count(n)>1]
+
 def letters(pic, more=False):
     """The writing that catches the eye in a picture, as far as it can be read, or "". more: see verify_scene."""
     got=_ask("""Is there writing in this picture: words, letters, a logo or signs that look like letters, also invented or garbled ones?
