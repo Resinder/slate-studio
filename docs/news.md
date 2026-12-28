@@ -10,6 +10,7 @@ The first number below is the version of this copy: the program shows it, and .g
 - Give somebody a living shadow or a ghost: the same body and voice, drawn another way.
 - Render several films through the night, and read in the morning what was made and what needs a look.
 - See every picture and hear every line on one page before anything is animated.
+- Set key moments inside a scene: who strikes whom at which second, and whether it lands. Change one, and only that part of the video is made again.
 - Paint over a part of a picture, and only that part is drawn again or taken out.
 - Captions follow every spoken word, also on your own videos.
 - The camera arrives where it should when it goes up or down, or pulls back: Slate Studio draws the first and the last picture, and films the way between them.

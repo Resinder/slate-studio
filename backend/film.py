@@ -6,7 +6,7 @@ from collections import Counter
 from pathlib import Path
 import cv2
 import numpy as np
-import captions, faces, finish, grade, levels, made, models, motion, moved, origin, planner, proof, props, reviewer, rig, stage, times, titles
+import captions, faces, finish, grade, levels, made, models, moments, motion, moved, origin, planner, proof, props, reviewer, rig, stage, times, titles
 import stills as sizes  # stills() here gives scenes their first picture
 import pipeline as P
 from config import *
@@ -206,7 +206,7 @@ def migrate(old):
 
 DRAWN = ("visual","shot","angle","lens","light","blocking","cast","wears","stage","stage_end")  # what a scene's picture is made from
 STILL = re.compile("style|shot|angle|visual|where|look_.*|light|lens")  # the parts of the words that a picture is drawn from, see prompt()
-MOVED = ("motion","seconds","ending","photo","fit")                     # what its movement is made from, besides the picture
+MOVED = ("motion","seconds","ending","photo","fit","moments")                     # what its movement is made from, besides the picture
 def outdate(s, picture=True):
     """What the scene shows was changed: its take is out of date, and so is its picture unless it is the user's own."""
     s["stale"]=s["stale"] or bool(s["takes"]) and not own_take(s)
@@ -520,10 +520,14 @@ def owner(ctx, c):
 def led(s):
     """The user's video whose people show the people of this scene how to move, or None."""
     f=s.get("follow"); return f if f and not s["photo"] and (OUTDIR/f["clip"]).is_file() and models.has("follow") else None
+def danced(s):
+    """Do the people move from moment to moment as they were set on the stage? Then its mannequins lead them. A video of the user goes first."""
+    return moments.staged(s) and not led(s) and models.has("follow")
+def steered(s): return led(s) or danced(s)
 def mouth(ctx, s):
     """What the scene's character is seen saying, or None when nobody's lips have to move.
     shortcut: they stand still when several people talk; LTX-2 has to show first that it keeps them apart (#114)."""
-    if any(r["narration"] for r in s["replies"]) or not (speaker(ctx,s) and s["lips"] and not s["photo"] and not led(s) and ctx["settings"]["narrate"] and models.has("lips")): return None
+    if any(r["narration"] for r in s["replies"]) or not (speaker(ctx,s) and s["lips"] and not s["photo"] and not steered(s) and ctx["settings"]["narrate"] and models.has("lips")): return None
     n=recording(s); return n["wav"] if n else narr_key(ctx,s) if s["narration"] else None
 def wanted(ctx, s): return {"fps":ctx["settings"]["fps"],"said":mouth(ctx,s)}
 def outdated(ctx, s):
@@ -573,7 +577,7 @@ def lands(ctx, s):
 def may_land(ctx, s):
     """The same, whoever films it. Only with Automatic, and when the user did not decide the end or the camera in another way. The next scene may go on from here: it begins with this clip's last frame, and when it stays as it is, arrives() goes before this."""
     if mover(ctx,s) not in ("","auto") or s["photo"] or s["end_own"] or s["stage_end"] or "camera" in s.get("reworded",{}) or s["motion"] not in ENDS or not models.has("references"): return ""
-    return "" if own_take(s) or led(s) or mouth(ctx,s) else ENDS[s["motion"]]
+    return "" if own_take(s) or steered(s) or mouth(ctx,s) else ENDS[s["motion"]]
 def ends_anew(s):
     """The user said how the scene ends after the take in the film was made: that goes before the next scene."""
     t=s["takes"][s["take"]] if s["take"] is not None else None
@@ -581,7 +585,7 @@ def ends_anew(s):
     return bool(t and (s["ending"] or s["stage_end"]) and (t["ending"]!=ending(s) if "ending" in t else not s["end"]))
 def meets(ctx, i):
     """A new take of scene i ends where the next one starts."""
-    s=ctx["scenes"][i]; return bool(arrives(ctx,i) and rig.arrives(mover(ctx,s)) and not (s["photo"] or own_take(s) or ends_anew(s) or mouth(ctx,s) or led(s)))
+    s=ctx["scenes"][i]; return bool(arrives(ctx,i) and rig.arrives(mover(ctx,s)) and not (s["photo"] or own_take(s) or ends_anew(s) or mouth(ctx,s) or steered(s)))
 def seen(ctx, s, end=False):
     """The cast in the picture. With a stage: who the camera sees on it, and the places and things nobody put on it."""
     if not (s["stage_end"] if end else stage.start(s)): return members(ctx,s)
@@ -662,23 +666,25 @@ def needs(s):
     n=s.get("needs") or {}; return n["words"] if n and n.get("of")==motion.action(s) else ""
 def heading(s):
     """Which ways the storyboard lets the camera go, see moved.meant(); None when it leaves that open, or a video of the user or the stage decides it."""
-    mine=s.get("reworded",{}).get("camera"); return None if led(s) or s["photo"] or s["stage_end"] else moved.meant(s["motion"],mine["text"] if mine else None)
+    mine=s.get("reworded",{}).get("camera"); return None if steered(s) or s["photo"] or s["stage_end"] else moved.meant(s["motion"],mine["text"] if mine else None)
 def strays(ctx, s):
     """Where the camera of the take in the film goes another way than the storyboard says: {does, says}, or None."""
     return moved.strays(((take(ctx,s) or {}).get("qc") or {}).get("way") or [],heading(s))
 def picture_words(ctx, s, here=(), first=1, log=None):
     """prompt() for the picture model, see nameless(). What the user wrote with the pen goes out as it is."""
     return prompt(ctx,s,still=True,log=log,bare=lambda text: nameless(ctx,text,here,first))
-def prompt(ctx, s, still=False, before=False, log=None, plainly=False, bare=lambda text: text):
+def prompt(ctx, s, still=False, before=False, log=None, plainly=False, bare=lambda text: text, goes=False):
     """The scene in words: for its picture (still), its video, or the part of its video before what happens in the end. log: gets its parts, in this order, see wording().
+    goes: with still, what the people do from moment to moment, see danced().
     A picture is drawn from English words, as far as there are any, see english(). shortcut: a video gets the user's own; put them into English too when that is measured to move better."""
     put=(lambda text, who="": bare(english(ctx,text,who) or text)) if still else lambda text, who="": text
-    ends_=lambda: ". ".join(x for x in (wording(s,"moves",stage.moves(s,names(ctx)),log),wording(s,"ending",s["ending"].rstrip(" .,"),log)) if x); say=lambda part,text: wording(s,part,text,log); angle="" if stage.start(s)+s["stage_end"] and s["angle"] in stage.ROUND else s["angle"]
+    ends_=lambda: ". ".join(x for x in (wording(s,"moves",moments.words(s,names(ctx)),log),wording(s,"ending",s["ending"].rstrip(" .,"),log)) if x); say=lambda part,text: wording(s,part,text,log); angle="" if stage.start(s)+s["stage_end"] and s["angle"] in stage.ROUND else s["angle"]
     shot="" if len(stage.start(s))>1 and s["shot"]=="over the shoulder" else s["shot"]  # its words would add one more person
     camera="" if still else say("camera",MOTION_EN[s["motion"]]); camera+="."*bool(camera and camera[-1] not in ".!?"); camera+=" "+moved.PLAINLY[heading(s)[0]] if plainly and camera and heading(s) else ""; act="" if still else motion.action(s) and say("action",motion.action(s))
     if act and not quick(ctx,s): return motion.words(camera,act,"" if before else ends_())
     seen_as=begins(s) if still and not (stage.start(s) or s["stage_end"]) else (SHOTS.get(shot),ANGLES.get(angle))
-    style=levels.style(ctx,s).rstrip(" .,"); whole=", ".join(x for x in [wording(s,"style",style,log,put(style)), say("shot",seen_as[0]), say("angle",seen_as[1]), describe(ctx,s,still or before,log,put), still and needs(s) and "In the picture as well, clearly to be seen: "+put(needs(s)), say("light",LIGHTS.get(s["light"])), say("lens",LENSES.get(s["lens"]))] if x); end="" if still or before else ends_()
+    style=levels.style(ctx,s).rstrip(" .,"); whole=", ".join(x for x in [wording(s,"style",style,log,put(style)), say("shot",seen_as[0]), say("angle",seen_as[1]), describe(ctx,s,still or before,log,put), still and needs(s) and "In the picture as well, clearly to be seen: "+put(needs(s)), say("light",LIGHTS.get(s["light"])), say("lens",LENSES.get(s["lens"]))] if x); end=wording(s,"moves",moments.words(s,names(ctx)),log) if goes else "" if still or before else ends_()
+    if goes: return whole+f". {end}"*bool(end)
     if end and not act: whole=", ".join(x for x in (whole,f"in the end: {end}") if x)
     return motion.words(camera,act,end,whole) if act else camera+" "*bool(camera)+whole
 # Somebody besides the cast, or a second picture of them. shortcut: a list of words; one that is missing costs up to two more drawings, one too many only leaves a double unseen.
@@ -779,7 +785,7 @@ def filmed(ctx, s):
     """[the model that animates the scene, why], in words for the page, or None when nothing does."""
     m=mover(ctx,s)
     if s["photo"] or own_take(s): return None
-    if led(s): return ["SCAIL-2","it follows your video"]
+    if steered(s): return ["SCAIL-2","it follows your video" if led(s) else "it follows the moments you set on the stage"]
     if mouth(ctx,s): return ["LTX-2","it moves the lips with the voice"]
     led_there=bool(lands(ctx,s)); sinks=". The camera hardly goes down with the models here"*(s["motion"]=="crane down" and not led_there)+". A last picture shows the camera where to arrive"*led_there  # tried on a card, see docs/needs-analysis.md
     if m==P.animate.QUICK: return ["LTX-2","you chose it"+sinks]
@@ -793,7 +799,7 @@ def animator(ctx, s):
     """What times.py calls the model of a scene in which no lips move and that follows no video."""
     if quick(ctx,s): return "ltx-2"
     m=films(ctx,s); return m if m not in ("","auto") else "wan" if models.has("video") else (P.animate.usable() or ["wan"])[0]
-def timed(ctx, s): return "scail-2" if led(s) else "lips" if mouth(ctx,s) else mover(ctx,s) if rig.tried(mover(ctx,s)) else animator(ctx,s)
+def timed(ctx, s): return "scail-2" if steered(s) else "lips" if mouth(ctx,s) else mover(ctx,s) if rig.tried(mover(ctx,s)) else animator(ctx,s)
 def cost(ctx, s):
     """Seconds to animate a scene."""
     if s["photo"]: return 2
@@ -1319,7 +1325,7 @@ def narrations(j, ctx, scenes, again=()):
 def look(j, ctx, s, name, step, more=False, still=False):
     """The checker's verdict on a picture of this scene, or None. more: other pictures follow it. still: the scene's first picture, not one from its middle."""
     P.check_stop(); j["scene"]=s["id"]; j["step"]=step; P.release("comfy")
-    goes="" if still else stage.moves(s,names(ctx))
+    goes="" if still else moments.words(s,names(ctx))
     when=still and sky(ctx,s).get("sky")
     return reviewer.verify_scene(str(OUTDIR/name), describe(ctx,s,still)+(f". Time of day and weather, which have to be seen in the picture, else the match is 40 at most: {when}" if when else "")+(f". During the scene: {goes}. The picture may show any moment before, during or after that" if goes else ""), " ".join(x["narration"] for x in turns(s)), more)
 
@@ -1413,7 +1419,7 @@ def tells(ctx, i):
         out["picture"]["later"]=any(english(ctx,*x) is None for x in drawn_words(ctx,s))  # the writer puts them into English before it is drawn
     if s["photo"]: out["movement"]={"none":"photo"}
     elif mouth(ctx,s): put("movement",lambda log: spoken(ctx,s,log))
-    elif led(s): put("movement",lambda log: prompt(ctx,s,still=True,log=log))
+    elif steered(s): put("movement",lambda log: prompt(ctx,s,still=True,log=log,goes=danced(s)))
     else: put("movement",lambda log: prompt(ctx,s,log=log),"",tail(ctx,s))
     return out
 
@@ -1581,6 +1587,24 @@ def number(s):
     """The number in the file name of the scene's next take: never that of an earlier one, also when that one was deleted (see clear_out)."""
     return max(len(s["takes"]),s.get("numbered",0),*(int(m[1])+1 for t in s["takes"] if (m:=re.search(r"_t(\d+)\.mp4$",t["clip"]))))
 
+def dance(ctx, s, step, start, image, sec, name, w, h, fps):
+    """The clip of a scene whose people go from moment to moment -> (clip, what its take remembers). When only some moments are others than in the take before, only their part is made again.
+    shortcut: not when the camera moves, which is done to the finished clip; keep the clip from before that when somebody needs it."""
+    rate=base_rate(fps); base=[prompt(ctx,s,still=True),image,[w,h],fps,round(sec,2),s["motion"],moments.VERSION]; now={"moved":{k:copy.deepcopy(s[k]) for k in ("stage","stage_end","moments","seconds","shot","angle","lens","motion","speaker")},"by":base}
+    t=take(ctx,s); had=(t or {}).get("danced"); part=None
+    if had and image and s["motion"]=="static" and had["by"]==base and (OUTDIR/t["clip"]).is_file(): part=moments.changed(had["moved"],s,rate,w,h)
+    if part and part[1]>=moments.frames(s,rate): part=(part[0],moments.frames({"seconds":sec},rate))  # to the end of the clip, which a long narration makes longer than the scene: they stay where the change leaves them, not where the old clip has them
+    step("drawing the mannequins"); W,H=P.follow_size(w,h); lead=masks=None; t0=time.time()
+    try:
+        lead,masks=moments.film(s,W//2,H//2,rate,OUTDIR/f"{name}_stage",sec,P.check_stop)
+        step(f"{part[0]/rate:.1f} to {part[1]/rate:.1f} s again, the rest stays" if part else "the movement follows your moments")
+        clip=_retry(lambda: P.follow(start,lead,prompt(ctx,s,still=True,goes=True),sec,w,h,OUTDIR/f"{name}.mp4",fps,masks,(OUTDIR/t["clip"],*part) if part else None))
+    finally:
+        for k in ("lead","masks"): (OUTDIR/f"{name}_stage_{k}.avi").unlink(missing_ok=True)
+    if not part: times.learn("scail-2",w*h,(time.time()-t0)/sec)
+    if glides(s): P.glide(clip,s["motion"])
+    return clip,{"danced":now,**({"part":part} if part else {})}
+
 def new_take(j, ctx, i, chain=True, meet=True):
     """Render scene i once more and put that take in the film. It starts from the previous scene's last frame
     when the scene continues it, else from the scene's own start image. It ends at the first picture of the next scene
@@ -1612,6 +1636,8 @@ def new_take(j, ctx, i, chain=True, meet=True):
         with made.noting() as by: clip=_retry(lambda: P.follow(start, OUTDIR/s["follow"]["clip"], prompt(ctx,s,still=True), sec, w, h, OUTDIR/f"{name}.mp4", fps))
         times.learn("scail-2",w*h,(time.time()-t0)/sec)
         if glides(s): P.glide(clip,s["motion"])
+    if not clip and danced(s):
+        with made.noting() as by: clip,brought=dance(ctx,s,step,start,image,max(s["seconds"],wsec+0.5 if wsec else 0),name,w,h,fps)
     if not clip:
         led_to=rig.arrives(mover(ctx,s)); goal=arrives(ctx,i) if led_to and meet and not ends_anew(s) else None; end=None if goal or not led_to else end_picture(j,ctx,s,COMFY_IN/start); last=credit(ctx,s["end"]) or [(made.own if s["end_own"] else made.lost)("pictures")] if end else []; end=end and P.to_input(end,name)
         if goal: leads=goal; end=P.last_frame_to_input(OUTDIR/goal[0],name,round(goal[1]*take(ctx,ctx["scenes"][i+1]).get("fps",32)))
@@ -1673,7 +1699,7 @@ def check(j, ctx, i, fix, more=False):
     if not unchecked(ctx,s): return
     things=handled(ctx,s); good=st["qc_threshold"]; steady=[]  # steady: takes with a good picture, in which only something that happens is wrong
     def verdict(t, more=False):
-        q=look(j,ctx,s,t["thumb"],"Checking the picture against the script",True); good_picture=q and q["match"]>=good; wrong=[]; act=". ".join(x for x in (motion.action(s),stage.moves(s,names(ctx)),s["ending"].rstrip(" .")) if x)
+        q=look(j,ctx,s,t["thumb"],"Checking the picture against the script",True); good_picture=q and q["match"]>=good; wrong=[]; act=". ".join(x for x in (motion.action(s),moments.words(s,names(ctx)),s["ending"].rstrip(" .")) if x)
         flaws=t["flaws"]=t["flaws"] if "flaws" in t else proof.picture(OUTDIR/t["clip"],t["sec"])
         wrong+=[f"{'It is black' if x['what']=='black' else 'Nothing moves'} from {x['at']:.1f} to {x['to']:.1f} s" for x in flaws]
         P.check_stop(); j["step"]="Checking the movement against the script"; way=camera_way(t); stray=moved.strays(way,heading(s))
@@ -1689,6 +1715,7 @@ def check(j, ctx, i, fix, more=False):
         if not more: reviewer.unload()
         return q
     known=t.get("flaws"); q=verdict(t,more); torn=bool(t["flaws"])
+    if t.get("part"): return  # the user changed one moment and wants the rest as it was
     if not (q and fix and st["autofix"]) or q["picture"] is None and (known or not torn) or q["match"]>=st["qc_threshold"]: return  # None: nobody could say whether another take is better
     if s["id"] in j.get("fine",()) and (s.get("vet") or {}).get("match",good)<good: return  # the user took this picture although the checker did not: moving it once more changes nothing
     if more: reviewer.unload()
@@ -1714,7 +1741,7 @@ def workflows_ready(j, ctx, what, sid):
         if not (to_render(ctx,s) and not s["photo"] if what=="film" else not take(ctx,s) if what=="stills" else one is not None and one<=i<=last): continue
         goes=i and s["continues"] and what!="image"; has=s["own"] or s["image"] and (OUTDIR/s["image"]).is_file() and what not in ("take","image")
         if not (goes or has or with_klein(ctx,s) or stage.start(s) and models.has("references")): asks.setdefault((drawer(ctx,s),"picture"),[]).append(i+1)
-        if what in ("film","take","animate","rest") and not (s["photo"] or led(s) or mouth(ctx,s)): asks.setdefault((mover(ctx,s),"video"),[]).append(i+1)
+        if what in ("film","take","animate","rest") and not (s["photo"] or steered(s) or mouth(ctx,s)): asks.setdefault((mover(ctx,s),"video"),[]).append(i+1)
     for (model,as_),where in asks.items():
         if not model.startswith(rig.MARK): continue
         P.check_stop(); j["step"]="Checking your workflows"

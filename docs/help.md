@@ -469,7 +469,7 @@ When the film is put together, Slate Studio looks at it once more: is it as long
 
 ## Position, pose and movement of people
 <!-- stage #/make/film -->
-<!-- words: head neck chin nod tilt baş boyun kafa çene pose stand position arm place gesture poz duruş konum yerleştir kol bacak dur oturt ayakta hareket camera crane zoom out kamera uzaklaş -->
+<!-- words: head neck chin nod tilt baş boyun kafa çene pose stand position arm place gesture poz duruş konum yerleştir kol bacak dur oturt ayakta hareket moment blow punch hit dodge fight an vuruş yumruk kaçış dövüş camera crane zoom out kamera uzaklaş -->
 Open a film and choose a scene. Under Picture, the button “Position and pose” opens the stage: what the camera sees, and a plan from above. Up to four people and things can stand on it.
 
 To place somebody, drag them on the plan. “Turned” and “Looks” set where the body and the eyes point. To choose a pose, click the picture of the pose and search, for example for “phone”, “jab” or “yumruk”. For a fight there are punches, slips, a guard, being hit and going down. “Orthodox” boxes with the left foot in front, “southpaw” with the right one. A jab and a cross are there twice: as they land, with the arm still bent, and at full reach. To move one arm, one leg, the head or the upper body, drag its dot in the picture; “Nearer” and “Farther” move it toward the camera or away from it. The three sliders “Head turned to their left”, “Head tilted to their left” and “Head down” set the head on its own, as far as a neck goes; below zero it goes the other way. Then “Looks” moves only the eyes. “Take the pose from a photo” reads how somebody in a photo holds their body. This needs the pose reader from the Models page, a small download.
@@ -481,6 +481,10 @@ For a movement, choose something under “What happens until the end”, or plac
 When the camera goes up or down, pulls back (“zoom out”) or flies (“aerial”), Slate Studio draws a last picture from the first one, and the video goes from one to the other. You see both under Movement. This needs FLUX.2 klein and the video model on Automatic. A last picture of your own, or people placed for the end, go before it.
 
 To show the movement yourself, open Movement in the scene and choose a video under “Movement from a video”. Film yourself or somebody else, up to 30 seconds, with the whole body in the picture. The people in the scene then move the same way. With several people, the one on the left follows the one on the left. Lips do not follow the voice in such a scene. This needs SCAIL-2 from the Models page.
+
+For what happens in between, press the plus between “At the start” and “At the end”: that is a key moment. Choose its second, then place everybody as they are then, or press “A blow at this moment” and choose who strikes whom, with what, where it goes, and whether the other one is hit, blocks or gets out of the way. Under the picture you read when something does not work, for example when a blow comes too soon. “Play” shows the whole movement with mannequins.
+
+Key moments need SCAIL-2 (Models page) to be followed exactly; without it the video model only reads them as words. The lips of somebody who speaks do not follow the voice in such a scene. When you change one moment, only that part of the video is made again, as long as the camera stands still.
 
 ## What the model gets
 <!-- told #/make/film -->

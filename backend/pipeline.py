@@ -903,10 +903,16 @@ def change(src, words, out, fps, refs=(), status=lambda s:None):
     return out
 
 FOLLOW_AREA, FOLLOW_PIECE, FOLLOW_LAP = 832*480, 81, 5  # pixels SCAIL-2 draws; frames of one piece and how many of them the next one starts from, as it was trained
-def follow(start, lead, words, sec, w, h, out, fps):
-    """The people in the picture (in ComfyUI input) move like the people in the video lead, from left to right (SCAIL-2). words: what is seen, in English. Lasts at least sec; when lead is shorter, they stay as they are at its end."""
-    only("follow"); k=min(1,(FOLLOW_AREA/w/h)**.5); W,H=(max(256,round(x*k/32)*32) for x in (w,h)); rate=base_rate(fps); name=f"film_lead_{uuid.uuid4().hex[:6]}.mp4"
-    n=max(5,math.ceil((sec*rate-1)/4)*4+1)  # the model counts in fours
+def follow_size(w, h): k=min(1,(FOLLOW_AREA/w/h)**.5); return [max(256,round(x*k/32)*32) for x in (w,h)]
+FOLLOW_JOIN = 4  # pictures in which a part that is made again goes over into the old clip
+def follow(start, lead, words, sec, w, h, out, fps, masks=None, kept=None):
+    """The people in the picture (in ComfyUI input) move like the people in the video lead, from left to right (SCAIL-2). words: what is seen, in English. Lasts at least sec; when lead is shorter, they stay as they are at its end.
+    masks: a video as long as lead with one flat colour for each person, from left to right as SCAIL2ColoredMask has them, for a lead that Slate drew itself: nobody has to be looked for in it.
+    kept: (an earlier clip of this scene, from, to): only the pictures from..to at base_rate(fps) are made, out of the ones before them, and joined into that clip."""
+    only("follow"); W,H=follow_size(w,h); rate=base_rate(fps); name=f"film_lead_{uuid.uuid4().hex[:6]}.mp4"
+    n=max(5,math.ceil((sec*rate-1)/4)*4+1); a=0  # the model counts in fours
+    if kept:
+        old,a,b=kept; a=a if a>=FOLLOW_LAP else 0; total=n; n=min(n,b+FOLLOW_JOIN); n+=-(n-a-(not a))%4; ends=n>=total
     ff("-i",lead,"-an","-vf",f"{fill(W,H)},fps={rate},tpad=stop_mode=clone:stop_duration={sec+1:.3f}","-frames:v",str(n),"-c:v","libx264","-pix_fmt","yuv420p","-crf","12",COMFY_IN/name); seed=random.randint(1,2**31)
     g={"v":N("LoadVideo",file=name),"c":N("GetVideoComponents",video=["v",0]),"im":N("LoadImage",image=start),"ref":N("ImageScale",image=["im",0],upscale_method="lanczos",width=W,height=H,crop="center"),
        "sam":N("CheckpointLoaderSimple",ckpt_name="sam3.1_multiplex_fp16.safetensors"),"who":N("CLIPTextEncode",clip=["sam",1],text="person"),
@@ -919,10 +925,14 @@ def follow(start, lead, words, sec, w, h, out, fps):
        "u":N("UNETLoader",unet_name="wan2.1_14B_SCAIL_2_int8_convrot.safetensors",weight_dtype="default"),"m1":N("LoraLoaderModelOnly",model=["u",0],lora_name="wan2.1_SCAIL_2_DPO_lora_bf16.safetensors",strength_model=1.0),
        "m2":N("LoraLoaderModelOnly",model=["m1",0],lora_name="Wan21_I2V_14B_lightx2v_cfg_step_distill_lora_rank64.safetensors",strength_model=0.8),"m":N("ModelSamplingSD3",model=["m2",0],shift=5.0),
        "k":N("KSamplerSelect",sampler_name="euler"),"s":N("BasicScheduler",model=["m2",0],scheduler="simple",steps=6,denoise=1)}
+    if masks:
+        shutil.copy(masks,COMFY_IN/(own:=name.replace(".mp4","_masks.avi"))); g|={"mv":N("LoadVideo",file=own),"mc":N("GetVideoComponents",video=["mv",0])}; g.pop("tv"); g["mk"]["inputs"]["driving_track_data"]=["tr",0]
     done=0; whole=None
+    if a:
+        ff("-i",old,"-an","-vf",f"fps={rate},{fill(W,H)}","-frames:v",str(a),"-c:v","libx264","-pix_fmt","yuv420p","-crf","10",COMFY_IN/(was:=name.replace(".mp4","_was.mp4"))); g|={"kv":N("LoadVideo",file=was),"kc":N("GetVideoComponents",video=["kv",0])}; done=a; whole=["kc",0]
     while done<n:
         i=str(done); f=min(FOLLOW_PIECE,n-done+(FOLLOW_LAP if done else 0)); more={"previous_frames":whole} if done else {}
-        g["w"+i]=N("WanSCAILToVideo",positive=["p",0],negative=["q",0],vae=["vae",0],width=W,height=H,length=f,batch_size=1,pose_video=["c",0],pose_video_mask=["mk",0],replacement_mode=False,pose_strength=1.0,pose_start=0.0,pose_end=1.0,
+        g["w"+i]=N("WanSCAILToVideo",positive=["p",0],negative=["q",0],vae=["vae",0],width=W,height=H,length=f,batch_size=1,pose_video=["c",0],pose_video_mask=["mc",0] if masks else ["mk",0],replacement_mode=False,pose_strength=1.0,pose_start=0.0,pose_end=1.0,
                     reference_image=["ref",0],reference_image_mask=["mk",1],clip_vision_output=["see",0],video_frame_offset=done,previous_frame_count=FOLLOW_LAP,**more)
         g["d"+i]=N("SamplerCustom",model=["m",0],add_noise=True,noise_seed=seed,cfg=1,positive=["w"+i,0],negative=["w"+i,1],sampler=["k",0],sigmas=["s",0],latent_image=["w"+i,2])
         g["o"+i]=N("VAEDecode",samples=["d"+i,1],vae=["vae",0]); new=["o"+i,0]
@@ -930,8 +940,19 @@ def follow(start, lead, words, sec, w, h, out, fps):
             g|={"n"+i:N("ImageFromBatch",image=new,batch_index=FOLLOW_LAP,length=4096),"l"+i:N("ImageFromBatch",image=whole,batch_index=-1,length=1),
                 "x"+i:N("ColorTransfer",image_target=["n"+i,0],image_ref=["l"+i,0],method="reinhard_lab",source_stats="per_frame",strength=1.0),"b"+i:N("ImageBatch",image1=whole,image2=["x"+i,0])}; new=["b"+i,0]
         whole=new; done+=f-(FOLLOW_LAP if done else 0)
-    ff("-i",filmed(g,whole,fps),"-an","-vf",fill(w,h),*finish.encode(False,16),out)
-    return out
+    new=filmed(g,whole,fps)
+    if not kept: ff("-i",new,"-an","-vf",fill(w,h),*finish.encode(False,16),out); return out
+    return rejoined(old,new,round(a/rate*fps),None if ends else int((n-1)/rate*fps),round(FOLLOW_JOIN/rate*fps),w,h,out,fps)
+
+def rejoined(old, new, a, b, over, w, h, out, fps):
+    """The clip old with the pictures a..b (None: to its end) from the clip new, which begins at the same second. In the last ones before b it goes over into old again."""
+    even_=f"setpts=PTS-STARTPTS,fps={fps},settb=AVTB,format=yuv420p"  # fps after setpts, which forgets it in ffmpeg 7, and xfade wants to know it
+    parts=[f"[0:v]{even_},split=2[o][p]",f"[1:v]{fill(w,h)},{even_}[n]",f"[n]trim=start_frame={a}"+(f":end_frame={b}" if b else "")+f",{even_}[y]"]; got="[y]"
+    parts.append(f"[o]trim=end_frame={a},setpts=PTS-STARTPTS[x]" if a else "[o]nullsink")
+    if a: parts.append(f"[x][y]concat=n=2:v=1,{even_}[z]"); got="[z]"
+    if b: parts.append(f"[p]trim=start_frame={b-over},{even_}[q]"); parts.append(f"{got}[q]xfade=transition=fade:duration={over/fps:.5f}:offset={(b-over)/fps:.5f}[v]"); got="[v]"
+    else: parts.append("[p]nullsink")
+    ff("-i",old,"-i",new,"-filter_complex",";".join(parts),"-map",got,"-an","-frames:v",str(frames_in(old)),*finish.encode(False,16),out); return out
 
 def frame_at(mp4, t, out_png):
     """Extract the frame at t seconds from mp4 as an image (for QC / thumbnails)."""
