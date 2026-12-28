@@ -1,14 +1,15 @@
 """Slate Studio — HTTP: films and ads, from the storyboard to the export."""
-import json, re, shutil, uuid
+import hashlib, json, re, shutil, tempfile, uuid
+from pathlib import Path
 from urllib.parse import quote
 import cv2
 import brands, captions, dub, enhance, export, faces, film, filmfile, made, improve, keeper, library, origin, planner, projects, review, reviewer, screenplay, scriptfile, series as serial, stars, stretch, titles, webpage, writer
 import models as M
 import night, sheet
 import pipeline as P
-from config import LANG_NAMES, MAX_PICTURES, MAX_SCENES, OUTDIR, PLATFORMS
+from config import FRONTEND, LANG_NAMES, MAX_PICTURES, MAX_SCENES, OUTDIR, PLATFORMS, VOICE_EFFECTS
 from fastapi import APIRouter, Form, Body, File, UploadFile, HTTPException
-from fastapi.responses import Response, StreamingResponse
+from fastapi.responses import FileResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field
 from web.common import from_library, no_room, receive, tried
 from web.jobs import GPU, full, running, start_job
@@ -128,7 +129,7 @@ def new_film(synopsis, mode, cta, scenes, settings, style, blank=False, seen=(),
         known=[{**e,"looks":[l for l in e["looks"] if library.mark(l,e) in ("same","close","agreed","made","")]} for e in known]  # the writer takes none that looks like somebody else
         talk=settings.get("dialogue") is True; told=known
         if series:
-            before,now,told=from_library(serial.writers,series,known,looks); asked=planner.for_series(asked,before,now)
+            before,now,told,notes=from_library(serial.writers,series,known,looks); asked=planner.for_series(asked,before,now,notes)
         if exact:
             plan=planner.plan_script(lines["scenes"],mode=="ad",told); settings={**settings,"dialogue":any(l["speaker"] for s in lines["scenes"] for l in s["lines"])}
             if plan: plan["title"]=lines["title"] or plan["title"]
@@ -279,6 +280,15 @@ def film_get(fid:str):
     j=running(fid)  # before the film is read: a job that ends in between would show the film from before its last step
     return film.view(get_film(fid), j)
 
+@router.get("/film/{fid}/level")
+def level_sound(fid:str, sound:str):
+    """How a level of reality sounds: a line of this film, or somebody else's when nobody has spoken yet, heard through one of the VOICE_EFFECTS."""
+    if sound not in VOICE_EFFECTS: raise HTTPException(404,"unknown sound")
+    ctx=get_film(fid); line=next((f for s in ctx["scenes"] if s.get("narr") and (f:=OUTDIR/s["narr"]["wav"]).is_file()),FRONTEND/"examples"/"manners"/"sad.mp3")
+    out=Path(tempfile.gettempdir())/f"slate_level_{hashlib.sha256(f'{line} {sound}'.encode()).hexdigest()[:16]}.wav"  # asked for in pieces by some browsers, so it stays
+    if not out.is_file(): tmp=out.with_name(f"{uuid.uuid4().hex}.wav"); P.through(line,VOICE_EFFECTS[sound],tmp); tmp.replace(out)
+    return FileResponse(out,media_type="audio/wav")
+
 @router.get("/film/{fid}/made")
 def film_made(fid:str):
     """What made the film: [{job, name, by, licence, url, ads, warn, credit, addons, scenes}], or with own or lost instead of a name. The finished file's, as it was when that was mixed."""
@@ -424,7 +434,7 @@ def film_rewrite(fid:str, wish:str=Body(""), scene:str=Body(""), add:bool=Body(F
     idle(fid); ctx=get_film(fid); wish=wish.strip()[:1000]
     if not (wish or add): raise HTTPException(400,"Say what should change.")
     if (scene or add) and not any(s["id"]==scene for s in ctx["scenes"]): raise HTTPException(404,"This scene does not exist any more.")
-    def work(j): j["step"]="Writing"; P.release("comfy"); got=writer.rewrite(ctx,wish,scene,add); OFFERED[fid]={v for x in got for k in WRITTEN if (v:=(x.get("set") or {}).get(k))}; return {"scenes":got}
+    def work(j): j["step"]="Writing"; P.release("comfy"); got=writer.rewrite(ctx,wish,scene,add,serial.hint(ctx)); OFFERED[fid]={v for x in got for k in WRITTEN if (v:=(x.get("set") or {}).get(k))}; return {"scenes":got}
     return start_job(uuid.uuid4().hex[:12],work)
 
 @router.post("/film/{fid}/openings")
@@ -432,7 +442,7 @@ def film_openings(fid:str):
     """Other first scenes for the film: [{name, set}]. The film stays as it is; POST /film/{fid}/copy makes one that begins like that."""
     idle(fid); ctx=get_film(fid)
     if not ctx["scenes"]: raise HTTPException(400,"There is no scene yet.")
-    def work(j): j["step"]="Writing"; P.release("comfy"); return {"openings":writer.openings(ctx)}
+    def work(j): j["step"]="Writing"; P.release("comfy"); return {"openings":writer.openings(ctx,serial.hint(ctx))}
     return start_job(uuid.uuid4().hex[:12],work)
 
 @router.post("/film/{fid}/shorter")
