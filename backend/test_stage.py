@@ -108,7 +108,7 @@ SEES={11:"lsho",12:"rsho",13:"lelb",14:"relb",15:"lwri",16:"rwri",23:"lhip",24:"
 def photo(pose, turn, hidden=()):
     w=stage.checked([{"pose":pose,"turn":turn}]); cam=stage.setting({"stage":w,"shot":"full"},W,H)[1]; J=stage.Body(w[0]).J; P=np.zeros((33,3)); here=np.zeros(33,bool)
     for n,j in SEES.items(): v=J[j]-J["pelvis"]; P[n]=v@cam["right"],v@cam["up"],-(v@cam["f"]); here[n]=j not in hidden
-    posed.people=lambda im: [(0,0)]; posed.look=lambda im,mid,far: (1,P,here,(0,0)); return posed.read(None)
+    at=P[:,:2]*(200,-200)+300; at[[7,8]]=300,160; posed.people=lambda im: [(0,0)]*2; posed.look=lambda im,mid,far: (1,P,here,(0,0),at); got=posed.everybody(None); assert len(got)==1 and abs(got[0]["size"]-200)<2 and (got[0]["x"],got[0]["y"])==(300,160),got; return got[0]
 for p in people:
     for turn in (0,50,-120):
         got=photo(p["name"],turn); off={k:stage.apart(p,got["limbs"],k) for k in LIMB if k!="spine"}
@@ -128,5 +128,11 @@ assert "bowed, the chin down" in stage.held(W([0,0,30])) and "turned to their ow
 s={"stage":[W([5,0,0])],"stage_end":[W([0,0,30])]}; assert "moves the head until it is bowed" in stage.moves(s),stage.moves(s); s["stage_end"]=[W([0,0,0])]; assert "upright and straight ahead" in stage.moves(s)
 w=W([30,0,0]); cam=stage.camera([stage.Body(w)]); x,y,_=stage.project(cam,stage.Body(w).J["head"]); got=stage.pull(w,cam,"head",(x+12)/cam["w"],y/cam["h"]); X,Y,_=stage.project(cam,stage.Body({**w,"limbs":got}).J["head"]); assert abs(X-x-12)<3 and got["head"][0]==30 and abs(got["head"][1])>5,(X-x,got)
 assert all(a<=v<=b for v,(a,b) in zip(stage.pull(w,cam,"head",0,1)["head"],stage.NECK))
+
+# the frame moved off the camera's own: nothing is bent, and what is pulled is still found
+assert stage.aimed(None)==stage.aimed([1,"x",0])==stage.aimed([1,2])==stage.aimed([float("nan"),0,1])==[0,0,1] and stage.aimed([-9,.1,99])==[-2,.1,5]
+w=stage.checked([{"pose":"stand"}])[0]; at=lambda aim: stage.project(stage.setting({"stage":[w],"shot":"full","aim":aim},832,480)[1],stage.Body(w).J["head"]); a,b=at([0,0,1]),at([.25,-.1,1]); assert np.allclose((b[0]-a[0],b[1]-a[1]),(.25*832,-.1*480))
+b,cam=stage.setting({"stage":[w],"shot":"full","aim":[.25,0,.8]},832,480)
+x,y,_=stage.project(cam,b[0].J["lwri"]); X,Y,_=stage.project(cam,stage.Body({**w,"limbs":stage.pull(w,cam,"lwri",x/832+.02,y/480-.05)}).J["lwri"]); assert math.hypot(X-x-.02*832,Y-y+.05*480)<5
 
 print("stage self-check OK")

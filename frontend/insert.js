@@ -9,7 +9,7 @@ function plusOpen(b){
   gap={fid:F.fid,n}; if(rolling) roll(false); d._html=null; d.className="pluses"; d.onclose=()=>{d.className="";};
   d.innerHTML=`<h2>${n?n<F.scenes.length?`Add between ${n} and ${n+1}`:"Add at the end":"Add at the beginning"}</h2>
     <form method="dialog" id="plusone"><label for="pluswish">A new scene. What is seen in it?</label><textarea id="pluswish" rows="2" maxlength="2000" placeholder="A small boat on a calm lake at sunrise"></textarea><button type="button" class="primary" data-act="plusscene">${icon("spark")}Add the scene</button></form>
-    <div class="ways">${way("plusfiles","upload","Your video or photo","Music and sounds too")}${way("pluswork","work","From your work","What you made here before")}${way("plustitle","text","A title","Words on black, 3 seconds")}${way("plusblack","frame","A black moment","1 second to breathe")}</div>
+    <div class="ways">${way("plusfiles","upload","Your video or photo","Music and sounds too")}${way("pluswork","work","From your work","What you made here before")}${way("plustitle","text","A title","Words on black, 3 seconds")}${way("plusblack","frame","A black moment","1 second to breathe")}${F.series&&(!n||n===F.scenes.length)?way("ends","scenes",tr("Start and end…"),tr("“Previously”, opening, end credits, “Next time”")):""}</div>
     <form method="dialog" class="end"><button>Cancel</button></form>`;
   d.showModal(); if(!noMouse) $("#pluswish").focus();
 }

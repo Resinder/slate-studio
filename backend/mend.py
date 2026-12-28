@@ -39,7 +39,7 @@ def person(im, mid, far, least=posed.SURE, was=None, taken=()):
     """Somebody near this place in a picture, or None. Each look is centred on what the one before saw. Where it finds no rest it was drawn between two people, although the reader is sure of itself.
     was: where the trunk was in the picture before, which saves a look; taken: looks at others, whom nobody needs twice."""
     for _ in range(4):
-        sure,P,here,better,pts=posed.view(im,mid,far); size=np.linalg.norm(better[1]-better[0])
+        sure,P,here,better,pts=posed.look(im,mid,far); size=np.linalg.norm(better[1]-better[0])
         if sure<least or size<4 or any(off(o,(P,here,better,pts))<=.3 for o in taken): return None
         if was is not None and np.linalg.norm(pts[TRUNK]-was,axis=1).mean()<RESTS*size: return (P,here,better,pts) if here[[11,12]].all() else None
         was=pts[TRUNK]; mid,far=better
@@ -87,7 +87,7 @@ def set_up(rows, w, h):
     """({number of a picture: who is where}, the camera) from what was read: {number: {id: told}}. Everybody is put where the camera sees them as large as they are, over a ground that is under all of them."""
     all_=[p for r in rows.values() for p in r.values()]; k=AWAY*max(p["s"] for p in all_); high=-min((h/2-p["at"][1])/p["s"] for p in all_)
     who=lambda i,p: {"id":i,"who":"","pose":"stand","gaze":"ahead","tall":1.75,"turn":p["turn"],"x":float((p["at"][0]-w/2)/p["s"]),"z":float(-k/p["s"]),"body":{**p["body"],"lift":float((h/2-p["at"][1])/p["s"]+high)}}
-    return {n:[who(i,p) for i,p in r.items()] for n,r in rows.items()},{"pos":V(0,high,0),"f":V(0,0,-1),"right":V(1,0,0),"up":V(0,1,0),"k":k,"w":w,"h":h}
+    return {n:[who(i,p) for i,p in r.items()] for n,r in rows.items()},{"pos":V(0,high,0),"f":V(0,0,-1),"right":V(1,0,0),"up":V(0,1,0),"k":k,"w":w,"h":h,"cx":w/2,"cy":h/2}
 
 def pictures(clip, rate, last):
     """The pictures 0..last of a clip at this rate, small."""
@@ -131,8 +131,8 @@ def whole(clip, rate, i, a, b, check=lambda: None):
     h,w=pics[0].shape[:2]; return (*set_up(done,w,h),start)
 
 def known(t):
-    """The scene as its people were set on the stage, when that is what this take shows; else None. A camera that moves was made to move over the finished clip, so its people are read."""
-    d=(t.get("danced") or {}).get("moved"); return d if d and d["motion"]=="static" else None
+    """The scene as its people were set on the stage, when that is what this take shows; else None. A camera that moves was made to move over the finished clip, so its people are read; so are those of a clip in which time runs otherwise."""
+    d=(t.get("danced") or {}).get("moved"); return d if d and d["motion"]=="static" and not t.get("pace") else None
 def staged(t, w, h):
     """(who is where at a second, the camera) in a take whose people were set on the stage, with what was corrected before."""
     s=known(t); all_,_=moments.tracks(s); cam=moments.camera(s,w,h); now=lambda sec: [b.who for b in moments.bodies(s,all_,max(0,min(sec,s["seconds"])))]
@@ -203,7 +203,7 @@ def film(t, clip, m, rate, size, all_, need, out, check=lambda: None):
     w,h=size; a,b=need; b=min(b,round(t["sec"]*rate)); i=max(a,min(b,round(m["at"]*rate)))
     if known(t): now,cam=staged(t,w,h); start={p["id"]:stage.project(cam,V(p["x"],1,p["z"]))[0] for p in now(0) if "body" in p}
     else:
-        rows,cam,start=whole(clip,rate,i,a,b,check); now=lambda sec: rows[max(a,min(b,round(sec*rate)))]; k=max(w/cam["w"],h/cam["h"]); cam={**cam,"k":cam["k"]*k,"w":w,"h":h}  # as pipeline.fill cuts the clip to this shape
+        rows,cam,start=whole(clip,rate,i,a,b,check); now=lambda sec: rows[max(a,min(b,round(sec*rate)))]; k=max(w/cam["w"],h/cam["h"]); cam={**cam,"k":cam["k"]*k,"w":w,"h":h,"cx":w/2,"cy":h/2}  # as pipeline.fill cuts the clip to this shape
     then=corrected(now,m,cam,t["sec"]); first=now(m["at"]); at=0 if start else i/rate; start=start or {p["id"]:stage.project(cam,V(p["x"],1,p["z"]))[0] for p in first}
     order=sorted((n for n,p in enumerate(first) if "body" in p),key=lambda n: start[first[n]["id"]])
     pic=lambda n: [stage.Body(p) for p in then(max(a,min(b,n))/rate)] if n==0 or a<n<=b else None

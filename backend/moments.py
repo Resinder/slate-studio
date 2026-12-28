@@ -176,7 +176,7 @@ def frames(scene, rate): return max(5,math.ceil((scene["seconds"]*rate-1)/4)*4+1
 def changed(old, new, rate, w, h):
     """(from, to): the pictures in which the people of these two versions of a scene are not the same; None when they are everywhere. None for what cannot be compared, too: another camera or other people."""
     a,b=(camera(s,w,h) for s in (old,new)); n=frames(new,rate)
-    if frames(old,rate)!=n or not all(np.allclose(a[k],b[k]) for k in ("pos","f","up","k")) or [p["id"] for p in stage.start(old)]!=[p["id"] for p in stage.start(new)]: return None
+    if frames(old,rate)!=n or not all(np.allclose(a[k],b[k]) for k in ("pos","f","up","k","cx","cy")) or [p["id"] for p in stage.start(old)]!=[p["id"] for p in stage.start(new)]: return None
     x,y=tracks(old)[0],tracks(new)[0]; same=lambda p,q: p.who["gaze"]==q.who["gaze"] and all(np.allclose(p.J[k],q.J[k],atol=.003) for k in p.J)
     off=[i for i in range(n) if not all(same(p,q) for p,q in zip(bodies(old,x,i/rate),bodies(new,y,i/rate)))]; return (off[0],off[-1]+1) if off else None
 

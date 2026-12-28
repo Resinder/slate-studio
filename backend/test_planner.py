@@ -101,6 +101,7 @@ def test_sorted_out():
     finally: planner._llm_chat=old
 def test_mood():
     assert [planner.normalize_scene({"music_mood":m})["music_mood"] for m in ("None","no music.","N/A",None," quiet, no music at first ")]==["","","","","quiet, no music at first"]
+    assert [planner.normalize_scene({"tension":t})["tension"] for t in ("high","7.5","6",7,99,0,-1,None,[5])]==[0,8,6,7,10,0,0,0,0]  # a writer may say it in words
 
 def test_ask():
     """Ollama is asked with a context size and gives the memory back; any other service gets the usual form."""

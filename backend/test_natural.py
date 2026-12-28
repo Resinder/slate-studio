@@ -60,7 +60,7 @@ def test_transformers():
 def test_page():
     """The page takes a model for installed when it is told nothing of it: so it is told of every one that it asks for."""
     root=Path(__file__).resolve().parents[1]; asks={k for f in root.glob("frontend/*.js") for k in re.findall(r'\bcan\("(\w+)"\)',f.read_text(encoding="utf-8"))}
-    told=re.search(r'"can":\{k:M\.has\(k\) for k in \(([^)]*\)[^)]*)',(root/"backend/web/store.py").read_text(encoding="utf-8"))[1]; assert "natural" in asks and asks<=set(re.findall(r"\w+",told)),asks
+    told=re.search(r'"can":\{k:M\.has\(k\) for k in \(([^)]*\)\}\|\{[^}]*)\}',(root/"backend/web/store.py").read_text(encoding="utf-8"))[1]; assert "natural" in asks and asks<=set(re.findall(r"\w+",told)),asks
 
 if __name__=="__main__":
     test_server(); test_stand_in(); test_languages(); test_transformers(); test_page(); print("ok: speaks, refuses, goes on after an error, stands in for torchaudio, knows Slate's languages")

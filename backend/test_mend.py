@@ -47,7 +47,7 @@ class Seen:
         if not near or near[0][0]>40: return 0,None,np.zeros(33,bool),(mid,far),None
         _,P_,pts,m_=near[0]; here=np.zeros(33,bool); here[[0,7,8,*mend.SEES]]=True; return 1,P_,here,(m_,m_-(0,60)),pts
 got=[(x,p.shape) for x,p in mend.strips(np.zeros((360,640,3),np.uint8))]; assert got[0]==(0,(360,640,3)) and {p[1] for _,p in got[1:]}=={144,252} and max(x+p[1] for x,p in got)==640 and len(got)<16  # two side by side are looked for one by one
-eye=Seen(); posed.people,posed.view=eye.people,eye.view; mend.strips=lambda im: [(0,im)]
+eye=Seen(); posed.people,posed.look=eye.people,eye.view; mend.strips=lambda im: [(0,im)]
 out=cv2.VideoWriter(str(config.OUTDIR/"old.mp4"),cv2.VideoWriter_fourcc(*"mp4v"),24,(W,H))
 for n_ in range(84): out.write(np.full((H,W,3),round(n_*3),np.uint8))
 out.release(); old=config.OUTDIR/"old.mp4"; R={"clip":"old.mp4","sec":3.5,"size":[W,H],"fps":24}; m=mend.checked({"at":2,"from":1.5,"to":2.6,"people":[]},3.5)
@@ -89,6 +89,9 @@ film.mended({},c,one,fix()); new=one["takes"][1]; assert one["take"]==1 and CALL
 assert new["trim"]==[.5,0] and new["sound"]=="x.wav" and new["qc"] is None and "flaws" not in new and new["mended"]==[fix()] and (config.OUTDIR/new["clip"]).is_file() and one["takes"][0]["clip"]=="old.mp4" and "mended" not in one["takes"][0]
 assert not film.jumps(c,1) and not list(config.OUTDIR.glob("*_stage_*")) and not list(config.COMFY_IN.glob("*.png"))  # its last picture is the same one
 film.mended({},c,one,fix()); assert not film.jumps(c,1); film.mended({},c,one,fix(to=3.5)); assert film.jumps(c,1) and CALLS[-1][4][2]==moments.frames({"seconds":3.5},RATE)  # now it ends otherwise
+# a slowed take: what is corrected is the slow clip, and the scene after it still fits
+slow={**base,**R,"clip":"slow.mp4","pace":[[1,.5,0]],"sync":True,"plain":{"clip":"old.mp4","sec":3.5},"danced":{"moved":s}}; shutil.copy(old,config.OUTDIR/"slow.mp4"); assert mend.known({**slow,"pace":None}) and not mend.known(slow)
+keep=one["takes"],one["take"]; one.update(takes=[slow],take=0); assert not film.jumps(c,1); film.mended({},c,one,fix()); new=one["takes"][1]; assert not {"pace","plain","danced"}&{*new} and {"old.mp4","slow.mp4"}<={*new["edges"]["end"]} and not film.jumps(c,1),new; one.update(takes=keep[0],take=keep[1])
 assert "old.mp4" not in film.shows([one["takes"][-1]])  # the clip from before is only named: it can be cleared away
 SEEN=[]; film.look=lambda *a,**k: SEEN.append(1) or {"match":10,"depicts":"","issues":"none"}; film.new_take=lambda *a,**k: 1/0; film.camera_way=lambda t: []; film.proof.picture=lambda *a: []; film.reviewer.unload=lambda: None
 film.check({"step":""},c,0,fix=True); assert SEEN and one["takes"][-1]["qc"]["match"]==10  # it is judged, and never made again by itself
