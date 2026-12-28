@@ -4,6 +4,7 @@ The short version is in the [README](../README.md). How to do each of these is i
 
 - **Films and ads** — from an idea, from your own pictures and videos, from a product's web page (or one ad for each of several products), or from a finished script (a screenplay
   or a table with picture and sound, as text, PDF, Word or Final Draft file) whose words stay exactly as they are.
+  You see its scenes before anything is written, and join or split them there.
   A script that is too long for one film is divided into several.
 - **Video** — any requested duration, split into safe chunks and chained for continuity, at 24, 25, 30 or 60 fps.
 - **Image** — single still, choice of model, with your own people and products in it. Paint over a part of any picture, also of a scene, a poster or the library, and only that is drawn anew or taken out. Any picture loses its background with

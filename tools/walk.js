@@ -74,6 +74,12 @@ async function walk(name){
   await does("keeps the words about a new film when the page is loaded again",async()=>{
     await open("make/film"); await page.locator("#synopsis").fill("Bir robot çiçek bulur"); await page.reload(); await page.locator("#synopsis").waitFor(); assert.equal(await page.locator("#synopsis").inputValue(),"Bir robot çiçek bulur"); await page.locator("#synopsis").fill("");
   });
+  await does("joins and splits the scenes of a finished script, and keeps that while it is typed and loaded again",async()=>{
+    const text="[A ring]\n[A gong]\n[A face]\nAda: One.\nBo: Two.", scenes=n=>page.waitForFunction(n=>document.querySelector("#cuts summary")?.textContent.startsWith(n+" scene"),n);
+    await open("make/film"); await press("[data-act=exact]"); await page.locator("#synopsis").fill(text); await scenes(3); await press("[data-k=cut1]"); await scenes(2); await press("[data-k=cut4]"); await scenes(3);
+    await page.locator("#synopsis").fill("[A street]\n"+text); await scenes(4); await page.reload(); await scenes(4); assert.equal(await page.locator("[data-k=cut2]").getAttribute("data-on"),"1","the join is gone");
+    await page.locator("#synopsis").fill(""); await press("[data-act=exact]");
+  });
   await does("keeps what is typed in a room, and its model, when the page is loaded again",async()=>{
     const words=page.locator("#quick [name=topic]"), model=page.locator("#quick [name=vidmodel]"), form=page.locator("#flowform textarea"), id="0123456789ab", made="ba9876543210";
     await open("make/video"); await until("the models",()=>model.evaluate(e=>[...e.options].some(o=>o.value==="ltx-2"))); await words.fill("Buharı tüten bir fincan"); await model.evaluate(e=>{e.value="ltx-2";});
