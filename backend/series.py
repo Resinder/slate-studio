@@ -62,7 +62,7 @@ def cast(s, films):
         out.append({"id":i,"look":look if any(l["id"]==look for l in e["looks"]) else "","after":told.get(i,{}).get("after") or ""})
     return out[:MOST]
 def show(name):
-    with lock: s=get(name); films=episodes(name,s["order"]); return {**s,"name":name,"cast":cast(s,films),"told":told(s,films),"episodes":[ctx["fid"] for ctx in films],"newer":[c["name"] for c in films[-1]["cast"] if library.newer(films[-1],c)] if films else [],"last":[c["saved"] for c in films[-1]["cast"] if c.get("saved")] if films else [],"speaks":{k:films[-1]["settings"][k] for k in ("lang","dialogue")} if films else {}}  # a preset leaves these two to the film
+    with lock: s=get(name); films=episodes(name,s["order"]); return {**s,"name":name,"cast":cast(s,films),"told":told(s,films),**course(films),"episodes":[ctx["fid"] for ctx in films],"newer":[c["name"] for c in films[-1]["cast"] if library.newer(films[-1],c)] if films else [],"last":[c["saved"] for c in films[-1]["cast"] if c.get("saved")] if films else [],"speaks":{k:films[-1]["settings"][k] for k in ("lang","dialogue")} if films else {}}  # a preset leaves these two to the film
 def whole():
     """All of them, each with everybody who is in it, for the backup."""
     with lock: return [{**(s:=show(n)),"cast":[{**c,"after":""} for c in s["cast"]]} for n in all_()]
@@ -107,7 +107,7 @@ def change(name, looks=None, add=(), out=(), preset=None):
         put(name,cast=[c for i,c in have.items() if i not in out],out=[i for i in dict.fromkeys([*s["out"],*out]) if i not in add],**({} if preset is None else {"preset":preset}))
 def begin(ctx, name, looks, usual=()):
     """A new episode starts with the theme and the levels of reality of the one before, and in the scenes that say nothing else everybody looks as at the end of the one before. looks: {entry: look}. usual: for each scene the ids of those who look as usual in it all the same."""
-    s=get(name); films=episodes(name,s["order"])
+    s=get(name); ctx["threads"]=left_open(episodes(name,s["order"])); films=episodes(name,s["order"])
     if films: ctx["levels"]=copy.deepcopy(films[-1]["levels"])  # a memory looks and sounds the same in every episode
     if s["theme"] and (f:=folder()/s["theme"]["wav"]).is_file(): film.attach(ctx,"music","",{**s["theme"],"wav":film.keep_picture(ctx,"music",f)})
     for c in ctx["cast"]:
@@ -118,6 +118,27 @@ def begin(ctx, name, looks, usual=()):
 def add(name, fid, busy=lambda fid: False):
     with film.lock, lock:
         keep(name,busy); s=show(name); projects.put([fid],name); put(name,cast=s["cast"],order=list(dict.fromkeys([*s["order"],*s["episodes"],fid])))
+
+# ---------------- the course of the story, see film.threads ----------------
+def course(films):
+    """For the page: {course: [{fid, tension of each scene}], threads: [{text, from, to}]}, from and to being the episodes that open and close it, "" while it is open."""
+    all={}
+    for ctx in films:
+        for t in ctx.get("threads",[]): x=all.setdefault(t["id"],{"from":ctx["fid"]}); x.update(text=t["text"],to="" if film.still_open(ctx,t) else ctx["fid"])
+    return {"course":[{"fid":ctx["fid"],"tension":[s["tension"] for s in ctx["scenes"]]} for ctx in films],"threads":list(all.values())}
+def left_open(films):
+    """The threads that these episodes leave open, as a next one begins with them. The same id says that it is the same thread."""
+    all={}
+    for ctx in films:
+        for t in ctx.get("threads",[]):
+            all.pop(t["id"],None)
+            if film.still_open(ctx,t): all[t["id"]]={**t,"from":"","to":"","own":False}
+    return list(all.values())[:film.THREADS_MAX]
+def earlier(fid):
+    """The threads that the episodes before this film left open; none when it is no episode."""
+    name=projects.all_().get(fid)
+    if name not in all_(): return []
+    films=episodes(name); ids=[ctx["fid"] for ctx in films]; return left_open(films[:ids.index(fid)]) if fid in ids else []
 
 # ---------------- what has happened so far ----------------
 def told_by(ctx):
@@ -148,7 +169,7 @@ def user_says(name, fid, text):
         put(name,story={**{i:x for i,x in s["story"].items() if i!=fid},**({fid:{"title":title[:200],"text":text,"by":"user","of":""}} if text else {})})
 def before(name, only=None):
     """The story so far for the writer, in at most WORDS words. only: the ids of the episodes that count, else all. The newest episodes stay as they are; those before them are pulled together, once."""
-    s=get(name); all=[f"{x['title']}: {x['text']}" for x in told(s,episodes(name,s["order"])) if x["text"] and (only is None or x["fid"] in only)]; n=len(all); left=WORDS
+    s=get(name); films=episodes(name,s["order"]); all=[f"{x['title']}: {x['text']}" for x in told(s,films) if x["text"] and (only is None or x["fid"] in only)]; n=len(all); left=WORDS; waits=left_open(films)[-8:]
     if sum(len(x.split()) for x in all)>WORDS:
         left-=120
         while n and len(all[n-1].split())<=left: n-=1; left-=len(all[n].split())
@@ -158,7 +179,7 @@ def before(name, only=None):
             except Exception as e: print("series: shorter:",repr(e)[:200]); s["older"]={"of":"","text":" ".join(first.split()[-120:])}  # the end of it, and asked again the next time
             with lock: put(name,older=s["older"])
         all=[s["older"]["text"],*rest]
-    return "\n".join(all)
+    return "\n".join(all+["Still open, the viewer waits for an answer: "+"; ".join(t["text"] for t in waits)]*bool(waits))
 
 # ---------------- what only the maker knows ----------------
 def notes(x):

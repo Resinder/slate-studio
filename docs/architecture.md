@@ -25,6 +25,7 @@ frontend/   (plain JavaScript, no build step)
             index.html, pair.html, app.css, app.js, icons.js
             lang.js, lang/ (the translations)
             home.js, night.js, works.js, search.js, trash.js, kept.js
+            course.js
             mentions.js, channels.js, timeline.js, insert.js, rough.js, finish.js, levels.js, styles.js, trim.js, tones.js, stretch.js, enhance.js, improve.js, captions.js, pace.js
             panels.js, craft.js, stage.js, cast.js
             quick.js, pictures.js, brushes.js, paint.js, vector.js
@@ -49,6 +50,7 @@ Look here first, then at the module below. The largest files have parts, each un
 |---|---|---|---|
 | The menu, the first page, a tile and its three dots | `home.js`, `works.js`; `kept.js` for what is kept | `web/files.py` | `test_server.py` |
 | The form of a new film or ad | `app.js` “films page”, `script.js`, `cast.js`, `pictures.js` | `web/films.py`, `planner.py` | `test_planner.py`, `test_screenplay.py` |
+| The course of the story: tension, moods, threads | `course.js` | `film.threads`, `writer.course`, `series.left_open` | `test_writer.py`, `test_series.py` |
 | The settings of a film or a scene | `panels.js` | `config.py` for the words, `film.py` “manifest” | `test_film.py` |
 | The steps, the yellow button, the storyboard | `board.js`; `sheet.js` for the check before shooting | `film.py` “what is current, what is missing”, `sheet.py` | `test_film.py`, `test_sheet.py` |
 | The timeline and what is heard in it | `timeline.js`, `channels.js`, `tones.js`, `stretch.js` | `film.py` “rendering” (`tracks`, `mix`) | `test_audio.py`, `test_cuts.py` |
@@ -117,6 +119,8 @@ Look here first, then at the module below. The largest files have parts, each un
 - **writer.py**: works on a storyboard that exists: changes one scene, adds one, or goes through the whole script. Each field of
   the answer is checked like one from a user, a field that only repeats the old words is dropped, and a scene the model forgot
   stays. An answer without use gets one more try. It changes nothing itself: it returns `[{id, set}]`, without `id` for a new scene.
+  `course` guesses how the story runs: `tension` of a scene is 1 to 10, 0 when nobody has said it, and with `tension_own` the user did; `threads` of the film are `{id, text, from, to, own}`. The page puts the guess around what is the user's own.
+  Neither is part of what a scene or the film is made from, so nothing is rendered again. A thread that episodes leave open begins the next one with the same id (`series.left_open`), and `series.before` names it to the writer.
 - **motion.py**: what the video model is told. It sees the first picture, so a scene with an `action` (what moves, written by the writer, changeable under
   Movement) sends only the camera's move, the action and the ending, without the words that `pipeline.render_one_scene` adds otherwise. LTX-2 makes
   things up when it is told little: it gets the action first and the whole description after it. An empty `action` is as before, so older films stay as

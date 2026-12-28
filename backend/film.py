@@ -83,6 +83,17 @@ def new_scene(sid=None, **fields):
     return {"id":sid or uuid.uuid4().hex[:6], **planner.normalize_scene({}), **fields,
             "takes":[], "take":None, "stale":False, "image":None, "own":False, "end":None, "end_own":False, "follow":None, "part":"", "came":[], "recall":False, "imgmodel":"", "vidmodel":""}  # part, came: see ends.py; recall: the user marked it for "previously" of a later episode; the last two: "" is what the film says
 
+THREADS_MAX = 40
+def threads(x):
+    """What the story has begun and has to finish: [{id, text, from, to, own}]. from: the scene that opens it, "" for an episode before this film; to: the scene that closes it, "" while it is open; own: in the user's words.
+    A scene that was taken out stays named, so that undo finds it."""
+    ids=set(); out=[]; hexa=lambda v: v if isinstance(v,str) and re.fullmatch("[0-9a-f]{6}",v) else ""
+    for t in x if isinstance(x,list) else []:
+        text=" ".join(str(t.get("text") or "").split())[:200]; tid=hexa(t.get("id")) or uuid.uuid4().hex[:6]
+        if text and tid not in ids: ids.add(tid); out.append({"id":tid,"text":text,"from":hexa(t.get("from")),"to":hexa(t.get("to")),"own":t.get("own") is True})
+    return out[:THREADS_MAX]
+def still_open(ctx, t): return all(s["id"]!=t["to"] for s in ctx["scenes"])
+
 PARTS = ("recap","opening","credits","next")  # what a scene of an episode can be beside its story, see ends.py
 SOUNDS_MAX = 60
 def lay_sounds(ctx, want):
@@ -271,6 +282,7 @@ def edit(ctx, e):
             elif c["double"] in fresh and not c["own"]: c["image"]=None; fresh.add(c["id"])
         ctx["cast"]=cast; ctx["removed_cast"]=list(old.values())
     if "sounds" in e: lay_sounds(ctx,e["sounds"])
+    if "threads" in e: ctx["threads"]=threads(e["threads"])
     known={c["id"] for c in ctx["cast"]}
     st["remix"]=max(0.0,min(0.9,st.get("remix",0.0))); st["lora_weight"]=max(0.1,min(1.5,st.get("lora_weight",0.8)))
     for k,name in (("song","name"),("logo","image")):
@@ -285,7 +297,7 @@ def edit(ctx, e):
             sid=str(x.get("id","")); sid=sid if re.fullmatch("[0-9a-f]{6}",sid) and sid not in used else uuid.uuid4().hex[:6]
             used.add(sid); s=old.pop(sid,None) or (twin(every[x["like"]],sid,ctx) if x.get("like") in every else new_scene(sid))
             if sid not in styles and x.get("like") in styles: styles[sid]=styles[x["like"]]
-            was={"wears":{},"reworded":{},"off":[],"style":"","turn":{},**s}; s.update(planner.normalize_scene({**x,**{k:x.get(k,was[k]) for k in ("wears","reworded","off","level","style","turn")}})); s["cast"]=[c for c in s["cast"] if c in known]
+            was={"wears":{},"reworded":{},"off":[],"tension":0,"tension_own":False,"style":"","turn":{},**s}; s.update(planner.normalize_scene({**x,**{k:x.get(k,was[k]) for k in ("wears","reworded","off","tension","tension_own","level","style","turn")}})); s["cast"]=[c for c in s["cast"] if c in known]
             for p in s["stage"]+s["stage_end"]:  # who stands on the stage is in the scene
                 if p["who"] in known and p["who"] not in s["cast"]: s["cast"].append(p["who"])
             s["wears"]=fitting(ctx,s)
@@ -343,7 +355,7 @@ def edit(ctx, e):
         if s["id"] in before and not fresh&set(here): taken_back(s,*before[s["id"]],told(ctx,s))
     return ctx
 
-UNDONE = ("style","levels","settings","cast","removed_cast","scenes","removed","sounds","removed_sounds","song","logo","narrator","narrators","brand","score","laid_by","heard")
+UNDONE = ("style","levels","settings","cast","removed_cast","scenes","removed","sounds","removed_sounds","song","logo","narrator","narrators","brand","score","laid_by","heard","threads")
 def snapshot(ctx): return json.dumps({k:ctx[k] for k in UNDONE if k in ctx})
 def mark(ctx):
     """Different as soon as something is different that an edit can change. An edit says with it which film it started from."""
@@ -966,7 +978,7 @@ def view(ctx, job=None, brief=False):
     kept=beside(ctx["fid"])
     built=bool(f and set(states)<={"ok"} and ctx.get("built")==signature(ctx))  # the file has every change in it, also while a job makes something from it
     status=("running" if job else "done" if built else "changed" if f else "partial" if set(states)-{"new"} else "draft")
-    return {**{k:ctx.get(k) for k in ("fid","title","synopsis","mode","cta","style","levels","settings","error","failed","brand")},"sounds":ctx.get("sounds",[]),**{k:(ctx.get(k) or {}).get("name") for k in ("song","narrator")},"fonts":ctx.get("fonts") or {},"narrator_file":(ctx.get("narrator") or {}).get("wav"),"narrator_saved":(ctx.get("narrator") or {}).get("saved"),"teller":None if ctx["settings"]["voice"] or ctx.get("narrator") else (teller(ctx) or {}).get("wav"),"logo":ctx.get("logo"),"music":(m if (m:=ctx.get("score")) and m["tags"]==music_key(ctx) else None) or ctx.get("song"),"subtitles":list(subtitles(ctx)) if f else [],"holds":holds(ctx),**{k:kept.get(k) for k in ("post","cover","review")},"file":f,"checked":ctx.get("checked") if built else None,"built":built,"exports":[x for x in ctx.get("exports",[]) if x["film"]==f],"status":status,"interrupted":None if job else interrupted(ctx,status,states),
+    return {**{k:ctx.get(k) for k in ("fid","title","synopsis","mode","cta","style","levels","settings","error","failed","brand")},"sounds":ctx.get("sounds",[]),"threads":ctx.get("threads",[]),**{k:(ctx.get(k) or {}).get("name") for k in ("song","narrator")},"fonts":ctx.get("fonts") or {},"narrator_file":(ctx.get("narrator") or {}).get("wav"),"narrator_saved":(ctx.get("narrator") or {}).get("saved"),"teller":None if ctx["settings"]["voice"] or ctx.get("narrator") else (teller(ctx) or {}).get("wav"),"logo":ctx.get("logo"),"music":(m if (m:=ctx.get("score")) and m["tags"]==music_key(ctx) else None) or ctx.get("song"),"subtitles":list(subtitles(ctx)) if f else [],"holds":holds(ctx),**{k:kept.get(k) for k in ("post","cover","review")},"file":f,"checked":ctx.get("checked") if built else None,"built":built,"exports":[x for x in ctx.get("exports",[]) if x["film"]==f],"status":status,"interrupted":None if job else interrupted(ctx,status,states),
             "cast":[{**c,"fits":first_voice(c["look"])} for c in ctx["cast"]],"tunes":[{"wav":t["wav"],"sec":t["sec"],"used":t["wav"]==(ctx.get("score") or {}).get("wav"),"told":{k:v for k,v in (t.get("told") or {}).items() if k!="of"} or None} for t in ctx["tunes"]],"references":with_klein(ctx),"auto":auto,"same":compared(ctx),
             "size":frame_size(ctx),**({} if brief else {"change_time":round(change_time(ctx)),"estimate":round(estimate(ctx)),"guessed":guessed(ctx,[s for s in ctx["scenes"] if to_render(ctx,s) or job and job.get("what") in ("take","animate","rest") and s["id"]==job.get("scene")]),"rev":mark(ctx)}),"scenes":scenes,
             "job":job and {"what":job.get("what"),"part":job.get("part"),"step":job["step"],"scene":job.get("scene"),"eta":left(ctx,job)}}

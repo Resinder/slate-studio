@@ -128,6 +128,32 @@ def rewrite(ctx, wish, sid="", add=False, notes=""):
         f'Return a JSON object with "plan" first, then only the fields of this scene that change: {{"plan":"in English: what the instruction asks for, which fields that touches, what stays",{fields(ctx)}}}',
         lambda said: really(same[:i]+[{**same[i],"set":changes(ctx,old[i],said)}]+same[i+1:]))
 
+def course(ctx, earlier=()):
+    """How the story runs: {tension: {scene: 1 to 10}, threads: as film.threads has them}. Only a guess: what the user has said stays, see course.js. earlier: the threads that episodes before left open.
+    shortcut: every scene has to fit into LLM_CONTEXT, as in rewrite."""
+    ids=[s["id"] for s in ctx["scenes"]]; mine=[t for t in ctx.get("threads",[]) if t["own"]]; earlier=[t for t in earlier if t["id"] not in {m["id"] for m in mine}]
+    at=lambda n: ids[int(n)-1] if re.fullmatch(r"\d{1,3}",str(n).strip()) and 1<=int(n)<=len(ids) else ""
+    def read(said):
+        tense={}
+        for x in said["scenes"]:
+            if isinstance(x,dict) and (i:=at(x.get("scene"))) and re.fullmatch(r"\d{1,2}(\.\d+)?",v:=str(x.get("tension")).strip()): tense[i]=max(1,min(10,round(float(v))))
+        if 2*len(tense)<len(ids) or len(ids)>3 and len(set(tense.values()))<2: raise ValueError("no line of tension")
+        ends={}
+        for x in said.get("earlier") or []:
+            if isinstance(x,dict) and re.fullmatch(r"\d{1,2}",n:=str(x.get("thread")).strip()) and 1<=int(n)<=len(earlier): ends[int(n)-1]=at(x.get("closes"))
+        got=[{**t,"from":"","to":ends.get(n,""),"own":False} for n,t in enumerate(earlier)]; known={t["text"].casefold() for t in (*mine,*earlier)}
+        for x in said.get("threads") or []:
+            if not isinstance(x,dict) or not (a:=at(x.get("opens"))) or str(x.get("what") or "").strip().casefold() in known: continue
+            b=at(x.get("closes")); got.append({"text":str(x.get("what") or ""),"from":a,"to":b if b and ids.index(b)>=ids.index(a) else ""})
+        return {"tension":tense,"threads":film.threads(got)}
+    return ask(f"{about(ctx)}"+"".join(f"Scene {n}: {shown(ctx,s,('visual','action','cast','speaker','narration','replies','music_mood'))}\n" for n,s in enumerate(ctx["scenes"],1))+
+        ("Threads that earlier episodes left open:\n"+"".join(f"{n}: {t['text']}\n" for n,t in enumerate(earlier,1)) if earlier else "")+
+        ("Already noted by the user, do not name them again: "+"; ".join(t["text"] for t in mine)+"\n" if mine else "")+
+        "Say how the story runs; change nothing in it. The tension of EVERY scene from 1 (calm, relief) to 10 (the climax): how much the viewer fears or hopes for what comes next. Use the whole range: a good story rises, falls back and rises higher, and few scenes are above 8. "
+        "The threads: at most 6 questions, dangers, promises or secrets that one scene opens and the viewer waits to see answered. Not a scene told again, and nothing that opens and closes in the same scene. "
+        f'"what" is in {language(ctx)}, under 10 words.\nReturn a JSON object {{"scenes":[{{"scene":its number,"tension":1 to 10}}],"threads":[{{"what":"...","opens":the number of the scene that opens it,"closes":the number of the scene that answers it, or 0 while it stays open}}]'
+        +(',"earlier":[{"thread":its number above,"closes":the number of the scene here that answers it, or 0}]' if earlier else "")+"}", read)
+
 def openings(ctx, notes=""):
     """Other first scenes for the same film, to see which one people stay for: [{name: how it begins, set: a whole scene}]."""
     old,*rest=ctx["scenes"]; line=lambda s: re.sub(r"\W+"," ",s["narration"] or s["visual"]).strip().casefold()  # another picture with the same words is no other opening

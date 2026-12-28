@@ -112,7 +112,8 @@ def normalize_scene(s):
         "stage":stage.checked(s.get("stage")),"stage_end":stage.checked(s.get("stage_end")),"moments":moments.checked(s.get("moments")),
         "vol":100 if s.get("vol") is None else max(0,min(200,int(s["vol"]))),"fit":pick("fit",("fill","whole")),  # vol: how loud its own sound is; fit: how a photo sits in the frame, see film.whole
         "text":str(s.get("text") or "").strip()[:2000 if s.get("text_at")=="roll" else 300],"text_at":pick("text_at",("top","middle","bottom","roll"),"bottom"),"text_size":pick("text_size",("small","medium","large"),"medium"),
-        "continues":str(s.get("continues","")).lower()=="true","reworded":reworded(s.get("reworded"))}
+        "continues":str(s.get("continues","")).lower()=="true","reworded":reworded(s.get("reworded")),
+        "tension":min(10,round(float(v))) if re.fullmatch(r"\d{1,3}(\.\d+)?",v:=str(s.get("tension")).strip()) else 0,"tension_own":s.get("tension_own") is True}  # 0: nobody has said it; tension_own: the user did, so the writer leaves it
 
 KINDS = ("person","place","object")
 # Writing in a picture, in words of the writer or the user. The picture models draw letters that nobody can read.

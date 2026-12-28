@@ -7,7 +7,7 @@ let cardAt=null;                     // the card that the Tab key goes to
 let hand=null, dropped2=false;       // the cards that the pointer holds; dropped2: this click ended a drag
 try{if(localStorage.getItem("slate.board")==="small") boardAs="small";}catch{}
 const onBoard=()=>board&&!watching&&!checkOn;
-const BOARD=`<div class="board" role="group" aria-label="Scenes"></div>`;
+const BOARD=`<div class="onboard"><div class="course" role="group" aria-label="${tr("Course")}" hidden></div><div class="board" role="group" aria-label="Scenes"></div></div>`;
 const cards=()=>[...document.querySelectorAll(".board .card")], cardOf=id=>$(`.board .card[data-id="${id}"]`);
 const showCard=id=>cardOf(id)?.scrollIntoView({block:"nearest"});
 
@@ -31,6 +31,7 @@ function sayHtml(s,tab){ // is the picture fine: the same answers as on the larg
   return !from.image&&!isMade(from)?"":one("fine","check",tr("Fine"))+(own&&!s.own?one("redo","redo",tr("New picture")):"");
 }
 function paintBoard(){ // only the cards that changed are written again, and a card that moved is moved: its picture stays loaded
+  paintCourse();
   const box=$(".board"); if(!box||hand?.on) return; const shoot=phase==="shoot"; box.classList.toggle("small",shoot||boardAs==="small"); box.classList.toggle("shooting",shoot);
   const run=busy(), chosen=new Set(held()), old=new Map(cards().map(c=>[c.dataset.id,c])), a=document.activeElement, kept=box.contains(a)&&a;
   if(!F.scenes.some(s=>s.id===cardAt)) cardAt=sel||F.scenes[0]?.id;
@@ -79,7 +80,7 @@ function boardBar(){ // over the storyboard: how large, and what belongs to it. 
   const step=(act,name,key,off)=>`<button class="icon" data-act="${act}" data-k="b${act}" title="${name} (${keysHere(key)})" aria-label="${name}"${off?" disabled":""}>${icon(act)}</button>`;
   if(now==="shoot"){const all=F.scenes.length, made=F.scenes.filter(isMade).length; return `<label class="howfar"><span>${made===all?tr("Every scene is animated."):tr("{n} of {all} scenes done",{n:made,all})}</span><progress max="${all}" value="${made}"></progress></label>`;}
   if(now!=="board") return "";
-  return `<div class="seg" role="group" aria-label="${tr("Size of the cards")}">${as("small",tr("Small"))}${as("cards",tr("Medium"))}${as("large",tr("Large"))}</div>`+(on?`${step("undo","Undo","Ctrl+Z",run||!past.length)}${step("redo","Redo","Ctrl+Y",run||!future.length)}${n>1?`<span class="small many">${n} selected</span>`:""}<span class="grow"></span><button data-act="printboard" data-k="print" title="On paper or as a PDF, for whoever has to approve it">${icon("download")}<span>Print or PDF</span></button>`:"");
+  return `<div class="seg" role="group" aria-label="${tr("Size of the cards")}">${as("small",tr("Small"))}${as("cards",tr("Medium"))}${as("large",tr("Large"))}</div>`+(on?`${courseButton()}${step("undo","Undo","Ctrl+Z",run||!past.length)}${step("redo","Redo","Ctrl+Y",run||!future.length)}${n>1?`<span class="small many">${n} selected</span>`:""}<span class="grow"></span><button data-act="printboard" data-k="print" title="On paper or as a PDF, for whoever has to approve it">${icon("download")}<span>Print or PDF</span></button>`:"");
 }
 function goBoard(on){ // what is chosen stays chosen, and the board is where it was
   still(); checkOn=false; board=on; watching=false; if(on) tone=block=null; paint(); paintFields(); if(on) $(".board")&&sel&&showCard(sel); else{follow(true); $(`#strip [data-k="${sel}"]`)?.scrollIntoView({block:"nearest",inline:"nearest"});}
