@@ -161,6 +161,7 @@ there: true when it can be seen, also in part, small, in the dark or as somethin
     try: seen={x["name"] for x in got["things"] if x["there"]}; return [x for x in things if x not in seen]
     except (KeyError,TypeError,AttributeError): return []
 
+UNREAD = "unreadable letters"
 def letters(pic, more=False):
     """The writing that catches the eye in a picture, as far as it can be read, or "". more: see verify_scene."""
     got=_ask("""Is there writing in this picture: words, letters, a logo or signs that look like letters, also invented or garbled ones?
@@ -168,7 +169,7 @@ on: what the writing that catches the eye most stands on, such as "the cup" or "
 where: front when it floats in the picture, or stands on a person, on the thing the picture shows or on something close to it. background when it is behind a window, across a street, far away, small or blurred. none when there is none.
 read: what stands there, as far as it can be read, at most eight words, else "unreadable letters".
 there: true only when it is in front and catches the eye.""",_form(on=_T,where={"type":"string","enum":["front","background","none"]},read=_T,there={"type":"boolean"}),[pic],more)  # first where, then whether: asked the other way round a blurred shop front behind a window counted
-    try: return (" ".join(got["read"].split())[:80] or "unreadable letters") if got and got["there"] is True and got["where"]=="front" else ""
+    try: return (" ".join(got["read"].split())[:80] or UNREAD) if got and got["there"] is True and got["where"]=="front" else ""
     except (KeyError,TypeError,AttributeError): return ""
 
 def happens(pics, action, moves, more=False):

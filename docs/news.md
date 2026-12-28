@@ -12,6 +12,7 @@ The first number below is the version of this copy: the program shows it, and .g
 - Captions follow every spoken word, also on your own videos.
 - The camera arrives where it should when it goes up or down, or pulls back: Slate Studio draws the first and the last picture, and films the way between them.
 - Scenes in which somebody speaks stay sharp. Before, small squares could cover the picture from beginning to end.
+- False subtitles in invented words are much rarer in scenes in which somebody speaks. Slate now also looks for them in every clip, and makes a clip that has them again.
 - The film page has four steps, with one main button for what comes next.
 - A newer speed-up for Wan 2.2 can be downloaded on the Models page and used in place of the usual one.
 - A larger music model, ACE-Step 1.5 XL, can be downloaded on the Models page and used in place of the usual one.

@@ -1,5 +1,6 @@
 """Self-check for things that change while they are handled: what the model notes in three pictures of a clip, what counts as a change, and what the film does then. A fake model answers."""
 import os, sys
+from pathlib import Path
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import config, scratch; TMP=scratch.folder(); config.DATA=TMP/"data"; config.OUTDIR=TMP/"out"; config.COMFY_IN=TMP/"in"; config.OUTDIR.mkdir(); config.COMFY_IN.mkdir()
 import film, planner, props, reviewer, pipeline as P
@@ -64,6 +65,15 @@ c,s=camera_scene(); film.check({},c,0,True); assert s["takes"][0]["qc"] is None 
 c,s=camera_scene(); WAY[:]=[[("out",.5)]]; s["reworded"]={"camera":{"text":"The camera pulls back","of":"x"}}; film.check({},c,0,True); assert len(s["takes"])==1 and not film.strays(c,s)
 # something comes out of nothing: weak, and the words say what
 c,s=camera_scene("static"); HAPPENS[:]=["Out of nowhere: branches"]; film.check({},c,0,True); q=s["takes"][0]["qc"]; assert q["issues"]=="Out of nowhere: branches" and q["match"]<c["settings"]["qc_threshold"] and s["take"]==1 and KEPT==["a.png"]
+
+# writing that the video model painted (T5576: the spoken line as a false subtitle): weak, and made again from the same picture; not when the scene asks for writing or the picture has it already
+PIC,CLIP=[],[]; reviewer.letters=lambda pic,more=False: (PIC if Path(pic).name=="a.png" else CLIP).pop(0)
+def lettered(clip="Be youn omow", picture="", **k): c,s=camera_scene("static",**k); CLIP[:]=[clip]; PIC[:]=[picture]; film.check({},c,0,False); return c,s["takes"][0]["qc"]
+c,q=lettered(); assert q["issues"]=="Letters that nobody asked for: Be youn omow" and q["match"]<c["settings"]["qc_threshold"],q
+assert "Be youn" in lettered(picture=reviewer.UNREAD)[1]["issues"] and "Be youn" in lettered(picture="CAFE")[1]["issues"]  # a tattoo or a shop sign in the picture does not hide a subtitle
+for k in ({"clip":""},{"clip":reviewer.UNREAD},{"clip":"Cafe Milano","picture":"CAFE"},{"visual":"Elif reads the sign"},{"action":"She holds up a poster"},{"ending":"a headline fills the picture"}): assert lettered(**k)[1]["issues"]=="none",k
+c,s=camera_scene("static"); CLIP[:]=["Be youn omow",""]; PIC[:]=[""]; film.check({},c,0,True); assert KEPT==["a.png"] and s["take"]==1 and s["takes"][1]["qc"]["match"]==95 and not CLIP,(KEPT,s["take"])
+reviewer.letters=lambda *a: ""
 
 # kept, and written into the storyboard: the take fits, and undo brings the note back
 c,s=camera_scene(); c["settings"]["autofix"]=False; WAY[:]=[[("out",.5)]]; film.check({},c,0,True); s=edited(c,s,filmed=True)

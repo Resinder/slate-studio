@@ -524,6 +524,8 @@ A second drawing that changed only the sky was tried on the card and taken out a
 
 **No writing in the pictures.** The picture models write names and logos into the picture, in letters nobody can read. `film.nameless` puts "the place from image 2" where the words for a picture name a place or a thing; people keep their names. The writer is told to leave logos and words out, and
 `planner.unlettered` takes them out of a new storyboard, unless the user's own text has such a word (`planner.LETTERED`). `reviewer.letters` looks at the first picture: letters nobody asked for make it weak, so it is drawn again. It says first what they stand on and whether that is in front: a blurred shop front behind a window does not count.
+A clip is looked at as well (`film.painted`), at .3 of it: LTX-2 paints false subtitles while somebody speaks, and they leave with the voice. Such a take is weak and is animated again from the same picture. Only what can be read counts, and not what the first picture has too.
+The spoken line is never in the words for the video model: quoted there it came out as writing in 4 of 12 clips, without it in 1 of 18. "There is no writing" made it 12 of 12. Leaving out "word" as well, or describing the people in English, changed nothing.
 
 **Movement from a video.** A scene may have `follow`: a silent copy of the user's video, at most 30 s. `film.led` says whether it counts: not in a photo, and only with SCAIL-2 installed. `pipeline.follow`
 then makes the clip instead of the usual video model: SAM 3.1 finds the people in the video and in the first picture, both from left to right, and SCAIL-2 moves the second like the first, in pieces of 81 frames.
