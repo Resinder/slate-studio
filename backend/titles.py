@@ -2,6 +2,7 @@
 in the last pass, after enlarging, so that letters are sharp in every size. film.py says what is spoken when."""
 import re, uuid
 from pathlib import Path
+import cv2
 import finish as finishing, pipeline as P, typefaces
 from config import rid
 
@@ -15,7 +16,7 @@ CAPTIONS = {
 }
 PLACES = ("bottom","middle","top"); CORNERS = ("","top left","top right","bottom left","bottom right")
 DEFAULTS = {"captions":"","captions_font":"","captions_at":"bottom","captions_size":100,"captions_lang":"","accent":"#ffcb3d","title_text":"","lettering":"Elegant","textfont":"",
-    "logo_at":"","logo_size":16,"card":False,"card_sec":3,"card_text":"","card_color":"#101012","ai_label":""}
+    "logo_at":"","logo_size":16,"card":False,"card_sec":3,"card_text":"","card_color":"#101012","card_qr":"","ai_label":""}
 TEXTS = {"small":.05,"medium":.085,"large":.15}  # words on one scene: their size, as a part of the short side
 LABEL = {"en":"Made with AI","tr":"Yapay zekâ ile yapıldı","es":"Hecho con IA","de":"Mit KI erstellt","fr":"Créé avec l’IA","it":"Creato con l’IA","pt":"Feito com IA","ru":"Создано с помощью ИИ","ja":"AIで作成","zh":"由AI生成","ar":"صُنع بالذكاء الاصطناعي","hi":"एआई से बनाया गया"}
 LABELS = ("","corner","ends"); LABEL_SEC = 4  # seconds at each end
@@ -27,13 +28,15 @@ def bound(st):
     if not all(re.fullmatch("#[0-9a-fA-F]{6}",st[k]) for k in ("accent","card_color")): raise ValueError("a colour is #rrggbb")
     for k,lo,hi in (("captions_size",60,160),("logo_size",5,50),("card_sec",1,10)): st[k]=max(lo,min(hi,st[k]))
     for k in ("title_text","card_text"): st[k]=st[k][:300]
+    import poster  # here and below: poster.py draws with logo.py, which takes from this file
+    st["card_qr"]=st["card_qr"][:poster.QR].strip(); st["card_qr"] and poster.cells(st["card_qr"])
 def card_sec(st): return st["card_sec"] if st["card"] else 0
 def key(st, logo, written=()):
     """Everything that is to be seen, or None: then the film needs none of this."""
     k={}
     if st["captions"]: k|={x:st[x] for x in ("captions","captions_at","captions_size","captions_lang","accent")}|({"captions_font":st["captions_font"]} if st["captions_font"] else {})
     if st["title_text"].strip(): k|={x:st[x] for x in ("title_text","lettering")}
-    if st["card"]: k|={x:st[x] for x in ("card_sec","card_text","card_color","lettering")}|{"logo":logo}
+    if st["card"]: k|={x:st[x] for x in ("card_sec","card_text","card_color","lettering")}|({"card_qr":st["card_qr"]} if st.get("card_qr") else {})|{"logo":logo}
     if st["textfont"] and "lettering" in k: k["textfont"]=st["textfont"]
     if logo and st["logo_at"]: k|={x:st[x] for x in ("logo_at","logo_size")}|{"logo":logo}
     if any(w[0] for w in written): k|={"words":written,"lettering":st["lettering"]}
@@ -91,6 +94,11 @@ def sweep(q):
     out=""; now=q[0][1]
     for x,a,b in q: out+=(rf"{{\k{wait}}}" if (wait:=round((a-now)*100))>0 else "")+rf"{{\kf{round((b-a)*100)}}}{x}"; now=max(now,b)
     return out.strip()
+def card_code(w, h, st):
+    """Where the QR code of the end card stands -> (its side, its top), or None. It is at the bottom, above what the apps cover, and the rest of the card moves up."""
+    if not (st["card"] and st.get("card_qr")): return None
+    import poster
+    side=poster.code_side(st["card_qr"],4,.22*min(w,h)); return side,round(h*(1-(SAFE["bottom"] if h>1.6*w else .06)))-side
 def script(w, h, dur, st, lang, said, logo=False, words=()):
     """The ASS script for a film of dur seconds, end card included. words: [(start, seconds, text, place, size)] of single scenes."""
     u=min(w,h); end=dur-card_sec(st); font,scale,_=typefaces.face(st["lettering"]); font2,scale2,_=typefaces.face(st["textfont"] or st["lettering"]); styles=[]; events=[]
@@ -127,8 +135,9 @@ def script(w, h, dur, st, lang, said, logo=False, words=()):
         style("Title",font,.16,"#ffffff",shadow=.004,outline=.0015); event("Title",TITLE[0],min(TITLE[1],end),r"{\fad(600,500)}"+lines(st["title_text"],.17,.075),2)
     if st["card"]:
         ink="#ffffff" if dark(st["card_color"]) else "#111111"; style("Card",font,.14,ink)
+        code=card_code(w,h,st); free=code[1]/h if code else 1; small_=min(1,free/.75)  # the words make room when the code is large
         event("Card",end,dur+1,rf"{{\an7\pos(0,0)\fad(350,0)\c{colour(st['card_color'])}&\p1}}m 0 0 l {w} 0 {w} {h} 0 {h}",5)
-        if st["card_text"].strip(): event("Card",end+.25,dur+1,r"{\fad(450,0)"+(rf"\an8\pos({w/2:.0f},{h*.56:.0f})" if logo else "")+"}"+lines(st["card_text"],.13,.065),6)
+        if st["card_text"].strip(): event("Card",end+.25,dur+1,r"{\fad(450,0)"+(rf"\an8\pos({w/2:.0f},{h*(.56 if not code else .58*free):.0f})" if logo else rf"\an5\pos({w/2:.0f},{h*free/2:.0f})" if code else "")+"}"+lines(st["card_text"],.13*small_,.065*small_),6)
     if st["ai_label"]:  # in the corner where people look for it, or the other one when the logo is there; over the end card too
         left=logo and st["logo_at"]=="top right"; style("Label","Barlow SemiBold",.036,"#ffffff",box=.009,align=7 if left else 9,margin=h*(SAFE["top"] if h>1.6*w else .05),side=.05)
         for a,b in [(0,dur+1)] if st["ai_label"]=="corner" or dur<=2*LABEL_SEC else [(0,LABEL_SEC),(max(LABEL_SEC,min(end,dur-LABEL_SEC)),dur+1)]: event("Label",a,b,LABEL.get(st["lang"],LABEL["en"]),7)
@@ -146,13 +155,20 @@ def draw(source, out, before, encode, w, h, dur, st, lang, said, logo, fps=25, f
     if logo and st["logo_at"]:
         side=round(u*st["logo_size"]/100/2)*2; y,x=st["logo_at"].split(); low=round(h*.08) if h>w else gap
         parts.append(f"[1:v]scale={side*2}:{side}:force_original_aspect_ratio=decrease,format=rgba[l];{now}[l]overlay=x={gap if x=='left' else f'W-w-{gap}'}:y={low if y=='top' else f'H-h-{low}'}:enable='lt(t,{end:.3f})'[a]"); now="[a]"
+    code=card_code(w,h,st)
     if logo and st["card"]:
-        mid=.36 if st["card_text"].strip() else .5
-        parts.append(f"[1:v]scale={round(w*.5)}:{round(h*(.26 if mid<.5 else .4))}:force_original_aspect_ratio=decrease,format=rgba,loop=loop=-1:size=1,setpts=N/{fps}/TB,fade=t=in:st={end+.15:.3f}:d=0.45:alpha=1[c];{now}[c]overlay=x=(W-w)/2:y=H*{mid}-h/2:shortest=1:enable='gte(t,{end:.3f})'[b]"); now="[b]"
+        mid,tall=(.36,.26) if st["card_text"].strip() else (.5,.4)
+        if code: free=code[1]/h; mid,tall=((.3,.4) if st["card_text"].strip() else (.5,.7)); mid,tall=mid*free,tall*free
+        parts.append(f"[1:v]scale={round(w*.5)}:{round(h*tall)}:force_original_aspect_ratio=decrease,format=rgba,loop=loop=-1:size=1,setpts=N/{fps}/TB,fade=t=in:st={end+.15:.3f}:d=0.45:alpha=1[c];{now}[c]overlay=x=(W-w)/2:y=H*{mid}-h/2:shortest=1:enable='gte(t,{end:.3f})'[b]"); now="[b]"
+    png=None
+    if code:
+        import poster
+        png=f.with_suffix(".qr.png"); png.write_bytes(cv2.imencode(".png",poster.code_picture(st["card_qr"],code[0]))[1].tobytes()); n=2 if logo else 1
+        parts.append(f"[{n}:v]format=rgba,loop=loop=-1:size=1,setpts=N/{fps}/TB,fade=t=in:st={end+.15:.3f}:d=0.45:alpha=1[q];{now}[q]overlay=x=(W-w)/2:y={code[1]}:shortest=1:enable='gte(t,{end:.3f})'[r]"); now="[r]"
     if fade and st["card"]: parts.append(f"{now}fade=t=out:st={max(0,dur-1):.3f}:d=1[z]"); now="[z]"
     try:
-        with typefaces.ready([st["lettering"],st["textfont"],st["captions_font"]]) as fonts: P.ff(*source,*(["-i",logo] if logo else []),"-filter_complex",";".join([f"[0:v]{before},ass=filename={quoted(f)}:fontsdir={quoted(fonts)}[t]",*parts]),"-map",now,*encode,out)
-    finally: rid(f)
+        with typefaces.ready([st["lettering"],st["textfont"],st["captions_font"]]) as fonts: P.ff(*source,*(["-i",logo] if logo else []),*(["-i",png] if png else []),"-filter_complex",";".join([f"[0:v]{before},ass=filename={quoted(f)}:fontsdir={quoted(fonts)}[t]",*parts]),"-map",now,*encode,out)
+    finally: rid(f); png and rid(png)
     return out
 
 def finish(video, out, short, st, lang, said, logo, fps, fade, words=()):

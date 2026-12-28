@@ -34,6 +34,18 @@ def test_logo_on_ground():
     try: poster.cleared(np.zeros((50,50,4),np.uint8)); assert 0
     except RuntimeError as e: assert "empty" in str(e)
 
+def read(img): return cv2.QRCodeDetector().detectAndDecode(img)[0]
+def test_qr():
+    """A QR code is read back from the finished picture: in every size, every layout, for a short address and the longest text."""
+    pic,cut=cup(),cup(True); sizes=[*poster.SIZES,"1500x500px","85x55mm"]
+    for text in ("https://example.com/menu","https://example.com/"+"a-long-way/"*25):
+        for style in poster.STYLES:
+            d=poster.bound({**WORDS,"style":style,"qr":text,"sizes":poster.FIRST})
+            for size in sizes if style in ("photo","words") and len(text)<30 else ("square","link","1500x500px","85x55mm"):  # every size once; the rest where the room is least, a print takes seconds
+                got=read(poster.draw(d,size,pic,cut)); assert got==text[:300],(style,size,len(text),got[:40])
+    assert read(poster.draw(poster.bound({"qr":"Merhaba dünya"}),"square"))=="Merhaba dünya"
+    assert poster.bound({})["qr"]=="" and (poster.draw(poster.bound(WORDS),"square")==poster.draw(poster.bound({**WORDS,"qr":"  "}),"square")).all(),"without one a poster is as before"
+
 def test_design():
     pic,cut=cup(),cup(True); sets=poster.palettes(cut); assert len(sets)==5 and all(poster.contrast(p["ink"],p["ground"])>=4.4 for p in sets)
     sign=np.zeros((80,80,4),np.uint8); sign[:]=(30,160,20,255); h=lambda c: int(np.argmax(poster.bgr(c))); assert h(poster.palettes(cut,sign)[0]["accent"])==1 and h(poster.palettes(cut)[0]["accent"])==2,"the colour of the logo leads"
@@ -250,5 +262,5 @@ def test_another():
     planner.poster=fails; b,j=done(another(a,topic="x")); assert j["status"]=="error" and set(OUT.iterdir())==have; planner.poster=real
 
 if __name__=="__main__":
-    for t in (test_logo_on_ground,test_design,test_alone,test_sizes,test_many_lines,test_order,test_another,test_film_poster): t(); print("ok:",t.__name__,flush=True)
+    for t in (test_logo_on_ground,test_qr,test_design,test_alone,test_sizes,test_many_lines,test_order,test_another,test_film_poster): t(); print("ok:",t.__name__,flush=True)
     P.STOP.set(); shutil.rmtree(TMP,ignore_errors=True); os._exit(0)
