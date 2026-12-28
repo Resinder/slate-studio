@@ -326,10 +326,10 @@ def film_back(fid:str, to:str=Body(...,embed=True)):
 @router.post("/film/{fid}/render")
 def film_render(fid:str, what:str=Body("film"), scene:str=Body(""), text:str=Body(""), who:list[str]=Body([])):
     """what: film (everything missing or edited, then the mix), sheet (what the page on which every scene is approved still lacks) / approved (animate the scenes that are fine there): see sheet.py; take / animate / image (one scene), rest (it and the scenes that continue its shot), stills (preview images);
-    end / voice / sound / score / cast / retouch / change / same / alike / hear (write down what is said in a video of the user's own, or in all of them; text: its language): see film.render. alike without a scene: as the library shows it. scene: also the id of a cast member, for cast and retouch. who: the cast members change puts in the video."""
+    end / voice / sound / score / cast / retouch / change / same / alike / hear (write down what is said in a video of the user's own, or in all of them; text: its language): see film.render. pace: time runs differently in a scene, text is {"points": [[second, speed 0.1 to 4, seconds it stands still]], "sync": the sound follows}; no points: evenly again. alike without a scene: as the library shows it. scene: also the id of a cast member, for cast and retouch. who: the cast members change puts in the video."""
     with film.lock:
         idle(fid); ctx=get_film(fid)
-        if what not in ("film","stills","sheet","approved","take","animate","image","rest","end","voice","sound","score","cast","retouch","change","speed","fit","same","alike","hear"): raise HTTPException(400,"unknown render")
+        if what not in ("film","stills","sheet","approved","take","animate","image","rest","end","voice","sound","score","cast","retouch","change","speed","fit","pace","same","alike","hear"): raise HTTPException(400,"unknown render")
         if what in ("end","cast","retouch","alike") and not M.has("references"): raise HTTPException(400,"This needs FLUX.2 klein. You can download it on the Models page.")
         someone=next((c for c in ctx["cast"] if c["id"]==scene),None) if what in ("cast","retouch") else None; one=next((s for s in ctx["scenes"] if s["id"]==scene),None)
         todo=sheet.ready(ctx) if what=="approved" else []
@@ -342,6 +342,10 @@ def film_render(fid:str, what:str=Body("film"), scene:str=Body(""), text:str=Bod
         if what in ("speed","fit"):
             if not (one and film.own_take(one)): raise HTTPException(400,"This works with videos of your own.")
             if not (text in ("fill","whole") if what=="fit" else re.fullmatch(r"\d(\.\d+)?",text) and .25<=float(text)<=8): raise HTTPException(400,"unknown choice")
+        if what=="pace":
+            try: asked=json.loads(text); points=film.may_pace(ctx,one,asked["points"]); text=json.dumps({"points":points,"sync":bool(asked.get("sync",True))})
+            except (KeyError,TypeError,AttributeError,json.JSONDecodeError): raise HTTPException(400,"unknown time")
+            except ValueError as e: raise HTTPException(400,str(e))
         if what=="same" and sum(bool(film.take(ctx,s)) for s in ctx["scenes"])<2: raise HTTPException(400,"Render at least two scenes first.")
         if what=="alike" and not any(x["name"]==text and (any(q["id"]==scene and q["state"]=="same" for q in x["scenes"]) or not scene and x["id"]) and any(q["state"]=="other" for q in x["scenes"]) for x in (film.compared(ctx) or {"things":[]})["things"]): raise HTTPException(400,"Check the scenes again first.")
         if what=="hear":
@@ -557,7 +561,7 @@ def film_heard(fid:str, scene:str):
     """What was heard in a video of the user's own: {sound, language, lines: [{from, to: numbers of words, start, end: seconds of the sound, text}]}."""
     ctx=get_film(fid); s=next((s for s in ctx["scenes"] if s["id"]==scene),None); x=s and captions.entry(ctx,s)
     if not x: raise HTTPException(404,"Nothing was written down for this clip yet.")
-    return {"sound":x["wav"],"language":x["lang"],"lines":captions.lines(ctx,s)}
+    return {"sound":x["wav"],"language":x["lang"],"lines":[{**l,"at":round(captions.onto(film.take(ctx,s),l["start"]),3)} for l in captions.lines(ctx,s)]}
 @router.post("/film/{fid}/heard/{scene}")
 def film_correct(fid:str, scene:str, lines:list[Line]=Body(...,embed=True)):
     """Correct what was heard: [{from, to, was, text}]. Without text a line is not shown. One step to undo."""

@@ -35,6 +35,7 @@ The short version is in the [README](../README.md). How to do each of these is i
 - **Edit** — your own videos, photos and music on a timeline, as in the editing programs you know: drop files, drag clips, slide one over the next to blend them, pull their edges, split,
   copy, undo, and play it at once. No model is needed. A photo stands still or the camera glides over it, and an AI scene can stand beside your clips.
   Lay sounds under them at any second, write words on a clip, make it faster or slower, and set how loud it is.
+  Inside a clip, and inside a scene that was generated, time can change: slow motion as a hit lands, a held moment, then on at full speed.
   Films and ads have the same timeline.
 - **Text** — captions in several styles and languages that follow every spoken word, also on your own videos (also as an SRT file), clear of the buttons of TikTok, Reels and Shorts, an opening title, your logo and an end card.
 - **Change a video** — say what should be different ("make it winter", "in watercolour"), or put one of your people or products in

@@ -2,7 +2,7 @@
 Every file of a film begins with the film's id, and so does its name in the manifest: with another id in both, nothing has to be made again.
 A .slate file may come from a stranger, so nothing in it is believed: see checked()."""
 import datetime, json, re, shutil, uuid, zipfile
-import captions, film, improve, library, made, moved, projects, review, typefaces
+import captions, film, improve, library, made, moved, pace, projects, review, typefaces
 from config import *
 
 KNOWN = 2  # raise it when an older Slate Studio could not work with the file. 2: a film with fonts of the user's own; without them the file says 1
@@ -94,14 +94,20 @@ def checked(x, key="", take=False):
     elif isinstance(x,str) and not SAFE.fullmatch(x): raise ValueError(key)
 def no_number(x): raise ValueError(x)
 def mended(t, fid):
-    """What improve.py left in a take, out of a file: only what it writes there. Its names become paths, and "aim" goes to ffmpeg."""
+    """What improve.py and pace.py left in a take, out of a file: only what it writes there. Its names become paths, and "aim" goes to ffmpeg."""
     if "aim" in t:
         x,y=t["aim"]
         if not all(type(k) in (int,float) and 0<=k<=1 for k in (x,y)): raise ValueError("aim")
     q=t.get("qc") or {}
     if any(d not in moved.DOES or type(far) not in (int,float) for d,far in q.get("way") or []) or type(q.get("picture",0)) not in (int,float,type(None)): raise ValueError("way")
+    named=lambda n: isinstance(n,str) and re.fullmatch(own(fid),n)
+    if {"pace","plain","effects"}&{*t}:
+        p=t["plain"]; number=lambda v: type(v) in (int,float) and 0<=v<1e5; pair=lambda v: isinstance(v,list) and len(v)==2
+        if not ({"clip","thumb","sec"}<={*p}<={"clip","thumb","sec","length","sound","ends"} and named(p["clip"]) and named(p["thumb"]) and (p.get("sound") is None or named(p["sound"])) and number(p["sec"]) and number(p.get("length",0))  # it is laid over the take
+                and ("ends" not in p or pair(p["ends"]) and all(pair(e) and all(map(number,e)) for e in p["ends"])) and type(t["sync"]) is bool and t["pace"] and t["pace"]==pace.checked(t["pace"],p["sec"])
+                and all({*x}=={"of","wav","sec"} and named(x["of"]) and named(x["wav"]) and number(x["sec"]) and x["sec"] for x in t.get("effects",[]))): raise ValueError("pace")
     if "better" not in t: return
-    b=t["better"]; of=b["of"]; named=lambda n: isinstance(n,str) and re.fullmatch(own(fid),n)
+    b=t["better"]; of=b["of"]
     if not (named(of["source"]) and (of["sound"] is None or named(of["sound"])) and {*b["kinds"]}<={*improve.SOUND,*improve.PICTURE} and type(b["strength"]) in (int,float) and 0<=b["strength"]<=1
             and {*b.get("fit",())}<={"","fill","whole"} and {*of}=={"source","sound"} and {*b}<={"of","kinds","strength","fit"}): raise ValueError("better")
 def unpack(src):
