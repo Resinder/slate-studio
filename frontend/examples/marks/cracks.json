@@ -1,5 +1,8 @@
 {
  "name": "Cracks",
+ "names": {
+  "tr": "Çatlaklar"
+ },
  "kind": "object",
  "stays": true,
  "steps": [

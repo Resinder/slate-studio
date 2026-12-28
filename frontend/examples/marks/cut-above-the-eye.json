@@ -1,5 +1,8 @@
 {
  "name": "Cut above the eye",
+ "names": {
+  "tr": "Kaş üstü kesik"
+ },
  "kind": "person",
  "stays": true,
  "steps": [

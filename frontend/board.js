@@ -18,7 +18,7 @@ function cardHtml(s){ // without what a move or a click changes: the number and 
   const notes=todo(s).length, pics=s.takes.length+(next(s)?1:0), badge=(pic,n,what)=>`<span class="tally" title="${n} ${what}">${icon(pic)}<span aria-hidden="true">${n}</span><span class="sr">${n} ${what}</span></span>`;
   return `<span class="frame">${p?`<img src="${url(p)}" alt="" loading="lazy" decoding="async" draggable="false">`:icon("picture")}<span class="no"></span><span class="meta"><span>${clock(s.state!=="new"&&t?lasts(t):s.seconds)}</span>${stateOf(s,p)}</span></span>
     <span class="words"><span class="sees">${esc(s.visual)||`Empty scene. ${noMouse?"Tap":"Click"} to describe it.`}</span><span class="says">${words?quote(s):""}</span>
-    <span class="moves">${icon("motion")}<span class="sr">Camera: </span>${esc(moves(s))}</span>
+    ${staysCard(s)}<span class="moves">${icon("motion")}<span class="sr">Camera: </span>${esc(moves(s))}</span>
     <span class="foot">${who.length?`<span class="folk">${who.map(c=>`<span class="one" title="${esc(nameless(c))}">${c.image?`<img src="${url(c.image)}" alt="" loading="lazy" draggable="false">`:`<i aria-hidden="true">${esc(nameless(c).slice(0,1))}</i>`}<span class="sr">${esc(nameless(c))}</span></span>`).join("")}</span>`:""}<span class="where">${esc(where)}</span>${notes?badge("notes",notes,notes>1?"notes":"note"):""}${pics>1?badge("picture",pics,"pictures"):""}</span></span>`;
 }
 function stateOf(s,p){ // one word for a scene, the same on the storyboard and in the shoot

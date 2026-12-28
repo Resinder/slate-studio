@@ -1,5 +1,8 @@
 {
  "name": "Nosebleed",
+ "names": {
+  "tr": "Burun kanaması"
+ },
  "kind": "person",
  "stays": false,
  "steps": [

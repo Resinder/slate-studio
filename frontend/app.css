@@ -244,6 +244,7 @@ main:has(.film){overflow:hidden auto}  /* a low window scrolls, instead of leavi
 .card .frame{display:block;position:relative;aspect-ratio:var(--ar);max-height:300px;width:100%;background:var(--s2)} :is(.card .frame,.frame.ofboard)>img{width:100%;height:100%;object-fit:cover;display:block}
 .card .frame>.i{position:absolute;inset:0;margin:auto;width:28px;height:28px;stroke-width:1.25;color:#ffffff38}
 .card .words{display:flex;flex-direction:column;flex:1;margin:0;padding:9px 11px 9px;font-size:14px;line-height:1.4} .card .sees{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden} .card .says{display:block;color:var(--dust);margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .card .says:empty{display:none}
+.card .stays{display:flex;gap:6px;margin-top:5px;font-size:12px;line-height:1.35;color:var(--dust)} .card .stays .i{width:14px;height:14px;flex:none;margin-top:1px} .card .stays>span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;min-width:0;overflow-wrap:anywhere} .card .stays b{font-weight:600} .card .stays em{font-style:normal;color:var(--yellow)}
 .card .moves{display:flex;align-items:center;gap:6px;margin-top:5px;font-size:12px;color:var(--dust)} .card .moves .i{width:14px;height:14px}
 .card .foot{display:flex;align-items:center;gap:7px;min-height:24px;margin-top:auto;padding-top:7px;font-size:12px;color:var(--dust)} .card .where{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .folk{display:flex;flex:none} .folk .one{width:24px;height:24px;margin-left:-7px;border:2px solid var(--s1);border-radius:50%;overflow:hidden;background:var(--s3);display:grid;place-items:center} .folk .one:first-child{margin-left:0} .folk .one:nth-child(n+5){display:none} .folk .one img{width:100%;height:100%;object-fit:cover;object-position:50% 15%} .folk .one i{font-style:normal;font-size:11px;font-weight:600;color:var(--chalk)}
@@ -560,6 +561,12 @@ dialog.onstage{width:min(96vw,1180px);max-height:94vh;padding:0;overflow:hidden}
 .acts{display:grid;grid-auto-flow:column;grid-auto-columns:104px;gap:8px;overflow-x:auto;padding:2px 2px 8px;margin-bottom:10px} .poses{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .acts button,.poses button{flex-direction:column;justify-content:flex-start;gap:5px;padding:0 0 6px;font-size:12px;line-height:1.25;white-space:normal;overflow:hidden} .acts img,.poses img{width:100%;aspect-ratio:16/10;max-height:none;margin:0;border-radius:0;object-fit:cover}
 .poses button[aria-pressed=true]{border-color:var(--yellow);color:var(--yellow)} #poses h3{font-size:14px;margin:16px 0 8px} #person .find{display:flex;gap:6px;position:sticky;top:0;background:var(--s1);padding-bottom:8px;z-index:1}
+
+/* ---- what happened stays ---- */
+.stay{width:100%;text-align:left} .stay>span{flex:1;min-width:0;overflow-wrap:anywhere;white-space:normal} .stay small{display:block;color:var(--dust);font-weight:400}
+dialog.staying{width:min(94vw,720px);max-height:92vh;overflow-y:auto} .staying form{margin-top:14px} .staying .steps{list-style:none;margin:0 0 14px;padding:0;display:grid;gap:10px} .staying .steps li{display:grid;grid-template-columns:200px minmax(0,1fr) 40px;gap:8px;align-items:center;margin:0} .staying .shows{grid-column:2} .staying .over{color:var(--dust)} .staying textarea{min-height:62px;display:block;resize:vertical}
+@media (pointer:coarse){.staying :is(.chip,.tools button,.steps .icon){min-height:44px}}
+@media (max-width:600px){.staying .steps li{grid-template-columns:minmax(0,1fr) 44px} .staying .steps li>:nth-child(2){grid-row:2;grid-column:1/-1} .staying .shows{grid-column:1/-1}}
 
 /* ---- toast, dialog ---- */
 #toast{position:fixed;inset:auto auto 26px 50%;margin:0;border:0;transform:translateX(-50%);background:var(--chalk);color:var(--ink);border-radius:12px;padding:11px 18px;display:flex;gap:14px;align-items:center;width:max-content;max-width:min(92vw,640px);box-shadow:0 12px 40px #000a;overflow-wrap:anywhere;font-weight:500;animation:pop .2s}

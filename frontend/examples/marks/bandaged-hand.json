@@ -1,5 +1,8 @@
 {
  "name": "Bandaged hand",
+ "names": {
+  "tr": "Sargılı el"
+ },
  "kind": "person",
  "stays": true,
  "steps": [

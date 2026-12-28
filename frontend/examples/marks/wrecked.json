@@ -1,5 +1,8 @@
 {
  "name": "Wrecked",
+ "names": {
+  "tr": "Darmadağın"
+ },
  "kind": "place",
  "stays": true,
  "steps": [

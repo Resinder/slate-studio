@@ -1,5 +1,8 @@
 {
  "name": "Torn clothes",
+ "names": {
+  "tr": "Yırtık giysi"
+ },
  "kind": "person",
  "stays": false,
  "steps": [

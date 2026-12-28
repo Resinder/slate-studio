@@ -1,5 +1,8 @@
 {
  "name": "Black eye",
+ "names": {
+  "tr": "Mor göz"
+ },
  "kind": "person",
  "stays": true,
  "steps": [

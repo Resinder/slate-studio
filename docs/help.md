@@ -76,6 +76,15 @@ The cast holds people, places and things that come back. Slate Studio draws each
 
 “Do they look the same?”, in the step Story under Cast, shows every person, thing and place that is seen in several scenes, side by side, and says where one looks different: another coat, another colour, a boy instead of a girl. Slate Studio checks this after each render. “Make scene 4 match” puts the right look into the cast and marks the scene; update the film to make it again. What comes from the library has “match the library” there: its picture counts. If the difference is meant, open the scene and press “It is fine like this”.
 
+## What happened stays
+<!-- stays #/make/film -->
+<!-- words: wound cut blood bruise sweat dirt torn broken heal continuity stays next scene yara kesik kan morluk ter kir yırtık kırık iyileşme devamlılık kalıcı sonraki sahne -->
+A cut above the eye, sweat, a torn shirt or a broken cup shows in every scene after it, until it changes or is over. For a new film the writer notes these by itself; for a film you have already, press “Let the writer find what stays” under Cast. Each card of the storyboard says what holds there, and “new” where it begins or changes.
+
+To set one yourself, open the scene in which it happens and press “Something happens here that stays”: choose a ready one or write your own, then say from which scene it looks different and from which it is over.
+
+For a memory, switch on “Before it happened to …” in that scene. In a series, what has not healed goes on into the next episode. Scenes that change by this are marked “Edited”.
+
 ## Check a film before it is animated
 <!-- check #/make/film -->
 <!-- words: approve approval check preview picture fine redo before animate onay onayla kontrol önizle resim beğen yeniden canlandır -->

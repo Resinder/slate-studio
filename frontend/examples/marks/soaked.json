@@ -1,5 +1,8 @@
 {
  "name": "Soaked",
+ "names": {
+  "tr": "Sırılsıklam"
+ },
  "kind": "person",
  "stays": false,
  "steps": [

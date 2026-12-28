@@ -1,5 +1,8 @@
 {
  "name": "Split lip",
+ "names": {
+  "tr": "Patlak dudak"
+ },
  "kind": "person",
  "stays": true,
  "steps": [

@@ -1,5 +1,8 @@
 {
  "name": "Dirt",
+ "names": {
+  "tr": "Kir"
+ },
  "kind": "person",
  "stays": false,
  "steps": [

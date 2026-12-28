@@ -1,5 +1,8 @@
 {
  "name": "Sweat",
+ "names": {
+  "tr": "Ter"
+ },
  "kind": "person",
  "stays": false,
  "steps": [

@@ -49,7 +49,7 @@ def test_look():
     # a film file carries it all, in its bounds
     film.save(ctx); f=TMP/"m.slate"; f.write_bytes(b"".join(filmfile.pack(ctx))); got=filmfile.unpack(f); assert got["cast"][0]["marks"]==ctx["cast"][0]["marks"] and [s.get("marked") for s in got["scenes"]]==[s.get("marked") for s in ctx["scenes"]]
     c=marks.checked([{"id":"../x","steps":[{"scene":"no","words":"a"},{"scene":"a"*6,"words":"b"*999,"look":"../y"}]},{"steps":[]},{"steps":[{"scene":"b"*6,"words":""}]}]); assert len(c)==1 and re.fullmatch("[0-9a-f]{6}",c[0]["id"]) and c[0]["steps"]==[{"scene":"a"*6,"words":"b"*marks.WORDS,"look":""}] and marks.checked(None)==[]
-    for r in marks.READY: assert {*r}=={"name","kind","stays","steps"} and r["kind"] in planner.KINDS and all(0<len(s)<=marks.WORDS for s in r["steps"]),r
+    for r in marks.READY: assert {*r}=={"name","names","kind","stays","steps"} and r["kind"] in planner.KINDS and all(0<len(s)<=marks.WORDS for s in r["steps"]),r
 
 def test_next_episode():
     one,kaya,ids=ring(3); one["cast"][0]["saved"]="k"*12; one["cast"][0]["marks"]=[{"id":"aaaaaa","stays":True,"steps":[{"scene":ids[2],"words":"a scab","look":""},{"scene":ids[0],"words":"a cut","look":""}]},{"id":"bbbbbb","stays":False,"steps":[{"scene":ids[0],"words":"sweat","look":""}]},{"id":"cccccc","stays":True,"steps":[{"scene":ids[0],"words":"mud","look":""},{"scene":ids[1],"words":"","look":""}]}]

@@ -26,7 +26,7 @@ frontend/   (plain JavaScript, no build step)
             lang.js, lang/ (the translations)
             home.js, night.js, works.js, search.js, trash.js, kept.js
             mentions.js, channels.js, timeline.js, insert.js, rough.js, finish.js, trim.js, tones.js, stretch.js, enhance.js, improve.js, captions.js
-            panels.js, craft.js, stage.js, cast.js
+            panels.js, craft.js, stage.js, stays.js, cast.js
             quick.js, pictures.js, brushes.js, paint.js, vector.js
             logo.js, poster.js, brands.js, print.js
             solid.js
@@ -51,6 +51,7 @@ Look here first, then at the module below. The largest files have parts, each un
 | The form of a new film or ad | `app.js` “films page”, `script.js`, `cast.js`, `pictures.js` | `web/films.py`, `planner.py` | `test_planner.py`, `test_screenplay.py` |
 | The settings of a film or a scene | `panels.js` | `config.py` for the words, `film.py` “manifest” | `test_film.py` |
 | The steps, the yellow button, the storyboard | `board.js`; `sheet.js` for the check before shooting | `film.py` “what is current, what is missing”, `sheet.py` | `test_film.py`, `test_sheet.py` |
+| What happened to somebody and stays | `stays.js` | `marks.py`, `writer.py` “stays” | `test_marks.py` |
 | The timeline and what is heard in it | `timeline.js`, `channels.js`, `tones.js`, `stretch.js` | `film.py` “rendering” (`tracks`, `mix`) | `test_audio.py`, `test_cuts.py` |
 | How a picture or a clip is made | `brushes.js` for the choice of the model | `draw.py`, `stills.py`, `animate.py`, `pipeline.py` | `test_stills.py`, `test_animate.py` |
 | How a line is spoken | `voice.js` | `pipeline.py`, `natural.py`, `spoken.py` | `test_voice.py`, `test_voices.py` |
@@ -255,6 +256,9 @@ Look here first, then at the module below. The largest files have parts, each un
   its 3D model, kept as `small/<picture>.glb`, a cache like the small pictures. A place has a sound (`ambience`, `pipeline.looped`): `film.air` finds it for a scene, and `film.tracks` lays one recording under all scenes there.
   In a film a member has copies (`library.dress`) and a scene says who wears what (`wears`). `film.members` hands out the member as the scene shows it (`dressed`),
   so drawing, words, face check and stage follow by themselves; `film.acted` adds how somebody speaks who looks like that. `planner.who_wears` asks the writer after the storyboard who looks how in which scene, and offers only looks that are still the person.
+- **marks.py**: what happened to somebody and stays. A cast member has `marks` (steps, each from a scene on); `settle` works out what holds in every scene and keeps it there (`marked`), so `film.dressed`, and with it the words,
+  the pictures, the check and speech, need nothing else, and a scene in which something else holds gets old like after any other change (`film.told`). A step whose scene is deleted begins in the next one. A look in a step is worn unless the scene says another (`film.look_in`). `writer.stays` proposes, and never writes over a step that is there.
+  `series.begin` takes what has `stays` into the next episode. Ready ones are files, `frontend/examples/marks/*.json`. The page works out the same in `stays.js`, so that it shows before it is saved.
 - **keeper.py**: whom a film draws or gives a voice is in the library by itself. `after` goes around every job of a film (`web/films.py`, `api.py`), also one that is stopped or fails, and
   `keep` looks at the whole cast: who has no `saved` gets an entry with `from` (`{fid, title, cid}`), found again by that when the film could not note it (a full disk). A new picture or voice goes to the entry while `from` is this
   film and nobody else names the entry; else `asks` has the film ask, as it does for the same name and kind (`planner.known_as`). An entry that the user changes by hand loses `from` and is theirs. A voice that is missing is the exception: the first film that gives them one puts it in any entry without asking, else the next episode would make up another; an entry that has a voice is only asked about. A deleted one is not made again:
