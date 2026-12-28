@@ -25,6 +25,10 @@ def series_change(name:str=Body(...), looks:dict[str,str]=Body({}), add:list[str
 def series_story(name:str=Body(...), fid:str=Body(...), text:str=Body("")):
     """What happened in an episode, in the user's words; empty: the writer may tell it again."""
     from_library(series.user_says,name,fid,text); return series.show(name)
+@router.post("/series/notes")
+def series_notes(name:str=Body(...), truths:list[dict]=Body([]), threads:str=Body("")):
+    """The maker's own notes, all of them at once: see series.notes. The writer keeps to them, and hears nothing that must not be given away yet."""
+    from_library(series.note,name,truths,threads); return series.show(name)
 @router.post("/series/tell")
 def series_tell(name:str=Body(...,embed=True)):
     """A job: the writer tells every episode that has no story yet, or changed since. Never one that the user told."""

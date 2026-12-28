@@ -17,9 +17,9 @@ def shown(ctx, s, only=FIELDS):
     names={c["id"]:c["name"] for c in ctx["cast"] if c["name"]}
     s={**s,"cast":[names[i] for i in s["cast"] if i in names],"speaker":names.get(s["speaker"],""),"replies":[{**r,"speaker":names.get(r["speaker"],"")} for r in s["replies"] if r["narration"]]}
     return json.dumps({k:s[k] for k in only if s[k] or k=="sound"},ensure_ascii=False)
-def about(ctx):
+def about(ctx, notes=""):
     cast="; ".join(f"{c['name']} ({c['kind']}): {c['look']}" for c in ctx["cast"] if c["name"])
-    return f"{'Brief for an ad' if ctx['mode']=='ad' else 'Synopsis'}: {planner.for_brand(ctx['synopsis'],ctx.get('brand'))}\nVisual style: {ctx['style']}\nCast: {cast or 'nobody has a name'}\n"
+    return f"{'Brief for an ad' if ctx['mode']=='ad' else 'Synopsis'}: {planner.for_brand(ctx['synopsis'],ctx.get('brand'))}\nVisual style: {ctx['style']}\nCast: {cast or 'nobody has a name'}\n{planner.minded(notes)}"
 def language(ctx): return LANG_NAMES.get(ctx["settings"]["lang"],"English")
 def fields(ctx):
     talk=ctx["settings"]["dialogue"] or any(c["kind"]=="person" for c in ctx["cast"])
@@ -102,9 +102,9 @@ def ask(task, read):
         except Exception as e: print("writer:",repr(e)[:200])
     raise RuntimeError("The writer had no usable answer. Say it in other words and try again. Your film is as it was.")
 
-def rewrite(ctx, wish, sid="", add=False):
+def rewrite(ctx, wish, sid="", add=False, notes=""):
     """What the film's scenes would be: [{id, set: {field: value}}, or only {set} for a new scene].
-    sid: change this scene, or with add write a new one after it; without sid the wish is about the whole script.
+    notes: see series.hint. sid: change this scene, or with add write a new one after it; without sid the wish is about the whole script.
     shortcut: the whole script has to fit into LLM_CONTEXT, about 40 scenes; a film beyond that needs to be sent in parts."""
     old=ctx["scenes"]; same=[{"id":s["id"],"set":{}} for s in old]; i=next((n for n,s in enumerate(old) if s["id"]==sid),-1)
     near=lambda n,what: f"{what}: {shown(ctx,old[n],('visual','speaker','narration','replies'))}\n" if 0<=n<len(old) else ""
@@ -113,22 +113,22 @@ def rewrite(ctx, wish, sid="", add=False):
         return joined(ctx,got)
     if not sid:
         lines="".join(f"{n}: {shown(ctx,s)}\n" for n,s in enumerate(old,1))
-        return ask(f"{about(ctx)}The storyboard, scene by scene:\n{lines}Instruction for the whole script: {wish}\n{rules(ctx)}"
+        return ask(f"{about(ctx,notes)}The storyboard, scene by scene:\n{lines}Instruction for the whole script: {wish}\n{rules(ctx)}"
             'Return a JSON object {"plan":"in English: what the instruction asks for, which fields of which scenes that touches","scenes":[...],"removed":[]} with ALL the scenes in the order of the film. A scene that stays as it is: {"scene":its number}. A scene that changes: its number and only the fields that change. '
             'A new scene, only if the instruction needs one: "scene":"new" and all the fields. "removed" has the numbers of scenes that must go, only if the instruction asks for it. Go through every scene: change each one that the instruction touches, and no other.\n'
             f"The fields: {{{fields(ctx)}}}", lambda said: really(script(ctx,said)))
     if add:
-        return ask(f"{about(ctx)}{near(i-1,'Earlier')}{near(i,'The scene before the new one')}{near(i+1,'The scene after the new one')}"
+        return ask(f"{about(ctx,notes)}{near(i-1,'Earlier')}{near(i,'The scene before the new one')}{near(i+1,'The scene after the new one')}"
             f"Write ONE new scene for this place that moves the story on{': '+wish if wish else ''}. It must not repeat what the scenes around it show or say, and the film must still make sense after it. "
             f'"narration" is in {language(ctx)}, every other field in English.\nReturn a JSON object with all the fields: {{{fields(ctx)},{planner.CONTINUES}}}',
             lambda said: joined(ctx,same[:i+1]+[{"set":created(ctx,said)}]+same[i+1:]))
-    return ask(f"{about(ctx)}Only to know the story, these stay as they are and nothing of them belongs in your answer:\n{near(i-1,'The scene before')}{near(i+1,'The scene after')}"
+    return ask(f"{about(ctx,notes)}Only to know the story, these stay as they are and nothing of them belongs in your answer:\n{near(i-1,'The scene before')}{near(i+1,'The scene after')}"
         f"The scene to change: {shown(ctx,old[i])}\nInstruction for this scene: {wish}\n{rules(ctx)}"
         "It keeps its own place, people and action unless the instruction is about them. Its line stays word for word unless the instruction is about what is said or the line would be wrong now.\n"
         f'Return a JSON object with "plan" first, then only the fields of this scene that change: {{"plan":"in English: what the instruction asks for, which fields that touches, what stays",{fields(ctx)}}}',
         lambda said: really(same[:i]+[{**same[i],"set":changes(ctx,old[i],said)}]+same[i+1:]))
 
-def openings(ctx):
+def openings(ctx, notes=""):
     """Other first scenes for the same film, to see which one people stay for: [{name: how it begins, set: a whole scene}]."""
     old,*rest=ctx["scenes"]; line=lambda s: re.sub(r"\W+"," ",s["narration"] or s["visual"]).strip().casefold()  # another picture with the same words is no other opening
     def read(said):
@@ -141,7 +141,7 @@ def openings(ctx):
         return got[:3]
     ways=("a question the viewer asks themselves, the problem in the middle of it, the result before anything else, speaking straight to the viewer, the product in use from very close, something nobody expects"
           if ctx["mode"]=="ad" else "in the middle of the action, a question, the end before the beginning, one small detail, somebody's words, something nobody expects")
-    return ask(f"{about(ctx)}The first scene as it is now: {shown(ctx,old)}\n"+"".join(f"Scene {n}: {shown(ctx,s,('visual','speaker','narration','replies'))}\n" for n,s in enumerate(rest[:8],2))+
+    return ask(f"{about(ctx,notes)}The first scene as it is now: {shown(ctx,old)}\n"+"".join(f"Scene {n}: {shown(ctx,s,('visual','speaker','narration','replies'))}\n" for n,s in enumerate(rest[:8],2))+
         f"Write THREE other first scenes for this film, about {old['seconds']} seconds each. One of them will take the place of the first scene, everything after it stays, so each must lead into scene 2 and must not say or show what comes later. "
         f"The first two seconds decide whether people keep watching. Each begins in another way and says other words than the first scene as it is now, for example: {ways}. Claim nothing about a product that is not in the brief.\n"
         f'"narration" is in {language(ctx)}, every other field in English.\nReturn a JSON object {{"openings":[three times {{"way":"how it begins, in 2 to 4 English words",{fields(ctx)}}}]}}', read)

@@ -84,7 +84,7 @@ function musicPanel(){
     +(F.tunes.length?`<h3>Versions</h3>${ai?"":`<p class="dust small" style="margin-bottom:10px">Your own music plays in the film. Take it out to use one of these.</p>`}<ul class="tries">${F.tunes.map((t,n)=>`<li>${listen(t.wav)}<span>Version ${n+1}, ${clock(t.sec)}</span>${!ai?"":t.used?`<span class="good small">In the film</span>`:`<button type="button" data-act="tune" data-v="${esc(t.wav)}">Use</button>`}</li>`).join("")}</ul>`:"");
 }
 // a picture of the film with the text on it, drawn by the server from what it has saved; samples() loads it
-const shown=part=>`<img class="sample" data-sample="${part}" alt="How it looks on your film" style="aspect-ratio:${F.size.join("/")}" hidden>`;
+const shown=part=>`<img class="sample" data-sample="${part}" alt="How it looks on your film" style="--shape:${F.size.join("/")}" hidden>`;
 let drawn=Date.now();                // goes up when a change is saved: then the pictures are drawn again
 function samples(){
   const st=F.settings, on={caption:st.captions,title:st.title_text.trim(),card:st.card};
@@ -209,7 +209,7 @@ const sides={
     +(s.continues?"":begins(s))
     +field("Seconds",`<input type="number" data-f="seconds" min="2" max="30" value="${s.seconds}">`)
     +leadCard(s)
-    +(s.follow?"":(can("references")||s.stage_end.length?stageCard(s,true):"")
+    +(s.follow?"":(can("references")||s.stage_end.length?(can("references")&&!goesOn(s)&&!s.photo?momentsCard(s):"")+stageCard(s,true):"")
     +(!can("references")?needs("Choosing how a scene ends","FLUX.2 klein"):field("How it ends",`<textarea data-f="ending" maxlength="1000" placeholder="Optional. What has changed at the end: the door is open, she holds the letter">${esc(s.ending)}</textarea>`))
     +(can("references")||s.end?`<div class="ending${s.lands&&s.image&&!goesOn(s)?` both"><img src="${url(s.image)}" alt="${tr("First picture of this scene")}">`:`">`}${s.end?`<img src="${url(s.end)}" alt="Last picture of this scene">`:`<span class="ex">${icon("picture")}</span>`}<div class="tools">${s.end_own||!can("references")?"":`<button type="button" data-act="ending"${s.stage_end.length||s.lands||turnsIn(s)?"":` data-with="ending"${s.ending?"":" disabled"}`}>${icon(s.end?"redo":"picture")}${s.end?"Draw again":"Draw the last picture"}</button>`}<button type="button" data-act="upload" data-use="end">${icon("upload")}Use a picture</button>${s.end_own?`<button type="button" data-act="unend">${icon("x")}Remove yours</button>`:""}</div></div>`+(s.lands?`<p class="note small">${tr("The camera goes from the first picture to the last one. Slate Studio draws the last one when it films the scene, or now if you want to see it before.")}</p>`:""):mine("end","","Use your own last picture")))+getsPart(s),
   sound:s=>{const st=F.settings, people=F.cast.filter(c=>c.kind==="person"), c=people.find(c=>c.id===s.speaker), l=s.line;
