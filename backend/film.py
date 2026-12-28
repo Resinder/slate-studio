@@ -506,6 +506,9 @@ def acted(ctx, s):
     c=speaker(ctx,s); l=worn(s,c) if c else None; return ", ".join(x for x in ((l or {}).get("how"),s.get("how")) if x)
 def members(ctx, s): return [dressed(s,c) for i in s["cast"] for c in ctx["cast"] if c["id"]==i]
 def speaker(ctx, s): return next((c for c in ctx["cast"] if c["id"]==s["speaker"]),None)
+def inside(ctx, s):
+    """Of each line in the scene, whether somebody in the film's world says it: that is heard in the scene's level. Who only tells the film stands outside of it, also a cast member (told_by)."""
+    return [bool(speaker(ctx,x)) for x in turns(s) or [s]]
 def says(ctx, s):
     """Whose voice says the line: the cast member who speaks, or who tells the film; for a double without a voice of its own the one it belongs to. None: a narrator who is nobody in it."""
     c=speaker(ctx,s) or next((c for c in ctx["cast"] if c["id"]==ctx["settings"]["told_by"]),None); return c if not c or c["voice"] or c["sample"] else owner(ctx,c) or c
@@ -727,6 +730,7 @@ def signature(ctx):
     if st["match"] and len(ctx["scenes"])>1: more["match"]=[st["match_by"],*alike(ctx)]+["tone"]*st["match_tone"]
     if st["finish"]!="none": more["finish"]=st["finish"]
     if level:=levels.key(ctx): more["levels"]=level
+    if nar and any(within:=[inside(ctx,s) if levels.sound(ctx,s) else [] for s in ctx["scenes"]]): more["inside"]=within  # the voice can be the same
     if st["sfx"] and any(s["sound"] or (s.get("sfx") or {}).get("of") for s in ctx["scenes"]): more["heard"]=[[heard(s),(s.get("sfx") or {}).get("wav")] if sounds(ctx,s) else None for s in ctx["scenes"]]
     if any(around:=[(air(ctx,s) or {}).get("wav") for s in ctx["scenes"]]): more["air"]=around
     # the only thing here that asks for a new mix of an older film: the sound of its scenes that go on was cut off
@@ -1927,6 +1931,12 @@ def tracks(ctx, takes, secs, voices, starts, dur, out):
         if not wav or not (how:=levels.sound(ctx,s)): return wav
         if (wav,how) not in heard_: heard_[wav,how]=P.through(OUTDIR/wav,how,out(f"level{len(heard_)}.wav"))
         return heard_[wav,how]
+    def spoken(wav, s, d, at, skip):
+        """What is said in a scene of d seconds, from its second at on, without the first skip seconds of the file. When somebody in it answers a narrator, each is cut from the file as they are heard."""
+        who=inside(ctx,s); on=[p["at"] for p in (s.get("narr") or {}).get("parts",[])]; end=skip+d-at; yield None,at
+        if len(on)!=len(who) or len({*who})<2 or not levels.sound(ctx,s): on=[0]; who=[any(who)]
+        for a,b,w in zip(on,[*on[1:],end],who):
+            if (b:=min(b,end))>(a:=max(a,skip)): yield through(wav,s) if w else wav,b-a,a
     back=(None,-sum(secs)); loud=[s["vol"]/100 for s in ctx["scenes"]]
     laid=lambda talk: [back]+[y for x in ctx.get("sounds",[]) if x["talk"]==talk for y in ((None,x["at"]),(OUTDIR/x["wav"],x["len"],x["from"],x["vol"]/100,any(ramps(x)) and tuple((max(SOFT/4,sec),"tri") for sec in ramps(x))),(None,-x["at"]-x["len"]))]
     def scenes(found, level=1):
@@ -1943,7 +1953,7 @@ def tracks(ctx, takes, secs, voices, starts, dur, out):
             yield OUTDIR/x[0],d+on,x[1],loud[i]*level,(now,(on or SOFT,how)); yield None,-on
     late=[(1/ctx["settings"]["fps"]) if i else 0 for i in range(len(takes))]  # the join leaves out the first picture of a clip, so its sound begins there too
     own=lambda x,t,o: x and (x,ends(t)[0]+o,ends(t)[1]); says=[own(through(speech(t,s),s),t,o) for s,t,o in zip(ctx["scenes"],takes,late)]
-    voice=P.build_track([x for (wav,_),d,(at,skip),s in zip(voices,secs,starts,ctx["scenes"]) for x in ((None,at),(through(wav,s),d-at,skip))]+[back,*scenes(says)]+laid(True), dur, out("voice.wav"))  # back to the start: both may speak in one scene
+    voice=P.build_track([x for (wav,_),d,(at,skip),s in zip(voices,secs,starts,ctx["scenes"]) for x in spoken(wav,s,d,at,skip)]+[back,*scenes(says)]+laid(True), dur, out("voice.wav"))  # back to the start: both may speak in one scene
     made=recordings(ctx) if ctx["settings"]["sfx"] else [None]*len(takes)
     heard_in=[not speech(t,s) and own(through(clip_sound(t,s),s),t,o) or x and (through(x[0]["wav"],s),x[1],x[0]["sec"]-x[1]-d) for s,t,x,d,o in zip(ctx["scenes"],takes,made,secs,late)]
     # each place has one recording that runs on: where the film comes back to it, it goes on from where it stopped

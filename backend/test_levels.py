@@ -21,6 +21,8 @@ def test_entries():
     old=json.loads(json.dumps(ctx)); del old["levels"]; [s.pop("level") for s in old["scenes"]]; film.complete(old); assert old["levels"]==levels.START and levels.of(old,old["scenes"][0])=={}  # a film from before
     gone=film.new_member("cccccc",name="Gone"); del gone["double"]; old["removed_cast"]=[gone]; film.edit(film.complete(old),{"cast":[{"id":"cccccc","kind":"person","name":"Gone","look":""}]}); assert old["cast"][0]["double"]==""  # brought back by undo
     film.edit(ctx,{"levels":[],"scenes":scenes(ctx)}); assert [s["level"] for s in ctx["scenes"]]==["","",""]
+    try: film.edit(ctx,{"levels":{}}); assert False,"no list"
+    except ValueError: pass
     film.edit(ctx,{"levels":[]}); assert film.view(ctx)["levels"]==[]  # all of them can go
 
 def test_style():
@@ -48,7 +50,7 @@ def test_tone():
 def test_sound():
     """What is said in a level is heard through its sound when the film is mixed; the recording stays as it is, so nobody speaks again and lips stay right."""
     P.ff("-f","lavfi","-i","sine=frequency=100:duration=2","-f","lavfi","-i","sine=frequency=1000:duration=2","-filter_complex","amix=2","-ar","48000",OUT/"said.wav"); was=(OUT/"said.wav").read_bytes()
-    ctx=boxing(2); m=ctx["levels"][0]; film.edit(ctx,{"levels":[{**m,"sound":"telephone"}],"scenes":scenes(ctx,s1={"level":m["id"]})})
+    ctx=boxing(2); m=ctx["levels"][0]; film.edit(ctx,{"levels":[{**m,"sound":"telephone"}],"cast":[{"id":"aaaaaa","kind":"person","name":"Kaya","look":"a boxer"}],"scenes":scenes(ctx,s1={"level":m["id"],"speaker":"aaaaaa","narration":"Again."})})
     for s in ctx["scenes"]: t={"clip":f"{s['id']}.mp4","size":[64,64],"sec":2,"fps":30,"image":None,"follows":None}; (OUT/t["clip"]).touch(); s.update(takes=[t],take=0)
     before=[film.narr_key(ctx,s) for s in ctx["scenes"]]; takes=[film.take(ctx,s) for s in ctx["scenes"]]
     voice,_=film.tracks(ctx,takes,[2,2],[(OUT/"said.wav",2)]*2,[(0,0)]*2,4,lambda name: TMP/name); x=P.read_wav(voice)
@@ -57,6 +59,23 @@ def test_sound():
     assert (OUT/"said.wav").read_bytes()==was and [film.narr_key(ctx,s) for s in ctx["scenes"]]==before
     for name,how in config.VOICE_EFFECTS.items():
         f=P.through(OUT/"said.wav",how,TMP/"how.wav"); a,b=(np.sqrt(np.mean(P.read_wav(w)**2)) for w in (OUT/"said.wav",f)); assert .5<b/a<2,(name,a,b)
+
+def test_told():
+    """Who tells the film is outside of its levels: the narrator is as clear in a memory as anywhere, also between people who speak in it."""
+    P.ff("-f","lavfi","-i","sine=frequency=100:duration=2","-f","lavfi","-i","sine=frequency=1000:duration=2","-filter_complex","amix=2","-ar","48000",OUT/"both.wav"); K="aaaaaa"
+    ctx=boxing(2); m=ctx["levels"][0]; said={"level":m["id"],"narration":"Again."}
+    film.edit(ctx,{"levels":[{**m,"sound":"telephone"}],"cast":[{"id":K,"kind":"person","name":"Kaya","look":"a boxer"}],"scenes":scenes(ctx,s0={**said,"speaker":K},s1=said)})
+    for s in ctx["scenes"]: t={"clip":f"{s['id']}.mp4","size":[64,64],"sec":2,"fps":30,"image":None,"follows":None}; (OUT/t["clip"]).touch(); s.update(takes=[t],take=0)
+    def clear(start=(0,0)):
+        """Of each half second of the film, whether its low tone is still there."""
+        voice,_=film.tracks(ctx,[film.take(ctx,s) for s in ctx["scenes"]],[2,2],[(OUT/"both.wav",2)]*2,[start]*2,4,lambda name: TMP/name); x=P.read_wav(voice)
+        part=lambda hz,a: abs(np.mean((y:=x[int(a*48000):int((a+.3)*48000)])*np.exp(-2j*np.pi*hz*np.arange(len(y))/48000))); return [bool(part(100,a)>.3*part(1000,a)) for a in np.arange(.1,4,.5)]
+    assert clear()==[False]*4+[True]*4,clear()
+    ctx["settings"]["told_by"]=K; assert clear()==[False]*4+[True]*4,"somebody of the cast tells the film"
+    was=film.signature(ctx); ctx["scenes"][1]["speaker"]=K; assert film.signature(ctx)!=was and clear()==[False]*8; ctx["scenes"][1]["speaker"]=""  # the same voice, but now they are in the scene
+    s=ctx["scenes"][1]; s["replies"]=[{"speaker":K,"narration":"No.","how":""}]; s["narr"]={"wav":"both.wav","sec":2,"parts":[{"at":0},{"at":1}]}
+    assert clear()==[False]*4+[True,True,False,False],clear()
+    assert clear((0,.5))[4:7]==[True,False,False],"the start of the file is trimmed away"
 
 def test_double():
     """The shadow is drawn from its owner's picture, speaks with their voice, and is made again when they look different."""

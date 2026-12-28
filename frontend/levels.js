@@ -16,7 +16,7 @@ function levelsPart(){
         <p class="note small">${tr("Another style draws its scenes again. Tone and sound do not: update the film, and they are there.")}</p>
         <span class="lab">${tr("Tone")}</span>${finishTiles("levelfinish",l.finish,tr("As the film"),F.scenes.find(s=>s.level===l.id&&thumb(s)))}
         ${field(tr("How everything in it sounds"),`<select data-level="sound" ${id} data-k="levelsound">${opt("",tr("As the film"),l.sound)}${O.voice_effects.map(e=>opt(e,cap(e),l.sound)).join("")}</select>`)}
-        ${l.sound?`<div class="mine">${listen(`/film/${F.fid}/level?sound=${encodeURIComponent(l.sound)}`,tr("Hear it"))}<span>${tr("Voices, effects and the place. The music stays as it is.")}</span></div>`:""}
+        ${l.sound?`<div class="mine">${listen(`/film/${F.fid}/level?sound=${encodeURIComponent(l.sound)}`,tr("Hear it"))}<span>${tr("Who speaks in the scene, the effects and the place. Who only tells the film stays clear, and the music as it is.")}</span></div>`:""}
         <div class="tools"><button type="button" data-act="levelcopy" ${id}>${icon("copy")}${tr("Make a copy")}</button><button type="button" class="quiet" data-act="levelout" ${id}>${icon("x")}${tr("Remove")}</button></div></div>`:"")+`</article>`;};
   return `<h3 id="levels">${tr("Levels of reality")}</h3><p class="dust small lead">${tr("A memory or a dream looks and sounds different from now. Say it once here; each scene says under Picture which level it is.")}</p><div class="cast">${F.levels.map(card).join("")}</div>`
     +(F.levels.length<12?`<div class="tools"><button type="button" data-act="leveladd" data-k="leveladd">${icon("plus")}${tr("Add a level")}</button></div>`:"");

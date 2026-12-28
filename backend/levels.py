@@ -10,6 +10,7 @@ START = [{"id":"000001","name":"Memory","style":"","finish":"vintage","sound":"f
 
 def checked(given):
     """The levels from a page or a file, with nothing but what belongs there."""
+    if not isinstance(given,list): raise ValueError("levels come as a list")
     out={}
     for x in given[:MOST]:
         if re.fullmatch("[0-9a-f]{6}",i:=str(x.get("id",""))): out.setdefault(i,{"id":i,"name":" ".join(str(x.get("name") or "").split())[:40],"style":str(x.get("style") or "").strip()[:1000],
