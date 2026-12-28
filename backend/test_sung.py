@@ -19,9 +19,12 @@ def test_share():
 
 class Job:
     """compose() with takes in which so much is sung; log: what was asked of whom."""
-    def __init__(self, *takes, voice=(), ears=True, splits=True):
+    def __init__(self, *takes, voice=(), ears=True, splits=True, fails={}):
         self.log=[]; self.j={"step":"Composing music"}; self.steps=[]
-        def make(tags, seconds, *a, **k): n=sum(x[0]=="make" for x in self.log); self.log.append(("make",(tags,seconds,*a),k)); f=OUT/f"take{n}.flac"; f.write_bytes(b"x"); return f
+        def make(tags, seconds, *a, **k):
+            n=sum(x[0]=="make" for x in self.log); self.log.append(("make",(tags,seconds,*a),k))
+            if n in fails: raise fails[n]
+            f=OUT/f"take{n}.flac"; f.write_bytes(b"x"); return f
         def hear(f, lang, alone):
             self.log.append(("alone" if alone else "mix",f.name,lang)); self.steps.append(self.j["step"]); x=(voice if alone else takes)[int(f.stem[4:])]
             if isinstance(x,BaseException): raise x
@@ -40,9 +43,10 @@ def test_compose():
     x=Job(0,0,0,0,voice=(0,)*4); assert x()==("take0.flac",0)
     x=Job(1,5,voice=(RuntimeError("no memory"),)); assert x()==("take1.flac",1.0)  # the mix was heard all the same
     x=Job(RuntimeError("no whisper")); assert x()==("take0.flac",None) and len(x.of("make"))==1  # a song that nobody checked is better than none
-    x=Job(P.Cancelled())
-    try: x(); assert False
-    except P.Cancelled: pass
+    x=Job(1,2,splits=False,fails={2:RuntimeError("the card is full")}); assert x()==("take1.flac",.4) and len(x.of("make"))==3 and x.j["step"]=="Composing music"  # the takes before it are not lost
+    for takes,fails,e in (((P.Cancelled(),),{},P.Cancelled),((1,),{1:P.Cancelled()},P.Cancelled),((),{0:RuntimeError("the card is full")},RuntimeError)):
+        try: Job(*takes,splits=False,fails=fails)(); assert False
+        except e: pass
 
 def test_as_ever():
     """Without words, or without ears, it is one piece as before."""

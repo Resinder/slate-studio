@@ -41,7 +41,11 @@ def compose(j, tags, seconds, *song, lyrics="", language="en", **more):
     try:
         for n in range(TAKES):
             if n: j["step"]=f"{was}, take {n+1}"
-            f=make(); j["step"]="Listening to the words of the song"; good=GOOD.get(language,ELSE)
+            try: f=make()
+            except Exception as e:
+                if not best: raise
+                print("no further take of the song:",repr(e)[:300]); return best
+            j["step"]="Listening to the words of the song"; good=GOOD.get(language,ELSE)
             try: got=share(lyrics,words(f,language,False),language)
             except Exception as e: print("the song was not checked:",repr(e)[:300]); return best or (f,None)
             if got<good and splits:
