@@ -57,7 +57,7 @@ def run_job(j, jid, p):
             if src: start=P.to_input(P.own_photo(src,OUTDIR/f"{jid}_start.png"),jid)
             else: j["step"]="Drawing the first image"; start=P.first_frame(p["first"],p["imgmodel"],w,h,jid,p["lora"])
             if voice and p["lips"]:
-                j["step"]="Animating, the lips follow the voice"; video=P.talk(start,voice,f'{p["topic"]}. The person speaks, the lips clearly forming the words: "{p["voicetext"]}"',p["seconds"],w,h,OUTDIR/f"{jid}_raw.mp4",fps); P.glide(video,p["motion"])
+                j["step"]="Animating, the lips follow the voice"; video=P.talk(start,voice,f'{p["topic"]}. The person speaks, the lips clearly forming every word',p["seconds"],w,h,OUTDIR/f"{jid}_raw.mp4",fps); P.glide(video,p["motion"])
                 voice=P.build_track([(None,P.LEAD),(voice,P.ff_dur(video))],P.ff_dur(video),OUTDIR/f"{jid}_said.wav"); tmp.append(voice)
             else:
                 video=P.render_one_scene(bp,frames,start,w,h,f"{jid}_raw",lambda part:j.__setitem__("step","Animating"+(f", {part}" if part else "")),fps,model=animate.films(p["vidmodel"],p["motion"],p["roomy"]))

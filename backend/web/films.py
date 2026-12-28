@@ -1,14 +1,15 @@
 """Slate Studio — HTTP: films and ads, from the storyboard to the export."""
-import json, re, shutil, uuid
+import hashlib, json, re, shutil, tempfile, uuid
+from pathlib import Path
 from urllib.parse import quote
 import cv2
-import brands, captions, dub, enhance, export, faces, film, filmfile, made, improve, keeper, library, origin, planner, projects, review, reviewer, screenplay, scriptfile, series as serial, stars, stretch, titles, webpage, writer
+import brands, captions, dub, ends, enhance, export, faces, film, filmfile, made, improve, keeper, levels, library, origin, planner, projects, review, reviewer, screenplay, scriptfile, series as serial, stars, stretch, titles, webpage, writer
 import models as M
 import night, sheet
 import pipeline as P
-from config import LANG_NAMES, MAX_PICTURES, MAX_SCENES, OUTDIR, PLATFORMS
+from config import FRONTEND, LANG_NAMES, MAX_PICTURES, MAX_SCENES, OUTDIR, PLATFORMS, VOICE_EFFECTS
 from fastapi import APIRouter, Form, Body, File, UploadFile, HTTPException
-from fastapi.responses import Response, StreamingResponse
+from fastapi.responses import FileResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field
 from web.common import from_library, no_room, receive, tried
 from web.jobs import GPU, full, running, start_job
@@ -21,7 +22,8 @@ def get_film(fid):
     except ValueError: ctx=None
     if not ctx: raise HTTPException(404,"This film does not exist any more.")
     return ctx
-def show(ctx): return film.view(ctx, running(ctx["fid"]))
+def show(ctx): return viewed(ctx, running(ctx["fid"]))
+def viewed(ctx, job): return {**film.view(ctx,job),"series":ends.named(ctx)}
 BACK={}  # {name: (film, film.snapshot)}: how films were before the server changed them, for undo. shortcut: gone after a restart and after film_clear_out, the page says so
 def shown(ctx, was):
     """The changed film for the page, with a name under which it can go back to what it was."""
@@ -125,14 +127,19 @@ def new_film(synopsis, mode, cta, scenes, settings, style, blank=False, seen=(),
         if (b and b["about"] or series or own and own!=synopsis.strip()) and not exact and lang not in LANG_NAMES: lang=planner.tongue(own or synopsis)
         ln=LANG_NAMES.get(lang,planner.SAME); n=max(1,min(MAX_SCENES,scenes))
         known=[look_at(e) for e in known]
-        known=[{**e,"looks":[l for l in e["looks"] if library.mark(l,e) in ("same","close","agreed","made","")]} for e in known]  # the writer takes none that looks like somebody else
+        still=lambda e: {**e,"looks":[l for l in e["looks"] if library.mark(l,e) in ("same","close","agreed","made","")]}; known=[still(e) for e in known]  # the writer takes none that looks like somebody else
+        ids={e["id"] for e in known}; taken={planner.known_as(e["name"]) for e in known}  # who is chosen as a child too has that name here already
+        known=[{**e,"ages":[a if a["id"] in ids or planner.known_as(a["name"]) not in taken else {**a,"name":f"{e['name'][:45]} as a {a['young']['as']}"} for a in library.ages(e["id"]) if a["image"]] if e["kind"]=="person" else []} for e in known]
         talk=settings.get("dialogue") is True; told=known
         if series:
-            before,now,told=from_library(serial.writers,series,known,looks); asked=planner.for_series(asked,before,now)
+            before,now,told,notes=from_library(serial.writers,series,known,looks); asked=planner.for_series(asked,before,now,notes)
         if exact:
             plan=planner.plan_script(lines["scenes"],mode=="ad",told); settings={**settings,"dialogue":any(l["speaker"] for s in lines["scenes"] for l in s["lines"])}
             if plan: plan["title"]=lines["title"] or plan["title"]
         else: plan=planner.plan_ad(asked,n,ln,cta,talk,seen=seen,known=told) if mode=="ad" else planner.plan_film(asked,n,ln,talk,seen=seen,known=told)
+        if plan:
+            planner.who_is_young(plan,known,own); here={planner.known_as(c["name"]) for c in plan["cast"]}
+            known+=[still(a) for e in known for a in e["ages"] if a["id"] not in ids and planner.known_as(a["name"]) in here]
         if plan: planner.who_wears(plan,known,own,{e["name"]:next((l["name"] or l["words"] for l in e["looks"] if l["id"]==looks.get(e["id"])),"") for e in known if e["kind"]=="person"} if series else {})
         if not plan: raise HTTPException(502,"The writer (Ollama) did not answer with a storyboard. Check that Ollama is running, or start with a blank storyboard.")
         if not planner.LETTERED.search(own):  # nobody asked for writing in the pictures
@@ -148,6 +155,9 @@ def new_film(synopsis, mode, cta, scenes, settings, style, blank=False, seen=(),
     for e in known: from_library(library.to_film,ctx,e["id"],next((c["id"] for c in ctx["cast"] if planner.known_as(c["name"])==planner.known_as(e["name"])),""))
     for s,p in zip(ctx["scenes"],plan["scenes"]): s["wears"]=film.fitting(ctx,{**s,"wears":p.get("wears")})  # only now they have their looks
     if series: from_library(serial.begin,ctx,series,looks,[[i for i,l in (p.get("wears") or {}).items() if l==""] for p in plan["scenes"]])
+    if series and mode!="ad":
+        try: ends.dress(ctx,series)
+        except (OSError,RuntimeError,ValueError,KeyError) as e: print("ends: dress:",repr(e)[:300])  # the storyboard is worth more: they can be put in later
     if brand:
         if mode=="ad": ctx["settings"]["card"]=settings.get("card",True)
         from_library(lambda: brands.on_film(ctx,brands.get(brand),new=True))
@@ -277,7 +287,16 @@ def automatic_film(settings:dict=Body(...), cast:bool=Body(False)):
 @router.get("/film/{fid}")
 def film_get(fid:str):
     j=running(fid)  # before the film is read: a job that ends in between would show the film from before its last step
-    return film.view(get_film(fid), j)
+    return viewed(get_film(fid), j)
+
+@router.get("/film/{fid}/level")
+def level_sound(fid:str, sound:str):
+    """How a level of reality sounds: a line of this film, or somebody else's when nobody has spoken yet, heard through one of the VOICE_EFFECTS."""
+    if sound not in VOICE_EFFECTS: raise HTTPException(404,"unknown sound")
+    ctx=get_film(fid); line=next((f for s in ctx["scenes"] if s.get("narr") and (f:=OUTDIR/s["narr"]["wav"]).is_file()),FRONTEND/"examples"/"manners"/"sad.mp3")
+    out=Path(tempfile.gettempdir())/f"slate_level_{hashlib.sha256(f'{line} {sound}'.encode()).hexdigest()[:16]}.wav"  # asked for in pieces by some browsers, so it stays
+    if not out.is_file(): tmp=out.with_name(f"{uuid.uuid4().hex}.wav"); P.through(line,VOICE_EFFECTS[sound],tmp); tmp.replace(out)
+    return FileResponse(out,media_type="audio/wav")
 
 @router.get("/film/{fid}/made")
 def film_made(fid:str):
@@ -316,10 +335,10 @@ def film_back(fid:str, to:str=Body(...,embed=True)):
 @router.post("/film/{fid}/render")
 def film_render(fid:str, what:str=Body("film"), scene:str=Body(""), text:str=Body(""), who:list[str]=Body([])):
     """what: film (everything missing or edited, then the mix), sheet (what the page on which every scene is approved still lacks) / approved (animate the scenes that are fine there): see sheet.py; take / animate / image (one scene), rest (it and the scenes that continue its shot), stills (preview images);
-    end / voice / sound / score / cast / retouch / change / same / alike / hear (write down what is said in a video of the user's own, or in all of them; text: its language): see film.render. alike without a scene: as the library shows it. scene: also the id of a cast member, for cast and retouch. who: the cast members change puts in the video."""
+    end / voice / sound / score / cast / retouch / change / same / alike / hear (write down what is said in a video of the user's own, or in all of them; text: its language): see film.render. pace: time runs differently in a scene, text is {"points": [[second, speed 0.1 to 4, seconds it stands still]], "sync": the sound follows}; no points: evenly again. alike without a scene: as the library shows it. scene: also the id of a cast member, for cast and retouch. who: the cast members change puts in the video."""
     with film.lock:
         idle(fid); ctx=get_film(fid)
-        if what not in ("film","stills","sheet","approved","take","animate","image","rest","end","voice","sound","score","cast","retouch","change","speed","fit","same","alike","hear"): raise HTTPException(400,"unknown render")
+        if what not in ("film","stills","sheet","approved","take","animate","image","rest","end","voice","sound","score","cast","retouch","change","speed","fit","pace","same","alike","hear"): raise HTTPException(400,"unknown render")
         if what in ("end","cast","retouch","alike") and not M.has("references"): raise HTTPException(400,"This needs FLUX.2 klein. You can download it on the Models page.")
         someone=next((c for c in ctx["cast"] if c["id"]==scene),None) if what in ("cast","retouch") else None; one=next((s for s in ctx["scenes"] if s["id"]==scene),None)
         todo=sheet.ready(ctx) if what=="approved" else []
@@ -332,6 +351,10 @@ def film_render(fid:str, what:str=Body("film"), scene:str=Body(""), text:str=Bod
         if what in ("speed","fit"):
             if not (one and film.own_take(one)): raise HTTPException(400,"This works with videos of your own.")
             if not (text in ("fill","whole") if what=="fit" else re.fullmatch(r"\d(\.\d+)?",text) and .25<=float(text)<=8): raise HTTPException(400,"unknown choice")
+        if what=="pace":
+            try: asked=json.loads(text); points=film.may_pace(ctx,one,asked["points"]); text=json.dumps({"points":points,"sync":bool(asked.get("sync",True))})
+            except (KeyError,TypeError,AttributeError,json.JSONDecodeError): raise HTTPException(400,"unknown time")
+            except ValueError as e: raise HTTPException(400,str(e))
         if what=="same" and sum(bool(film.take(ctx,s)) for s in ctx["scenes"])<2: raise HTTPException(400,"Render at least two scenes first.")
         if what=="alike" and not any(x["name"]==text and (any(q["id"]==scene and q["state"]=="same" for q in x["scenes"]) or not scene and x["id"]) and any(q["state"]=="other" for q in x["scenes"]) for x in (film.compared(ctx) or {"things":[]})["things"]): raise HTTPException(400,"Check the scenes again first.")
         if what=="hear":
@@ -346,7 +369,7 @@ def film_render(fid:str, what:str=Body("film"), scene:str=Body(""), text:str=Bod
             raise HTTPException(400,"Sound effects need Stable Audio 3. You can download it on the Models page, or turn the effects off under Finish.")
         for model in {film.mover(ctx,s) for s in ctx["scenes"] if (s["id"]==scene if what in ("take","animate") else s in todo if what=="approved" else what in ("film","rest") and not film.take(ctx,s))}: can_animate(model)
         if what in ("film","approved") and film.finer(ctx) and not M.has("detail"): raise HTTPException(400,NO_DETAIL)
-        if what=="end" and not (one and (one["ending"] or one["stage_end"] and one["motion"]!="orbit" or film.lands(ctx,one))): raise HTTPException(400,"Describe first how the scene ends.")
+        if what=="end" and not (one and (one["ending"] or one["stage_end"] and one["motion"]!="orbit" or film.lands(ctx,one) or levels.turns(one))): raise HTTPException(400,"Describe first how the scene ends.")
         if what=="cast" and not (someone["look"] if someone else not scene and any(c["look"] for c in ctx["cast"])): raise HTTPException(400,"Describe first how they look.")
         if what in ("voice","sound","score","cast","same","alike","hear") or someone: todo=[]
         elif what in ("film","stills"): todo=ctx["scenes"]
@@ -424,7 +447,15 @@ def film_rewrite(fid:str, wish:str=Body(""), scene:str=Body(""), add:bool=Body(F
     idle(fid); ctx=get_film(fid); wish=wish.strip()[:1000]
     if not (wish or add): raise HTTPException(400,"Say what should change.")
     if (scene or add) and not any(s["id"]==scene for s in ctx["scenes"]): raise HTTPException(404,"This scene does not exist any more.")
-    def work(j): j["step"]="Writing"; P.release("comfy"); got=writer.rewrite(ctx,wish,scene,add); OFFERED[fid]={v for x in got for k in WRITTEN if (v:=(x.get("set") or {}).get(k))}; return {"scenes":got}
+    def work(j): j["step"]="Writing"; P.release("comfy"); got=writer.rewrite(ctx,wish,scene,add,serial.hint(ctx)); OFFERED[fid]={v for x in got for k in WRITTEN if (v:=(x.get("set") or {}).get(k))}; return {"scenes":got}
+    return start_job(uuid.uuid4().hex[:12],work)
+
+@router.post("/film/{fid}/course")
+def film_course(fid:str):
+    """The writer's guess of how the story runs: {tension: {scene: 1 to 10}, threads}. The film stays as it is: the UI puts it in, around what the user has said."""
+    idle(fid); ctx=get_film(fid)
+    if not any(s["visual"].strip() or film.turns(s) for s in ctx["scenes"]): raise HTTPException(400,"There is no story yet.")
+    def work(j): j["step"]="Reading"; P.release("comfy"); return writer.course(ctx,serial.earlier(fid))
     return start_job(uuid.uuid4().hex[:12],work)
 
 @router.post("/film/{fid}/openings")
@@ -432,7 +463,7 @@ def film_openings(fid:str):
     """Other first scenes for the film: [{name, set}]. The film stays as it is; POST /film/{fid}/copy makes one that begins like that."""
     idle(fid); ctx=get_film(fid)
     if not ctx["scenes"]: raise HTTPException(400,"There is no scene yet.")
-    def work(j): j["step"]="Writing"; P.release("comfy"); return {"openings":writer.openings(ctx)}
+    def work(j): j["step"]="Writing"; P.release("comfy"); return {"openings":writer.openings(ctx,serial.hint(ctx))}
     return start_job(uuid.uuid4().hex[:12],work)
 
 @router.post("/film/{fid}/shorter")
@@ -551,7 +582,7 @@ def film_heard(fid:str, scene:str):
     """What was heard in a video of the user's own: {sound, language, lines: [{from, to: numbers of words, start, end: seconds of the sound, text}]}."""
     ctx=get_film(fid); s=next((s for s in ctx["scenes"] if s["id"]==scene),None); x=s and captions.entry(ctx,s)
     if not x: raise HTTPException(404,"Nothing was written down for this clip yet.")
-    return {"sound":x["wav"],"language":x["lang"],"lines":captions.lines(ctx,s)}
+    return {"sound":x["wav"],"language":x["lang"],"lines":[{**l,"at":round(captions.onto(film.take(ctx,s),l["start"]),3)} for l in captions.lines(ctx,s)]}
 @router.post("/film/{fid}/heard/{scene}")
 def film_correct(fid:str, scene:str, lines:list[Line]=Body(...,embed=True)):
     """Correct what was heard: [{from, to, was, text}]. Without text a line is not shown. One step to undo."""

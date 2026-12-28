@@ -236,7 +236,7 @@ document.addEventListener("keydown",e=>{
   if(grab?.on){if(k==="Escape"){e.preventDefault(); letGo(true);} return;}
   if(el.closest?.("#menu")){const list=[...$("#menu").querySelectorAll("button:enabled")], n=list.indexOf(el); if(k==="ArrowDown"||k==="ArrowUp"){e.preventDefault(); list.at((n+(k==="ArrowDown"?1:-1))%list.length).focus();} return;}
   if(k==="Escape"&&onSheet()&&!e.defaultPrevented&&!guide.open&&!$(":is(#menu,#deeds,#hues):popover-open")){e.preventDefault(); return pick(null);}
-  if(typing&&!(el.dataset.trim&&ctrl)) return;
+  if(typing&&!((el.dataset.trim||el.dataset.tension)&&ctrl)) return;
   const go=fn=>{e.preventDefault(); if(!e.repeat||["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","z","y"].includes(low)||/Arrow/.test(k)) fn();};
   if(ctrl){
     if(low==="z") return go(e.shiftKey?redo:undo); if(low==="y") return go(redo);

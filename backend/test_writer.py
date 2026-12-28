@@ -60,6 +60,21 @@ def test_script():
     answers({"scenes":[],"removed":[1,2,3]},{"scenes":[{"scene":1},{"scene":2},{"scene":3}]}); refused("other words",ctx,"x")
     answers({"scenes":[{"scene":1},{"visual":""}]},{"scenes":None}); refused("other words",ctx,"x")
 
+def test_course():
+    ctx,ids,who=story(); before=json.dumps(ctx); T=lambda *n: [{"scene":i,"tension":t} for i,t in enumerate(n,1)]
+    asked=answers({"scenes":T("high")},{"scenes":[*T(2,"14"),{"scene":9,"tension":5},"junk"],"threads":[{"what":"Kapıdaki kim?","opens":1,"closes":"3"},{"what":"Backwards","opens":3,"closes":1},{"what":"From nowhere","opens":0},{"what":" kapıdaki kim? ","opens":2,"closes":0},"junk"],"earlier":[{"thread":2,"closes":2},{"thread":7,"closes":1}]})
+    old=[{"id":"aaaaaa","text":"The key","from":"","to":"","own":False},{"id":"bbbbbb","text":"The letter","from":"","to":"","own":False}]; got=writer.course(ctx,old)
+    assert len(asked)==2 and "The letter" in asked[1] and "Turkish" in asked[1] and got["tension"]=={ids[0]:2,ids[1]:10} and json.dumps(ctx)==before, got
+    assert [(t["text"],t["from"],t["to"]) for t in got["threads"]]==[("The key","",""),("The letter","",ids[1]),("Kapıdaki kim?",ids[0],ids[2]),("Backwards",ids[2],""),("kapıdaki kim?",ids[1],"")] and got["threads"][0]["id"]=="aaaaaa" and len({t["id"] for t in got["threads"]})==5, got
+    # what the user has said about a thread is not asked again
+    ctx["threads"]=[{**old[0],"own":True}]; asked=answers({"scenes":T(1,5,9)}); assert [t["id"] for t in writer.course(ctx,old)["threads"]]==["bbbbbb"] and "do not name them again: The key" in asked[0]
+    # an edit: in bounds, nothing is rendered again for it, a page that does not know of it takes nothing away, and a scene that goes and comes back has its thread
+    s=ctx["scenes"][0]; s["take"]=0; s["takes"]=[{"clip":"x.mp4","sec":5,"size":film.frame_size(ctx)}]; s["stale"]=False; built=film.signature(ctx); scenes=json.loads(json.dumps(ctx["scenes"])); scenes[0].update(tension=99,tension_own=True)
+    film.edit(ctx,{"scenes":scenes,"threads":[{"id":"cccccc","text":" Who  is it? ","from":ids[0],"to":ids[1],"own":True},{"id":"cccccc","text":"twice"},{"id":"<b>","text":"y","from":"../x"},{"text":""},5 and {"text":None}]})
+    assert (s["tension"],s["tension_own"],s["stale"])==(10,True,False) and film.signature(ctx)==built and [(t["text"],t["from"],t["to"]) for t in ctx["threads"]]==[("Who is it?",ids[0],ids[1]),("y","","")], ctx["threads"]
+    film.edit(ctx,{"scenes":[{k:v for k,v in x.items() if not k.startswith("tension")} for x in scenes if x["id"]!=ids[1]]}); assert ctx["scenes"][0]["tension"]==10 and film.still_open(ctx,ctx["threads"][0])
+    film.edit(ctx,{"scenes":scenes}); assert not film.still_open(ctx,ctx["threads"][0]) and film.view(ctx)["threads"]==ctx["threads"]
+
 def test_translate():
     ctx,ids,who=story(); a,b,c=ctx["scenes"]; b["replies"]=[{"speaker":who["Ada"],"narration":"Benim, "*12,"how":"sad"},{"speaker":"","narration":"","how":""}]; c["text"]="Son"; ctx["settings"].update(card_text="Son",captions_lang="de")
     before=json.loads(json.dumps(ctx)); lines=lambda: [x["narration"] for s in ctx["scenes"] for x in (s,*s["replies"])]
@@ -178,4 +193,4 @@ def test_shorter_parts():
     assert film.shares(ctx,[3,1],2)==[film.least(ctx,0,3),film.least(ctx,1,1)] and film.shares(ctx,[3,1],100)==[10,10]
 
 if __name__ == "__main__":
-    test_scene(); test_add(); test_script(); test_translate(); test_openings(); test_post(); test_poster(); test_shorter_parts(); test_api(); test_shorter(); shutil.rmtree(TMP,ignore_errors=True); print("writer self-check OK")
+    test_scene(); test_add(); test_script(); test_course(); test_translate(); test_openings(); test_post(); test_poster(); test_shorter_parts(); test_api(); test_shorter(); shutil.rmtree(TMP,ignore_errors=True); print("writer self-check OK")

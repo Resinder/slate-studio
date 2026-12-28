@@ -48,7 +48,8 @@ def checked(raw):
         limbs=p["limbs"] if isinstance(p.get("limbs"),dict) and "thing" not in POSES[pose] else {}
         out.append({"id":p["id"] if p.get("id") in list("abcdefgh") and all(o["id"]!=p["id"] for o in out) else free,"who":str(p.get("who") or "")[:6],"pose":pose,
             "x":num("x",-8,8,0),"z":num("z",-8,8,0),"turn":round((num("turn",-3600,3600,0)+180)%360-180,2),"gaze":str(p.get("gaze") or "ahead"),"tall":num("tall",.1,6,POSES[pose].get("tall",1.75))})
-        head=bowed(limbs.get("head")); limbs={k:way(limbs[k]) for k in LIMBS if way(limbs.get(k))}|({"twist":limbs["twist"]} if real(limbs.get("twist")) and abs(limbs["twist"])<=90 else {})
+        head=bowed(limbs.get("head")); nod=limbs.get("nod"); limbs={k:way(limbs[k]) for k in LIMBS if way(limbs.get(k))}|{k:limbs[k] for k in ("twist","hips") if real(limbs.get(k)) and abs(limbs[k])<=90}
+        if isinstance(nod,list) and len(nod)==3 and all(real(v) and abs(v)<=1 for v in nod): limbs["nod"]=[round(v,3) for v in nod]  # out of a move, see moments.py
         if head: limbs["head"]=head
         if limbs: out[-1]["limbs"]=limbs  # what was moved by hand or read from a photo; the rest is as in the pose
     for p in out:
@@ -198,14 +199,15 @@ def balls(b, g, e):
     for s in (1,-1): out.append((H+g*.070*k+sd*s*.031*k+up*.012*k+(e-g*(e@g))*.014*k,.0135*k,1)); out.append((H+sd*s*.083*k-up*.005*k,.018*k,0))
     return out
 
-def picture(bodies, cam):
-    """The set as the camera sees it (BGR): a floor with a grid of metres, grey blocks to sit on, a mannequin in its own colour for each person."""
+def picture(bodies, cam, ids=None):
+    """The set as the camera sees it (BGR): a floor with a grid of metres, grey blocks to sit on, a mannequin in its own colour for each person. ids: gets the number of who is seen at each point, from 1; 0 is nobody."""
     w,h=cam["w"],cam["h"]; ys,xs=np.mgrid[0:h,0:w]; rays=((xs-cam["cx"])/cam["k"])[...,None]*cam["right"]-((ys-cam["cy"])/cam["k"])[...,None]*cam["up"]+cam["f"]; rays/=np.linalg.norm(rays,axis=2,keepdims=True)
     Z=np.full((h,w),1e9); img=np.full((h,w,3),232.); o=cam["pos"]; down=rays[...,1]<-1e-4; t=np.where(down,-o[1]/np.where(down,rays[...,1],-1),1e9); hit=t<60; gx=o[0]+rays[...,0]*t; gz=o[2]+rays[...,2]*t
     line=np.minimum(abs(gx-np.round(gx)),abs(gz-np.round(gz)))<.012*np.maximum(1,t/6); fade=np.clip(t/25,0,1); img[hit]=(np.where(line,150,190)*(1-fade)+225*fade)[hit][:,None]; Z[hit]=t[hit]; sun=unit(cam["right"]*.4+cam["up"]*.8-cam["f"]*.6)
     def block(b, lo, hi, colour):
         r=rays@b.R; at=(o-b.at)@b.R; r=np.where(abs(r)<1e-9,1e-9,r); a,c=(lo-at)/r,(hi-at)/r; n,x=np.minimum(a,c),np.maximum(a,c); near,far=n.max(2),x.min(2); ok=(near<far)&(near>0)&(near<Z)
         img[ok]=np.clip(V(*colour)*np.choose(n.argmax(2)[ok],[.8,1.1,.95])[:,None],0,255); Z[ok]=near[ok]
+        if ids is not None: ids[ok]=0
     for i,b in enumerate(bodies):
         colour=V(*COLOURS[i%MOST][1])
         if b.seat: block(b,*b.seat,(185,185,185))
@@ -216,6 +218,7 @@ def picture(bodies, cam):
             q=r*cam["k"]/z*1.35+2; x0,x1,y0,y1=int(max(0,px-q)),int(min(w,px+q+1)),int(max(0,py-q)),int(min(h,py+q+1))
             if x0>=x1 or y0>=y1: continue
             d=rays[y0:y1,x0:x1]; oc=o-c; m=d@oc; disc=m*m-(oc@oc-r*r); t=-m-np.sqrt(np.maximum(disc,0)); zz=Z[y0:y1,x0:x1]; ok=(disc>0)&(t>0)&(t<zz)
+            if ids is not None: ids[y0:y1,x0:x1][ok]=i+1
             if ok.any(): n=(oc+d*t[...,None])/r; light=np.clip(n@sun,0,1)*.69+.47; im=img[y0:y1,x0:x1]; im[ok]=np.clip((V(30,30,30) if eye else colour)*light[ok][:,None],0,255); zz[ok]=t[ok]
     return img.astype(np.uint8)
 

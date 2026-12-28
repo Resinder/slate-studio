@@ -15,11 +15,13 @@ The short version is in the [README](../README.md). How to do each of these is i
   Drag an arm or a leg where you want it, take the pose from a photo, or the whole movement from a video of yourself.
 - **Your sketch** — draw with a few strokes how a scene's picture is composed, or lay a photo or a comic panel under it: only its lines stay.
   The people are then put on the stage as you drew them.
+- **Key moments** — say what happens at which second of a scene: who stands where, who strikes whom, and whether it lands, is blocked or missed.
+  Play it with mannequins first. Change one moment, and only that part of the clip is made again.
 - **Speech** — describe a voice, listen, keep it. Characters speak with their own voice, and their lips follow the words.
 - **Logos** — a mark from your words, your sketch or a logo you have, and a name in 14 fonts or your own. Both are real shapes: change
   words, layout and colours and see it at once, then take SVG and PNG for light and dark grounds. A film takes it as its logo.
 - **Posters and social pictures** — say what it is for: words, picture and layout come as one design in six sizes, from a square post
-  to A4 for print, in more of them, and in one of your own in pixels or mm, for a print shop with bleed and cut marks. Change words, colours, font and the place of the picture and see every size at once; take PNG and PDF.
+  to A4 for print, in more of them, and in one of your own in pixels or mm, for a print shop with bleed and cut marks. Change words, colours, font and the place of the picture and see every size at once, or put one size right by itself; take PNG and PDF.
   A post to swipe through has up to ten pictures, with one thought on each.
   “Another like this” makes the next one in the same design, with new words and a new picture; a brand offers its last one first.
 - **3D** — an object from words or a photo, to turn around in the browser and to download as GLB for Blender, game engines and web pages. The side in the
@@ -35,6 +37,7 @@ The short version is in the [README](../README.md). How to do each of these is i
 - **Edit** — your own videos, photos and music on a timeline, as in the editing programs you know: drop files, drag clips, slide one over the next to blend them, pull their edges, split,
   copy, undo, and play it at once. No model is needed. A photo stands still or the camera glides over it, and an AI scene can stand beside your clips.
   Lay sounds under them at any second, write words on a clip, make it faster or slower, and set how loud it is.
+  Inside a clip, and inside a scene that was generated, time can change: slow motion as a hit lands, a held moment, then on at full speed.
   Films and ads have the same timeline.
 - **Text** — captions in several styles and languages that follow every spoken word, also on your own videos (also as an SRT file), clear of the buttons of TikTok, Reels and Shorts, an opening title, your logo and an end card.
 - **Change a video** — say what should be different ("make it winter", "in watercolour"), or put one of your people or products in
