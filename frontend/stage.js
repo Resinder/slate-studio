@@ -23,7 +23,12 @@ const toward=(p,x,z)=>wrapTurn(Math.atan2(x-p.x,z-p.z)*180/Math.PI);
 const onSet=v=>+Math.max(-8,Math.min(8,v)).toFixed(2);
 const goesOn=s=>s.continues&&F.scenes[0]!==s;  // its first picture is there already, so only its end can be placed
 const onStage=s=>(goesOn(s)?0:s.stage.length)+s.stage_end.length>0;
-const newcomer=(who,pose,all)=>({id:[..."abcdefgh"].find(i=>all.every(p=>p.id!==i)),who,pose,x:all.length?onSet(Math.max(...all.map(p=>p.x))+.9):0,z:0,turn:0,gaze:"ahead",tall:poseOf(pose).tall});
+function tallOf(id){ // metres, from what the cast says about them: the height itself, or the age of a child. undefined: nobody said it
+  const look=F.cast.find(c=>c.id===id&&c.kind==="person")?.look||"", m=/\b([12][.,]\d{1,2}) ?m\b/i.exec(look)?.[1].replace(",","."), cm=/\b(\d{2,3}) ?cm\b/i.exec(look)?.[1]/100, near=v=>+(Math.round(v*20)/20).toFixed(2);
+  const age=/\bage (\d{1,2})\b|\b(\d{1,2})[- ]years?[- ]old|(\d{1,2}) yaşında|\b(?:boy|girl|child) of (\d{1,2})\b/i.exec(look)?.slice(1).find(Boolean);
+  return m?near(+m):cm>=.8&&cm<=2.3?near(cm):age<18?near(Math.min(1.7,.8+.06*age)):undefined;  // the same as ages.tall
+}
+const newcomer=(who,pose,all)=>({id:[..."abcdefgh"].find(i=>all.every(p=>p.id!==i)),who,pose,x:all.length?onSet(Math.max(...all.map(p=>p.x))+.9):0,z:0,turn:0,gaze:"ahead",tall:!poseOf(pose).thing&&tallOf(who)||poseOf(pose).tall});
 function everyone(s){ // the people of the scene side by side; nobody in the cast: somebody
   const all=[], here=F.cast.filter(c=>c.kind==="person"&&s.cast.includes(c.id)).map(c=>c.id).slice(0,O.most_on_stage);
   for(const id of here.length?here:[""]) all.push(newcomer(id,"stand",all));
@@ -296,7 +301,7 @@ const stageActs={
   gripnear:b=>{const T=STAGE; if(T.hold||!T.grip) return; const h=Object.assign(hold(T.grip),{near:+b.dataset.v}); pullTo(h); letGrip(h);},
   gripsoff:()=>changed(()=>{const m=STAGE.at, p=picked(); if(m?.blow) m.people=m.people.filter(o=>o.id!==p.id); else delete p.limbs;}),
   posephoto:()=>$("#posephoto").click(),
-  stagewho:b=>changed(()=>{const id=b.dataset.id, me=picked().id; for(const o of [...STAGE.s.stage,...STAGE.s.stage_end]) if(o.id===me) o.who=id; else if(id&&o.who===id) o.who="";}),
+  stagewho:b=>changed(()=>{const id=b.dataset.id, me=picked().id; for(const o of [...STAGE.s.stage,...STAGE.s.stage_end]) if(o.id===me){o.who=id; o.tall=!isThing(o)&&tallOf(id)||o.tall;} else if(id&&o.who===id) o.who="";}),
   stagelook:b=>changed(()=>picked().gaze=b.dataset.id),
   stageturn:b=>{const p=picked(), o=crowd().find(o=>o.id===b.dataset.id), to=o?[o.x,o.z]:seenNow()?.camera.at; if(to) changed(()=>p.turn=toward(p,...to));},
   stageface:()=>changed(()=>{const [a,b]=crowd(); a.turn=toward(a,b.x,b.z); b.turn=toward(b,a.x,a.z); a.gaze=b.id; b.gaze=a.id;}),

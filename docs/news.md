@@ -35,3 +35,4 @@ The first number below is the version of this copy: the program shows it, and .g
 - Before models are deleted, you see how many files it is and which films and presets use them. The Models page lists what you deleted lately.
 - Add your own fonts (TTF, OTF, or the ZIP from Google Fonts) and use them on posters, logos, brands and in films. Captions have a choice of font too.
 - A brand holds more: up to four logos, wide and square, for light and dark grounds, and the one that fits is taken by itself. It also has room for five more colours and a second font for the smaller words, and Undo takes back every change.
+- Make somebody from your library as a child or as a youth, with a picture and a voice of their own. The writer uses them when a scene is a memory, and on the stage a child is as tall as a child.

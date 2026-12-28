@@ -180,6 +180,8 @@ def same_one(name, kind, known):
     return next((k for k in known if known_as(k["name"])==known_as(name)),None) or (fits[0] if len(fits)==1 else None)
 def named(c, text, cast=()):
     """Is this one in the text, by the whole name, or a person by the first name when no other person in the cast has it?"""
+    for x in cast:  # "Kaya as a child" is not "Kaya"
+        if x is not c and known_as(c["name"]) in known_as(x["name"]) and len(x["name"])>len(c["name"]): text=re.sub(rf"(?<!\w){re.escape(x['name'])}(?!\w)"," ",text,flags=re.I)
     if re.search(rf"(?<!\w){re.escape(c['name'])}(?!\w)",text,re.I): return True
     first=next((w for w in _words(c["name"]) if w not in PLAIN),""); shown=c["name"].split()
     if c["kind"]!="person" or len(shown)<2 or not first or any(x is not c and x["kind"]=="person" and first in _words(x["name"]) for x in cast): return False
@@ -222,7 +224,7 @@ def _pictures(seen):
 
 def _chosen(known):
     if not known: return ""
-    return ("\nThe user has already chosen these for the cast:\n"+"\n".join(f'- "{k["name"]}", {k["kind"]}'+(f': {k["look"]}' if k["look"] else "") for k in known)
+    return ("\nThe user has already chosen these for the cast:\n"+"\n".join(f'- "{k["name"]}", {k["kind"]}'+(f': {k["look"]}' if k["look"] else "")+(f' (a memory, or a scene that plays years ago, can show them {" or ".join(AS[a["young"]["as"]] for a in k["ages"])}; say so in its "visual", and still use this name)' if k.get("ages") else "") for k in known)
         +'\nEach of them is in the cast and in at least one scene, and what happens is about them. Use exactly these names, also in the "visual", never a second name for the same one. Add others to the cast only when the story needs them.\n')
 
 def _by_scene(text, n):
@@ -231,12 +233,40 @@ def _by_scene(text, n):
     plain=lambda v: dict(v) if isinstance(v,list) and all(isinstance(x,tuple) for x in v) else v; keys=[k.strip() for k,_ in pairs]
     if len(pairs)==n and (len({*keys})<n or not all(k.isdigit() for k in keys)): return {i:plain(v) for i,(_,v) in enumerate(pairs,1)}
     return {int(k):plain(v) for k,(_,v) in zip(keys,pairs) if k.isdecimal()}
+AS = {"child":"as a child","youth":"as a teenager"}
+def _numbered(plan, story):
+    return (f"The story: {story[:3000]}\n" if story else "")+"The scenes of the film:\n"+"\n".join(f'{n}. {s["visual"]}'+(f' | Said: {said}' if (said:=" ".join(x["narration"] for x in (s,*s["replies"]) if x["narration"])) else "") for n,s in enumerate(plan["scenes"],1))
+def who_is_young(plan, known, story=""):
+    """In which scenes of a plan somebody is a child or a youth: there the entry of that age (ages of known, see library.ages) takes the place of the grown one, in the cast, the words and the lines. Without an answer everybody is grown up.
+    A choice for every scene, as in who_wears. shortcut: one age for each person in a scene; who meets themselves as a child is put in by hand."""
+    for k in known:
+        me=next((c for c in plan["cast"] if known_as(c["name"])==known_as(k["name"])),None); can={known_as(AS[a["young"]["as"]]):a for a in k.get("ages") or []}
+        if not me or not can or not any(me["id"] in s["cast"] for s in plan["scenes"]): continue
+        name=json.dumps(k["name"],ensure_ascii=False)
+        ask=(f"\n\nThere are these pictures of {name}:\n- today"+(f" ({k['look'][:200]})" if k.get("look") else "")+"\n"+"".join(f"- {n}"+(f" ({a['look'][:80]})" if a.get("look") else "")+"\n" for n,a in can.items())
+            +f'\nFor EVERY scene, choose the picture that fits how old {name} is in it. A scene that plays today, or in which nothing is said about the time, is "today". Only a memory, a dream of earlier times or a scene that plays years ago shows them younger. Who looks at an old photograph, or tells of the past, is "today". '
+            +"Use exactly these names, without what is in brackets. Answer with JSON, one line for every scene: {"+",".join(f'"{n}":"name of the picture"' for n in range(1,len(plan["scenes"])+1))+"}")
+        try: got=_by_scene(re.search(r"\{.*\}",_llm_chat([{"role":"system","content":"You watch over the continuity of a film: how old everybody is in each scene. Output ONLY valid JSON."},{"role":"user","content":_numbered(plan,story)+ask}],as_json=True),re.S).group(0),len(plan["scenes"]))
+        except Exception as e: print("who_is_young:", repr(e)[:200]); continue
+        first=next((w for w in k["name"].split() if known_as(w) not in PLAIN),""); alone=len(k["name"].split())>1 and first and not any(c is not me and known_as(first) in _words(c["name"]) for c in plan["cast"] if known_as(c["name"]) not in {known_as(a["name"]) for a in can.values()})
+        for n,s in enumerate(plan["scenes"],1):
+            a=can.get(known_as(got.get(n) if isinstance(got.get(n),str) else "").split(" (")[0])
+            if not a or me["id"] not in s["cast"]: continue
+            c=next((c for c in plan["cast"] if known_as(c["name"])==known_as(a["name"])),None)
+            if not c: c={"id":uuid.uuid4().hex[:6],"kind":"person","name":a["name"],"look":a["look"] or a["name"],"manner":""}; plan["cast"].append(c)
+            if c["id"] in s["cast"]: continue  # both are in it, and the writer said so
+            s["cast"]=[c["id"] if i==me["id"] else i for i in s["cast"]]
+            if s["lips"]:  # who is only heard remembers it, and is grown up
+                for x in (s,*s["replies"]):
+                    if x["speaker"]==me["id"]: x["speaker"]=c["id"]
+            words="|".join(re.escape(x) for x in (a["name"],k["name"],*([first] if alone else [])))  # the longest first: their own name as a child stays as it is
+            for f in ("visual","action","ending","blocking"): s[f]=re.sub(rf"(?<!\w)(?:{words})(?!\w)",lambda _: a["name"],s[f])
 def who_wears(plan, known, story="", begins={}):
     """Which look the chosen people, places and things have in each scene of a plan: fills "wears" with {cast id: look id}. A question of its own: asked together with the storyboard, a local model forgets it.
     People are asked for together, and each place or thing by itself. Without an answer everybody and everything looks as usual.
     begins: {name: look}, how people look when an episode begins; for them "" in "wears" says that a scene shows the usual look, as in a flashback."""
     ids={known_as(c["name"]):c["id"] for c in plan["cast"]}; looks={known_as(k["name"]):{known_as(l["name"]):l for l in k.get("looks") or [] if l["name"]} for k in known}; can=[k for k in known if looks[known_as(k["name"])]]
-    scenes=(f"The story: {story[:3000]}\n" if story else "")+"The scenes of the film:\n"+"\n".join(f'{n}. {s["visual"]}'+(f' | Said: {said}' if (said:=" ".join(x["narration"] for x in (s,*s["replies"]) if x["narration"])) else "") for n,s in enumerate(plan["scenes"],1))
+    scenes=_numbered(plan,story)
     listed=lambda some: "\n".join(f'"{k["name"]}": '+", ".join(f'"{l["name"]}"'+(f" ({l['words'][:80]})" if l["words"] not in ("",l["name"]) else "") for l in looks[known_as(k["name"])].values()) for k in some)
     begins={known_as(n):known_as(l) for n,l in begins.items() if l}; began=[k for k in can if begins.get(known_as(k["name"])) in looks[known_as(k["name"])]]; past={}
     people=[k for k in can if k.get("kind","person")=="person" and k not in began]; rest=[k for k in can if k not in people and k not in began]; asks=[]
@@ -444,6 +474,19 @@ def look_change(words, who="person", kind="person"):
         say=lambda k: v if (v:=" ".join(str(got.get(k) or "").split()))[:200] and not NO_MOOD.fullmatch(v) else ""
         out={k:v[:200] for k in (("hair","build","clothes","state","age") if kind=="person" else SEEN[kind][0].split(", ")) if (v:=say(k))}; return (out,say("how")[:120]) if out else None
     except Exception as e: print("look_change:", repr(e)[:200])
+
+def younger(look, years):
+    """How somebody of this look was at this age, as far as it was different -> {sex: female, male, hair, clothes}, in English; {} when the writer does not answer."""
+    ask=(f"Somebody in a film looks like this today: {look[:1000]}\nA flashback shows them at the age of {years}. Say in English how they looked then. sex: female or male, or empty when the description does not tell. "
+         "hair: the natural colour it had then, never grey, and a cut that fits the age. clothes: simple everyday clothes for this age that cover the body, nothing from their work or sport today. "
+         'Output ONLY JSON: {"sex":"","hair":"","clothes":""}')
+    try:
+        got=json.loads(re.search(r"\{.*\}",_llm_chat([{"role":"system","content":"You describe pictures of people. Output ONLY valid JSON."},{"role":"user","content":ask}],as_json=True),re.S).group(0))
+        out={k:v for k in ("sex","hair","clothes") if (v:=" ".join(str(got.get(k) or "").split())[:150]) and not NO_MOOD.fullmatch(v)}
+        if out.get("sex","").lower() in ("female","male"): out["sex"]=out["sex"].lower()
+        else: out.pop("sex",None)
+        return out
+    except Exception as e: print("younger:", repr(e)[:200]); return {}
 
 def in_english(words):
     """A description of a voice, of how somebody speaks, of sounds or of a change to a video, in English. None when the writer does not answer."""

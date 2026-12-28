@@ -1,7 +1,7 @@
 """Slate Studio — HTTP: what is kept for every film: the library, brands, presets and how names are said, and all of it as one file."""
 import json, re, time, uuid
 from urllib.parse import quote
-import backup, brands, faces, film, keeper, library, logo, looks, planner, poster, presets, projects, reviewer, series, setup, spoken, typefaces, webpage
+import ages, backup, brands, faces, film, keeper, library, logo, looks, planner, poster, presets, projects, reviewer, series, setup, spoken, typefaces, webpage
 import models as M
 import pipeline as P
 from config import OUTDIR
@@ -94,6 +94,21 @@ def look_draw(id:str, ideas:list[str]=Body([]), words:str=Body(""), name:str=Bod
         try: return by_hand(looks.make(j,id,ideas,words,name.strip(),look,after))
         except KeyError: raise RuntimeError("This is not there any more.")
     return start_job(uuid.uuid4().hex[:12],work)
+@router.post("/library/{id}/ages")
+def age_make(id:str, stage:str=Body(...), years:int=Body(0), name:str=Body(""), text:str=Body("")):
+    """Make a person as a child or a youth (stage, GET /options: ages): an entry of its own, drawn from their picture, with a voice that says the text first. When there is one, only its picture is drawn again. A job; its result is that entry."""
+    from_library(ages.checked,id,stage,years)
+    def work(j):
+        try: return library.show(ages.make(j,id,stage,years," ".join(name.split()),text))
+        except KeyError: raise RuntimeError("This is not there any more.")
+        except ValueError as e: raise RuntimeError(str(e))
+    return start_job(uuid.uuid4().hex[:12],work)
+@router.post("/library/{id}/tie")
+def age_tie(id:str, entry:str=Body(...), stage:str=Body(...)):
+    """Somebody who is in the library already (entry) is this person as a child or a youth."""
+    return library.show(from_library(ages.tie,id,entry,stage))
+@router.delete("/library/{id}/tie")
+def age_untie(id:str): return library.show(from_library(library.put,id,young=None))
 @router.post("/library/{id}/ambience")
 def ambience_make(id:str, words:str=Body("",embed=True)):
     """Record the sound of a place, one that runs on under every scene there: what is heard, or without words what it looks like. A job; its result is the entry."""

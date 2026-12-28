@@ -32,6 +32,9 @@ const at=(i,o)=>vm.runInContext(`around(${i},${o})`,page).map(x=>x&&[x.wav,+x.at
 film({},{on:true}); same(at(1,.4),[["1.wav",.4,.71],["0.wav",4.4,.71]],"a scene that goes on"); same(at(1,1),[["1.wav",1,1],null],"after it");
 film({},{}); same(at(1,.1),[["1.wav",.1,1],null],"a cut"); film({},{enter:"dissolve",enter_sec:1}); same(at(1,.5),[["1.wav",.5,1],["0.wav",4.5,.5]],"a transition");
 film({},{on:true,effect:{wav:"0.wav",at:4,sec:12,fresh:true}}); same(at(1,.1),[["0.wav",4.1,1],null],"one recording");
+// on the stage somebody is as tall as the cast says, and a child as tall as a child
+const talls=["boy, age 8, height 1.28 m, brown hair","27 yaşında bir boksör","8 yaşında bir çocuk","a man, height 192 cm","girl, 16 years old","woman, age 34, hair 40 cm long"]; vm.runInContext(`F={cast:${JSON.stringify(talls.map((look,i)=>({id:"p"+i,kind:"person",look})))}}`,page);
+same(talls.map((_,i)=>vm.runInContext(`tallOf("p${i}")??0`,page)),[1.3,0,1.3,1.9,1.7,0],"how tall they are");
 // the channels: a recording that runs on is one block, a line lies in the channel of who says it, and muting ends when the channel is gone
 film({},{effect:{wav:"0.wav",at:4,sec:12,fresh:true,from:"s0"}},{effect:null}); vm.runInContext(`Object.assign(F.settings,{narrate:true,music:false}); F.tunes=[]; F.sounds=[]; F.cast=[{id:"c",name:"Ada"}]; F.scenes.forEach((s,i)=>{s.sound="wind"; s.narration=""; s.replies=[]; if(!i) s.effect.from="s0";}); Object.assign(F.scenes[1],{speaker:"",narration:"One.",replies:[{speaker:"c",narration:"Two."}],line:{wav:"l.wav",sec:3,fresh:true,versions:[],parts:[{at:0,sec:1,wav:"a.wav"},{at:1.4,sec:1.6,wav:"b.wav"}]}})`,page);
 same(vm.runInContext(`blocks().map(b=>[b.ch,b.id,b.state,b.scenes.length,b.wav||""])`,page),[["fx","s0","ok",2,"0.wav"],["narr","s1","ok",1,"a.wav"],["cast","s1","ok",1,"b.wav"],["fx","s2","missing",1,""]],"blocks");

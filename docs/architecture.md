@@ -11,7 +11,7 @@ backend/    (one short group per line: add a file to its group, so that two bran
             logo.py, poster.py, brands.py, typefaces.py
             solid.py
             dub.py, split.py, natural.py, spoken.py, enhance.py, improve.py, captions.py, stretch.py, pace.py
-            library.py, keeper.py, looks.py, faces.py
+            library.py, keeper.py, looks.py, ages.py, faces.py
             webpage.py, screenplay.py, scriptfile.py
             projects.py, series.py, presets.py, stars.py, trash.py
             filmfile.py, backup.py, copies.py, report.py
@@ -32,7 +32,7 @@ frontend/   (plain JavaScript, no build step)
             logo.js, poster.js, brands.js, print.js
             solid.js
             dub.js, names.js
-            library.js, looks.js, intake.js, voice.js
+            library.js, looks.js, ages.js, intake.js, voice.js
             writer.js, script.js, tell.js
             presets.js, serial.js, flow.js
             sheet.js, export.js, review.js, post.js, filmfile.js, parcel.js
@@ -263,6 +263,9 @@ Look here first, then at the module below. The largest files have parts, each un
   its 3D model, kept as `small/<picture>.glb`, a cache like the small pictures. A place has a sound (`ambience`, `pipeline.looped`): `film.air` finds it for a scene, and `film.tracks` lays one recording under all scenes there.
   In a film a member has copies (`library.dress`) and a scene says who wears what (`wears`). `film.members` hands out the member as the scene shows it (`dressed`),
   so drawing, words, face check and stage follow by themselves; `film.acted` adds how somebody speaks who looks like that. `planner.who_wears` asks the writer after the storyboard who looks how in which scene, and offers only looks that are still the person.
+- **ages.py**: the same person as a child or a youth, an entry of its own that is tied to the grown one (`young`, read by `library.grown` and `library.ages`). `facts` copies what stays word for word, `planner.younger` says the hair and
+  the clothes of that age, and tattoos, beards and wrinkles are left out by code. The picture comes from the face in the base picture, cut out: the whole figure holds the grown body. The face check only tells that they are still grown up (`GROWN`; then `draw` tries again, smaller in the picture, and at last from words alone, `told`), never that it is somebody else. The voice is made up from the sex and the age.
+  `planner.who_is_young` asks after the storyboard how old somebody is in every scene, and puts the entry of that age in the place of the grown one: in the cast, the words and the lines. Only an age that a scene shows comes into the film.
 - **keeper.py**: whom a film draws or gives a voice is in the library by itself. `after` goes around every job of a film (`web/films.py`, `api.py`), also one that is stopped or fails, and
   `keep` looks at the whole cast: who has no `saved` gets an entry with `from` (`{fid, title, cid}`), found again by that when the film could not note it (a full disk). A new picture or voice goes to the entry while `from` is this
   film and nobody else names the entry; else `asks` has the film ask, as it does for the same name and kind (`planner.known_as`). An entry that the user changes by hand loses `from` and is theirs. A voice that is missing is the exception: the first film that gives them one puts it in any entry without asking, else the next episode would make up another; an entry that has a voice is only asked about. A deleted one is not made again:
@@ -667,6 +670,7 @@ Somebody who says only a few words gets a voice that is less like theirs. The so
   also draws `<id>.view.png`, which stands for it in lists; `yaw` in its note is the side it is first seen from. What goes on into another room is the view on the screen (`solidSeen`).
 - `dub.js`: the dubbing room: `#/make/dub` starts one and lists them, `#/make/dub/<id>` is its video and the lines to correct.
 - `flow.js`: the workflow room: `#/make/flow` adds and lists them, `#/make/flow/<id>` is the form of one, or a work it made with the settings of that work; `#flowrig` below the form makes it a model (rig.py).
+- `ages.js`: the same person as a child and as a youth, between the looks and the form.
 - `looks.js`: the looks of a person, above the form of an entry; kept at once, without its Save button.
 - `intake.js`: many files at once into the library, also a folder: one `POST /library` for each, so what fails stays in the list and costs nobody else.
 - `library.js`: `#/library`, recording a voice, and saving to and adding from the library.
