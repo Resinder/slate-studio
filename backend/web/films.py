@@ -3,7 +3,7 @@ import hashlib, json, re, shutil, tempfile, uuid
 from pathlib import Path
 from urllib.parse import quote
 import cv2
-import brands, captions, dub, enhance, export, faces, film, filmfile, made, improve, keeper, levels, library, origin, planner, projects, review, reviewer, screenplay, scriptfile, series as serial, stars, stretch, titles, webpage, writer
+import brands, captions, dub, ends, enhance, export, faces, film, filmfile, made, improve, keeper, levels, library, origin, planner, projects, review, reviewer, screenplay, scriptfile, series as serial, stars, stretch, titles, webpage, writer
 import models as M
 import night, sheet
 import pipeline as P
@@ -22,7 +22,8 @@ def get_film(fid):
     except ValueError: ctx=None
     if not ctx: raise HTTPException(404,"This film does not exist any more.")
     return ctx
-def show(ctx): return film.view(ctx, running(ctx["fid"]))
+def show(ctx): return viewed(ctx, running(ctx["fid"]))
+def viewed(ctx, job): return {**film.view(ctx,job),"series":ends.named(ctx)}
 BACK={}  # {name: (film, film.snapshot)}: how films were before the server changed them, for undo. shortcut: gone after a restart and after film_clear_out, the page says so
 def shown(ctx, was):
     """The changed film for the page, with a name under which it can go back to what it was."""
@@ -149,6 +150,9 @@ def new_film(synopsis, mode, cta, scenes, settings, style, blank=False, seen=(),
     for e in known: from_library(library.to_film,ctx,e["id"],next((c["id"] for c in ctx["cast"] if planner.known_as(c["name"])==planner.known_as(e["name"])),""))
     for s,p in zip(ctx["scenes"],plan["scenes"]): s["wears"]=film.fitting(ctx,{**s,"wears":p.get("wears")})  # only now they have their looks
     if series: from_library(serial.begin,ctx,series,looks,[[i for i,l in (p.get("wears") or {}).items() if l==""] for p in plan["scenes"]])
+    if series and mode!="ad":
+        try: ends.dress(ctx,series)
+        except (OSError,RuntimeError,ValueError,KeyError) as e: print("ends: dress:",repr(e)[:300])  # the storyboard is worth more: they can be put in later
     if brand:
         if mode=="ad": ctx["settings"]["card"]=settings.get("card",True)
         from_library(lambda: brands.on_film(ctx,brands.get(brand),new=True))
@@ -278,7 +282,7 @@ def automatic_film(settings:dict=Body(...), cast:bool=Body(False)):
 @router.get("/film/{fid}")
 def film_get(fid:str):
     j=running(fid)  # before the film is read: a job that ends in between would show the film from before its last step
-    return film.view(get_film(fid), j)
+    return viewed(get_film(fid), j)
 
 @router.get("/film/{fid}/level")
 def level_sound(fid:str, sound:str):

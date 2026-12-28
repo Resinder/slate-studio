@@ -18,7 +18,7 @@ def only(some):
     return {**{k:[] for k in (*WITH_FILES,"presets","names","flows","series")},"library":[{**e,"from":None} for e in some]}
 def files(e): return [n for n in dict.fromkeys((e.get("image"),e.get("logo"),*(l["file"] for l in e.get("logos") or []),*((e.get(k) or {}).get("wav") for k in ("sample","voice") if not isinstance(e.get(k),str)),*library.extras(e),*(f["id"]+end for f in e.get("faces") or [] for end in (".ttf",".otf")))) if n]
 
-def themes(all): return [s["theme"]["wav"] for s in all if s["theme"]]
+def themes(all): return list(dict.fromkeys(n for s in all for n in series.media(s)))  # and the clips of their openings and end credits
 def pack(d):
     """The file, piece by piece. d: what kept() says."""
     out=filmfile.Out()

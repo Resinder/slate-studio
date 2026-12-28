@@ -111,7 +111,7 @@ def normalize_scene(s):
         "replies":[{"speaker":str(r.get("speaker") or ""),"narration":str(r.get("narration") or "").strip()[:1000],"how":str(r.get("how") or "").strip()[:120]} for r in s.get("replies") or [] if isinstance(r,dict)][:REPLIES_MAX],  # what is said after the first line, in the same fields
         "stage":stage.checked(s.get("stage")),"stage_end":stage.checked(s.get("stage_end")),"moments":moments.checked(s.get("moments")),
         "vol":100 if s.get("vol") is None else max(0,min(200,int(s["vol"]))),"fit":pick("fit",("fill","whole")),  # vol: how loud its own sound is; fit: how a photo sits in the frame, see film.whole
-        "text":str(s.get("text") or "").strip()[:300],"text_at":pick("text_at",("top","middle","bottom"),"bottom"),"text_size":pick("text_size",("small","medium","large"),"medium"),
+        "text":str(s.get("text") or "").strip()[:2000 if s.get("text_at")=="roll" else 300],"text_at":pick("text_at",("top","middle","bottom","roll"),"bottom"),"text_size":pick("text_size",("small","medium","large"),"medium"),
         "continues":str(s.get("continues","")).lower()=="true","reworded":reworded(s.get("reworded"))}
 
 KINDS = ("person","place","object")
@@ -291,6 +291,14 @@ def recap(title, scenes, lang):
 def shorter(text, words):
     """Older episodes pulled together."""
     return _text(f"What happened in the first episodes of a series:\n{text}\n\nPull this together into one text of at most {words} words, in the same language. Keep who is who, what changed for good and what is still open. Add nothing.")
+def ends_lines(part, story, scenes, lang, one=False):
+    """What the narrator says before or after an episode, one line for each scene of [(what is seen, what is said)]; one: a single line about all of them."""
+    n=1 if one else len(scenes); seen="\n".join(f"{i}. {a}"+(f" | {b}" if b else "") for i,(a,b) in enumerate(scenes,1))
+    ask=("These scenes of earlier episodes are shown again before a new episode begins:" if part=="recap" else "This is the end of an episode:" if one else "These scenes show what comes in the next episode:")+f"\n{seen[:12000]}\n"+(f"\nThe story so far:\n{story}\n" if story else "")
+    how="Together they remind somebody who has forgotten it of what matters now, in the order of the scenes. Say what happened, not what is seen." if part=="recap" else "Make people want to see the next episode: ask what is open, and never tell how it ends or make anything up."
+    got=json.loads(re.search(r"\{.*\}",_llm_chat([{"role":"system","content":"You write the narrator of a series. Output ONLY valid JSON."},{"role":"user","content":f'{ask}\nWrite exactly {n} line{"s" if n>1 else ""} for the narrator in {lang}, {"one for each scene, " if n>1 else ""}6 to 14 words each. {how} Use the names as they stand.\n\nReturn {{"lines":["..."]}}'}],as_json=True),re.S).group(0))["lines"]
+    if not isinstance(got,list) or len(got)<n or not all(isinstance(x,str) for x in got): raise ValueError("not one line for each scene")
+    return [" ".join(x.split())[:300] for x in got[:n]]
 STORY = 1500  # characters for one episode
 
 def tongue(text):

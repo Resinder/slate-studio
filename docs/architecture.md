@@ -25,8 +25,7 @@ frontend/   (plain JavaScript, no build step)
             index.html, pair.html, app.css, app.js, icons.js
             lang.js, lang/ (the translations)
             home.js, night.js, works.js, search.js, trash.js, kept.js
-            mentions.js, channels.js, timeline.js, insert.js, rough.js, finish.js, trim.js, tones.js, stretch.js, enhance.js, improve.js, captions.js, pace.js
-            mentions.js, channels.js, timeline.js, insert.js, rough.js, finish.js, levels.js, styles.js, trim.js, tones.js, stretch.js, enhance.js, improve.js, captions.js
+            mentions.js, channels.js, timeline.js, insert.js, rough.js, finish.js, levels.js, styles.js, trim.js, tones.js, stretch.js, enhance.js, improve.js, captions.js, pace.js
             panels.js, craft.js, stage.js, cast.js
             quick.js, pictures.js, brushes.js, paint.js, vector.js
             logo.js, poster.js, brands.js, print.js
@@ -309,6 +308,9 @@ Look here first, then at the module below. The largest files have parts, each un
   user said otherwise since. `keep` puts people that only an episode knows into the library, `begin` dresses a new episode. An ad, or a version of an episode, is none.
   `notes` are what only the maker knows; `told_to` gives them to the writer of episode n. A local model cannot keep a secret, so before its episode the secret is not in the prompt at all.
   `tell` lets the writer sum up each episode, never over the user's words; `writers` gives a new episode at most 400 words of it and the cast as it looks now. The film's own synopsis does not hold them.
+- **ends.py**: how an episode begins and ends. Every part becomes ordinary scenes of the film with `part` (recap, opening, credits, next) and `came` (where it is from), so nothing else has to know them;
+  `build` replaces the scenes of a part, `dress` gives a new episode what the series keeps. `opening` and `credits` are entries in `series.json`, their clips are in `DATA/series/`.
+  A look back is a copy of the other episode's clip with its sound, so deleting that episode changes nothing. Such scenes are left out of the story and the cast that `series.py` reads.
   `library.newer` compares a film's copies with the library (`base`, and `of` of looks and sounds); `take_newer` and `leave_newer` do what the user decides.
 - **trash.py**: what the user deletes moves to `deleted/<id>/` beside `outputs/`, all of its files or none, and is gone for good after 30 days. What is kept (library, brands, presets, workflows) goes there too: the name of the note in the folder says what it was, and its own module brings it back. **stars.py**: the ids of the favourites. **projects.py**: which project each id belongs to; a project is only a name. The page puts in what is new (`gather` in works.js, called wherever something is ordered); a copy, a poster of a film and a turntable follow their original (`projects.follow`).
 - **awake.py**: `awake(why)` keeps the computer from going to sleep by itself; the job queue, the downloads and the list for the night hold it while they work. `unused()`: for how long nobody has touched mouse or keyboard.

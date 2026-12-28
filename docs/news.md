@@ -6,6 +6,7 @@ The first number below is the version of this copy: the program shows it, and .g
 ## 0.9
 
 - This is the first version with a number. Setup shows it, tells what is new after an update, and can go back to the version before.
+- An episode can begin with “Previously” and the opening of its series, and end with rolling credits and “Next time”.
 - Say which scenes are now, a memory or only imagined: each level has its own tone, sound and style, and you can add your own.
 - Give a scene a style of its own, and let a film turn slowly from one style into another: from a photo into anime, over several scenes or while one is seen, with the same people all the way.
 - Give somebody a living shadow or a ghost: the same body and voice, drawn another way.

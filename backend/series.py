@@ -1,29 +1,40 @@
 """Slate Studio — series: a project (projects.py) whose episodes have the same cast. In DATA/series.json, by the name of the project: {cast: [{id: an entry of the library, look, after}],
-out: whom the user took out, preset, theme, order: the episodes, story: {episode: {title, text, by, of}}, older: {of, text}, notes: the maker's own, see notes()}. The theme's file is in DATA/series/. A series stays when no episode is left.
+out: whom the user took out, preset, theme, order: the episodes, story: {episode: {title, text, by, of}}, older: {of, text}, opening, credits: the scenes with which every episode begins and ends, see entry() and ends.py, notes: the maker's own, see notes()}. The theme's file is in DATA/series/. A series stays when no episode is left.
 Whoever is in an episode belongs to the series by itself. How somebody looks now is what they wore in the last scene that shows them; look is what the user said instead, after that episode; without after it is only what was so when the episodes were last seen."""
 import copy, hashlib, json, os, re, shutil, threading, time, uuid
 import config, film, library, made, planner, presets, projects
 
 THEME = r"[0-9a-f]{8}\.(wav|mp3|flac|ogg|m4a|opus)"  # sounds only: a backup may come from a stranger, and a browser would run a page
 WORDS = 400  # of the story so far for the writer: a local model loses the brief behind more
+CLIP = r"[0-9a-f]{8}\.mp4"
 MOST = 200  # people, places and things in one series
 TRUTHS = 100  # of the maker's own notes
 lock = threading.RLock()  # taken after film.lock, before those of presets, library and projects
 
-def new(): return {"cast":[],"out":[],"preset":"","theme":None,"order":[],"story":{},"older":None,"notes":{"truths":[],"threads":""}}
+def new(): return {"cast":[],"out":[],"preset":"","theme":None,"order":[],"story":{},"older":None,"opening":[],"credits":[],"notes":{"truths":[],"threads":""}}
 def all_():
     with lock: return config.read_own(config.DATA/"series.json",{})
 def folder(): return config.DATA/"series"
 def write(all):
-    config.DATA.mkdir(parents=True,exist_ok=True); config.put(config.DATA/"series.json",json.dumps(all,ensure_ascii=False).encode()); used={(s["theme"] or {}).get("wav") for s in all.values()}
+    config.DATA.mkdir(parents=True,exist_ok=True); config.put(config.DATA/"series.json",json.dumps(all,ensure_ascii=False).encode()); used={n for s in all.values() for n in media(s)}
     for f in folder().glob("*"):  # a day, so that Undo still finds it
         if f.name not in used and time.time()-config.mtime(f)>86400: f.unlink(missing_ok=True)
+def media(s): return [n for n in ((s["theme"] or {}).get("wav"),*(e["clip"] for k in ("opening","credits") for e in s.get(k) or [])) if n]
+def let_go(files):
+    """They are not used any more: write() takes them away after a day."""
+    for n in files:
+        if (f:=folder()/n).is_file(): os.utime(f)
+def entry(x, there=lambda f: True):
+    """One scene that a series keeps, every field read anew: {id, clip: its file, "" for words on black, sec, trim, speech, credits, text, text_at, text_size, enter, enter_sec}. The words may hold {series}, {episode}, {title} and {cast}."""
+    clip=x.get("clip") or ""; s=planner.normalize_scene({**{k:x[k] for k in ("text","text_at","text_size","enter","enter_sec") if k in x},"photo":True,"seconds":x.get("sec") or 3})
+    if clip and not (re.fullmatch(CLIP,clip) and there(clip)): raise ValueError(clip)
+    sec=max(.1,min(36000,float(x["sec"]))) if clip else s["seconds"]; a,b=x.get("trim") or (0,0)
+    return {"id":i if re.fullmatch("[0-9a-f]{6}",i:=str(x.get("id") or "")) else uuid.uuid4().hex[:6],"clip":clip,"sec":sec,"trim":[max(0,min(sec,float(a))),max(0,min(sec,float(b)))],"speech":x.get("speech") is True,"credits":made.checked(x.get("credits") or []),**{k:s[k] for k in ("text","text_at","text_size","enter","enter_sec")}}
 def get(name): return {**new(),**all_()[name]}
 def put(name, **more):
     with lock:
         all=all_(); old=all[name] if name in all else new()
-        if "theme" in more and old["theme"] and (f:=folder()/old["theme"]["wav"]).is_file(): os.utime(f)
-        all[name]={**new(),**old,**more}; write(all)
+        all[name]={**new(),**old,**more}; let_go({*media(old)}-{*media(all[name])}); write(all)
 
 def episodes(name, order=None):
     """The films of the series, the first one first. Ads, versions of an episode and other works in the project are none."""
@@ -111,7 +122,7 @@ def add(name, fid, busy=lambda fid: False):
 # ---------------- what has happened so far ----------------
 def told_by(ctx):
     """What the writer gets to read of an episode; [] while there is nothing in it."""
-    who={c["id"]:c["name"] for c in ctx["cast"]}; return [(s["visual"],[(who.get(x["speaker"],""),x["narration"]) for x in film.turns(s)]) for s in ctx["scenes"] if s["visual"].strip() or film.turns(s)]
+    who={c["id"]:c["name"] for c in ctx["cast"]}; return [(s["visual"],[(who.get(x["speaker"],""),x["narration"]) for x in film.turns(s)]) for s in ctx["scenes"] if not s.get("part") and (s["visual"].strip() or film.turns(s))]
 def mark(x): return hashlib.sha1(json.dumps(x,ensure_ascii=False).encode()).hexdigest()[:12]
 def told(s, films):
     """The story of every episode, in their order: {fid, title, text, by, fresh, here}. fresh: nobody has to write it. An episode whose film is gone still has its story, until the user empties it."""
@@ -135,9 +146,9 @@ def user_says(name, fid, text):
         s=get(name); text=text.strip()[:planner.STORY]; title=next((x["title"] for x in told(s,episodes(name,s["order"])) if x["fid"]==fid),None)
         if title is None: raise KeyError(fid)
         put(name,story={**{i:x for i,x in s["story"].items() if i!=fid},**({fid:{"title":title[:200],"text":text,"by":"user","of":""}} if text else {})})
-def before(name):
-    """The story so far for the writer, in at most WORDS words. The newest episodes stay as they are; those before them are pulled together, once."""
-    s=get(name); all=[f"{x['title']}: {x['text']}" for x in told(s,episodes(name,s["order"])) if x["text"]]; n=len(all); left=WORDS
+def before(name, only=None):
+    """The story so far for the writer, in at most WORDS words. only: the ids of the episodes that count, else all. The newest episodes stay as they are; those before them are pulled together, once."""
+    s=get(name); all=[f"{x['title']}: {x['text']}" for x in told(s,episodes(name,s["order"])) if x["text"] and (only is None or x["fid"] in only)]; n=len(all); left=WORDS
     if sum(len(x.split()) for x in all)>WORDS:
         left-=120
         while n and len(all[n-1].split())<=left: n-=1; left-=len(all[n].split())
@@ -198,14 +209,13 @@ def rename(was, name):
     with lock:
         all=all_(); s=all.pop(was,None)
         if not s: return
-        if t:=all.get(name): t={**new(),**t}; ids={c["id"] for c in t["cast"]}; a,b=t["notes"],{**new(),**s}["notes"]; on=len(t["order"]); b=[{**x,"ep":x["ep"] and x["ep"]+on,"knows":[{**k,"ep":k["ep"]+on} for k in x["knows"]]} for x in b["truths"]],b["threads"]; s={**t,"notes":{"truths":a["truths"]+b[0],"threads":"\n".join(filter(None,(a["threads"],b[1])))},"cast":(t["cast"]+[c for c in s["cast"] if c["id"] not in ids])[:MOST],"order":t["order"]+[i for i in s["order"] if i not in t["order"]],"story":{**s.get("story",{}),**t["story"]},"older":None}
+        if t:=all.get(name): t={**new(),**t}; ids={c["id"] for c in t["cast"]}; a,b=t["notes"],{**new(),**s}["notes"]; on=len(t["order"]); b=[{**x,"ep":x["ep"] and x["ep"]+on,"knows":[{**k,"ep":k["ep"]+on} for k in x["knows"]]} for x in b["truths"]],b["threads"]; s={**t,"notes":{"truths":a["truths"]+b[0],"threads":"\n".join(filter(None,(a["threads"],b[1])))},"cast":(t["cast"]+[c for c in s["cast"] if c["id"] not in ids])[:MOST],"order":t["order"]+[i for i in s["order"] if i not in t["order"]],"story":{**s.get("story",{}),**t["story"]},"older":None,**{k:t[k] or s.get(k) or [] for k in ("opening","credits")}}
         all[name]=s; write(all)
 def drop(name):
     with lock:
         all=all_(); s=all.pop(name,None)
         if s:
-            if s["theme"] and (f:=folder()/s["theme"]["wav"]).is_file(): os.utime(f)
-            write(all)
+            let_go(media(s)); write(all)
         return s
 def text(x):
     if not isinstance(x,str): raise ValueError(x)
@@ -215,5 +225,5 @@ def clean(s, there=lambda f: (folder()/f).is_file()):
     ids=lambda x: [i for i in x if re.fullmatch("[0-9a-f]{12}",i)][:1000]; t=s.get("theme")
     t=t and isinstance(t["wav"],str) and re.fullmatch(THEME,t["wav"]) and there(t["wav"]) and {"wav":t["wav"],"name":library.text(t["name"],120),"sec":max(0,min(36000,float(t["sec"]))),**({"credits":made.checked(t["credits"])} if t.get("credits") else {})}
     return {"cast":[{"id":c["id"],"look":library.text(c.get("look") or "",12),"after":library.text(c.get("after") or "",12)} for c in s["cast"] if re.fullmatch("[0-9a-f]{12}",c["id"])][:MOST],"out":ids(s.get("out") or []),
-        "preset":p if re.fullmatch("[0-9a-f]{12}",p:=s.get("preset") or "") else "","theme":t or None,"order":ids(s.get("order") or []),"older":None,"notes":notes(s.get("notes") or {}),
+        "preset":p if re.fullmatch("[0-9a-f]{12}",p:=s.get("preset") or "") else "","theme":t or None,"order":ids(s.get("order") or []),"older":None,**{k:[entry(e,there) for e in (s.get(k) or [])[:12] if not e.get("clip") or there(e["clip"])] for k in ("opening","credits")},"notes":notes(s.get("notes") or {}),
         "story":{i:{"title":library.text(x.get("title") or "",200),"text":text(x["text"])[:planner.STORY],"by":"user" if x.get("by")=="user" else "writer","of":library.text(x.get("of") or "",12)} for i,x in list((s.get("story") or {}).items())[:1000] if re.fullmatch("[0-9a-f]{12}",i)}}

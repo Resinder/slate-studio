@@ -197,8 +197,8 @@ const sides={
     +`<div class="choices4">${["shot","angle","lens","light"].map(k=>choice(k,s[k])).join("")}</div>`
     +(s.own||s.continues&&F.scenes[0]!==s?"":onStage(s)&&can("references")?(s.imgmodel?`<p class="note small">FLUX.2 klein draws this scene, because only that can place people exactly.</p>`:""):ownModel("imgmodel",s)+(s.imgmodel&&s.imgmodel!=="auto"&&F.settings.consistent&&s.cast.length&&can("references")?`<p class="note small">With a model of its own, only the words say how the people and places here look.</p>`:"")+(F.settings.lora&&s.imgmodel&&!matches(brushNow("lora",F.settings.lora),brushNow("imgmodel",s.imgmodel))?`<p class="note small">The style add-on of the film does not work with this model, so it is left out here.</p>`:""))+`<div id="drawnby" role="status">${drawnBy(s)}</div>`
     +(s.continues&&F.scenes[0]!==s?`<p class="note small">This scene goes on where the last one ends, so the first picture is already there. These words guide its movement.</p>`:"")+getsPart(s),
-  text:s=>field("Words on the picture",`<textarea data-f="text" maxlength="300" placeholder="For example: Istanbul, 1987">${esc(s.text)}</textarea>`)
-    +`<span class="lab">Where</span>`+chips("textat","Where",[["top","Top"],["middle","Middle"],["bottom","Bottom"]],s.text_at)
+  text:s=>field("Words on the picture",`<textarea data-f="text" maxlength="${s.text_at==="roll"?2000:300}" placeholder="For example: Istanbul, 1987">${esc(s.text)}</textarea>`)
+    +`<span class="lab">Where</span>`+chips("textat","Where",[["top","Top"],["middle","Middle"],["bottom","Bottom"],["roll",tr("Rolls up")]],s.text_at)
     +`<span class="lab">Size</span>`+chips("textsize","Size",[["small","Small"],["medium","Medium"],["large","Large"]],s.text_size)
     +fontPick("lettering",F.settings.lettering,s.text.split("\n")[0],{label:tr("Font, for the whole film"),fold:true,lang:F.settings.lang,was:F.fonts})
     +`<p class="note small">They are there as long as the clip. A title over the opening and captions of what is said are among the settings of the whole film, under Text.</p>`,
@@ -260,7 +260,7 @@ const panelActs={
   glide:b=>change(()=>{const s=scene(); s.motion=b.dataset.v; if(s.state==="ok") s.state="stale";}),
   speed:b=>{if(+b.dataset.v!==(current(scene()).speed||1)) render("speed",sel,b.dataset.v);},
   inframe:b=>{const s=scene(), v=b.dataset.v; if(b.getAttribute("aria-pressed")==="true") return; if(!s.photo) return render("fit",sel,v); change(()=>{s.fit=v; if(s.state==="ok") s.state="stale";});},
-  textat:b=>change(()=>scene().text_at=b.dataset.v), textsize:b=>change(()=>scene().text_size=b.dataset.v),
+  textat:b=>b.dataset.v!=="roll"&&scene().text.length>300?toast(tr("Only words that roll up can be longer than 300 letters.")):change(()=>scene().text_at=b.dataset.v), textsize:b=>change(()=>scene().text_size=b.dataset.v),
   change:async()=>{const id=sel, wish=await changeDialog(); if(wish) render("change",id,...wish);}, putin:b=>b.setAttribute("aria-pressed",b.getAttribute("aria-pressed")!=="true"),
   wish:b=>{const t=$("#dialog textarea"); t.value=b.dataset.v; t.focus();},
   side:b=>{side=b.dataset.v; paintInfo(); paintFields();}, member:b=>{member=member===b.dataset.id?null:b.dataset.id; paintFields(); document.querySelector(`[data-k="m${b.dataset.id}"]`)?.focus();},
