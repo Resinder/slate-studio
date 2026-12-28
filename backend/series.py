@@ -1,5 +1,5 @@
 """Slate Studio — series: a project (projects.py) whose episodes have the same cast. In DATA/series.json, by the name of the project: {cast: [{id: an entry of the library, look, after}],
-out: whom the user took out, preset, theme, order: the episodes, story: {episode: {title, text, by, of}}, older: {of, text}}. The theme's file is in DATA/series/. A series stays when no episode is left.
+out: whom the user took out, preset, theme, order: the episodes, story: {episode: {title, text, by, of}}, older: {of, text}, notes: the maker's own, see notes()}. The theme's file is in DATA/series/. A series stays when no episode is left.
 Whoever is in an episode belongs to the series by itself. How somebody looks now is what they wore in the last scene that shows them; look is what the user said instead, after that episode; without after it is only what was so when the episodes were last seen."""
 import hashlib, json, os, re, shutil, threading, time, uuid
 import config, film, library, made, planner, presets, projects
@@ -7,9 +7,10 @@ import config, film, library, made, planner, presets, projects
 THEME = r"[0-9a-f]{8}\.(wav|mp3|flac|ogg|m4a|opus)"  # sounds only: a backup may come from a stranger, and a browser would run a page
 WORDS = 400  # of the story so far for the writer: a local model loses the brief behind more
 MOST = 200  # people, places and things in one series
+TRUTHS = 100  # of the maker's own notes
 lock = threading.RLock()  # taken after film.lock, before those of presets, library and projects
 
-def new(): return {"cast":[],"out":[],"preset":"","theme":None,"order":[],"story":{},"older":None}
+def new(): return {"cast":[],"out":[],"preset":"","theme":None,"order":[],"story":{},"older":None,"notes":{"truths":[],"threads":""}}
 def all_():
     with lock: return config.read_own(config.DATA/"series.json",{})
 def folder(): return config.DATA/"series"
@@ -146,8 +147,42 @@ def before(name):
             with lock: put(name,older=s["older"])
         all=[s["older"]["text"],*rest]
     return "\n".join(all)
+
+# ---------------- what only the maker knows ----------------
+def notes(x):
+    """The maker's own notes, every field read anew: {truths: [{text: what is really true, shown: what is seen until then, ep: the episode from which the viewers may learn it, 0: nobody has said when, knows: [{id: an entry of the library, ep: since when}]}], threads}."""
+    num=lambda v,low: max(low,min(999,int(v or 0))); out=[]
+    for t in (x.get("truths") or [])[:TRUTHS]:
+        knows={k["id"]:{"id":k["id"],"ep":num(k.get("ep"),1)} for k in reversed(t.get("knows") or []) if re.fullmatch("[0-9a-f]{12}",k["id"])}
+        t={**{k:text(t.get(k) or "").strip()[:planner.STORY] for k in ("text","shown")},"ep":num(t.get("ep"),0),"knows":[*reversed(knows.values())][:MOST]}
+        if t["text"] or t["shown"] or t["knows"]: out.append(t)
+    return {"truths":out,"threads":text(x.get("threads") or "").strip()[:planner.STORY]}
+def note(name, truths, threads):
+    if len(truths)>TRUTHS: raise ValueError(f"A series holds {TRUTHS} of these notes.")
+    if any(len(str(v or ""))>planner.STORY for v in (threads,*(t.get(k) for t in truths for k in ("text","shown")))): raise ValueError(f"One note holds {planner.STORY} letters.")
+    try: new_=notes({"truths":truths,"threads":threads})
+    except (KeyError,TypeError,AttributeError): raise ValueError("unknown note")
+    with lock: get(name); put(name,notes=new_)
+def told_to(name, n):
+    """The notes as the writer of episode n gets them; n 0: of something that is no episode. A local model cannot keep a secret, so before its episode it does not hear it: only what is seen until then, and who keeps something back."""
+    own=get(name)["notes"]; names={e["id"]:e["name"] for e in library.entries()}; out=[]
+    for t in own["truths"]:
+        who=lambda fits: ", ".join(names[k["id"]] for k in t["knows"] if k["id"] in names and fits(k["ep"])); know,later=who(lambda ep: ep<=n),who(lambda ep: ep>n)
+        if t["ep"] and n>=t["ep"]:
+            if t["text"]: out.append(f"True, and the viewers may learn it now: {t['text']}"+(f" Who knows it: {know}." if know else "")+(f" Who does not know it yet, and never speaks as if they did: {later}." if later else ""))
+        else:
+            if t["shown"]: out.append(f"What is seen for now: {t['shown']}")
+            if know: out.append(f"Who keeps something back: {know}. It may be felt, but nobody says or shows what it is.")
+    if own["threads"]: out.append(f"Questions that are still open; answer one only when the brief does: {own['threads']}")
+    return "\n".join(f"- {x}" for x in out)
+def hint(ctx):
+    """The notes for the writer who changes a film that is there; "" when it is in no series. A version of an episode counts as that episode."""
+    fid=(ctx.get("root") or {}).get("film") or ctx["fid"]; of=projects.all_(); name=of.get(fid) or of.get(ctx["fid"])
+    if name not in all_(): return ""
+    s=get(name); return told_to(name,next((n for n,x in enumerate(told(s,episodes(name,s["order"])),1) if x["fid"]==fid),0))
+
 def writers(name, known, looks):
-    """What the writer gets of a series beside the brief: (the story so far, [(who, how they look now)], known with these looks instead of the usual ones)."""
+    """What the writer gets of a series beside the brief: (the story so far, [(who, how they look now)], known with these looks instead of the usual ones, the maker's notes for this episode)."""
     try: tell(name)
     except Exception as e: print("series: tell:",repr(e)[:200])  # the episode is written all the same
     now=[]; out=[]
@@ -155,14 +190,14 @@ def writers(name, known, looks):
         l=next((l for l in e["looks"] if l["id"]==looks.get(e["id"])),None) if e["kind"]=="person" else None
         if l: now.append((e["name"],l["words"] or l["name"]))
         out.append({**e,"look":library.worded(e,l)} if l else e)
-    return before(name),now,out
+    s=get(name); return before(name),now,out,told_to(name,len(told(s,episodes(name,s["order"])))+1)
 
 def rename(was, name):
-    """With the name of another series, that one stays as it is and gets the episodes and the cast."""
+    """With the name of another series, that one stays as it is and gets the episodes, the cast and the notes; its own episodes come first, so the others count on from them."""
     with lock:
         all=all_(); s=all.pop(was,None)
         if not s: return
-        if t:=all.get(name): t={**new(),**t}; ids={c["id"] for c in t["cast"]}; s={**t,"cast":(t["cast"]+[c for c in s["cast"] if c["id"] not in ids])[:MOST],"order":t["order"]+[i for i in s["order"] if i not in t["order"]],"story":{**s.get("story",{}),**t["story"]},"older":None}
+        if t:=all.get(name): t={**new(),**t}; ids={c["id"] for c in t["cast"]}; a,b=t["notes"],{**new(),**s}["notes"]; on=len(t["order"]); b=[{**x,"ep":x["ep"] and x["ep"]+on,"knows":[{**k,"ep":k["ep"]+on} for k in x["knows"]]} for x in b["truths"]],b["threads"]; s={**t,"notes":{"truths":a["truths"]+b[0],"threads":"\n".join(filter(None,(a["threads"],b[1])))},"cast":(t["cast"]+[c for c in s["cast"] if c["id"] not in ids])[:MOST],"order":t["order"]+[i for i in s["order"] if i not in t["order"]],"story":{**s.get("story",{}),**t["story"]},"older":None}
         all[name]=s; write(all)
 def drop(name):
     with lock:
@@ -179,5 +214,5 @@ def clean(s, there=lambda f: (folder()/f).is_file()):
     ids=lambda x: [i for i in x if re.fullmatch("[0-9a-f]{12}",i)][:1000]; t=s.get("theme")
     t=t and isinstance(t["wav"],str) and re.fullmatch(THEME,t["wav"]) and there(t["wav"]) and {"wav":t["wav"],"name":library.text(t["name"],120),"sec":max(0,min(36000,float(t["sec"]))),**({"credits":made.checked(t["credits"])} if t.get("credits") else {})}
     return {"cast":[{"id":c["id"],"look":library.text(c.get("look") or "",12),"after":library.text(c.get("after") or "",12)} for c in s["cast"] if re.fullmatch("[0-9a-f]{12}",c["id"])][:MOST],"out":ids(s.get("out") or []),
-        "preset":p if re.fullmatch("[0-9a-f]{12}",p:=s.get("preset") or "") else "","theme":t or None,"order":ids(s.get("order") or []),"older":None,
+        "preset":p if re.fullmatch("[0-9a-f]{12}",p:=s.get("preset") or "") else "","theme":t or None,"order":ids(s.get("order") or []),"older":None,"notes":notes(s.get("notes") or {}),
         "story":{i:{"title":library.text(x.get("title") or "",200),"text":text(x["text"])[:planner.STORY],"by":"user" if x.get("by")=="user" else "writer","of":library.text(x.get("of") or "",12)} for i,x in list((s.get("story") or {}).items())[:1000] if re.fullmatch("[0-9a-f]{12}",i)}}

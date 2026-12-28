@@ -295,7 +295,7 @@ The licence of the model in it is yours to read before you use the result for pa
 
 ## Your work
 <!-- work #/work -->
-<!-- words: delete deleted restore trash bin recover project series episode dizi bölüm favourite folder sil çöp geri getir kurtar proje klasör sırala ara bul favori yaptıklarım işlerim -->
+<!-- words: delete deleted restore trash bin recover project series episode dizi bölüm secret spoiler notes truth reveal thread sır gizli gerçek not ipucu favourite folder sil çöp geri getir kurtar proje klasör sırala ara bul favori yaptıklarım işlerim -->
 Everything you made, in one place.
 
 1. **Find something.** This field searches only your work: in the names, and in what you asked for or what a film is about. <!-- #seek -->
@@ -305,6 +305,8 @@ Everything you made, in one place.
 A project keeps together what belongs together, like the film, poster and music of one client. Put things in from their three dots. Open the project here to rename it, download it, or “Make something for it”: until you press Stop, all you make goes in.
 
 **A series.** Open a project and press “Make this a series”. It keeps who is in it, how each one looks now, the places and things, a preset and theme music. Whoever an episode shows comes in by itself, and into your library. “Episode 2” begins with all of that: hair that was cut in the last scene is still short. “What has happened so far” holds a few sentences for each episode. The writer adds them and reads them before the next one. What you write there yourself is never written over. A film keeps its own copies: when somebody is newer in the library, Cast in the film says so, and you compare, take it over or leave it.
+
+**What only you know.** “Your own notes”, on the page of a series, holds its secrets: what is really true, the episode in which it may come out, what the viewers see until then, and who knows it since when. Before that episode the writer is not told the secret, so it cannot give it away. It hears what is seen for now, and that somebody keeps something back. From that episode on it hears everything, also when you let it change a scene. Without an episode it never hears it. “Open threads” are the questions the story still has to answer; the writer reads them every time. The writer also reads what you type for an episode, what you write under “What has happened so far” and what is true about somebody in your library: keep the secret out of those. A finished script that you paste stays as you wrote it.
 
 To do one thing with many, click the round mark at the top left of a tile, then the others. Hold Shift to choose everything in between. The bar at the bottom works on all of them. Esc ends it.
 
@@ -316,7 +318,7 @@ What you delete can be brought back for 30 days: press Undo at once, or open “
 People, places, things and voices to use again, in any film.
 
 1. **Add someone or something.** A photo and a description; for a voice, a recording. You can record up to 29 seconds here. “Voice studio” makes a voice up, or changes the one that is there. From a video Slate Studio takes the face, and the voice too. For many at once, drop the files or a folder on this page: each picture becomes an entry, and a recording with the same name is its voice. <!-- [data-act=entry] -->
-2. **Use it again.** Open an entry to change it. “Sort this into fields” lets you change only the hair. “Another look” draws the same person with short hair, in a coat, ill or older; a place at night, in the rain or from the other side; the back of a thing. Each scene says which, under Picture. Tags help to find it. Choose “From your library” when you start a film or an ad. In an open film, choose “Add from your library” under Cast. The three dots rename, copy, delete or mark it, or choose several. “Save as a file” takes one or all that you chose to another computer: drop the file on any page there. <!-- #kept -->
+2. **Use it again.** Open an entry to change it. “Sort this into fields” lets you change only the hair. “Another look” draws the same person with short hair, in a coat, ill or older; a place at night, in the rain or from the other side; the back of a thing. Each scene says which, under Picture. Tags help to find it, and “All projects” above the list shows only what one project or series uses. Choose “From your library” when you start a film or an ad. In an open film, choose “Add from your library” under Cast. The three dots rename, copy, delete or mark it, or choose several. “Save as a file” takes one or all that you chose to another computer: drop the file on any page there. <!-- #kept -->
 
 **From your films.** Everybody and everything a film draws comes here by itself, with the voice that was made up for them. They stand apart from your own, and each says which film it is from. Save a change, or mark one as a favourite, and it is your own. When the library has the name already, the film asks under Cast: “Is this your Ayşe?” Say yes and it takes the one from the library; say no and both are kept. A new picture in the film also goes to the library, but the film asks first when the entry is your own or something else uses it. Deleting a film keeps its people here, and deleting them here keeps the film. “Keep the cast of your films here”, below the list, turns this off.
 

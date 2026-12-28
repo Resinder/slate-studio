@@ -219,6 +219,11 @@ def show(e):
     at=lambda name: name and f"/library/{e['id']}/{name}"
     return {**e,"image":at(e["image"]),"small":e["image"] and at(e["image"])+"?small=1","sample":e["sample"] and {**e["sample"],"wav":at(e["sample"]["wav"])},**{k:[{**x,key:at(x[key]),**({"mark":mark(x,e),"small":x[key] and at(x[key])+"?small=1"} if k=="looks" else {})} for x in e[k]] for k,(key,_) in LISTS.items()}}
 
+def used(ctx):
+    """The entries a film shows or lets speak."""
+    voices=[ctx["settings"]["voice"],*(c["voice"] for c in ctx["cast"])]
+    return {i for i in (*(c.get("saved") for c in ctx["cast"]),*((c.get("sample") or {}).get("saved") for c in ctx["cast"]),(ctx.get("narrator") or {}).get("saved"),*(v[4:] for v in voices if v.startswith("lib:"))) if i}
+
 def voices():
     """Those of the user's own first: what came from films must not bury them."""
     return [{"id":"lib:"+e["id"],"name":e["name"]} for e in sorted(entries(),key=lambda e: bool(e["from"])) if e["sample"] and not e["sample"].get("air")]

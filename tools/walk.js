@@ -27,6 +27,14 @@ async function walk(name){
     await open("make/film"); await page.locator("textarea:visible").first().fill("A robot finds a flower."); await page.getByText("Write storyboard").first().click();
     await page.waitForURL(/film\/\w{12}/); fid=page.url().split("/").pop(); await until("three scenes",async()=>await page.locator(".card").count()===3);
   });
+  await does("keeps the maker's notes of a series, typed one after the other, and shows what the series uses in the library",async()=>{
+    const say=(to,b)=>fetch(U+to,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)}), S="Walk "+name, k=s=>page.locator(`[data-k=${s}]`), f=new FormData(); f.append("name",S+" Ada"); f.append("look","a woman");
+    const who=(await (await fetch(U+"library",{method:"POST",body:f})).json()).id; await say("projects",{ids:[fid],name:S}); await say("series",{name:S}); await say("series/change",{name:S,add:[who]});
+    await open("work"); await page.selectOption("#ofproject",S); await press("[data-act=sernote]"); await k("nt0").fill("the truth"); await k("ne0").fill("8"); await k("ns0").fill("until then"); await press("[data-k=ka0]"); await k("threads").fill("who?"); await page.locator("#ofproject").focus();
+    await until("saved",async()=>{const {truths:[t],threads}=(await get("series/one?name="+encodeURIComponent(S))).notes; return t?.text==="the truth"&&t.ep===8&&t.shown==="until then"&&t.knows.length===1&&threads==="who?";});
+    await open("library"); await page.selectOption("[data-k=keptin]",S); assert((await page.locator("#kept .tile h2").allInnerTexts()).includes(S+" Ada"),"she is not shown"); await page.selectOption("[data-k=keptin]","");
+    await fetch(U+"projects?name="+encodeURIComponent(S),{method:"DELETE"}); await fetch(U+"library/"+who,{method:"DELETE"});
+  });
   await does("tells once what is new",async()=>{
     await page.route(U+"news",async r=>{const j=await (await r.fetch()).json(); await r.fulfill({json:{...j,new:r.request().method()==="GET"?j.all.slice(0,1):[],back:{number:"0.8",at:1790000000}}});});
     await open(""); await page.locator("#news li").first().waitFor(); await press("[data-act=newsread]"); await until("read",async()=>await page.locator("#news section").count()===0);
