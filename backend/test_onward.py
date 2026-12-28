@@ -44,6 +44,9 @@ def test_onward():
     x=ask("who",K,Y,ids[0]); assert rows(x)[ids[1]]["why"]=="both" and not rows(x)[ids[1]]["again"] and rows(x)[ids[0]]["lines"]==1,x
     n=ask("who",K,old["id"],go=True); O=n["cast"][-1]["id"]; s=by(n); assert s[ids[1]]["visual"]=="Old Kaya's fists, Young Kaya watches" and s[ids[4]]["speaker"]==O and s[ids[4]]["replies"][0]["speaker"]==Y and s[ids[0]]["speaker"]==K,n; v=api("POST",at+"/back",{"to":n["was"]})
 
+    # in a sketch of the user's own the new one stands where the old one stood
+    ctx=film.load(fid); ctx["scenes"][3]["sketch"]={"image":"x.png","who":[K,"","",""],"found":[]}; onward.change(ctx,"who",K,O if any(c["id"]==O for c in ctx["cast"]) else old["id"],ids[1]); assert ctx["scenes"][3]["sketch"]["who"][0] not in (K,"") and ctx["scenes"][3]["sketch"]["who"][0] in ctx["scenes"][3]["cast"],ctx["scenes"][3]
+
     # a voice: spoken again from there on, the pictures stay; the person keeps the usual one before
     v=run(v); x=ask("voice",K,deep["id"]); assert [(r["id"],r["again"],r["lines"]) for r in x["scenes"]]==[(ids[4],"",1)] and x["sec"]>0,x
     n=ask("voice",K,deep["id"],go=True); LIKE.clear(); new=n["scenes"][4]["voiced"][K]["wav"]; n=run(n); x=ask("voice",K,deep["id"]); assert x["sec"]==0 and rows(x)[ids[4]]["same"],x; assert LIKE.count(new)==1 and n["status"]=="done" and not clips(),(LIKE,CALLS)

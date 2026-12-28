@@ -210,7 +210,7 @@ def first(t):
 def _measure(source, sound, frame): return json.dumps((listen(OUTDIR/sound) if sound else [])+look(OUTDIR/source,frame))  # a file never changes under its name
 def mine(ctx, sid):
     s=next(s for s in ctx["scenes"] if s["id"]==sid); t=film.take(ctx,s)
-    if not t or not t.get("source") or t["source"]==t["clip"]: raise ValueError("Choose a video of your own.")
+    if not t or not t.get("source") or not film.original(t): raise ValueError("Choose a video of your own.")
     return s,t
 def measure(ctx, sid):
     """What can be better about a clip, always of the user's own file: {findings, on: what is mended now, strength}."""
@@ -228,20 +228,20 @@ def apply(j, ctx, sid, kinds, strength=.7):
         if {*PICTURE}-{"upright"}&{*found}: source=redraw(OUTDIR/o["source"],OUTDIR/f"{name}_better_source",found,strength,tell,ctx["settings"]["fps"]).name
     aim=None
     if "upright" in found: import export; tell("Looking for faces"); aim=[round(x,3) for x in export.window([(OUTDIR/source,0,P.ff_dur(OUTDIR/source))],*film.frame_size(ctx),OUTDIR)]
-    done={}; made=lambda y: [y.get("source"),y.get("better"),y.get("speed",1),y.get("fit",""),y["size"],y.get("fps",32)]
+    done={}; made=lambda y: [y.get("source"),y.get("better"),y.get("speed",1),y.get("fit",""),y["size"],y.get("fps",32),y.get("pace"),y.get("sync")]
     for s,x in pieces:
-        speed=x.get("speed",1); fit="fill" if aim else (x.get("fit","") if not (x.get("better") or {}).get("fit") else x["better"]["fit"][0]); key=(speed,fit); new={**x,"source":source,"fit":fit}
+        fit="fill" if aim else (x.get("fit","") if not (x.get("better") or {}).get("fit") else x["better"]["fit"][0]); key=(x.get("speed",1),fit,str(x.get("pace")),x.get("sync")); new={**x,"source":source,"fit":fit}
         for k in ("better","aim","said","small"): new.pop(k,None)
         if found: new["better"]={**better,**({"fit":[(x.get("better") or {}).get("fit",[x.get("fit","")])[0]]} if aim else {})}
         if aim: new["aim"]=aim
         at=next((n for n,y in enumerate(s["takes"]) if made(y)==made(new) and y["size"]==film.frame_size(ctx) and (OUTDIR/y["clip"]).is_file()),None)
         if at is not None:  # made before, or the user's own: used again
-            if s["takes"][at] is not x: film.renamed(ctx,x["clip"],s["takes"][at]["clip"]); film.trim(s["takes"][at],film.ends(x))
+            if s["takes"][at] is not x: film.renamed(ctx,film.even_time(x)["clip"],film.even_time(s["takes"][at])["clip"]); film.trim(s["takes"][at],film.ends(x))
             s["take"]=at; s["stale"]=False; continue
         if key not in done:
             tell("Fitting your video"); fresh={k:v for k,v in new.items() if k!="trim"}
-            if sound: fresh["sound0"]=sound; fresh["sound"]=sound if speed==1 else P.paced(OUTDIR/sound,speed,OUTDIR/f"{name}_{len(done)}_sound.wav").name
             film.fit(ctx,fresh,OUTDIR/source); done[key]=fresh
-        new.update({k:done[key][k] for k in ("clip","thumb","size","sec","fps","blur",*(("sound","sound0") if sound else ()))}); film.trim(new,film.ends(x))
+            if sound: film.resound(ctx,fresh,sound)
+        new.update({k:done[key][k] for k in ("clip","thumb","size","sec","fps","blur",*(("sound","sound0") if sound else ()),*(("plain",) if x.get("pace") else ()))}); film.trim(new,film.ends(x))
         s["take"]=len(s["takes"]); s["takes"].append(new); s["stale"]=False
     return {"pieces":len(pieces),"kinds":better["kinds"]}

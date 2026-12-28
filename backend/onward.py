@@ -62,7 +62,10 @@ def change(ctx, what, member, to, scene, every=False):
         x=swapped(ctx,s,c,new) if new else {**s,"wears":{**{k:v for k,v in (s.get("wears") or {}).items() if k!=c["id"]},**({c["id"]:to} if to else {})}}
         if i and i==at and not every and s["continues"] and c["id"] in ctx["scenes"][i-1]["cast"] and (new or (s.get("wears") or {}).get(c["id"],"")!=to): x["continues"]=False; cut=s["id"]  # nobody changes a coat in the middle of a shot
         scenes.append(x)
-    film.edit(ctx,{"scenes":copy.deepcopy(scenes)}); return [s["id"] for s in meant],why,cut
+    film.edit(ctx,{"scenes":copy.deepcopy(scenes)})
+    for s in ctx["scenes"] if new else ():  # who stands where in the user's own sketch is no field of the page
+        if s["id"] not in why and any(s["id"]==x["id"] for x in meant) and s.get("sketch"): s["sketch"]["who"]=[new["id"] if i==c["id"] else i for i in s["sketch"]["who"]]
+    return [s["id"] for s in meant],why,cut
 
 def told(ctx, *asked):
     """What change() would do, for the page: {scenes: [{id, again: picture (drawn and filmed), clip (filmed) or "", lines: how many are spoken again, cut, new: it is not made yet, same: it is like this already, why: it stays}], sec: how much longer the film takes to make, guessed}. The film stays as it is."""
