@@ -35,8 +35,12 @@ def test_made():
     library.put(c["id"],facts={**f,"hair":"curly black hair"},name="Kaya at 8"); r=ages.make({"step":""},eid,"child",text="x"); assert r["id"]==c["id"] and r["name"]=="Kaya at 8" and r["image"]!=c["image"]==c["young"]["drawn"] and r["young"]["drawn"]==r["image"] and "curly black hair" in asked[-1][0] and r["sample"]==library.get(c["id"])["sample"] and len(library.entries())==3
     # still grown up: only the face is shown to the picture model, and the second time the words make them small; another face is no reason, nobody can tell
     faces.ready=lambda: True; faces.known=lambda p: (1,(0,0,9,9)); up=pic("face"); close=faces.close_up; faces.close_up=lambda p: up; scores=[.6,.2]; faces.alike=lambda a,b: scores.pop(0); asked.clear(); ages.make({"step":""},eid,"child"); assert not scores and [r for _,r in asked]==[["face.png"]]*2 and "whose face is in image 1" in asked[0][0] and "middle of the picture" in asked[1][0] and "middle of the picture" not in asked[0][0]
-    scores=[.7,.62,.65]; asked.clear(); r=ages.make({"step":""},eid,"youth"); assert not scores and len(asked)==3 and library.file(r["id"],r["image"]).read_bytes()==drawn[-2].read_bytes()  # never young enough: the one that changed most
-    scores=[.5]; ages.make({"step":""},eid,"youth"); assert not scores; faces.close_up=close; faces.ready=lambda: False
+    for stage,who,years,here in (("youth","teenager","16",[.73,.86]),("child","boy","8",[.77,.56])):  # never young enough: the last one is drawn from words alone, and taken without a look
+        scores=[*here]; asked.clear(); r=ages.make({"step":""},eid,stage); words,refs=asked[-1]; assert not scores and len(asked)==3 and refs==[] and library.file(r["id"],r["image"]).read_bytes()==drawn[-1].read_bytes()
+        assert words.startswith(f"{who}, age {years}, eyes green eyes, skin olive, hair ") and "marks freckles" in words and "fully dressed in " in words and not ages.re.search("image 1|same person|tattoo|height|glove",words),words
+    assert ages.told({"rest":"red hair, a smile"},8).startswith("child, age 8, red hair, a smile, fully dressed in "+ages.CLOTHES)
+    for stage,score in (("youth",.69),("child",.51)): scores=[score]; asked.clear(); ages.make({"step":""},eid,stage); assert not scores and len(asked)==1  # young enough
+    faces.close_up=close; faces.ready=lambda: False
     # what cannot be
     bare=library.put(name="Bo",kind="person")["id"]; cup=library.put(name="Cup",kind="object",image=pic("cup"))["id"]; teen=library.put(name="Ece",kind="person",image=pic("ece"),facts={"who":"girl","age":"14"})["id"]
     for i,stage,years in ((bare,"child",8),(cup,"child",8),(eid,"baby",1),(c["id"],"child",8),(teen,"youth",16),(teen,"child",40)): refused(400,lambda: kept.age_make(i,stage,years,"",""))

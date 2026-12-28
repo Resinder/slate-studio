@@ -1,5 +1,5 @@
 """Slate Studio — ages: the same person as a child and as a youth, for a flashback. Each is an entry of its own in the library, with its own picture, facts and voice, tied to the grown one
-(young: {of, as, pic, drawn}, see library.young). It is drawn from the face in the grown one's base picture. Eyes, skin, marks and the colour of the hair stay; beard, tattoos and work clothes come later in life.
+(young: {of, as, pic, drawn}, see library.young). It is drawn from the face in the grown one's base picture, or from words when that stays grown up. Eyes, skin, marks and the colour of the hair stay; beard, tattoos and work clothes come later in life.
 Nobody but the user can judge the likeness: faces.py cannot compare a child with an adult. It only tells when a picture has hardly changed."""
 import re
 import faces, film, library, looks, planner
@@ -7,7 +7,8 @@ import pipeline as P
 
 LATER = re.compile(r"tattoo|dövme|beard|sakal|m(?:o)?ustache|bıyık|wrinkl|kırışık|stubble|\b(?:grey|gray|white) hair|kır saç|make-?up|makyaj",re.I)  # nobody has these as a child
 COLOUR = re.compile(r"\b(?:(?:dark|light|koyu|açık) )?(?:black|brown|blond|blonde|red|auburn|ginger|chestnut|siyah|kahverengi|kumral|sarı|sarışın|kızıl|kestane)\b",re.I)
-GROWN = {True:.45,False:.6}  # a child (under 13), a youth: from this likeness on they are still grown up. Measured on 12 pictures: real children .16 to .22, a man who stayed one .60 to .67; right youths .36 to .41, too old .68 to .75. shortcut: one bound for 13 to 19; who is 19 and hardly older today is drawn three times for nothing
+GROWN = {True:.55,False:.72}  # a child (under 13), a youth: from this likeness on they are still grown up. By eye on 72 pictures of three adults: children up to .51 were right, wrong from .60; youths right up to .69, wrong from .78. shortcut: one bound for 13 to 19; who is 19 and hardly older today is drawn from words for nothing
+BODY = {True:"A child's face and body: round cheeks, a small nose and chin, narrow shoulders, short arms and legs",False:"A teenager's face and body: a smooth young face, slim, narrow shoulders, not yet fully grown"}
 CLOTHES = "a plain T-shirt and long trousers"
 SEXES = (("female",re.compile(r"\b(?:woman|girl|female|lady|mother|actress|kadın|kız|kızı|anne)\b",re.I)),("male",re.compile(r"\b(?:man|boy|male|gentleman|father|actor|adam|erkek|oğlan|baba)\b",re.I)))
 CALLED = {"child":{"female":"girl","male":"boy","":"child"},"youth":{"female":"teenage girl","male":"teenage boy","":"teenager"}}
@@ -39,17 +40,23 @@ def asked(f, n, close=False, small=False):
     if small and young: pose=pose.replace("from head to knees","whole, from head to feet")+", a small child: the top of the head reaches only the middle of the picture, above it is empty background"
     elif small: pose+=", not as tall as an adult: above the head is much empty background"
     return (pose+f". The same person many years earlier: the same eyes and eye colour, the same skin tone{'' if f.get('hair') else ', the same hair colour'}. "
-        +("A child's face and body: round cheeks, a small nose and chin, narrow shoulders, short arms and legs" if young else "A teenager's face and body: a smooth young face, slim, narrow shoulders, not yet fully grown")
+        +BODY[young]
         +"; ".join(["",*(f[k] if k=="rest" else f"{k}: {f[k]}" for k in ("hair","build","rest") if f.get(k)),*([f"on the skin: {f['marks']}"] if f.get("marks") else []),f"fully dressed in {f.get('clothes') or CLOTHES}"])
         +f". No beard, no wrinkles, no tattoos. The change is large and easy to see: this is a {'child' if young else 'teenager'}, not an adult.")
+def told(f, n):
+    """The words for a picture that is drawn without another one: what is known of them, as for somebody new."""
+    known={"who":"child" if n<13 else "teenager",**f,"age":str(n)}; known={k:known[k] for k in library.FACTS["person"] if known.get(k) and k not in ("height","clothes")}  # how tall they are is for the stage
+    return film.POSES["person"][0].format(f"{library.said(known)}, fully dressed in {f.get('clothes') or CLOTHES},")+f". {BODY[n<13]}"
 def draw(j, base, f, n):
-    """A picture of them at this age. Only the face is shown to the picture model: with the whole figure a man of 27 kept his body at 8. Who still looks grown up is drawn again; of all the pictures, the one that changed most."""
-    _,w,h=film.POSES["person"]; up=faces.close_up(base) if faces.ready() else None; got=[]
-    for k in range(looks.TRIES):
-        P.check_stop(); j["step"]="Drawing them at this age" if not k else "Drawing it again: they were still grown up"
-        pic=film._retry(lambda: P.klein(asked(f,n,bool(up),k>0),[up or base],w,h)); like=looks.likeness(base,pic); got.append((like,pic))
+    """A picture of them at this age. Only the face is shown to the picture model: with the whole figure a man of 27 kept his body at 8. Who still looks grown up is drawn again, and the last time from words alone:
+    a man whose picture is already near what is asked (clean-shaven, short hair, a T-shirt) is copied whatever the words say, and a real child with his eyes, hair and freckles is worth more than a small man.
+    shortcut: words alone make a photo; give them the style of the picture when somebody who is drawn or painted needs it."""
+    _,w,h=film.POSES["person"]; up=faces.close_up(base) if faces.ready() else None
+    for small in (False,True):
+        P.check_stop(); j["step"]="Drawing them at this age" if not small else "Drawing it again: they were still grown up"
+        pic=film._retry(lambda: P.klein(asked(f,n,bool(up),small),[up or base],w,h)); like=looks.likeness(base,pic)
         if like is None or like<GROWN[n<13]: return pic
-    return min(got,key=lambda x:x[0])[1]
+    P.check_stop(); return film._retry(lambda: P.klein(told(f,n),[],w,h))
 def voice(e, stage, sex): return {**({"gender":sex} if sex else {}),"age":"child" if stage=="child" else "teenager",**({"pitch":"high pitch"} if stage=="child" else {}),**{k:e["asks"][k] for k in ("accent",) if k in e["asks"]}}
 
 def make(j, eid, stage, n=0, name="", text=""):
