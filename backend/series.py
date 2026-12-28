@@ -1,7 +1,7 @@
 """Slate Studio — series: a project (projects.py) whose episodes have the same cast. In DATA/series.json, by the name of the project: {cast: [{id: an entry of the library, look, after}],
 out: whom the user took out, preset, theme, order: the episodes, story: {episode: {title, text, by, of}}, older: {of, text}, notes: the maker's own, see notes()}. The theme's file is in DATA/series/. A series stays when no episode is left.
 Whoever is in an episode belongs to the series by itself. How somebody looks now is what they wore in the last scene that shows them; look is what the user said instead, after that episode; without after it is only what was so when the episodes were last seen."""
-import hashlib, json, os, re, shutil, threading, time, uuid
+import copy, hashlib, json, os, re, shutil, threading, time, uuid
 import config, film, library, made, planner, presets, projects
 
 THEME = r"[0-9a-f]{8}\.(wav|mp3|flac|ogg|m4a|opus)"  # sounds only: a backup may come from a stranger, and a browser would run a page
@@ -95,8 +95,9 @@ def change(name, looks=None, add=(), out=(), preset=None):
         if preset and not any(p["id"]==preset for p in presets.read()): raise KeyError(preset)
         put(name,cast=[c for i,c in have.items() if i not in out],out=[i for i in dict.fromkeys([*s["out"],*out]) if i not in add],**({} if preset is None else {"preset":preset}))
 def begin(ctx, name, looks, usual=()):
-    """A new episode starts with the theme, and in the scenes that say nothing else everybody looks as at the end of the one before. looks: {entry: look}. usual: for each scene the ids of those who look as usual in it all the same."""
-    s=get(name)
+    """A new episode starts with the theme and the levels of reality of the one before, and in the scenes that say nothing else everybody looks as at the end of the one before. looks: {entry: look}. usual: for each scene the ids of those who look as usual in it all the same."""
+    s=get(name); films=episodes(name,s["order"])
+    if films: ctx["levels"]=copy.deepcopy(films[-1]["levels"])  # a memory looks and sounds the same in every episode
     if s["theme"] and (f:=folder()/s["theme"]["wav"]).is_file(): film.attach(ctx,"music","",{**s["theme"],"wav":film.keep_picture(ctx,"music",f)})
     for c in ctx["cast"]:
         l=looks.get(c.get("saved"))

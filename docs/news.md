@@ -6,8 +6,11 @@ The first number below is the version of this copy: the program shows it, and .g
 ## 0.9
 
 - This is the first version with a number. Setup shows it, tells what is new after an update, and can go back to the version before.
+- Say which scenes are now, a memory or only imagined: each level has its own tone, sound and style, and you can add your own.
+- Give somebody a living shadow or a ghost: the same body and voice, drawn another way.
 - Render several films through the night, and read in the morning what was made and what needs a look.
 - See every picture and hear every line on one page before anything is animated.
+- Set key moments inside a scene: who strikes whom at which second, and whether it lands. Change one, and only that part of the video is made again.
 - Paint over a part of a picture, and only that part is drawn again or taken out.
 - Captions follow every spoken word, also on your own videos.
 - The camera arrives where it should when it goes up or down, or pulls back: Slate Studio draws the first and the last picture, and films the way between them.
@@ -20,6 +23,7 @@ The first number below is the version of this copy: the program shows it, and .g
 - Wherever you choose a colour, the colours of your brands and the last ones you used are there to pick, and a note says when words would be hard to read.
 - Make another poster or post in the same design: new words and a new picture, and everything else stays. A brand offers its last one as “Your look”.
 - Posters come in more sizes, also in one of your own in pixels or mm, and the PDF for a print shop can have 3 mm bleed and cut marks.
+- One size of a poster can have its own layout and place of the picture: choose “Only this size”, and the others stay as they are.
 - Dub a video, or copy a film, into several languages at once. Slate Studio listens only once, and when you correct an original line it offers to translate it again in the others.
 - Slate Studio begins to speak Turkish: choose the language at the top of Setup.
 - Before models are deleted, you see how many files it is and which films and presets use them. The Models page lists what you deleted lately.
