@@ -132,7 +132,9 @@ def fit(move, tall=(1.75,1.75), at="", other="", apart=None):
     # a longer arm is a faster one: the times stretch until the fist lands as fast as before
     a,b,f=keys[hit-2]["t"],full["t"],float(pace(m)/was); warp=lambda t: round(t if t<=a else a+(t-a)*f if t<=b else t+(b-a)*(f-1),4)
     for k in [*one["keys"],*two["keys"],blow]: k["t"]=warp(k["t"])
-    if apart is not None: walk(m,one,two,apart)
+    if apart is not None:
+        steps=walk(m,one,two,apart); a=there(); short=ry(-one["at"][2])@(AIMS[at](a[blow["to"]],by)-a[blow["from"]].J[by])
+        for k in steps: k["go"]=[float(short[0])/len(steps),float(short[2])/len(steps)]  # each step falls about 2 cm short, which adds up over a few of them
     far=np.linalg.norm((a:=there())[blow["from"]].J[by]-AIMS[at](a[blow["to"]],by)); why=""
     if miss(sink,turn)>NEAR or far>NEAR: why=f"The fist comes {miss(sink,turn)*100:.0f} cm too {'high' if stage.joints(start)[0][by][1]*size>y else 'low'} for the {at}."
     elif not ok: why="The fist would go through."
@@ -142,14 +144,14 @@ def reaches(move, tall=(1.75,1.75), other=""):
     """Where this blow can land on this person: what helps when it does not reach."""
     return [at for at in AIMS if at!="body" and not fit(move,tall,at,other)[1]]
 def walk(m, one, two, apart):
-    """Who strikes begins farther away, or nearer, and steps in or out before the move: one foot goes, then the other comes after."""
+    """Who strikes begins farther away, or nearer, and steps in or out before the move: one foot goes, then the other comes after. Returns the moments of the steps."""
     size=one["tall"]/1.75; x,z=(two["at"][i]-one["at"][i] for i in (0,1)); go=math.sqrt(max(apart**2-x*x,0))-z; n=math.ceil(abs(go)/STEP-.02); guard=one["keys"][0]; base=stage.POSES[guard["pose"]]|guard.get("limbs",{}); front=max("lr",key=lambda s: stage.joints(base)[0][s+"toe"][2]); first=front if go>0 else {"l":"r","r":"l"}[front]; stay={"l":"r","r":"l"}[first]
-    if not n: return
+    if not n: return []
     d=go/n; wide=legs(base,*((0,0,d/2/size*(1 if s==first else -1)) for s in "lr")); new=[]
     for i in range(n): new+=[{"t":round(.2*i+.1,3),"moment":"steps "+("in" if go>0 else "out"),"pose":guard["pose"],"limbs":{k:wide[k] for k in ("lthigh","lshin","rthigh","rshin")},"plant":stay},{**guard,"t":round(.2*i+.2,3),"moment":"stands","plant":first}]
     for r in (one,two): r["keys"]=[r["keys"][0],*(new if r is one else []),*({**k,"t":round(k["t"]+.2*n,4)} for k in r["keys"][1:])]
     for b in m["blows"]: b["t"]=round(b["t"]+.2*n,4)
-    two["at"][1]+=float(d*n)
+    two["at"][1]+=float(d*n); return new
 
 def wrong(m):
     """What keeps this from being a move, in words; "" when nothing does. For files that somebody else wrote."""

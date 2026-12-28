@@ -1,14 +1,15 @@
 """Slate Studio — HTTP: films and ads, from the storyboard to the export."""
-import json, re, shutil, uuid
+import hashlib, json, re, shutil, tempfile, uuid
+from pathlib import Path
 from urllib.parse import quote
 import cv2
 import brands, captions, dub, enhance, export, faces, film, filmfile, made, improve, keeper, library, origin, planner, projects, review, reviewer, screenplay, scriptfile, series as serial, stars, stretch, titles, webpage, writer
 import models as M
 import night, sheet
 import pipeline as P
-from config import LANG_NAMES, MAX_PICTURES, MAX_SCENES, OUTDIR, PLATFORMS
+from config import FRONTEND, LANG_NAMES, MAX_PICTURES, MAX_SCENES, OUTDIR, PLATFORMS, VOICE_EFFECTS
 from fastapi import APIRouter, Form, Body, File, UploadFile, HTTPException
-from fastapi.responses import Response, StreamingResponse
+from fastapi.responses import FileResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field
 from web.common import from_library, no_room, receive, tried
 from web.jobs import GPU, full, running, start_job
@@ -278,6 +279,15 @@ def automatic_film(settings:dict=Body(...), cast:bool=Body(False)):
 def film_get(fid:str):
     j=running(fid)  # before the film is read: a job that ends in between would show the film from before its last step
     return film.view(get_film(fid), j)
+
+@router.get("/film/{fid}/level")
+def level_sound(fid:str, sound:str):
+    """How a level of reality sounds: a line of this film, or somebody else's when nobody has spoken yet, heard through one of the VOICE_EFFECTS."""
+    if sound not in VOICE_EFFECTS: raise HTTPException(404,"unknown sound")
+    ctx=get_film(fid); line=next((f for s in ctx["scenes"] if s.get("narr") and (f:=OUTDIR/s["narr"]["wav"]).is_file()),FRONTEND/"examples"/"manners"/"sad.mp3")
+    out=Path(tempfile.gettempdir())/f"slate_level_{hashlib.sha256(f'{line} {sound}'.encode()).hexdigest()[:16]}.wav"  # asked for in pieces by some browsers, so it stays
+    if not out.is_file(): tmp=out.with_name(f"{uuid.uuid4().hex}.wav"); P.through(line,VOICE_EFFECTS[sound],tmp); tmp.replace(out)
+    return FileResponse(out,media_type="audio/wav")
 
 @router.get("/film/{fid}/made")
 def film_made(fid:str):

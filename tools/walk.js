@@ -37,6 +37,14 @@ async function walk(name){
     await open("film/"+fid); const film=(await get("film/"+fid)).auto, button=k=>page.locator(`[data-k=b${k}] .named`).filter({visible:true}).first(); assert.equal(await button("vidmodel").innerText(),`Automatic: ${film.vidmodel.name}`);
     await open("make/video"); await until("its name",async()=>/^Automatic: ./.test(await button("vidmodel").innerText()));
   });
+  await does("keeps the place of the sample pictures in the text panel until they come",async()=>{
+    let come; const held=new Promise(r=>come=r), pics=U+"film/*/text/*.jpg*", color=()=>page.evaluate(()=>{const top=k=>document.querySelector(k).getBoundingClientRect().top; return Math.round(top("[data-k=scard_color]")-top("#fields"));});
+    await page.route(pics,async r=>{await held; await r.continue();});
+    try{
+      await open("film/"+fid); await page.evaluate(()=>{sel=null; panel="text"; F.settings.card=true; paint(); paintFields();}); const was=await color(); come();
+      await until("the samples are there",()=>page.evaluate(()=>[...document.querySelectorAll("[data-sample]")].every(i=>i.hidden||i.naturalWidth))); assert.equal(await color(),was);
+    }finally{come(); await page.unroute(pics);}
+  });
   await does("says how long a new film gets, and keeps the rarer shapes under More",async()=>{
     await open("make/film"); const n=page.locator("[data-d=scenes]"), says=()=>page.locator("#roughly").innerText(), more=page.locator("[data-k='Feed 4:5 (560×704)']"), was=await n.inputValue();
     assert.equal(await says(),"about 20 s"); await n.fill("18"); assert.equal(await says(),"about 1:30 min"); await n.fill(was);
@@ -292,6 +300,8 @@ async function walk(name){
       await until("the brands are there",()=>page.evaluate(()=>brandList().some(b=>b.name==="Green"))); await ground.focus(); await page.keyboard.press("Enter"); const green=box.locator("[role=group][aria-label=Green] [data-v='#2f7d4f']"); await green.focus(); await page.keyboard.press("Enter"); await saved("ground","#2f7d4f");
       await page.keyboard.press("Escape"); await until("the focus is back on the field",()=>ground.evaluate(e=>e===document.activeElement)); assert(/#2f7d4f/.test(await ground.getAttribute("aria-label")));
       await press("[data-k=bcink]"); await box.locator("[data-hue=code]").fill("#3a8a5a"); await box.locator("[role=status] .warn").waitFor(); await box.locator("[data-hue=code]").fill("fff"); await page.keyboard.press("Enter"); await saved("ink","#ffffff"); assert(!await box.isVisible()); await until("no warning",async()=>await page.locator("#edit .hard .warn").count()===0);
+      await press("[data-k=bcground]"); await box.locator("[data-hue=code]").fill("#204060"); await press("[data-k=bcink]"); await until("the panel is open for the words",async()=>await box.isVisible()&&await box.getAttribute("aria-label")==="Words");  // straight from one field to the next
+      await box.locator("[aria-label='Last used'] [data-v='#204060']").waitFor(); await press("[data-k=bcink]"); await until("the same field closes it",async()=>!await box.isVisible()); await saved("ground","#204060");
       await open("film/"+fid); await page.evaluate(()=>{sel=null; panel="text"; F.settings.card=true; paint(); paintFields();});
       await until("the samples are there",()=>page.evaluate(()=>[...document.querySelectorAll("[data-sample]")].every(i=>i.hidden||i.complete)));  // else the field moves away under the press
       await press("[data-k=scard_color]"); await press("#hues [aria-label='Last used'] [data-v='#2f7d4f']"); await page.keyboard.press("Escape"); await until("the end card is saved",async()=>(await get("film/"+fid)).settings.card_color==="#2f7d4f");
