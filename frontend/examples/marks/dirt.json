@@ -1,0 +1,9 @@
+{
+ "name": "Dirt",
+ "kind": "person",
+ "stays": false,
+ "steps": [
+  "dust on clothes and hands",
+  "dirt smeared over face, hands and clothes"
+ ]
+}

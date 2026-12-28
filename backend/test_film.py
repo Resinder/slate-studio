@@ -4,7 +4,7 @@ from pathlib import Path
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import config, scratch
 TMP=scratch.folder(); config.DATA=TMP/"data"; config.OUTDIR=TMP/"out"; config.COMFY_IN=TMP/"in"; config.COMFY_OUT=TMP/"back"; config.OUTDIR.mkdir(); config.COMFY_IN.mkdir()  # before the imports below copy them
-import cv2, numpy as np, engines, faces, film, library, made, models, pipeline as P, planner, posed, projects, reviewer, server, stills, trash, uvicorn
+import cv2, numpy as np, engines, faces, film, library, made, models, pipeline as P, planner, posed, projects, reviewer, server, stills, trash, uvicorn, writer
 from web import quick as web_quick
 with socket.socket() as free: free.bind(("127.0.0.1",0)); PORT=free.getsockname()[1]  # several copies may be tested at once
 OUT=config.OUTDIR; CALLS=[]; SCORES=[]; LIKE=[]; MUSIC=[]; ASKED=[]; HAVE=set(); HOLD=threading.Event(); HOLD.set()
@@ -44,7 +44,7 @@ def fake_engines():
         return f
     P.g_voice=say; P.g_lines=lambda *a,**k: None  # each line alone; test_voice.py has several in one breath
     P.g_music=lambda tags,sec,song=None,change=None,**more: ASKED.append((tags,more)) or MUSIC.append((song and round(P.ff_dur(song)),change)) or tone("music",sec); P.g_sfx=lambda words,sec: ASKED.append((words,sec)) or tone("sfx",sec+1)
-    planner.music=lambda *a: None; planner.voice_for=lambda *a: ""; planner.seen_in_english=lambda texts,names,more=False: {}; planner.unload=lambda: None; film.props.look=lambda *a,**k: ""; reviewer.arrived=lambda *a,**k: ""; reviewer.verify_scene=lambda *a: {"match":SCORES.pop(0) if SCORES else 90,"depicts":"x","issues":"none"}; reviewer.notes=lambda pic,more=False: []; reviewer.compare=lambda scenes,cast=(),more=False: []; reviewer.missing=lambda *a: []; reviewer.happens=lambda *a: ""
+    writer.stays=lambda ctx: {"marks":{},"unmarked":{}}; planner.music=lambda *a: None; planner.voice_for=lambda *a: ""; planner.seen_in_english=lambda texts,names,more=False: {}; planner.unload=lambda: None; film.props.look=lambda *a,**k: ""; reviewer.arrived=lambda *a,**k: ""; reviewer.verify_scene=lambda *a: {"match":SCORES.pop(0) if SCORES else 90,"depicts":"x","issues":"none"}; reviewer.notes=lambda pic,more=False: []; reviewer.compare=lambda scenes,cast=(),more=False: []; reviewer.missing=lambda *a: []; reviewer.happens=lambda *a: ""
     plan={"title":"Robot","style":"ink","scenes":[{"visual":"a robot","seconds":2,"narration":"Hello there."},
         {"visual":"it walks","seconds":2,"narration":"","continues":True},{"visual":"a flower","seconds":2,"narration":""}]}
     planner.plan_film=lambda *a,**k: planner.normalize_plan(plan)

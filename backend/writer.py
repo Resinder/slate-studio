@@ -2,7 +2,7 @@
 Nothing here touches the film: rewrite() says what would be different, and the UI puts that in like any other edit.
 So undo, saving and what is out of date work as they do for an edit by hand. Only translate() and follow() write into the film they get: that one is a copy, or becomes one."""
 import copy, json, re, unicodedata
-import dub, film, planner, titles
+import dub, film, marks, planner, titles
 import pipeline as P
 from config import *
 
@@ -127,6 +127,35 @@ def rewrite(ctx, wish, sid="", add=False):
         "It keeps its own place, people and action unless the instruction is about them. Its line stays word for word unless the instruction is about what is said or the line would be wrong now.\n"
         f'Return a JSON object with "plan" first, then only the fields of this scene that change: {{"plan":"in English: what the instruction asks for, which fields that touches, what stays",{fields(ctx)}}}',
         lambda said: really(same[:i]+[{**same[i],"set":changes(ctx,old[i],said)}]+same[i+1:]))
+
+def stays(ctx):
+    """What happens to somebody and can still be seen later: {marks: {cast id: all their marks}, unmarked: {scene id: [cast id]}}, in the form of marks.py. The film stays as it is. What is there already is kept; the writer may only go on with it.
+    shortcut: like rewrite(), all scenes have to fit into LLM_CONTEXT."""
+    ids=[s["id"] for s in ctx["scenes"]]; names={c["name"].strip().lower():c for c in ctx["cast"] if c["name"].strip()}; have={}
+    for c in names.values():
+        for m in c.get("marks") or []: have[f"M{len(have)+1}"]=(c,m)
+    lines="".join(f"{n}: {shown(ctx,s,('visual','action','ending','cast','speaker','narration','replies'))}\n" for n,s in enumerate(ctx["scenes"],1))
+    known="".join(f"{k}, {c['name']}: "+", ".join(f"scene {ids.index(s['scene'])+1}: {s['words'] or ('another look' if s['look'] else 'over')}" for s in m["steps"] if s["scene"] in ids)+"\n" for k,(c,m) in have.items())
+    def read(said):
+        got={c["id"]:copy.deepcopy(c.get("marks") or []) for c in names.values()}; off={}; scene=lambda n: ids[int(n)-1] if re.fullmatch(r"\d{1,3}",str(n).strip()) and 0<int(n)<=len(ids) else ""
+        for x in said["marks"]:
+            c,old=have.get(str(x.get("goes_on") or "").strip().upper()) or (names.get(str(x.get("who") or "").strip().lower()),None)
+            steps=[{"scene":i,"words":str(s.get("looks") or "")} for s in x.get("steps") or [] if (i:=scene(s.get("scene")))]
+            if not c or not steps: continue
+            if old: m=next(m for m in got[c["id"]] if m["id"]==old["id"]); at={s["scene"] for s in m["steps"]}; m["steps"]+=[s for s in steps if s["scene"] not in at]  # what stands there already is the user's
+            else: got[c["id"]].append({"stays":x.get("next_episode") is True,"steps":steps})
+        for x in said.get("other_time") or []:
+            if (c:=names.get(str(x.get("who") or "").strip().lower())) and got[c["id"]]:
+                for i in filter(None,map(scene,x.get("scenes") or [])): off.setdefault(i,[]).append(c["id"])
+        return {"marks":{i:m for i,x in got.items() if (m:=marks.checked(x))},"unmarked":off}
+    return ask(f"{about(ctx)}The storyboard, scene by scene:\n{lines}"+(f"This is noted already:\n{known}" if known else "")+
+        "\nYou watch over the continuity of this film. Go through the scenes in their order. What happens to a person, a thing or a place that can STILL be seen in the scenes after it? A wound, a bruise, blood, sweat, dirt, wet or torn clothes, something broken. "
+        "Note each one with the scene in which it begins and every later scene in which it looks different: it swells, grows, dries, gets a plaster, is washed off or heals. Between two steps it stays as it is, so do not repeat it. When it is gone, a last step with empty \"looks\". "
+        "Only what the story says or what must follow from it, such as sweat in a long fight. Nothing that is over within its scene, no moods, no change of clothes. No marks is a good answer when nothing of this kind happens.\n"
+        '"looks" says in English, in under 15 words, what a camera sees: what, where on the body, how bad, and always the same side of the body. '
+        +('To go on with something that is noted already, give its name in "goes_on" and only the new steps; do not note it again. ' if known else "")+
+        '"next_episode" is true for what has not healed or been mended days later. "other_time": the scenes that play BEFORE it happened, such as a memory of childhood.\n'
+        'Return a JSON object {"marks":[{"who":"exactly the name from the cast",'+('"goes_on":"M1 or empty",' if known else "")+'"steps":[{"scene":8,"looks":"a fresh bleeding cut above the left eyebrow"},{"scene":11,"looks":"..."}],"next_episode":true}],"other_time":[{"who":"name","scenes":[3]}]}', read)
 
 def openings(ctx):
     """Other first scenes for the same film, to see which one people stay for: [{name: how it begins, set: a whole scene}]."""

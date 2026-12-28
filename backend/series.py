@@ -2,7 +2,7 @@
 out: whom the user took out, preset, theme, order: the episodes, story: {episode: {title, text, by, of}}, older: {of, text}}. The theme's file is in DATA/series/. A series stays when no episode is left.
 Whoever is in an episode belongs to the series by itself. How somebody looks now is what they wore in the last scene that shows them; look is what the user said instead, after that episode; without after it is only what was so when the episodes were last seen."""
 import hashlib, json, os, re, shutil, threading, time, uuid
-import config, film, library, made, planner, presets, projects
+import config, film, library, made, marks, planner, presets, projects
 
 THEME = r"[0-9a-f]{8}\.(wav|mp3|flac|ogg|m4a|opus)"  # sounds only: a backup may come from a stranger, and a browser would run a page
 WORDS = 400  # of the story so far for the writer: a local model loses the brief behind more
@@ -97,11 +97,17 @@ def begin(ctx, name, looks, usual=()):
     """A new episode starts with the theme, and in the scenes that say nothing else everybody looks as at the end of the one before. looks: {entry: look}. usual: for each scene the ids of those who look as usual in it all the same."""
     s=get(name)
     if s["theme"] and (f:=folder()/s["theme"]["wav"]).is_file(): film.attach(ctx,"music","",{**s["theme"],"wav":film.keep_picture(ctx,"music",f)})
+    films=episodes(name)
     for c in ctx["cast"]:
+        if had:=c.get("saved") and marks.left(films,c["saved"]):  # what has not healed since the last episode
+            marks.begin(ctx,c,had)
+            for x,as_usual in zip(ctx["scenes"],usual):
+                if c["id"] in as_usual: x["unmarked"]=[*(x.get("unmarked") or []),c["id"]]
         l=looks.get(c.get("saved"))
         if l and c["kind"]=="person" and any(x["id"]==l for x in c.get("looks") or []):
             for n,x in enumerate(ctx["scenes"]):
                 if c["id"] in x["cast"] and c["id"] not in (usual[n] if n<len(usual) else ()): x["wears"]={c["id"]:l,**(x.get("wears") or {})}
+    marks.settle(ctx)
 def add(name, fid, busy=lambda fid: False):
     with film.lock, lock:
         keep(name,busy); s=show(name); projects.put([fid],name); put(name,cast=s["cast"],order=list(dict.fromkeys([*s["order"],*s["episodes"],fid])))
@@ -150,10 +156,10 @@ def writers(name, known, looks):
     """What the writer gets of a series beside the brief: (the story so far, [(who, how they look now)], known with these looks instead of the usual ones)."""
     try: tell(name)
     except Exception as e: print("series: tell:",repr(e)[:200])  # the episode is written all the same
-    now=[]; out=[]
+    now=[]; out=[]; films=episodes(name)
     for e in known:
         l=next((l for l in e["looks"] if l["id"]==looks.get(e["id"])),None) if e["kind"]=="person" else None
-        if l: now.append((e["name"],l["words"] or l["name"]))
+        if said:=[x for x in (l and (l["words"] or l["name"]),*(x["words"] for x in marks.left(films,e["id"]))) if x]: now.append((e["name"],"; ".join(said)))
         out.append({**e,"look":library.worded(e,l)} if l else e)
     return before(name),now,out
 
