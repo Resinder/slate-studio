@@ -80,8 +80,9 @@ def all_films():
 
 def new_scene(sid=None, **fields):
     return {"id":sid or uuid.uuid4().hex[:6], **planner.normalize_scene({}), **fields,
-            "takes":[], "take":None, "stale":False, "image":None, "own":False, "end":None, "end_own":False, "follow":None, "imgmodel":"", "vidmodel":""}  # the last two: "" is what the film says
+            "takes":[], "take":None, "stale":False, "image":None, "own":False, "end":None, "end_own":False, "follow":None, "part":"", "came":[], "recall":False, "imgmodel":"", "vidmodel":""}  # part, came: see ends.py; recall: the user marked it for "previously" of a later episode; the last two: "" is what the film says
 
+PARTS = ("recap","opening","credits","next")  # what a scene of an episode can be beside its story, see ends.py
 SOUNDS_MAX = 60
 def lay_sounds(ctx, want):
     """The pieces of sound the user lays anywhere under the film, matched by id like the scenes; a new one may be "like" one there is (split, copied). Their files are never named by the UI."""
@@ -312,7 +313,7 @@ def edit(ctx, e):
             elif not s["own"] and (p:=put_back(ctx,"picture",x.get("own"))): s.update(own=True,image=p)
             if x.get("recording") is False and recording(s): n=s.pop("narr"); lay_by(ctx,"recording",n["wav"],n)
             elif not recording(s) and (p:=put_back(ctx,"recording",x.get("recording"))): s["narr"]=p
-            for k in ("mute","speech"):
+            for k in ("mute","speech","recall"):
                 if k in x: s[k]=bool(x[k])
             if "closer" in x: s["closer"]=max(0,min(50,int(x["closer"] or 0)))
             for t,ends in zip(s["takes"],x.get("trims") or []): trim(t,ends)
@@ -385,6 +386,13 @@ def whole(ctx, s):
 def written(ctx):
     """The words on each scene's picture, as titles.py takes them."""
     return [[s["text"],s["text_at"],s["text_size"]] for s in ctx["scenes"]]
+def lettered(ctx):
+    """The settings as titles.py takes them: the opening title waits until "previously" is over."""
+    at=0; long=spans(ctx)
+    for s in ctx["scenes"]:
+        if s.get("part")!="recap": break
+        at=long[s["id"]][1]
+    return {**ctx["settings"],"title_from":at}
 def own_take(s):
     """The scene shows the user's own video: a description or look does not change it, and it is never redone by itself."""
     return s["take"] is not None and bool(s["takes"][s["take"]].get("source"))
@@ -2006,7 +2014,7 @@ def mix(j, ctx):
     P.check_stop(); j["step"]="Mixing the sound"; mixed=P.master_mix(silent, voice, music, sfx, out("mixed.mp4"), [st[k]/100 for k in ("vol_voice","vol_music","vol_sfx")], any(map(speech,takes,ctx["scenes"])) or any(x["talk"] for x in ctx.get("sounds",[])))
     final=OUTDIR/f"{fid}_film{uuid.uuid4().hex[:8]}.mp4"  # a new name each time: the browser may still be playing the old file
     pic=logo(ctx); pic=pic and OUTDIR/pic
-    if text: j["step"]="Adding the text"; titles.finish(mixed, final, short, st, lang, said, pic, st["fps"], st["fade"], words)
+    if text: j["step"]="Adding the text"; titles.finish(mixed, final, short, lettered(ctx), lang, said, pic, st["fps"], st["fade"], words)
     elif grows: j["step"]=f"Upscaling to {st['upscale']}"; P.upscale_video(mixed, final, short)
     else: shutil.copy(mixed, final)
     rid(silent); origin.put(final,*marked(ctx))

@@ -145,4 +145,4 @@ def for_platform(j, ctx, tmp, p, look):
     P.ff("-i",joined,"-i",OUTDIR/ctx["file"],"-map","0:v","-map","1:a?","-c","copy",full)
     if not text: return full
     P.check_stop(); j["step"]="Adding the text"; pic=film.logo(ctx); lang=st["captions"] and st["captions_lang"] or film.spoken_words(ctx)[0]
-    return titles.finish(full,tmp/"text.mp4",0,st,lang,ctx.get("said") or [],pic and OUTDIR/pic,st["fps"],st["fade"],ctx.get("words") or [])
+    return titles.finish(full,tmp/"text.mp4",0,film.lettered(ctx),lang,ctx.get("said") or [],pic and OUTDIR/pic,st["fps"],st["fade"],ctx.get("words") or [])

@@ -126,6 +126,7 @@ def unpack(src):
         ctx=film.complete({k:v for k,v in renamed(ctx,old,new).items() if k not in LEFT})
         for s in ctx["scenes"]:
             for t in s["takes"]: mended(t,new)
+            if s["part"] not in film.PARTS or not (isinstance(s["came"],list) and all(isinstance(x,str) and re.fullmatch("[0-9a-f]{0,12}",x) for x in s["came"])): s.update(part="",came=[])
         for c in ctx["cast"]:  # their files are named by whoever wrote this one
             c.pop("kept",None)
             try: c.get("saved") and library.get(c["saved"])

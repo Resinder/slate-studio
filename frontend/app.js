@@ -339,7 +339,7 @@ function paintInfo(){ // the selected scene's takes and actions
   if(done&&q&&(q.match<70||(q.issues&&!none))&&!(stray&&none&&(q.picture??100)>=70)) h+=`<div class="note ${q.match<F.settings.qc_threshold?"bad":""}"><b>${q.match}% match.</b> ${esc(/^none\b/i.test(q.issues)?q.depicts:q.issues||q.depicts)}</div>`;
   if(s.strangers?.length) h+=`<div class="note">${esc(s.strangers.join(" and "))} may look like somebody else in this picture. A new picture often helps, or a photo with the face large and in even light.</div>`;
   if(done&&!pic) for(const x of differs(s)) h+=`<div class="note warn"><b>${esc(cap(x.name))} looks different here</b> than in the other scenes: ${esc(x.clash)}.<br><button data-act="fine" data-k="fine"${run}>It is fine like this</button><button data-act="looks" data-k="looks">Compare the scenes</button></div>`;
-  h+=lineNotes(s);
+  h+=lineNotes(s)+endsNote(s);
   if(todo(s).length) h+=`<ul class="notes">${todo(s).map(n=>noteRow(n,true)).join("")}</ul>`;
   const main=(act,name,on,hint="")=>`<button class="wide${on?" primary":""}" data-act="${act}" data-k="${act}"${run} title="${hint}">${icon(done&&!pic?"redo":"motion")}${name}</button>`;
   const ai=edit&&(s.photo||t?.source); const told=(h.match(/class="note/g)||[]).length; h+=captionButton(s,run)+betterPanel(s,run); if(tidyAble(s)) h+=`<button class="wide" data-act="tidy" data-k="tidy"${run||(thinking?" disabled":"")} title="Slate Studio listens and shows what it found; nothing is cut before you say so">${icon("cut")}Take out breaths and pauses</button>`;
@@ -355,7 +355,7 @@ function paintInfo(){ // the selected scene's takes and actions
     +(s.image&&!chained&&!t?.source&&can("references")?tool("paintscene","brush","Paint over a part","Only what you paint over is drawn anew"):"")
     +(done&&!pic&&!s.photo?tool("change","look","Change video","Another look, light or person; the movement stays"):"")
     +(done&&!pic&&after&&!s.broken?tool("rest","join","Make the shot again from here","This scene and those that go on from it, one after the other"):"")
-    +tool("rewrite","spark","Ask the writer","Say what should be different in this scene; the writer changes the words")+tool("between","plus","Add scene after","The writer adds a scene that fits between this one and the next")+`</div>`;
+    +tool("rewrite","spark","Ask the writer","Say what should be different in this scene; the writer changes the words")+tool("between","plus","Add scene after","The writer adds a scene that fits between this one and the next")+(F.series&&!s.part?tool("recall","star",tr("Recall later"),tr("A later episode offers this scene for “Previously”"),` aria-pressed="${!!s.recall}"`):"")+`</div>`;
   const ending=!after||!done?"":s.meets?`Scene ${i+2} goes on from this one: a new take ends on its first picture, so that the two still fit.`:after.state!=="ok"||s.photo||t.source?"":`Scene ${i+2} goes on from this one. A new take ${s.talks?"in which the lips move cannot end on its first picture":s.follow?"that follows your video cannot end on its first picture":"ends the way you chose"}, so scene ${i+2} has to be made again after it.`;
   if(chained||ending) h+=`<p class="note small">${[chained?`One shot with scene ${i}: it starts from that scene's last frame. A picture of its own turns it into a cut.`:"",ending].filter(Boolean).join("<br>")}</p>`;
   h+=`<div class="seg" role="group" aria-label="Scene settings">${sidesOf(s).map(([v,n])=>`<button data-act="side" data-v="${v}" data-k="s${v}" aria-pressed="${sideOf(s)===v}">${n}</button>`).join("")}</div>`;
@@ -379,7 +379,7 @@ function flush(){
   // files are named only when removed: a tab left open must not remove a newer one
   const sent={rev:f.rev,title:f.title,style:f.style,synopsis:f.synopsis,settings:f.settings,tune:f.tune,
     cast:f.cast.map(c=>({id:c.id,kind:c.kind,name:c.name,look:c.look,manner:c.manner,voice:c.voice,speed:c.speed,own:c.unown?false:c.back?.own,sample:c.unsaid?false:c.back?.sample})),
-    scenes:f.scenes.map(s=>({...words(s),id:s.id,like:s.like,seconds:+s.seconds||5,continues:s.continues,take:s.take,keep:s.keep,fine:s.fine,filmed:s.filmed,fits:s.fits,own:s.drop?false:s.back?.own,end_own:s.unend?false:s.back?.end_own,follow:s.unlead?false:s.back?.follow,recording:s.recording===false?false:s.back?.recording,mute:s.mute,speech:s.speech,closer:s.closer||0,trims:trims(s),noise:s.noise,spoken:s.spoken})),
+    scenes:f.scenes.map(s=>({...words(s),id:s.id,like:s.like,seconds:+s.seconds||5,continues:s.continues,take:s.take,keep:s.keep,fine:s.fine,filmed:s.filmed,fits:s.fits,own:s.drop?false:s.back?.own,end_own:s.unend?false:s.back?.end_own,follow:s.unlead?false:s.back?.follow,recording:s.recording===false?false:s.back?.recording,mute:s.mute,speech:s.speech,recall:s.recall,closer:s.closer||0,trims:trims(s),noise:s.noise,spoken:s.spoken})),
     sounds:f.sounds.map(({id,like,at,from,len,vol,talk,fade,fade_in,fade_out})=>({id,like,at,from,len,vol,talk,fade,fade_in:fade_in??null,fade_out:fade_out??null}))};
   for(const k of ["song","narrator","logo"]) if(f[k]===false) sent[k]=false; else if(f.back?.[k]) sent[k]=f.back[k];
   if(f.again) sent.narrator=f.again;  // undone
@@ -497,7 +497,7 @@ function paintEngines(){
 
 // ================= events =================
 const together=(...parts)=>parts.reduce((all,p)=>{for(const k in p){if(k in all) throw new Error(`Two buttons are called ${k}`); all[k]=p[k];} return all;},{});
-const acts=together(finishActs,craftActs,brushActs,panelActs,mentionActs,getsActs,homeActs,worksActs,keptActs,quickActs,logoActs,posterActs,brandActs,solidActs,dubActs,flowActs,libraryActs,lookActs,intakeActs,voiceActs,trimActs,toneActs,channelActs,timelineActs,boardActs,sheetActs,nightActs,insertActs,stretchActs,tidyActs,betterActs,captionActs,writerActs,presetActs,fontActs,namesActs,pictureActs,castActs,scriptActs,exportActs,reviewActs,postActs,fileActs,parcelActs,stageActs,tellActs,trashActs,paintActs,{
+const acts=together(finishActs,craftActs,brushActs,panelActs,mentionActs,getsActs,homeActs,worksActs,keptActs,quickActs,logoActs,posterActs,brandActs,solidActs,dubActs,flowActs,libraryActs,lookActs,intakeActs,voiceActs,trimActs,toneActs,channelActs,timelineActs,boardActs,sheetActs,nightActs,insertActs,stretchActs,endsActs,tidyActs,betterActs,captionActs,writerActs,presetActs,fontActs,namesActs,pictureActs,castActs,scriptActs,exportActs,reviewActs,postActs,fileActs,parcelActs,stageActs,tellActs,trashActs,paintActs,{
   skip:intoPage, tryagain:()=>route(), example:b=>{DRAFT.synopsis=b.textContent.trim(); paintBrief(); $("#synopsis").focus();}, 
   penstop:b=>{b.disabled=true; if(pen) api("/cancel/"+pen,{}).catch(oops);},
   blank:()=>DRAFT.mode==="edit"?startEdit([]):newFilm(true),

@@ -295,7 +295,7 @@ The licence of the model in it is yours to read before you use the result for pa
 
 ## Your work
 <!-- work #/work -->
-<!-- words: delete deleted restore trash bin recover project series episode dizi bölüm favourite folder sil çöp geri getir kurtar proje klasör sırala ara bul favori yaptıklarım işlerim -->
+<!-- words: delete deleted restore trash bin recover project series episode previously recap opening intro credits teaser önceki açılış jenerik fragman dizi bölüm favourite folder sil çöp geri getir kurtar proje klasör sırala ara bul favori yaptıklarım işlerim -->
 Everything you made, in one place.
 
 1. **Find something.** This field searches only your work: in the names, and in what you asked for or what a film is about. <!-- #seek -->
@@ -305,6 +305,14 @@ Everything you made, in one place.
 A project keeps together what belongs together, like the film, poster and music of one client. Put things in from their three dots. Open the project here to rename it, download it, or “Make something for it”: until you press Stop, all you make goes in.
 
 **A series.** Open a project and press “Make this a series”. It keeps who is in it, how each one looks now, the places and things, a preset and theme music. Whoever an episode shows comes in by itself, and into your library. “Episode 2” begins with all of that: hair that was cut in the last scene is still short. “What has happened so far” holds a few sentences for each episode. The writer adds them and reads them before the next one. What you write there yourself is never written over. A film keeps its own copies: when somebody is newer in the library, Cast in the film says so, and you compare, take it over or leave it.
+
+**How an episode begins and ends.** Open an episode, then its three dots and “Start and end”. The + at the beginning and at the end of the timeline has it too. <!-- #ends -->
+
+- **Previously**: choose scenes of earlier episodes. Write what the narrator says over each one, or let the writer propose the lines. Without a line you hear the scene as it was. To find a scene again later, open it and press “Recall later”: it then waits here with a star.
+- **Opening** and **End credits** are kept with the series, and every new episode gets them. Keep scenes of this film as one of them, or write words on black or add your own video on the page of the series. `{series}`, `{episode}`, `{title}` and `{cast}` in the words are filled in for each episode.
+- **Next time**: scenes of the episode after this one, or one line on black when it is not made yet.
+
+All of it goes into the film as ordinary scenes: move, cut or change them. Open “Start and end” again to choose others. If you change the opening of the series, an episode that has it stays as it is until you choose “Take it from the series again”.
 
 To do one thing with many, click the round mark at the top left of a tile, then the others. Hold Shift to choose everything in between. The bar at the bottom works on all of them. Esc ends it.
 
@@ -496,7 +504,7 @@ With the model Dubbing, Slate Studio listens to the narrator, the characters and
 
 In an upright film, “Buttons of the apps” shows about where TikTok, Reels and Shorts put theirs. Captions stay out of all three, and what you see there is never drawn into the film.
 
-Words on one scene are set in the scene itself, under Text.
+Words on one scene are set in the scene itself, under Text. “Rolls up” lets them move from the bottom to the top, as end credits do.
 
 ## Your own fonts
 <!-- fonts #/brands -->

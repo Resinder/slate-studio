@@ -67,6 +67,15 @@ async function walk(name){
     await page.evaluate(()=>{location.hash="#/work";}); await until("saved on the way out",async()=>(await get("film/"+fid)).scenes[0].visual==="Kept all the same");
     await open("film/"+fid); await press(".card"); await words.fill(was); await until("the words from before",async()=>(await get("film/"+fid)).scenes[0].visual===was); if(look.hasTouch) await press("[data-k=sheetshut]");
   });
+  await does("puts a start and an end into an episode, and takes them back",async()=>{
+    const name="Walk "+WALK.slice(0,6)+" "+at.length, send=(p,b)=>page.evaluate(([p,b])=>api(p,b),[p,b]); await open("film/"+fid); await send("/projects",{ids:[fid],name}); await send("/series",{name});
+    try{
+      await send("/series/ends",{name,part:"credits",scenes:[{text:"{series}",text_at:"roll",text_size:"medium",sec:5}]}); await page.reload(); await page.locator(".card").first().waitFor(); const n=(await get("film/"+fid)).scenes.length;
+      await press("[data-act=filmmenu]"); await press("[data-act=ends]"); await page.locator("#dialog .switch input,#dialog [data-has=credits]").first().waitFor({state:"attached"}); await page.locator("#endssaid").fill("What comes next?"); assert.deepEqual(await page.evaluate(wide),[]);
+      await press("[data-act=endsput]"); const now=await until("the end is in",async()=>{const s=(await get("film/"+fid)).scenes; return s.length>n&&s;}); assert(now.some(s=>s.part==="next"&&s.narration==="What comes next?"),"no next time");
+      await press("#toast [data-act=undo]"); await until("taken back",async()=>(await get("film/"+fid)).scenes.length===n);
+    } finally {await fetch(U+"projects?name="+encodeURIComponent(name),{method:"DELETE"});}
+  });
   if(!look.hasTouch) await does("goes on with the keyboard after a button of the settings",async()=>{
     await open("film/"+fid); await press(".card"); await press("[data-act=side][data-v=text]"); const top=page.locator("#fields [data-act=textat][data-v=top]"); await top.focus(); await page.keyboard.press("Enter");
     assert.equal(await top.getAttribute("aria-pressed"),"true"); assert.equal(await page.evaluate(()=>document.activeElement.dataset.v),"top","the button lost the keyboard"); await press("[data-k=bundo]");

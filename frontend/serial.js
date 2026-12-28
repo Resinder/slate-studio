@@ -20,7 +20,7 @@ function serialPart(){
     <section><h3>What stays the same</h3><p class="dust small">Every new episode begins with it.</p><ul class="castrows">${some(rest).map(row).join("")}
       ${extra("music",t?esc(t.name):"No theme music",t?`Theme music, ${clock(t.sec)}`:"Then each episode gets music of its own",(t?listen("/series/theme/"+t.wav,"Hear the theme"):"")+`<button type="button" class="quiet" data-act="sertheme" data-k="sertheme">${t?"Change":"Choose a file"}</button>`+(t?`<button type="button" class="quiet icon" data-act="sernotheme" title="No theme music" aria-label="No theme music">${icon("x")}</button>`:""))}
       ${extra("look","Preset","Look, format, narrator, music style",`<select data-serpreset data-k="serpreset" aria-label="Preset of the series">${opt("","None",SER.preset)}${presets.map(p=>opt(p.id,p.name,SER.preset)).join("")}</select>`)}</ul></section></div>
-    ${hidden>0?`<button type="button" class="quiet" data-act="serall" data-k="serall">Show all ${all.length}</button>`:""}${storyPart()}<h3 class="serworks">Episodes and everything else in it</h3>`;
+    ${hidden>0?`<button type="button" class="quiet" data-act="serall" data-k="serall">Show all ${all.length}</button>`:""}${endsPart()}${storyPart()}<h3 class="serworks">Episodes and everything else in it</h3>`;
 }
 function storyPart(){
   const all=SER.told, from=serAll?0:Math.max(0,all.length-4), late=all.some(x=>!x.fresh); if(!all.length) return "";
