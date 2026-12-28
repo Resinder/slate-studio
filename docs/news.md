@@ -11,6 +11,7 @@ The first number below is the version of this copy: the program shows it, and .g
 - Paint over a part of a picture, and only that part is drawn again or taken out.
 - Captions follow every spoken word, also on your own videos.
 - The camera arrives where it should when it goes up or down, or pulls back: Slate Studio draws the first and the last picture, and films the way between them.
+- Scenes in which somebody speaks stay sharp. Before, small squares could cover the picture from beginning to end.
 - The film page has four steps, with one main button for what comes next.
 - A newer speed-up for Wan 2.2 can be downloaded on the Models page and used in place of the usual one.
 - A larger music model, ACE-Step 1.5 XL, can be downloaded on the Models page and used in place of the usual one.
@@ -18,6 +19,7 @@ The first number below is the version of this copy: the program shows it, and .g
 - Wherever you choose a colour, the colours of your brands and the last ones you used are there to pick, and a note says when words would be hard to read.
 - Make another poster or post in the same design: new words and a new picture, and everything else stays. A brand offers its last one as “Your look”.
 - Posters come in more sizes, also in one of your own in pixels or mm, and the PDF for a print shop can have 3 mm bleed and cut marks.
+- One size of a poster can have its own layout and place of the picture: choose “Only this size”, and the others stay as they are.
 - Dub a video, or copy a film, into several languages at once. Slate Studio listens only once, and when you correct an original line it offers to translate it again in the others.
 - Slate Studio begins to speak Turkish: choose the language at the top of Setup.
 - Before models are deleted, you see how many files it is and which films and presets use them. The Models page lists what you deleted lately.
