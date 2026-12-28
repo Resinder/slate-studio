@@ -543,6 +543,7 @@ else it happens twice.
 
 - The dots in the picture of the camera. `POST /stage/pull` gets a joint and a point of the picture; `stage.pull` turns the bones so that the joint lies there. An elbow, a knee and the neck
   move around the joint before them, a hand and a foot take the whole arm or leg along. What the picture cannot tell, nearer or farther, has its own buttons.
+  On a small figure the dots would lie on top of each other: `gripSpots` in `stage.js` shows each at the nearest free place, with a line to its joint, and a pull still moves the joint itself.
 - A photo. `posed.py` reads it with two small models on the processor (MediaPipe's person and pose models, Apache 2.0) and keeps only the limbs that are in the picture. The photo is not kept.
 
 `stage.held` says in words only what was moved well away from the pose, so the text and the mannequin agree here too.

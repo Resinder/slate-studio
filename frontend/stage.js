@@ -2,7 +2,7 @@
 // The stage: where the people of a scene stand, what pose they are in, where they look, and what they do until its end.
 // Between its beginning and its end a scene can have key moments: how everybody stands at a second, or a blow (backend/moments.py).
 // The server draws what the camera sees (backend/stage.py); the view from above is drawn here, in metres: x to the right, z toward the camera.
-const STAGE={s:null,from:"",later:false,talks:false,end:false,who:"",list:false,find:"",view:{},error:"",touched:false,drag:null,eye:null,asked:0,timer:0,grip:"",hold:null,at:null,film:null};  // at: the key moment that is shown; film: what is being played
+const STAGE={s:null,from:"",later:false,talks:false,end:false,who:"",list:false,find:"",view:{},error:"",touched:false,drag:null,eye:null,asked:0,timer:0,grip:"",hold:null,spots:{},at:null,film:null};  // at: the key moment that is shown; film: what is being played
 const FIGURES=["#5b8fdc","#e08a50","#57b56a","#b45fb0"];  // the mannequins' colours in backend/stage.py
 const LOOKING={ahead:"Straight ahead",camera:"Into the camera",left:"To their left",right:"To their right",up:"Up",down:"Down"};
 const HEAD=[["Head turned to their left",73,-73],["Head tilted to their left",40,-40],["Head down",60,-65]];  // how far a neck goes: NECK in backend/stage.py
@@ -121,14 +121,30 @@ async function playStage(){
 }
 
 // ---- the dots in the picture pull an arm, a leg or the upper body; the server knows the body and the camera ----
+const APART=26;  // pixels between two dots: 28 wide ones then keep more than the 24 that a finger needs
+const WAYS=Array.from({length:81*81},(_,i)=>[(i%81-40)*4,((i/81|0)-40)*4]).sort((a,b)=>Math.hypot(...a)-Math.hypot(...b)); // from a joint to a free place, the shortest first
+function gripSpots(dots,w,h,held){ // where the dots are shown, {joint: [x, y]} in shares of the picture. On a small figure the joints lie closer than fingers are wide. held: the one that is being pulled stays under the finger
+  const taken={}, free=(x,y)=>Object.values(taken).every(([X,Y])=>Math.abs(x-X)>=APART||Math.abs(y-Y)>=APART), xs=Object.values(dots).map(([a])=>a*w), middle=xs.reduce((a,b)=>a+b,0)/xs.length;
+  if(held&&dots[held.grip]) taken[held.grip]=[(dots[held.grip][0]+held.off[0])*w,(dots[held.grip][1]+held.off[1])*h];
+  for(const [g,[a,b]] of Object.entries(dots)) if(!taken[g]){
+    const x=a*w, y=b*h; let best=[0,0], least=Infinity;
+    for(const [dx,dy] of WAYS){ // across the body counts as farther: a left knee is looked for on the left
+      const far=Math.hypot(dx,dy); if(far>=least) break; const cost=far+(dx*(x-middle)<0?2*Math.abs(dx):0);
+      if(cost<least&&(!far||x+dx>=0&&x+dx<=w&&y+dy>=0&&y+dy<=h)&&free(x+dx,y+dy)){best=[dx,dy]; least=cost;}
+    }
+    taken[g]=[x+best[0],y+best[1]];
+  }
+  return Object.fromEntries(Object.entries(taken).map(([g,[x,y]])=>[g,[x/w,y/h]]));
+}
 function paintGrips(){
   const T=STAGE, p=picked(), at=p&&!$("#seen").hidden&&seenNow()?.camera.grips?.[p.id]||{}; if(!at[T.grip]&&!T.hold) T.grip="";
-  put($("#grips"),Object.entries(at).map(([g,[x,y]])=>`<button type="button" class="grip" data-k="grip${g}" data-act="grip" data-id="${g}" aria-pressed="${g===T.grip}" style="left:${x*100}%;top:${y*100}%" aria-label="${GRIPS[g]}. The arrow keys move it." title="${GRIPS[g]}"></button>`).join(""));
+  const {width:w,height:h}=$("#grips").getBoundingClientRect(), spots=T.spots=w&&h?gripSpots(at,w,h,T.hold):at, away=Object.keys(at).filter(g=>Math.hypot((spots[g][0]-at[g][0])*w,(spots[g][1]-at[g][1])*h)>3);
+  put($("#grips"),(away.length?`<svg aria-hidden="true">${["dark","light"].map(c=>away.map(g=>`<line class="${c}" x1="${at[g][0]*100}%" y1="${at[g][1]*100}%" x2="${spots[g][0]*100}%" y2="${spots[g][1]*100}%"/>`).join("")).join("")}</svg>`:"")+Object.keys(GRIPS).filter(g=>at[g]).map(g=>[g,spots[g]]).map(([g,[x,y]])=>`<button type="button" class="grip" data-k="grip${g}" data-act="grip" data-id="${g}" aria-pressed="${g===T.grip}" style="left:${x*100}%;top:${y*100}%" aria-label="${GRIPS[g]}. The arrow keys move it." title="${GRIPS[g]}"></button>`).join(""));
   put($("#gripbar"),!Object.keys(at).length?"":(T.grip?`<b>${GRIPS[T.grip]}</b><button type="button" data-act="gripnear" data-k="near" data-v=".08" title="Nearer to the camera">Nearer</button><button type="button" data-act="gripnear" data-k="far" data-v="-.08" title="Farther from the camera">Farther</button>`:"Drag a dot to move an arm, a leg, the head or the upper body.")
     +((T.at?.blow?T.at.people.some(o=>o.id===p.id&&o.limbs):p.limbs)?`<button type="button" class="quiet" data-act="gripsoff" data-k="gripsoff">${icon("undo")}${T.at?.blow?tr("Back to the move"):`Back to “${esc(p.pose)}”`}</button>`:""));
 }
 // Every pull is told from where the body was when it began, so nothing adds up. One request at a time; the newest point wins.
-function hold(grip){const T=STAGE; clearTimeout(T.timer); T.asked++; T.film=null; return T.hold={grip,id:picked().id,at:T.at,...momentNo(),end:T.end,scene:structuredClone(T.s),near:0,busy:false,more:false,done:false};}
+function hold(grip){const T=STAGE; clearTimeout(T.timer); T.asked++; T.film=null; return T.hold={grip,id:picked().id,at:T.at,...momentNo(),end:T.end,scene:structuredClone(T.s),near:0,busy:false,more:false,done:false,off:[0,1].map(k=>(T.spots[grip]?.[k]??0)-(seenNow().camera.grips[picked().id][grip]?.[k]??0))};}
 async function pullTo(h){
   const T=STAGE; h.more=true; if(h.busy) return; h.busy=true;
   while(h.more&&T.hold===h){
@@ -142,8 +158,9 @@ async function pullTo(h){
 function letGrip(h){h.done=true; if(h.busy||STAGE.hold!==h) return; STAGE.hold=null; changed(()=>{});}
 function bindGrips(el){
   const T=STAGE, at=e=>{const r=el.getBoundingClientRect(); return [(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height,r];};
-  el.onpointerdown=e=>{ // dots can lie close together: the nearest one
-    if(e.button||T.hold||!e.target.closest(".grip")) return; e.preventDefault(); const [x,y,r]=at(e), dots=seenNow().camera.grips[picked().id], far=g=>Math.hypot((dots[g][0]-x)*r.width,(dots[g][1]-y)*r.height), g=Object.keys(dots).sort((a,b)=>far(a)-far(b))[0];
+  new ResizeObserver(()=>{if(el.isConnected&&el.offsetWidth) paintGrips();}).observe(el);
+  el.onpointerdown=e=>{ // the nearest dot
+    if(e.button||T.hold||!e.target.closest(".grip")) return; e.preventDefault(); const [x,y,r]=at(e), dots=seenNow().camera.grips[picked().id], spots=T.spots, far=g=>Math.hypot((spots[g][0]-x)*r.width,(spots[g][1]-y)*r.height), g=Object.keys(dots).sort((a,b)=>far(a)-far(b))[0];
     T.grip=g; Object.assign(hold(g),{dx:dots[g][0]-x,dy:dots[g][1]-y}); el.setPointerCapture(e.pointerId); paintGrips(); el.querySelector(`[data-id=${g}]`)?.focus();
   };
   el.onpointermove=e=>{const h=T.hold; if(!h||h.dx===undefined||h.done) return; const [x,y]=at(e); h.x=x+h.dx; h.y=y+h.dy; pullTo(h);};
