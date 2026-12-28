@@ -1,0 +1,13 @@
+{
+ "name": "Wrecked",
+ "names": {
+  "tr": "Darmadağın"
+ },
+ "kind": "place",
+ "stays": true,
+ "steps": [
+  "a few things knocked over",
+  "furniture knocked over, broken glass on the floor",
+  "wrecked: broken furniture, glass and papers everywhere"
+ ]
+}

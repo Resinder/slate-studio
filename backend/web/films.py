@@ -1,13 +1,13 @@
 """Slate Studio — HTTP: films and ads, from the storyboard to the export."""
-import hashlib, json, re, shutil, tempfile, uuid
+import functools, hashlib, json, re, shutil, tempfile, uuid
 from pathlib import Path
 from urllib.parse import quote
 import cv2
-import brands, captions, dub, ends, enhance, export, faces, film, filmfile, made, improve, keeper, levels, library, origin, planner, projects, review, reviewer, screenplay, scriptfile, series as serial, stars, stretch, titles, webpage, writer
+import brands, captions, dub, ends, enhance, export, faces, film, filmfile, made, improve, keeper, levels, library, marks, mend, onward, origin, planner, projects, review, reviewer, screenplay, scriptfile, series as serial, stage, stars, stretch, titles, webpage, writer
 import models as M
 import night, sheet
 import pipeline as P
-from config import FRONTEND, LANG_NAMES, MAX_PICTURES, MAX_SCENES, OUTDIR, PLATFORMS, VOICE_EFFECTS
+from config import FRONTEND, LANG_NAMES, MAX_PICTURES, MAX_SCENES, OUTDIR, PLATFORMS, VOICE_EFFECTS, base_rate
 from fastapi import APIRouter, Form, Body, File, UploadFile, HTTPException
 from fastapi.responses import FileResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field
@@ -54,11 +54,11 @@ def films():
     return {"items":out}
 
 @router.post("/film")
-def film_create(synopsis:str=Body(""), mode:str=Body("film"), cta:str=Body(""), scenes:int=Body(4), settings:dict=Body({}), style:str=Body(""), blank:bool=Body(False), brand:str=Body(""), cast:list[str]=Body([]), exact:bool=Body(False), later:bool=Body(False), series:str=Body(""), looks:dict[str,str]=Body({})):
-    """Start a film project: the AI writes the storyboard from the synopsis, or it starts with one empty scene. style: the look, when the user chose one. brand: the id of the brand it is for. cast: ids of the library, who and what it is about; when something is written about them there, the synopsis may be empty. exact: the synopsis is a finished script; it decides the scenes, and its words stay as they are. later: answer at once with a job whose result is the film's id; a slow computer writes longer than a browser waits."""
+def film_create(synopsis:str=Body(""), mode:str=Body("film"), cta:str=Body(""), scenes:int=Body(4), settings:dict=Body({}), style:str=Body(""), blank:bool=Body(False), brand:str=Body(""), cast:list[str]=Body([]), exact:bool=Body(False), later:bool=Body(False), series:str=Body(""), looks:dict[str,str]=Body({}), cuts:list[int]|None=Body(None)):
+    """Start a film project: the AI writes the storyboard from the synopsis, or it starts with one empty scene. style: the look, when the user chose one. brand: the id of the brand it is for. cast: ids of the library, who and what it is about; when something is written about them there, the synopsis may be empty. exact: the synopsis is a finished script; it decides the scenes, and its words stay as they are. cuts: where its scenes begin, see screenplay.cut. later: answer at once with a job whose result is the film's id; a slow computer writes longer than a browser waits."""
     known=chosen(cast)
     if not (blank or synopsis.strip() or not exact and any(e["about"] for e in known)): raise HTTPException(400,"Describe the film first.")
-    write=lambda fid="": new_film(synopsis,mode,cta,scenes,settings,style,blank,fid=fid,brand=brand,known=known,exact=exact and not blank,series=series,looks=looks)
+    write=lambda fid="": new_film(synopsis,mode,cta,scenes,settings,style,blank,fid=fid,brand=brand,known=known,exact=exact and not blank,series=series,looks=looks,cuts=cuts)
     if series: from_library(serial.get,series)
     if blank or not later: ctx=write(); film.save(ctx); joined(series,ctx["fid"]); return show(ctx)
     fid=uuid.uuid4().hex[:12]
@@ -75,13 +75,13 @@ def joined(name, fid):
     if name:
         try: serial.add(name,fid,running)
         except KeyError: print("series: gone:",fid)
-def script(text):
-    try: return screenplay.read(text)
+def script(text, cuts=None):
+    try: return screenplay.read(text,cuts)
     except screenplay.Problem as e: raise HTTPException(400,str(e))
 @router.post("/script")
-def script_read(text:str=Body(...,embed=True)):
-    """How a finished script would be divided into scenes: see screenplay.read; or into several films, when it is too long for one: see screenplay.parts. Nothing is kept and no model works."""
-    try: return screenplay.read(text)
+def script_read(text:str=Body(...,embed=True), cuts:list[int]|None=Body(None)):
+    """How a finished script would be divided into scenes: see screenplay.read; or into several films, when it is too long for one: see screenplay.parts. cuts: where the user wants its scenes to begin. Nothing is kept and no model works."""
+    try: return screenplay.read(text,cuts)
     except screenplay.TooLong as e:
         if parts:=screenplay.parts(text): return {"title":screenplay.opened(text)[0],"scenes":[],"parts":parts}
         raise HTTPException(400,str(e))
@@ -113,14 +113,14 @@ def look_at(e):
     try: return library.put(e["id"],look=reviewer.describe(library.folder(e["id"])/e["image"],e["kind"]))
     except (OSError,ValueError,KeyError) as err: print("describe:",repr(err)); return e  # the writer gets only the name
 
-def new_film(synopsis, mode, cta, scenes, settings, style, blank=False, seen=(), fid="", brand="", known=(), exact=False, series="", looks={}):
+def new_film(synopsis, mode, cta, scenes, settings, style, blank=False, seen=(), fid="", brand="", known=(), exact=False, series="", looks={}, cuts=None):
     """A film that is not saved yet. series, looks: see series.begin. seen: what the user's pictures and videos show, see planner.plan_film. fid: its id, when it has files already. known: see chosen(). exact: see film_create."""
     lang=settings.get("lang"); voice=str(settings.get("voice") or ""); ours=voice.startswith("lib:")
     if ours: from_library(library.get,voice[4:])  # before the writer works for minutes
     own=synopsis.strip()  # what the user wrote for this film; what is true about the chosen ones comes after it and stays with the film, for the writer's later work
     if not (blank or exact): synopsis="\n\n".join([own]*bool(own)+[f"About {e['name']}: {e['about']}" for e in known if e["about"]])
     b=from_library(brands.get,brand) if brand else None; asked=planner.for_brand(synopsis.strip(),b) if b else synopsis; now=()
-    lines=script(synopsis) if exact else None
+    lines=script(synopsis,cuts) if exact else None
     if blank: plan={"scenes":[{}]}
     else:
         if not synopsis.strip() and lang not in LANG_NAMES: lang="en"  # there are no words whose language it could follow
@@ -155,6 +155,9 @@ def new_film(synopsis, mode, cta, scenes, settings, style, blank=False, seen=(),
     for e in known: from_library(library.to_film,ctx,e["id"],next((c["id"] for c in ctx["cast"] if planner.known_as(c["name"])==planner.known_as(e["name"])),""))
     for s,p in zip(ctx["scenes"],plan["scenes"]): s["wears"]=film.fitting(ctx,{**s,"wears":p.get("wears")})  # only now they have their looks
     if series: from_library(serial.begin,ctx,series,looks,[[i for i,l in (p.get("wears") or {}).items() if l==""] for p in plan["scenes"]])
+    if mode=="film" and not blank and not seen and len(ctx["scenes"])>1 and ctx["cast"]:  # an ad is too short for it, and the user's own pictures are there already
+        try: marked(ctx,writer.stays(ctx))
+        except RuntimeError as e: print("stays:",e)  # the storyboard is good without it
     if series and mode!="ad":
         try: ends.dress(ctx,series)
         except (OSError,RuntimeError,ValueError,KeyError) as e: print("ends: dress:",repr(e)[:300])  # the storyboard is worth more: they can be put in later
@@ -162,6 +165,11 @@ def new_film(synopsis, mode, cta, scenes, settings, style, blank=False, seen=(),
         if mode=="ad": ctx["settings"]["card"]=settings.get("card",True)
         from_library(lambda: brands.on_film(ctx,brands.get(brand),new=True))
     return ctx
+
+def marked(ctx, got):
+    for c in ctx["cast"]: c["marks"]=got["marks"].get(c["id"],c.get("marks") or [])
+    for s in ctx["scenes"]: s["unmarked"]=list(dict.fromkeys([*(s.get("unmarked") or []),*got["unmarked"].get(s["id"],())]))
+    marks.settle(ctx)
 
 @router.post("/film/pictures")
 def film_pictures(refs:list[UploadFile]=File(...), synopsis:str=Form(""), mode:str=Form("film"), cta:str=Form(""), settings:str=Form("{}"), style:str=Form(""), brand:str=Form(""), cast:list[str]=Form([]), series:str=Form(""), looks:str=Form("{}")):
@@ -333,12 +341,12 @@ def film_back(fid:str, to:str=Body(...,embed=True)):
     return shown(ctx,was)
 
 @router.post("/film/{fid}/render")
-def film_render(fid:str, what:str=Body("film"), scene:str=Body(""), text:str=Body(""), who:list[str]=Body([])):
+def film_render(fid:str, what:str=Body("film"), scene:str=Body(""), text:str=Body(""), who:list[str]=Body([]), moment:dict|None=Body(None)):
     """what: film (everything missing or edited, then the mix), sheet (what the page on which every scene is approved still lacks) / approved (animate the scenes that are fine there): see sheet.py; take / animate / image (one scene), rest (it and the scenes that continue its shot), stills (preview images);
-    end / voice / sound / score / cast / retouch / change / same / alike / hear (write down what is said in a video of the user's own, or in all of them; text: its language): see film.render. pace: time runs differently in a scene, text is {"points": [[second, speed 0.1 to 4, seconds it stands still]], "sync": the sound follows}; no points: evenly again. alike without a scene: as the library shows it. scene: also the id of a cast member, for cast and retouch. who: the cast members change puts in the video."""
+    end / voice / sound / score / cast / retouch / change / mend (moment: one moment of the scene's video, corrected by hand, see mend.py) / same / alike / hear (write down what is said in a video of the user's own, or in all of them; text: its language): see film.render. pace: time runs differently in a scene, text is {"points": [[second, speed 0.1 to 4, seconds it stands still]], "sync": the sound follows}; no points: evenly again. alike without a scene: as the library shows it. scene: also the id of a cast member, for cast and retouch. who: the cast members change puts in the video."""
     with film.lock:
         idle(fid); ctx=get_film(fid)
-        if what not in ("film","stills","sheet","approved","take","animate","image","rest","end","voice","sound","score","cast","retouch","change","speed","fit","pace","same","alike","hear"): raise HTTPException(400,"unknown render")
+        if what not in ("film","stills","sheet","approved","take","animate","image","rest","end","voice","sound","score","cast","retouch","change","mend","speed","fit","pace","same","alike","hear"): raise HTTPException(400,"unknown render")
         if what in ("end","cast","retouch","alike") and not M.has("references"): raise HTTPException(400,"This needs FLUX.2 klein. You can download it on the Models page.")
         someone=next((c for c in ctx["cast"] if c["id"]==scene),None) if what in ("cast","retouch") else None; one=next((s for s in ctx["scenes"] if s["id"]==scene),None)
         todo=sheet.ready(ctx) if what=="approved" else []
@@ -348,6 +356,7 @@ def film_render(fid:str, what:str=Body("film"), scene:str=Body(""), text:str=Bod
             if not (one and film.take(ctx,one)): raise HTTPException(400,"This scene has no video yet.")
             if len(who)>4 or not all(any(c["id"]==w and c["image"] for c in ctx["cast"]) for w in who): raise HTTPException(400,"Choose up to four of the cast who have a picture.")
             if not (text.strip() or who): raise HTTPException(400,"Say what should change.")
+        if what=="mend" and not (moment:=mending(ctx,one,moment))["people"]: raise HTTPException(400,"Move somebody first.")
         if what in ("speed","fit"):
             if not (one and film.own_take(one)): raise HTTPException(400,"This works with videos of your own.")
             if not (text in ("fill","whole") if what=="fit" else re.fullmatch(r"\d(\.\d+)?",text) and .25<=float(text)<=8): raise HTTPException(400,"unknown choice")
@@ -382,8 +391,8 @@ def film_render(fid:str, what:str=Body("film"), scene:str=Body(""), text:str=Bod
         else: todo=[s for s in ctx["scenes"] if s["id"]==scene]
         if not todo and not (what in ("sheet","approved","voice","sound","score","cast","same","alike","hear") or someone): raise HTTPException(400,"There is no scene to render.")
         for i,s in enumerate(ctx["scenes"]):
-            if s in todo and not (s["visual"] or s["own"] and what!="image" or what in ("retouch","change") or what in ("film","stills") and (film.own_take(s) or film.take(ctx,s))): raise HTTPException(400,f"Scene {i+1} has no description yet.")
-        if what in ("film","approved","take","animate","rest","change"):  # said now, not when the disk is full half-way
+            if s in todo and not (s["visual"] or s["own"] and what!="image" or what in ("retouch","change","mend") or what in ("film","stills") and (film.own_take(s) or film.take(ctx,s))): raise HTTPException(400,f"Scene {i+1} has no description yet.")
+        if what in ("film","approved","take","animate","rest","change","mend"):  # said now, not when the disk is full half-way
             try: filmfile.room(film.need({**ctx,"scenes":todo} if todo and what=="approved" else ctx,[s["id"] for s in todo] if what!="film" else ()))
             except filmfile.Problem as e: raise HTTPException(507,str(e))
         was=film.snapshot(ctx)
@@ -392,9 +401,29 @@ def film_render(fid:str, what:str=Body("film"), scene:str=Body(""), text:str=Bod
         def work(j):
             if what=="sheet": return sheet.make(j,ctx)
             if what=="approved": return sheet.animate(j,ctx,ids)
-            j["fine"]=sheet.fine(ctx); film.render(j,ctx,what,scene,text.strip()[:1000],who)
-        film_job(ctx, work, ["render",{"what":what,"scene":scene,"text":text,"who":who}], what=what, scene=scene or None)
+            j["fine"]=sheet.fine(ctx); film.render(j,ctx,what,scene,text.strip()[:1000],who,moment=moment)
+        film_job(ctx, work, ["render",{"what":what,"scene":scene,"text":text,"who":who,**({"moment":moment} if moment else {})}], what=what, scene=scene or None)
     return shown(ctx,was)
+
+def mending(ctx, s, m):
+    """The correction of one moment as the page sent it, with nothing impossible in it. Raises when this scene has none to correct, or a model is missing."""
+    t=s and film.take(ctx,s)
+    if not t: raise HTTPException(400,"This scene has no video yet.")
+    if t.get("photo"): raise HTTPException(400,"This scene shows a photo: nobody moves in it.")
+    if not M.has("follow"): raise HTTPException(400,"Correcting a moment needs SCAIL-2. You can download it on the Models page.")
+    if not mend.known(t) and not M.has("pose"): raise HTTPException(400,"Correcting a moment needs the pose reader. You can download it on the Models page.")
+    if not (m:=mend.checked(m,t["sec"])): raise HTTPException(400,"Say which moment.")
+    return m
+@functools.lru_cache(32)
+def moves(clip): return bool(film.camera_way({"clip":clip}))  # the camera, in a clip that never changes under its name
+@router.post("/film/{fid}/moment")
+def film_moment(fid:str, scene:str=Body(...), moment:dict=Body(...), id:str=Body(""), grip:str=Body(""), x:float|None=Body(None), y:float|None=Body(None), near:float=Body(0)):
+    """The people in one picture of a scene's video, with what was corrected so far. With grip: after somebody's joint was taken to a point of the picture (0 to 1), or nearer to the camera (metres). Nothing is saved."""
+    ctx=get_film(fid); s=next((s for s in ctx["scenes"] if s["id"]==scene),None); m=mending(ctx,s,moment); t=film.take(ctx,s); who,cam=mend.at_once(t,OUTDIR/t["clip"],m,base_rate(t.get("fps",32)))
+    if grip:
+        if grip not in mend.GRIPS or not any(w["id"]==id and "body" in w for w in who) or (x is None)!=(y is None) or not all(stage.real(v) for v in (near,x or 0,y or 0)): raise HTTPException(400,"There is nothing to move here.")
+        m=mend.checked(mend.pull(who,m,cam,id,grip,*(v if v is None else max(0,min(1,v)) for v in (x,y)),max(-1,min(1,near))),t["sec"])
+    return {"moment":m,"people":mend.shown(who,m,cam) if cam else [],"time":film.mend_time(ctx),"moves":not grip and moves(t["clip"])}
 
 @router.get("/film/{fid}/unused")
 def film_unused(fid:str):
@@ -458,6 +487,14 @@ def film_course(fid:str):
     def work(j): j["step"]="Reading"; P.release("comfy"); return writer.course(ctx,serial.earlier(fid))
     return start_job(uuid.uuid4().hex[:12],work)
 
+@router.post("/film/{fid}/stays")
+def film_stays(fid:str):
+    """What happens to somebody and stays with them, as the writer reads it from the scenes: {marks: {cast id: all their marks}, unmarked: {scene id: [cast id]}}, see marks.py. The film stays as it is: the UI puts it in."""
+    idle(fid); ctx=get_film(fid)
+    if not ctx["scenes"] or not any(c["name"].strip() for c in ctx["cast"]): raise HTTPException(400,"Give somebody in the cast a name first.")
+    def work(j): j["step"]="Reading the scenes"; P.release("comfy"); return writer.stays(ctx)
+    return start_job(uuid.uuid4().hex[:12],work)
+
 @router.post("/film/{fid}/openings")
 def film_openings(fid:str):
     """Other first scenes for the film: [{name, set}]. The film stays as it is; POST /film/{fid}/copy makes one that begins like that."""
@@ -508,10 +545,13 @@ def film_cover(fid:str, file:UploadFile=File(...)):
     return {"cover":f.name}
 
 @router.post("/film/{fid}/upload")
-def film_upload(fid:str, file:UploadFile|None=File(None), use:str=Form("picture"), scene:str=Form(""), at:float=Form(-1), of:str=Form(""), frame:float=Form(0)):
+def film_upload(fid:str, file:UploadFile|None=File(None), use:str=Form("picture"), scene:str=Form(""), at:float=Form(-1), of:str=Form(""), frame:float=Form(0), said:str=Form("")):
     """The user's own file. use: see film.prepare. scene: a scene, or for cast and voice a cast member. at: a picture or video becomes a new scene at this place; a sound starts at this second.
-    of: instead of a file, the picture that this scene shows at the second frame of its take; it becomes a photo at at."""
-    if use not in ("picture","end","follow","cast","recording","music","voice","logo","sound") or at!=at or frame!=frame: raise HTTPException(400,"unknown use")
+    of: instead of a file, the picture that this scene shows at the second frame of its take; it becomes a photo at at. said: for a sketch, JSON of who is who in it, see layout.checked."""
+    if use not in ("picture","end","sketch","follow","cast","recording","music","voice","logo","sound") or at!=at or frame!=frame: raise HTTPException(400,"unknown use")
+    try: said=json.loads(said or "{}")
+    except ValueError: raise HTTPException(400,"unknown sketch")
+    if use=="sketch" and not scene: raise HTTPException(400,"Choose a scene first.")
     if not (file or of and use=="picture" and not scene): raise HTTPException(422,"Choose a file.")
     idle(fid); ctx=get_film(fid)
     if file: raw=receive(file,fid)
@@ -519,6 +559,7 @@ def film_upload(fid:str, file:UploadFile|None=File(None), use:str=Form("picture"
     try:
         kept=None if file else film.still(ctx,of,frame,raw); new=film.prepare(ctx,use,raw,file and file.filename)
         if kept: new["still"]=kept
+        if use=="sketch": new["said"]=said
     except KeyError: raise HTTPException(404,"This scene does not exist any more.")
     except ValueError as e: raise HTTPException(400,str(e))
     except RuntimeError as e: print("upload:",e); no_room(e); raise HTTPException(400,"Slate Studio cannot read this file. Save it as JPG, PNG, MP4, MP3 or WAV and try again.")
@@ -675,6 +716,16 @@ def film_looks(fid:str, member:str=Body(...,embed=True)):
     """Take over the looks that a cast member has in the library now; see library.looks_to_film."""
     with film.lock:
         idle(fid); ctx=get_film(fid); was=film.snapshot(ctx); from_library(library.looks_to_film,ctx,member); film.save(ctx)
+    return shown(ctx,was)
+
+@router.post("/film/{fid}/onward")
+def film_onward(fid:str, what:str=Body(...), member:str=Body(...), to:str=Body(""), scene:str=Body(...), every:bool=Body(False), go:bool=Body(False)):
+    """One thing is different from a scene on, or with every in all scenes; see onward.change. Without go nothing changes, and the answer says what would be made again; see onward.told."""
+    with film.lock:
+        if go: idle(fid)
+        ctx=get_film(fid); asked=(what,member,to,scene,every)
+        if not go: return from_library(onward.told,ctx,*asked)
+        was=film.snapshot(ctx); from_library(onward.change,ctx,*asked); film.save(ctx)
     return shown(ctx,was)
 
 @router.get("/film/{fid}/newer")

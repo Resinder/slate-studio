@@ -49,22 +49,24 @@ const momentsCard=s=>`<button type="button" class="wide" data-act="stage" data-k
 const stageSeen={key:"",out:null};
 async function stageThumbs(){
   const s=scene(); if(!s||!document.querySelector("#fields [data-stage]")||!onStage(s)) return;
-  const ask={scene:{...words(s),continues:goesOn(s)},w:F.size[0],h:F.size[1]}, key=JSON.stringify([s.stage,s.stage_end,s.shot,s.angle,s.lens,s.motion,s.speaker,goesOn(s),F.size]);
+  const ask={scene:{...words(s),continues:goesOn(s)},w:F.size[0],h:F.size[1]}, key=JSON.stringify([s.stage,s.stage_end,s.shot,s.angle,s.lens,s.motion,s.speaker,goesOn(s),F.size,s.aim]);
   if(key!==stageSeen.key){let out; try{out=await api("/stage",ask);}catch{return;} stageSeen.key=key; stageSeen.out=out;}
   if(s===scene()) document.querySelectorAll("#fields [data-stage]").forEach(i=>{const v=stageSeen.out[i.dataset.stage]; if(v){i.src=v.image; i.hidden=false;}});
 }
 
 // ---- the dialog ----
-function stageDialog(end){
+function stageDialog(end,proposed=null){ // proposed: {stage, shot, aim}, from a sketch
   const s=scene(), d=$("#dialog"), T=STAGE, later=goesOn(s);
   Object.assign(T,{s:{...words(s),continues:later,seconds:+s.seconds||5},at:null,film:null,from:s.id,later,talks:s.talks,end:later||end,list:false,find:"",view:{},error:"",touched:false,drag:null,grip:"",hold:null});
-  if(!later&&!s.stage.length){T.s.stage=everyone(s); T.end=false;}
+  if(proposed) Object.assign(T.s,structuredClone(proposed)); else if(!later&&!s.stage.length){T.s.stage=everyone(s); T.end=false;}
   T.who=crowd()[0]?.id||""; d.className="onstage"; d.returnValue="";
   const pick4=[["shot","Shot size",O.shots],["angle","Camera angle",O.angles],["lens","Lens",O.lenses],["motion","Camera move",O.cameras]];
   d.innerHTML=`<div class="shead"><h2>Position and pose</h2><div class="seg" role="group" aria-label="Which moment"></div><button type="button" id="stageplay" data-act="stageplay" hidden></button><form method="dialog"><button class="icon quiet" aria-label="Close">${icon("x")}</button></form></div>
     <div class="set"><div class="views">
       <figure class="lookin" style="--shape:${F.size[0]/F.size[1]}"><img id="seen" alt="What the camera sees" hidden><canvas id="stagefilm" role="img" aria-label="${tr("The movement, played with mannequins")}" hidden></canvas><div id="grips" role="group" aria-label="Arms, legs and upper body"></div></figure><div id="gripbar"></div><div id="stagenote" role="status"></div>
+      ${proposed?`<p class="note small">${tr("This is a proposal from your sketch. Move, turn and change everybody as you like; nothing is placed before you choose “Use this”.")}</p>`:""}
       <div class="lenses">${pick4.map(([k,name,list])=>field(name,`<select data-t="${k}">${k==="motion"?"":opt("","Automatic",T.s[k])}${(Array.isArray(list)?list:Object.keys(list)).map(v=>opt(v,nameOf(k,v),T.s[k])).join("")}</select>`)).join("")}</div>
+      <details class="framing"${T.s.aim+""!=="0,0,1"?" open":""}><summary>${tr("Move the frame")}</summary><div id="framing"></div></details>
       <figure class="above"><svg id="above" role="group" aria-label="The stage from above"></svg><figcaption>From above. Drag people to move them, and the yellow dot to turn them.</figcaption></figure></div>
     <div id="person"></div></div>
     <form method="dialog" class="end">${onStage(s)?`<button type="button" class="quiet" data-act="stageoff">${icon("trash")}Clear the stage</button>`:""}<button class="primary" value="use">Use this</button></form>`;
@@ -73,7 +75,7 @@ function stageDialog(end){
 }
 function stageUsed(){
   const T=STAGE, s=page==="film"&&F.scenes.find(s=>s.id===T.from); if(!s) return;
-  change(()=>{for(const k of ["stage","stage_end","moments","shot","angle","lens","motion"]) s[k]=T.s[k]; for(const p of [...s.stage,...s.stage_end]) if(p.who&&!s.cast.includes(p.who)) s.cast.push(p.who);});
+  change(()=>{for(const k of ["stage","stage_end","moments","shot","angle","lens","motion","aim"]) s[k]=T.s[k]; for(const p of [...s.stage,...s.stage_end]) if(p.who&&!s.cast.includes(p.who)) s.cast.push(p.who);});
   document.querySelector(`#fields [data-k="stage"]`)?.focus();
 }
 function seeStage(wait=140){ // the newest picture wins; an older one that comes late is left out
@@ -94,7 +96,7 @@ function showSeen(){
     T.end&&all.length&&T.talks&&"Somebody speaks in this scene. The model that moves the lips gets this end in words, without a last picture."].filter(Boolean).map(t=>`<p class="note small">${t}</p>`).join("")+(T.s.moments.length&&!can("follow")?needs(tr("Moving exactly from moment to moment"),"SCAIL-2"):""));
 }
 function paintStage(){
-  paintTimes(); $("#dialog .above figcaption").hidden=!!STAGE.at?.blow; paintAbove(); paintPerson(); showSeen();
+  paintTimes(); $("#dialog .above figcaption").hidden=!!STAGE.at?.blow; paintFraming(); paintAbove(); paintPerson(); showSeen();
 }
 const momentName=m=>`${m.t} s${m.blow?" · "+esc(cap(m.blow.move.split(",")[0])):""}`;
 function paintTimes(){ // the beginning, each key moment, the end
@@ -271,8 +273,13 @@ function takePose(p,name){
   const was=isThing(p), pose=poseOf(name); p.pose=name; delete p.limbs;
   if(was!==!!pose.thing){p.who=""; p.gaze="ahead";} if(was||pose.thing) p.tall=pose.tall;  // a thing has its own size; a person stays as tall as they are
 }
+const FRAMING=[[()=>tr("Everybody to the right"),0,100,-100,100,1],[()=>tr("Everybody higher"),1,-100,-100,100,1],[()=>tr("Closer"),2,100,20,500,5]];  // what it is called, which number of aim, how many percent of it are shown, from, to, step
+function paintFraming(){
+  const {aim}=STAGE.s; put($("#framing"),FRAMING.map(([name,n,k,least,most,step])=>slide(`data-t="aim${n}" data-k="aim${n}"`,name(),Math.round(aim[n]*k)+0,least,most,step,"%")).join("")+`<button type="button" class="quiet" data-act="aimoff" data-k="aimoff"${aim+""==="0,0,1"?" disabled":""}>${icon("undo")}${tr("Back to the middle")}</button>`);
+}
 function stageTyped(k,v){
   if(k==="find"){STAGE.find=v; findPose();}
+  else if(k.startsWith("aim")) changed(()=>{const aim=[...STAGE.s.aim]; aim[k[3]]=v/FRAMING[k[3]][2]; STAGE.s.aim=aim; $("#framing [data-act=aimoff]").disabled=aim+""==="0,0,1";},false);
   else if(k==="when") changed(()=>{STAGE.at.t=v; STAGE.s.moments.sort((a,b)=>a.t-b.t); paintTimes();},false);
   else if(k==="move") changed(()=>{STAGE.at.blow.move=v; STAGE.at.blow.at=O.blows.find(m=>m.name===v).at; STAGE.at.people=[];});
   else if(k.startsWith("head")) changed(()=>{const p=picked(), head=[...p.limbs?.head||[0,0,0]]; head[k[4]]=v; const {head:_,...rest}=p.limbs||{}, limbs=head.some(Boolean)?{...rest,head}:rest; if(Object.keys(limbs).length) p.limbs=limbs; else delete p.limbs;},false);
@@ -280,8 +287,9 @@ function stageTyped(k,v){
 }
 const stageActs={
   stage:b=>stageDialog(!!b.dataset.end),
-  stageoff:()=>{const T=STAGE; T.s.stage=[]; T.s.stage_end=[]; T.s.moments=[]; T.touched=true; $("#dialog").close(); toast("The stage is empty.","undo","Undo");},
+  stageoff:()=>{const T=STAGE; T.s.stage=[]; T.s.stage_end=[]; T.s.moments=[]; T.s.aim=[0,0,1]; T.touched=true; $("#dialog").close(); toast("The stage is empty.","undo","Undo");},
   stagetime:b=>{const v=b.dataset.v; showTime(v[0]==="m"?STAGE.s.moments[+v.slice(1)]:null,v==="1");},
+  aimoff:()=>changed(()=>{STAGE.s.aim=[0,0,1];}),
   momentadd:()=>{ // in the middle between the one that is shown and the next
     const T=STAGE, all=T.s.moments, n=T.at?all.indexOf(T.at):T.end?all.length-1:-1, from=all[n]?.t||0, t=+((from+(all[n+1]?.t??T.s.seconds))/2).toFixed(1); if(t-from<.1||t>T.s.seconds-.1) return toast(tr("There is no time left here for another moment."));
     const m={t,people:[]}; all.splice(n+1,0,m); T.touched=true; showTime(m,false);},

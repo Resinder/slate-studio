@@ -8,6 +8,7 @@ SCENES_MAX = 48     # the writer finds the pictures for a dozen at a time, see p
 LETTERS_MAX = 40000
 ROOM = 20           # words of one voice in a scene, about 9 seconds; people who answer each other get half of it
 ROOMS = ROOM,ROOM*3//2,ROOM*9//4
+TALK_MAX = 65       # words in scenes that the user joins: about the 30 seconds that a scene can last
 
 class Problem(ValueError): pass
 class TooLong(Problem): pass
@@ -81,7 +82,7 @@ def row(line):
 def headed(cells): return [COLUMNS.get(c.casefold()) for c in cells]
 
 def events(text):
-    """The script as a list of (kind, ...): cut, see, say (who, unseen, how, words), plain (words, whether a paragraph begins), text, sound and music."""
+    """The script as a list of (kind, ...): cut, see (words, whether they are a bracket of their own), say (who, unseen, how, words), plain (words, whether a paragraph begins), text, sound and music."""
     title,lines=opened(text)
     names=Counter(k for i,l in enumerate(lines) if not SCENE.fullmatch(l) and (k:=known_as(m[1] if (m:=label(l)) else cue(lines,i)))); stage=any(PLACE.match(l) for l in lines)
     marked=sum(1 for l in lines if l and label(l))
@@ -95,11 +96,12 @@ def events(text):
         for n,p in zip([how,*parts[1::2]],parts[::2]):
             if bare(p): out.append(("say",name,off or unseen,n.strip(),bare(p)))
     def plain(t, begins):
+        own=not re.sub(r"\[[^\]]*\]","",t).strip(" .")
         for n,p in enumerate(re.split(r"\[([^\]]*)\]",t)):
-            if p.strip(" .") if n%2 else p.strip(): out.append(("see",p.strip()) if n%2 else ("plain",p.strip(),begins)); begins=begins and n%2==1
+            if p.strip(" .") if n%2 else p.strip(): out.append(("see",p.strip(),own and n==1) if n%2 else ("plain",p.strip(),begins)); begins=begins and n%2==1
     def one(line, begins, shot):
         if line.startswith("!"): return out.append(("see",line[1:].strip()))
-        if m:=re.fullmatch(r"\((.+)\)",line): return out.append(("see",m[1]))
+        if m:=re.fullmatch(r"\((.+)\)",line): return out.append(("see",m[1],True))
         for start in (TIMED,NUMBERED) if shot else ():
             if m:=start.fullmatch(line):
                 out.append(("cut","")); line=m[m.lastindex]; begins=True
@@ -160,33 +162,45 @@ def pieces(t, room):
             else: out.append(p)
     return out
 
-def cut(found, marked, room):
-    """What the events tell, in scenes: a new one for a new place, for something else to see, and when there is too much to say."""
-    out=[]
-    def new(seen="",place=False): out.append({"seen":seen,"cut":place,"text":"","sound":"","music":"","lines":[]}); return out[-1]
+def fits(a, b):
+    """Whether two scenes can be one: more words than it has time for, more replies or longer letters on the picture would be lost later."""
+    return sum(words(x["narration"]) for s in (a,b) for x in s["lines"])<=TALK_MAX and len(a["lines"])+len(b["lines"])<=REPLIES_MAX+1 and len(a["text"])+len(b["text"])<300
+
+def cut(found, marked, room, cuts=None):
+    """What the events tell, in scenes: a new one for a new place, for something else to see, and when there is too much to say.
+    Each scene has its beats, the smallest parts there are, counted through the whole script. cuts: the beats that begin a scene, when the user has decided."""
+    out=[]; place=False; at=-1
+    def beat(kind, t, begins, full=False, **who):
+        """The scene that the next beat belongs to. full: it cannot be in the one before, whatever the user says."""
+        nonlocal place, at
+        at+=1
+        if not out or full or (place or begins if cuts is None else at in cuts): out.append({"seen":"","cut":place,"text":"","sound":"","music":"","lines":[],"beats":[]})
+        place=False; out[-1]["beats"].append({"at":at,"kind":kind,"words":t,**who}); return out[-1]
     for kind,*e in found:
-        if kind=="plain": kind,e=("see",[e[0]]) if marked else ("say",["",False,"",e[0],e[1]])
-        now=out[-1] if out else None; blank=now and not any(now[k] for k in ("seen","text","sound","music","lines"))
-        if kind=="cut":
-            if blank: now.update(seen=e[0],cut=True)
-            else: new(e[0],True)
-        elif kind=="see":
-            if not now or now["lines"] or now["seen"] and words(now["seen"])+words(e[0])>40: new(e[0])
-            else: now["seen"]=(now["seen"].rstrip(" .")+". "+e[0]) if now["seen"] else e[0]
+        now=out[-1] if out else None; paragraph=False
+        if kind=="plain": kind,e,paragraph=("see",[e[0]],e[1] and room==ROOM) if marked else ("say",["",False,"",e[0],e[1]],False)  # a long script joins its paragraphs before it is refused
+        if kind=="cut": place=True; kind="place"
+        if kind!="say" and not e[0]: continue
+        if kind in ("see","place"):
+            own=len(e)>1 and e[1]  # a bracket of its own is a picture, but a heading alone is none yet; within a heading's scene paragraphs stay together
+            now=beat(kind,e[0],now and (now["lines"] or now["seen"] and (words(now["seen"])+words(e[0])>40 or own and any(b["kind"]=="see" for b in now["beats"]) or paragraph and not now["cut"])))
+            now["seen"]=(now["seen"].rstrip(" .")+". "+e[0]) if now["seen"] else e[0]
         elif kind=="say":
             who,off,how,t=e[:4]
             for n,p in enumerate(pieces(t,room)):
-                now=out[-1] if out else new(); said=now["lines"]; total=sum(words(x["narration"]) for x in said)+words(p)
+                said=out[-1]["lines"] if out else []; total=sum(words(x["narration"]) for x in said)+words(p)
                 alone=all((x["speaker"],x["off"])==(who,off) for x in said)
-                if said and (n or total>(room if alone else room//2) or len(said)>REPLIES_MAX or len(e)>4 and e[4] and total-words(p)>room//3): now=new(); said=now["lines"]
+                now=beat("say",p,said and (n or total>(room if alone else room//2) or len(e)>4 and e[4] and total-words(p)>room//3),said and (len(said)>REPLIES_MAX or total>TALK_MAX),speaker=who,off=off,how=how); said=now["lines"]
                 if said and alone and said[-1]["how"]==how: said[-1]["narration"]+=" "+p
                 else: said.append({"speaker":who,"off":off,"how":how,"narration":p})
         else:
-            now=now or new(); now[kind]="\n".join(filter(None,(now[kind],bare(e[0])))) if kind=="text" else "; ".join(filter(None,(now[kind],e[0])))
-    return [s for s in out if any(s[k] for k in ("seen","text","sound","music","lines"))]
+            t=bare(e[0]) if kind=="text" else e[0]; now=beat(kind,t,False,kind=="text" and now and now["text"] and len(now["text"])+len(t)>=300)
+            now[kind]=("\n" if kind=="text" else "; ").join(filter(None,(now[kind],t)))
+    return out
 
-def read(text):
-    """-> {title, scenes: [{seen, cut, text, sound, music, seconds, lines: [{speaker, off, how, narration}]}]}. speaker: "" for the narrator; off: heard, but not seen; seconds: 0 when nobody speaks."""
+def read(text, cuts=None):
+    """-> {title, scenes: [{seen, cut, text, sound, music, seconds, lines: [{speaker, off, how, narration}], beats: [{at, kind, words}], joins}]}. speaker: "" for the narrator; off: heard, but not seen; seconds: 0 when nobody speaks.
+    joins: whether it can be one with the scene before. cuts: see cut."""
     if len(text)>LETTERS_MAX: raise TooLong(f"This script is too long for one film. Use at most {LETTERS_MAX:,} letters, about {LETTERS_MAX//5000*5} minutes.")
     title,found,marked=events(text)
     for room in ROOMS:  # a long script gets longer scenes before it is refused
@@ -194,7 +208,8 @@ def read(text):
         if len(scenes)<=SCENES_MAX: break
     else: raise TooLong(f"This script needs {len(scenes)} scenes, and a film can start with {SCENES_MAX}. Make two films of it, or put more into one scene.")
     if not scenes: raise Problem("There is nothing in this script to see or to say.")
-    for s in scenes: n=sum(words(x["narration"]) for x in s["lines"]); s["seconds"]=max(2,min(30,round(n/2.3+.6))) if n else 0
+    if cuts is not None and len(scenes:=cut(found,marked,room,set(cuts)))>SCENES_MAX: raise Problem(f"A film can start with {SCENES_MAX} scenes. Join two before you split another.")
+    for i,s in enumerate(scenes): n=sum(words(x["narration"]) for x in s["lines"]); s["seconds"]=max(2,min(30,round(n/2.3+.6))) if n else 0; s["joins"]=i>0 and fits(scenes[i-1],s)
     return {"title":shortened(title,80),"scenes":scenes}
 
 def parts(text):

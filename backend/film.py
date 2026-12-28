@@ -6,7 +6,7 @@ from collections import Counter
 from pathlib import Path
 import cv2
 import numpy as np
-import captions, faces, finish, grade, levels, made, models, moments, motion, moved, origin, pace, planner, proof, props, reviewer, rig, stage, stretch, sung, times, titles
+import captions, faces, finish, grade, layout, levels, made, marks, mend, models, moments, motion, moved, origin, pace, planner, proof, props, reviewer, rig, stage, stretch, sung, times, titles
 import stills as sizes  # stills() here gives scenes their first picture
 import pipeline as P
 from config import *
@@ -81,7 +81,7 @@ def all_films():
 
 def new_scene(sid=None, **fields):
     return {"id":sid or uuid.uuid4().hex[:6], **planner.normalize_scene({}), **fields,
-            "takes":[], "take":None, "stale":False, "image":None, "own":False, "end":None, "end_own":False, "follow":None, "part":"", "came":[], "recall":False, "imgmodel":"", "vidmodel":""}  # part, came: see ends.py; recall: the user marked it for "previously" of a later episode; the last two: "" is what the film says
+            "takes":[], "take":None, "stale":False, "image":None, "own":False, "end":None, "end_own":False, "follow":None, "sketch":None, "part":"", "came":[], "recall":False, "imgmodel":"", "vidmodel":""}  # part, came: see ends.py; recall: the user marked it for "previously" of a later episode; the last two: "" is what the film says
 
 THREADS_MAX = 40
 def threads(x):
@@ -216,7 +216,7 @@ def migrate(old):
         ctx["built"]=signature(ctx) if newest<=f.stat().st_mtime else None
     return ctx
 
-DRAWN = ("visual","shot","angle","lens","light","blocking","cast","wears","stage","stage_end")  # what a scene's picture is made from
+DRAWN = ("visual","shot","angle","lens","light","blocking","cast","wears","stage","stage_end","aim","sketch")  # what a scene's picture is made from
 STILL = re.compile("style|turn|shot|angle|visual|where|look_.*|light|lens")  # the parts of the words that a picture is drawn from, see prompt()
 MOVED = ("motion","seconds","ending","photo","fit","moments")                     # what its movement is made from, besides the picture
 def outdate(s, picture=True):
@@ -224,7 +224,7 @@ def outdate(s, picture=True):
     s["stale"]=s["stale"] or bool(s["takes"]) and not own_take(s)
     if picture and not s["own"]: s["image"]=None
     s.pop("before",None)
-def told(ctx, s): return [levels.style(ctx,s),frame_size(ctx),*(s[k] for k in DRAWN+MOVED),motion.action(s),(s.get("follow") or {}).get("clip"),s["end_own"] and s["end"]]+[[s["imgmodel"],s["vidmodel"]]]*bool(s["imgmodel"] or s["vidmodel"])+[s.get("reworded")]*bool(s.get("reworded"))+[levels.going(s)]*bool(levels.going(s))
+def told(ctx, s): return [levels.style(ctx,s),frame_size(ctx),*(s[k] for k in DRAWN+MOVED),motion.action(s),(s.get("follow") or {}).get("clip"),s["end_own"] and s["end"]]+[[s["imgmodel"],s["vidmodel"]]]*bool(s["imgmodel"] or s["vidmodel"])+[s.get("reworded")]*bool(s.get("reworded"))+[levels.going(s)]*bool(levels.going(s))+[s.get("marked")]*bool(s.get("marked"))
 def opened(s): return (s["turn"]["style"],s["turn"]["from"],s["turn"]["first"]) if s["turn"] and s["turn"]["from"] else None  # what the turn into another style does to its first picture
 def lay_by(ctx, what, name, value):
     """The user takes something of their own out of the film. The file stays, and undo asks for it by this name (a song: its title, else its file)."""
@@ -244,7 +244,7 @@ def taken_back(s, was, words, new):
 def edit(ctx, e):
     """Apply an edit from the UI. Scenes and cast come as full lists, matched by id: that covers edit, add, remove and reorder. A new scene may be "like" one there is: a copy of it.
     Nothing is written or deleted here, so an edit can still be refused. Other versions of what is said (`spoken`) need a file: see chosen_voices()."""
-    st=ctx["settings"]; size=frame_size(ctx); styles={s["id"]:levels.style(ctx,s) for s in ctx.get("removed",[])+ctx["scenes"]}; before={s["id"]:(dict(s),told(ctx,s)) for s in ctx.get("removed",[])+ctx["scenes"]}
+    st=ctx["settings"]; size=frame_size(ctx); styles={s["id"]:levels.style(ctx,s) for s in ctx.get("removed",[])+ctx["scenes"]}; before={s["id"]:(dict(s),told(ctx,s)) for s in ctx.get("removed",[])+ctx["scenes"]}; order=[s["id"] for s in ctx["scenes"]]
     for k in ("title","style","synopsis"):
         if k in e: ctx[k]=str(e[k]).strip()[:60000 if k=="synopsis" else 4000] or ("Untitled" if k=="title" else "")  # a finished script (screenplay.LETTERS_MAX) and what the library says about its people
     if "levels" in e: ctx["levels"]=levels.checked(e["levels"])
@@ -275,6 +275,7 @@ def edit(ctx, e):
             if was!=(c["kind"],c["look"],c["own"],c["double"]):
                 fresh.add(cid)
                 if not c["own"]: c["image"]=None
+            if "marks" in x: c["marks"]=marks.checked(x["marks"])
             cast.append(c)
         people={c["id"]:c for c in cast if c["kind"]=="person"}; doubles={i for i,c in people.items() if c["double"] in people}
         for c in cast:
@@ -297,7 +298,7 @@ def edit(ctx, e):
             sid=str(x.get("id","")); sid=sid if re.fullmatch("[0-9a-f]{6}",sid) and sid not in used else uuid.uuid4().hex[:6]
             used.add(sid); s=old.pop(sid,None) or (twin(every[x["like"]],sid,ctx) if x.get("like") in every else new_scene(sid))
             if sid not in styles and x.get("like") in styles: styles[sid]=styles[x["like"]]
-            was={"wears":{},"reworded":{},"off":[],"tension":0,"tension_own":False,"style":"","turn":{},**s}; s.update(planner.normalize_scene({**x,**{k:x.get(k,was[k]) for k in ("wears","reworded","off","tension","tension_own","level","style","turn")}})); s["cast"]=[c for c in s["cast"] if c in known]
+            was={"wears":{},"reworded":{},"off":[],"unmarked":[],"tension":0,"tension_own":False,"style":"","turn":{},**s}; s.update(planner.normalize_scene({**x,**{k:x.get(k,was[k]) for k in ("wears","reworded","off","unmarked","tension","tension_own","level","style","turn")}})); s["cast"]=[c for c in s["cast"] if c in known]
             for p in s["stage"]+s["stage_end"]:  # who stands on the stage is in the scene
                 if p["who"] in known and p["who"] not in s["cast"]: s["cast"].append(p["who"])
             s["wears"]=fitting(ctx,s)
@@ -313,6 +314,8 @@ def edit(ctx, e):
             if was["vidmodel"]!=s["vidmodel"] and not s["photo"]: outdate(s,picture=False)
             if x.get("follow") is False and s.get("follow"): lay_by(ctx,"follow",s["follow"]["clip"],s["follow"]); s["follow"]=None; outdate(s,picture=False)
             elif not s.get("follow") and (p:=put_back(ctx,"follow",x.get("follow"))): s["follow"]=p; outdate(s,picture=False)
+            if x.get("sketch") is False and s["sketch"]: lay_by(ctx,"sketch",s["sketch"]["image"],s["sketch"]); s["sketch"]=None; outdate(s)
+            elif not s["sketch"] and (p:=put_back(ctx,"sketch",x.get("sketch"))): s["sketch"]=p; outdate(s)
             if x.get("end_own") is False and s["end_own"]: lay_by(ctx,"end",s["end"],s["end"]); s.update(end_own=False,end=None); outdate(s,picture=False)
             elif not s["end_own"] and (p:=put_back(ctx,"end",x.get("end_own"))): s.update(end_own=True,end=p); outdate(s,picture=False)
             if levels.going(was)!=levels.going(s): outdate(s,picture=opened(was)!=opened(s))
@@ -341,6 +344,7 @@ def edit(ctx, e):
             for t,ends in zip(s["takes"],x.get("trims") or []): trim(t,ends)
             scenes.append(s)
         ctx["scenes"]=scenes; ctx["removed"]=list(old.values())  # kept, so undo brings a scene back with its takes
+    for s in marks.settle(ctx,order): outdate(s)
     chosen={s["id"]:x["noise"] for s,x in zip(ctx["scenes"],e.get("scenes") or []) if isinstance(x.get("noise"),str)}
     for s in ctx["scenes"]:
         here=[c for c in s["cast"] if c in known]
@@ -467,7 +471,7 @@ def holds(ctx):
     st=ctx["settings"]
     shown=any(finish.suits(levels.style(ctx,s))!="none" and (people(ctx,s) or PEOPLE.search(s["visual"])) and not s["photo"] and not (own_take(s) and not s["takes"][s["take"]].get("changed")) for s in ctx["scenes"])
     said=[s for s in ctx["scenes"] if st["narrate"] and s["narration"] and not recording(s)]
-    copied=any((c:=says(ctx,s)) and (c["voice"].startswith("lib:") or (c["sample"] or {}).get("wav") and not c["sample"].get("air")) or not c and (st["voice"].startswith("lib:") or ctx.get("narrator")) for s in said)
+    copied=any(bool(voiced(s,says(ctx,s))) or (c:=says(ctx,s)) and (c["voice"].startswith("lib:") or (c["sample"] or {}).get("wav") and not c["sample"].get("air")) or not c and (st["voice"].startswith("lib:") or ctx.get("narrator")) for s in said)
     return ["people"]*bool(shown)+["voice"]*bool(copied)
 def marked(ctx, *parts):
     """What a file made of the film, or of these parts of it, says about itself, as origin.put takes it."""
@@ -529,10 +533,12 @@ def voice_key(ctx):  # "": a film from before, whose narrator goes on like its f
 def fitting(ctx, s):
     """Which look who wears in this scene, {cast id: look id}: only of those who are in it and have that look. Who is not named looks as usual."""
     return {c["id"]:l for c in ctx["cast"] if (l:=(s.get("wears") or {}).get(c["id"])) and c["id"] in s["cast"] and any(x["id"]==l for x in c.get("looks") or [])}
-def worn(s, c): return next((l for l in c.get("looks") or [] if l["id"]==(s.get("wears") or {}).get(c["id"]) and (OUTDIR/l["file"]).is_file()),None)
+def look_in(s, c): return (s.get("wears") or {}).get(c["id"]) or marks.of(s,c["id"])["look"]  # what the scene itself says goes before what happened earlier, see marks.py
+def worn(s, c): return next((l for l in c.get("looks") or [] if l["id"]==look_in(s,c) and (OUTDIR/l["file"]).is_file()),None)
 def dressed(s, c):
     """The cast member as this scene shows it: with the picture and the words of the look it wears there. Do not change what comes back: it may be a copy."""
-    l=worn(s,c); return {**c,"look":l["look"],"image":l["file"]} if l else c
+    l=worn(s,c); had=marks.of(s,c["id"])["words"]; return {**c,**({"look":l["look"],"image":l["file"]} if l else {}),**({"marked":had} if had else {})} if l or had else c
+def looking(c, say=lambda text: text): return ". ".join(x for x in (say(c["look"].rstrip(" .")),marks.SHOWN+say(c["marked"]) if c.get("marked") else "") if x)  # a dressed() member in words, with what happened to them
 def acted(ctx, s):
     """How the line is said: as somebody speaks who looks like this (ill: weak and slow), and what the scene says about it."""
     c=speaker(ctx,s); l=worn(s,c) if c else None; return ", ".join(x for x in ((l or {}).get("how"),s.get("how")) if x)
@@ -547,6 +553,9 @@ def says(ctx, s):
 def owner(ctx, c):
     """Whose double this cast member is, or None."""
     return next((o for o in ctx["cast"] if o["id"]==c["double"]),None) if c["double"] else None
+def voiced(s, c):
+    """The voice that somebody, or with None the narrator, has from an earlier scene on until this one (onward.py), or None: the usual one."""
+    return (s.get("voiced") or {}).get(c["id"] if c else "narrator")
 def led(s):
     """The user's video whose people show the people of this scene how to move, or None."""
     f=s.get("follow"); return f if f and not s["photo"] and (OUTDIR/f["clip"]).is_file() and models.has("follow") else None
@@ -587,11 +596,15 @@ def last_picture(ctx, i, tag):
     """The last frame that is shown of the scene before i, in ComfyUI's input folder."""
     t=even_time(take(ctx,ctx["scenes"][i-1])); b=cut_before(ctx,i)
     return P.last_frame_to_input(OUTDIR/t["clip"], tag, round((t["sec"]-b)*t.get("fps",32))-1 if b else None)
+def same_edge(t, k):
+    """The names under which the first ("start") or last ("end") picture of a take is known: its clip, and the one that was corrected in between, see mended()."""
+    return {t["clip"],*(t.get("edges") or {}).get(k,[])} if t else set()
 def jumps(ctx, i):
     """The scene goes on from the one before it, but its take does not start where that one ends now. They meet when it was made from there, or when the other was made to end here."""
     s=ctx["scenes"][i]; t=even_time(take(ctx,s))
-    if t and i and not cut_before(ctx,i) and (take(ctx,ctx["scenes"][i-1]) or {}).get("leads")==[t["clip"],ends(t)[0]]: return False
-    return bool(s["continues"] and t and not t.get("source") and i and (t["follows"]!=prev_clip(ctx,i) or t.get("follows_cut",0)!=cut_before(ctx,i) or ends(t)[0]))
+    before=even_time(take(ctx,ctx["scenes"][i-1])) if i else None; leads=(before or {}).get("leads")
+    if t and i and not cut_before(ctx,i) and leads and leads[0] in same_edge(t,"start") and leads[1]==ends(t)[0]: return False
+    return bool(s["continues"] and t and not t.get("source") and i and (t["follows"] not in (same_edge(before,"end") or {None}) or t.get("follows_cut",0)!=cut_before(ctx,i) or ends(t)[0]))
 def arrives(ctx, i):
     """Where a new take of scene i has to end, when the next scene goes on from it and stays as it is: [its clip, the seconds left out at its start]. Else None."""
     n=ctx["scenes"][i+1] if i+1<len(ctx["scenes"]) else None; t=n and n["continues"] and even_time(take(ctx,n))
@@ -642,7 +655,7 @@ def english(ctx, text, who=""):
     new=ctx.get("english",{}).get(english_key(ctx,text,who)); return new if new and all(n in new for n in here) else None
 def drawn_words(ctx, s, end=False):
     """The user's words that the picture of this scene is drawn from, each with whose look it is ("" when it is none), without those they said differently for the models. end: also those of its last picture."""
-    parts=[("style",levels.style(ctx,s)),("visual",s["visual"]),("where","" if stage.start(s) or s["stage_end"] else s["blocking"]),*(("look_"+c["id"],c["look"],c["id"]) for c in seen(ctx,s)),("ending",s["ending"] if end and not s["end_own"] else ""),
+    parts=[("style",levels.style(ctx,s)),("visual",s["visual"]),("where","" if stage.start(s) or s["stage_end"] else s["blocking"]),*(("look_"+c["id"],x,c["id"]) for c in seen(ctx,s) for x in (c["look"],c.get("marked"))),("ending",s["ending"] if end and not s["end_own"] else ""),
         *([("other",s["turn"]["style"])] if levels.step(s) or end and levels.turns(s) else [])]
     return [(x,who[0] if who else "") for k,x,*who in parts if x and k not in s.get("reworded",{})]
 def to_english(j, ctx, texts):
@@ -687,8 +700,8 @@ def where(ctx, s):
 def describe(ctx, s, still=False, log=None, say=lambda text, who="": text):
     """What is to be seen in the scene, with the looks of the cast. say: puts the user's words into those that are sent."""
     here=seen(ctx,s); here=here+[c for c in seen(ctx,s,end=True) if c not in here] if s["stage_end"] and not still else here; plain=sky(ctx,s).get("plain",{})
-    visual=s["visual"].rstrip(" .,"); at=where(ctx,s); looks=[(c,c["look"].rstrip(" .")) for c in here if c["look"]]
-    return ". ".join(x for x in [wording(s,"visual",visual,log,say(visual)),wording(s,"where",at,log,say(at))]+[wording(s,"look_"+c["id"],f"{c['name']}: {look}",log,f"{say(c['name'])}: {say(plain.get(c['id']) or look,c['id'])}") for c,look in looks] if x)
+    visual=s["visual"].rstrip(" .,"); at=where(ctx,s); looks=[(c,look) for c in here if (look:=looking(c))]
+    return ". ".join(x for x in [wording(s,"visual",visual,log,say(visual)),wording(s,"where",at,log,say(at))]+[wording(s,"look_"+c["id"],f"{c['name']}: {look}",log,f"{say(c['name'])}: {looking({**c,'look':plain.get(c['id']) or c['look']},lambda text: say(text,c['id']))}") for c,look in looks] if x)
 def begins(s):
     """The first picture's shot and angle in words, as the camera's move needs them. A stage has its own camera."""
     return (SHOTS.get(s["shot"],""),ANGLES.get(s["angle"],"")) if stage.start(s) or s["stage_end"] else motion.begins(s["motion"],s["shot"],s["angle"])
@@ -758,7 +771,7 @@ def rests(s):
 def spoken(ctx, s, log=None):
     """The words for a clip in which somebody speaks: only the people. More words, about the face or the light, made LTX-2 cut to a close-up of its own. Somebody alone goes without a name: a "Lighthouse Keeper" made the camera look for a lighthouse.
     The line itself is in the sound only: quoted here it came out as a false subtitle in 4 of 12 clips, without it in 1 of 18, and "there is no writing" painted some into 12 of 12 (T5576). painted() finds the rest."""
-    who=dressed(s,speaker(ctx,s)); how=acted(ctx,s); all_=people(ctx,s); look=who["look"].rstrip(" ."); names=[c["name"]+(f": {c['look'].rstrip(' .')}" if c["look"] else "") for c in all_]
+    who=dressed(s,speaker(ctx,s)); how=acted(ctx,s); all_=people(ctx,s); look=looking(who); names=[c["name"]+(f": {x}" if (x:=looking(c)) else "") for c in all_]
     return wording(s,"spoken",(f"{len(all_)} people stay together in the picture. {'. '.join(names)}. {who['name']} speaks" if len(all_)>1 else f"{look}. This person speaks" if look else "The person speaks")+(f" ({how})" if how else "")+(
         ", the lips clearly forming every word")+(f". In the end: {s['ending'].rstrip(' .,')}" if s["ending"].strip(" .,") else ""),log)
 def music_prompt(ctx):
@@ -869,7 +882,8 @@ def to_render(ctx, s): return s["stale"] or not take(ctx,s) and not own_take(s) 
 def voice_of(ctx, s):
     """Who says the scene's line: (sample to copy, what stands for this voice, engine options). "voice" of a film or a cast member
     is a voice of an engine from before: it has no sample, so it goes on like its first recording in the film."""
-    st=ctx["settings"]; c=says(ctx,s); own=c or not st["voice"] and ctx.get("narrator") or {}; more={k:v for k,v in (("speed",round(st["speed"]*own.get("speed",1),2)),("effect_preset",st["voice_effect"]),("how",acted(ctx,s))) if v not in (1,"",None)}
+    st=ctx["settings"]; c=says(ctx,s); other=voiced(s,c); own=other or c or not st["voice"] and ctx.get("narrator") or {}; more={k:v for k,v in (("speed",round(st["speed"]*own.get("speed",1),2)),("effect_preset",st["voice_effect"]),("how",acted(ctx,s))) if v not in (1,"",None)}
+    if other: return other, other["wav"], more
     if not c: return None if st["voice"] else ctx.get("narrator") or teller(ctx), voice_key(ctx), more
     x=None if (c["sample"] or {}).get("air") else c["sample"]  # the sound of a place is no voice
     return None if c["voice"] else x, c["voice"] or (x or {}).get("wav") or ":".join(["cast",c["id"],*filter(None,[c.get("manner")])]), more  # a voice described in other words is another voice
@@ -940,7 +954,7 @@ def compared(ctx):
     """The answer of same(), as far as it is still about the takes in the film, or None. fresh: nothing has changed since."""
     if not (got:=ctx.get("same")): return None
     now={s["id"]:t for s in ctx["scenes"] if (t:=take(ctx,s)) and levels.style(ctx,s)==ctx["style"] and not levels.going(s)}; things=[]  # what a level draws in another style is meant to look different
-    other={c["id"]:{s["id"] for s in ctx["scenes"] if worn(s,c)} for c in ctx["cast"]}  # there they are meant to look different
+    other={c["id"]:{s["id"] for s in ctx["scenes"] if worn(s,c) or marks.of(s,c["id"])["words"]} for c in ctx["cast"]}  # there they are meant to look different
     for x in got["things"]:
         there=[{**{k:q[k] for k in ("id","noted","clash")},"state":"fine" if q["state"]=="other" and now[q["id"]].get("fine") else q["state"]} for q in x["scenes"] if (now.get(q["id"]) or {}).get("clip")==q["clip"] and q["id"] not in other.get(x["id"],())]
         if len(there)>1: things.append({**{k:x[k] for k in ("name","kind","look")},"id":x["id"] if any(c["id"]==x["id"] for c in ctx["cast"]) else "","scenes":there})
@@ -987,7 +1001,7 @@ def interrupted(ctx, status, states):
     if not (b:=ctx.get("began")): return None
     what,sid,again=b["what"],b["scene"],b["again"]; ids=[s["id"] for s in ctx["scenes"]]
     if sid and sid not in ids+[c["id"] for c in ctx["cast"]]: return None  # deleted since then
-    if what in ("take","animate","rest","change"):  # each of its scenes gets one take; those that have it are not made again
+    if what in ("take","animate","rest","change","mend"):  # each of its scenes gets one take; those that have it are not made again
         i=ids.index(sid); end=i+1
         while what=="rest" and end<len(ids) and ctx["scenes"][end]["continues"]: end+=1
         i+=max(0,sum(len(s["takes"]) for s in ctx["scenes"])-b["takes"])
@@ -1014,7 +1028,7 @@ def card(ctx, job=None):
 # ---------------- the user's own pictures, videos, music and voice ----------------
 def prepare(ctx, use, raw, name):
     """Turn an uploaded file into what the film needs; slow, so it runs before attach() and without the lock.
-    use: picture (or video; for a scene), end (picture a scene arrives at), cast (picture of a cast member), recording (a scene's
+    use: picture (or video; for a scene), end (picture a scene arrives at), sketch (how a scene's picture is composed, see layout.py), cast (picture of a cast member), recording (a scene's
     narration), follow (a video that shows a scene's people how to move), music, logo, voice (a sample of the narrator, or of a cast member), sound (a piece anywhere under the film)."""
     kind=P.probe(raw)[0]; by=made.given(raw,{"music":"music","sound":"effects","voice":"voice","recording":"voice"}.get(use) or ("video" if kind=="video" else "pictures"))  # before the file is moved
     return {**prepared(ctx,use,raw,name),"credits":by}
@@ -1024,7 +1038,7 @@ def prepared(ctx, use, raw, name):
         if kind!="video": raise ValueError("There is no video in this file.")
         clip=OUTDIR/f"{tag}_follow.mp4"; P.ff("-i",raw,"-t","30","-an","-vf",P.even(raw)+"scale='trunc(min(1280,iw)/2)*2':-2,setsar=1,"+(P.sdr(raw) or "null"),"-c:v","libx264","-pix_fmt","yuv420p","-preset","fast","-crf","18",clip)  # no scene is longer
         sec=P.ff_dur(clip); return {"clip":clip.name,"name":name,"sec":sec,"thumb":P.frame_at(clip,sec/2,OUTDIR/f"{tag}_follow.jpg").name}
-    if use not in ("picture","end","cast","logo"):
+    if use not in ("picture","end","cast","logo","sketch"):
         if not sound: raise ValueError("There is no sound in this file.")
         wav=(P.own_voice if use=="voice" else P.own_sound)(raw, OUTDIR/f"{tag}_{use}.wav"); src and origin.put(wav,src)
         return {"wav":wav.name,"name":name,"sec":P.ff_dur(wav)}
@@ -1141,6 +1155,8 @@ def attach(ctx, use, sid, new, at=-1):
     if use=="recording": s["narr"]={"own":new["name"],"key":None,"wav":new["wav"],"sec":new["sec"]}; ctx["settings"]["narrate"]=True; return
     if use=="follow": s.update(follow=new,photo=False,seconds=max(2,min(30,round(new["sec"])))); outdate(s,picture=False); return
     if use=="end": s.update(end=new["image"],end_own=True); outdate(s,picture=False); return
+    if use=="sketch":
+        s["sketch"]={"image":new["image"],**layout.checked(new.get("said"),{c["id"] for c in ctx["cast"] if c["kind"]=="person"})}; s["cast"]+=[w for w in s["sketch"]["who"] if w and w not in s["cast"]]; outdate(s); return
     s["image"]=new["image"]; s["own"]=True; image_changed(s)
     if "shape" in new: s["shape"]={new["image"]:new["shape"]}
     if not sid and "take" not in new: s["photo"]=ctx["mode"]=="edit"
@@ -1164,7 +1180,7 @@ def need(ctx, again=()):
     long+=titles.card_sec(st); size+=long*(2*W*H*DENSE["step"]+area*DENSE["film"])
     return round(size*st["fps"]+long*1e6)  # and a megabyte of sound for each second
 
-ONLY_NAMED = ("heard","follows","leads","built","notes","same","before","vet")  # here a file is only named, to compare it: it need not be there
+ONLY_NAMED = ("heard","follows","leads","edges","built","notes","same","before","vet")  # here a file is only named, to compare it: it need not be there
 def shows(x):
     """The names of all files that something in the manifest needs."""
     if isinstance(x,str): return {x}
@@ -1503,10 +1519,16 @@ def sketch(ctx, s, here, first, end=False):
     bodies,cam=stage.setting(s,*frame_size(ctx),end); f=OUTDIR/f"{ctx['fid']}_{s['id']}_{uuid.uuid4().hex[:6]}_stage.png"; f.write_bytes(stage.encoded(bodies,cam,".png"))
     return f,figures(ctx,s,here,first,end)
 
+def drawing(s):
+    """The user's own drawing of how the scene's picture is composed (its file), or None."""
+    f=s["sketch"] and OUTDIR/s["sketch"]["image"]; return f if f and f.is_file() and models.has("references") else None  # only that model can follow it
+def as_drawn(ctx, s):
+    """The scene as its picture is drawn: the people of the user's drawing stand on the stage, unless somebody is placed there already. For this picture alone, the scene itself stays as it is. See layout.told()."""
+    f=None if stage.start(s) else drawing(s); got=f and layout.placed(faces.read(f),s["sketch"],s,*frame_size(ctx)); return {**s,**got,"stage_end":[],"continues":False} if got else s
 def shown(ctx, s):
     """(does it follow the mannequins, the ids of those who stand among them, the cast whose pictures the scene is drawn from). None for the cast: only the words say how they look."""
     staged=bool(stage.start(s)) and models.has("references")  # only that model can follow the mannequins
-    if not (staged or with_klein(ctx,s)): return staged,(),None
+    if not (staged or drawing(s) or with_klein(ctx,s)): return staged,(),None
     placed={p["who"] for p in s["stage"]} if staged else (); return staged,placed,sorted(seen(ctx,s),key=lambda c:(c["id"] not in placed,planner.KINDS.index(c["kind"])))[:4]  # more references than that blur into each other
 def presented(here, placed, first): return "".join((f"{c['name']} is the {c['kind']}" if c["kind"]=="person" else f"The {c['kind']} is the one")+f" from image {n}. " for n,c in enumerate(here,first) if c["id"] not in placed)
 def tells(ctx, i):
@@ -1518,9 +1540,10 @@ def tells(ctx, i):
     if s["continues"] and i: out["picture"]={"none":"before"}
     elif s["own"]: out["picture"]={"none":"own"}
     else:
-        staged,placed,here=shown(ctx,s); drawn_from=here is not None
-        put("picture",lambda log: (picture_words(ctx,s,here or (),2 if staged else 1,log),levels.step(s) and models.has("references") and other_style(ctx,s,log)),nameless(ctx,figures(ctx,s,here,2) if staged else "",here or (),2)+presented(here,placed,2 if staged else 1) if drawn_from else "","" if drawn_from else P.FINE)
+        s=as_drawn(ctx,s); staged,placed,here=shown(ctx,s); drawn_from=here is not None; f=drawing(s); n=1+staged+bool(f)
+        put("picture",lambda log: (picture_words(ctx,s,here or (),n,log),levels.step(s) and models.has("references") and other_style(ctx,s,log)),nameless(ctx,(figures(ctx,s,here,n) if staged else "")+(layout.told(staged) if f else ""),here or (),n)+presented(here,placed,n) if drawn_from else "","" if drawn_from else P.FINE)
         out["picture"]["later"]=any(english(ctx,*x) is None for x in drawn_words(ctx,s))  # the writer puts them into English before it is drawn
+        s=ctx["scenes"][i]
     if s["photo"]: out["movement"]={"none":"photo"}
     elif mouth(ctx,s): put("movement",lambda log: spoken(ctx,s,log))
     elif steered(s): put("movement",lambda log: prompt(ctx,s,still=True,log=log,goes=danced(s)))
@@ -1544,7 +1567,7 @@ def will_draw(ctx, s, by_words=by_words):
     """Which model draws the scene's first picture, for the page: {name, why, lacks: a model set that is not here}, or None when nothing is drawn. Why is a word that brushes.js has the sentence for."""
     if own_take(s) or s["own"] or s["continues"] and ctx["scenes"] and ctx["scenes"][0]["id"]!=s["id"]: return None
     staged,_,here=shown(ctx,s)
-    if here is not None: return {"name":models.titled("references"),"why":"stage" if staged else "cast","lacks":""}
+    if here is not None: return {"name":models.titled("references"),"why":"stage" if staged else "sketch" if drawing(s) else "cast","lacks":""}
     return by_words(ctx,s)
 def will_animate(ctx, s):
     """The same for the model that animates it, see filmed()."""
@@ -1596,21 +1619,23 @@ def draw(j, ctx, s):
     return new
 def drawn_first(j, ctx, s):
     """The same, in the style the scene begins in."""
-    P.check_stop(); j["scene"]=s["id"]; staged,placed,here=shown(ctx,s)
+    P.check_stop(); j["scene"]=s["id"]; own_scene,s=s,as_drawn(ctx,s); staged,placed,here=shown(ctx,s)
     if here is not None:
         for c in here:
             if not (c["image"] and (OUTDIR/c["image"]).is_file()): portrait(j,ctx,c)
         turned={b.who["who"] for v in [stage.setting(s,*frame_size(ctx))] for b in v[0] if not b.box and stage.away(b,v[1],v[0])} if staged else ()
-        P.check_stop(); j["step"]="Drawing the first image"; refs=[OUTDIR/c["image"] for c in here]; plan,who=sketch(ctx,s,here,2) if staged else (None,"")
-        who+=presented(here,placed,2 if plan else 1); refs=[plan]*bool(plan)+refs
+        P.check_stop(); j["step"]="Drawing the first image"; refs=[OUTDIR/c["image"] for c in here]; mine=drawing(s); n=1+staged+bool(mine); plan,who=sketch(ctx,s,here,n) if staged else (None,""); own=None
+        if mine:
+            im,how=layout.fitted(faces.read(mine),*frame_size(ctx)); own=OUTDIR/f"{ctx['fid']}_{s['id']}_{uuid.uuid4().hex[:6]}_sketch.png"; own.write_bytes(cv2.imencode(".png",im)[1].tobytes()); who+=layout.told(staged)
+        who+=presented(here,placed,n); refs=[f for f in (plan,own) if f]+refs
         people={c["id"]:OUTDIR/c["image"] for c in here if c["kind"]=="person"} if faces.ready() else {}
         for c in here if s["shot"] not in ("extreme wide","wide","full") else []:  # there a close-up makes the person appear twice
             if len(refs)<5 and c["id"] in people and c["id"] not in turned and (up:=faces.close_up(people[c["id"]])): refs.append(up); who+=f"Image {len(refs)} shows the face of {c['name']} up close. "
         like={}
-        def likest(): pic,who_=faces.likest(lambda: drawn(lambda w,h: P.klein(nameless(ctx,who,here,2 if plan else 1)+picture_words(ctx,s,here,2 if plan else 1),refs,w,h),*frame_size(ctx)),people,alone(ctx,s,here)); like.update(who_); return pic
+        def likest(): pic,who_=faces.likest(lambda: drawn(lambda w,h: P.klein(nameless(ctx,who,here,n)+picture_words(ctx,s,here,n),refs,w,h),*frame_size(ctx)),people,alone(ctx,s,here)); like.update(who_); return pic
         try: img=pictured(ctx,s["id"],likest)
-        finally: plan and rid(plan)
-        s["likeness"]={"image":img,"who":like}; return img
+        finally: [rid(f) for f in (plan,own) if f]
+        own_scene["likeness"]={"image":img,"who":like}; return img
     st=ctx["settings"]; mdl,lora,fits=picks(ctx,s); auto=drawer(ctx,s)=="auto"
     if not auto and (not lora or mdl.startswith(rig.MARK)):
         j["step"]="Drawing the first image"; return pictured(ctx,s["id"],lambda: COMFY_IN/_retry(lambda: P.first_frame(picture_words(ctx,s),mdl,*frame_size(ctx),f"{ctx['fid']}{s['id']}",lora,st.get("lora_weight",0.8))))
@@ -1677,7 +1702,7 @@ def end_picture(j, ctx, s, start, new=False):
     shortcut: a scene that begins on the way, or goes on from one that does, is one step further from the first style; begin it anew when the colours suffer."""
     if s["end_own"]: return OUTDIR/s["end"]
     if not (levels.turns(s) and models.has("references")): return arrival(j,ctx,s,start,new)
-    key=[levels.begun(ctx,s),s["turn"],s["image"] if not s["continues"] else None,frame_size(ctx),*((s.get("reworded") or {}).get(k) for k in ("ending","turn")),*(s[k] for k in ("ending","stage_end","stage","shot","angle","lens","motion"))]
+    key=[levels.begun(ctx,s),s["turn"],s["image"] if not s["continues"] else None,frame_size(ctx),*((s.get("reworded") or {}).get(k) for k in ("ending","turn")),*(s[k] for k in ("ending","stage_end","stage","shot","angle","lens","motion")),*[s["aim"]]*(s["aim"]!=[0,0,1])]
     if not new and not s["continues"] and s.get("endkey")==key and s["end"] and (OUTDIR/s["end"]).is_file(): return OUTDIR/s["end"]
     s["endkey"]=None; plain=arrival(j,ctx,s,start,new)
     s["end"]=restyled(j,ctx,s,plain or start,s["turn"]["until"],s["turn"]["from"]); s["endkey"]=key; save(ctx)
@@ -1689,7 +1714,7 @@ def arrival(j, ctx, s, start, new):
     there=s["stage_end"] if s["motion"]!="orbit" else []  # shortcut: the picture model cannot draw a place from its other side; there the words alone tell the end
     if not (s["ending"] or there) or not models.has("references"): return None
     done=wording(s,"ending",s["ending"].rstrip(" ."))  # with the words of the user, when they say it differently to the models
-    key=[done if s.get("reworded") else s["ending"],s["image"] if not s["continues"] else None,frame_size(ctx)]+([s[k] for k in ("stage_end","stage","shot","angle","lens","motion")] if there else [])
+    key=[done if s.get("reworded") else s["ending"],s["image"] if not s["continues"] else None,frame_size(ctx)]+([s[k] for k in ("stage_end","stage","shot","angle","lens","motion")]+[s["aim"]]*(s["aim"]!=[0,0,1]) if there else [])
     if new or s["continues"] or s.get("endkey")!=key or not (s["end"] and (OUTDIR/s["end"]).is_file()):
         if "ending" not in s.get("reworded",{}): to_english(j,ctx,[(s["ending"],"")]); done=english(ctx,done) or done  # not in the key: the picture stays when only the English is new
         P.check_stop(); j["step"]="Drawing the last image"
@@ -1725,7 +1750,7 @@ def number(s):
 def dance(ctx, s, step, start, image, sec, name, w, h, fps):
     """The clip of a scene whose people go from moment to moment -> (clip, what its take remembers). When only some moments are others than in the take before, only their part is made again.
     shortcut: not when the camera moves, which is done to the finished clip; keep the clip from before that when somebody needs it."""
-    rate=base_rate(fps); base=[prompt(ctx,s,still=True),image,[w,h],fps,round(sec,2),s["motion"],moments.VERSION]; now={"moved":{k:copy.deepcopy(s[k]) for k in ("stage","stage_end","moments","seconds","shot","angle","lens","motion","speaker")},"by":base}
+    rate=base_rate(fps); base=[prompt(ctx,s,still=True),image,[w,h],fps,round(sec,2),s["motion"],moments.VERSION]; now={"moved":{k:copy.deepcopy(s[k]) for k in ("stage","stage_end","moments","seconds","shot","angle","lens","motion","speaker","aim")},"by":base}
     t=take(ctx,s); had=(t or {}).get("danced"); part=None
     if had and image and s["motion"]=="static" and had["by"]==base and (OUTDIR/t["clip"]).is_file(): part=moments.changed(had["moved"],s,rate,w,h)
     if part and part[1]>=moments.frames(s,rate): part=(part[0],moments.frames({"seconds":sec},rate))  # to the end of the clip, which a long narration makes longer than the scene: they stay where the change leaves them, not where the old clip has them
@@ -1738,7 +1763,7 @@ def dance(ctx, s, step, start, image, sec, name, w, h, fps):
         for k in ("lead","masks"): (OUTDIR/f"{name}_stage_{k}.avi").unlink(missing_ok=True)
     if not part: times.learn("scail-2",w*h,(time.time()-t0)/sec)
     if glides(s): P.glide(clip,s["motion"])
-    return clip,{"danced":now,**({"part":part} if part else {})}
+    return clip,{"danced":now,**({"part":part,"mended":[m for m in t.get("mended") or [] if m["to"]*rate<=part[0] or m["from"]*rate>=part[1]]} if part else {})}  # what was corrected by hand elsewhere is still in the clip
 
 def new_take(j, ctx, i, chain=True, meet=True):
     """Render scene i once more and put that take in the film. It starts from the previous scene's last frame
@@ -1801,7 +1826,7 @@ def alter(j, ctx, s, text, who):
     for n,c in enumerate(cast,1): text=re.sub(rf"\b{re.escape(c['name'])}\b",f"image {n}",text) if c["name"] else text  # a name must not be translated
     words=[P.in_english(text).rstrip(" .")] if text else []
     words+=[f"Replace {TAKES_PLACE[c['kind']]} with image {n}" for n,c in enumerate(cast,1) if f"image {n}" not in " ".join(words[:1]).lower()]
-    words=". ".join(words+[f"Image {n} shows a {c['kind']}{': '+c['look'].rstrip(' .') if c['look'] else ''}" for n,c in enumerate(cast,1)])
+    words=". ".join(words+[f"Image {n} shows a {c['kind']}{': '+x if (x:=looking(c)) else ''}" for n,c in enumerate(cast,1)])
     P.check_stop(); cut=OUTDIR/f"{name}_cut.mp4"; part=["-ss",f"{a:.4f}","-i",OUTDIR/t["clip"],"-t",f"{sec:.4f}"]
     P.ff(*part,"-an","-vf",f"fps={fps}","-c:v","libx264","-pix_fmt","yuv420p","-crf","12",cut)
     was=taken_by(ctx,s,t)
@@ -1812,6 +1837,28 @@ def alter(j, ctx, s, text, who):
     new["length"]=new["sec"]; new["thumb"]=P.frame_at(clip,new["sec"]/2,OUTDIR/f"{name}.jpg").name
     if t.get("sound"): P.ff("-ss",f"{a:.4f}","-i",OUTDIR/t["sound"],"-t",f"{sec:.4f}",OUTDIR/f"{name}_sound.wav"); new["sound"]=f"{name}_sound.wav"
     s["takes"].append(new); s["take"]=len(s["takes"])-1; s["stale"]=False; save(ctx)
+
+def mend_time(ctx):
+    """[seconds to begin with, seconds for each second that is made again] of a correction by hand."""
+    w,h=frame_size(ctx); return [LOADS["scail-2"]+10,round(times.per("scail-2",w*h) or FIRST["scail-2"],1)]
+def mended(j, ctx, s, m):
+    """A new take: the one in the film with one moment corrected by hand, see mend.py. Only those seconds are made again. In all else it is the take it was: its sound, what is left out of it, what it goes on from."""
+    t=take(ctx,s); old=OUTDIR/t["clip"]; w,h=t["size"]; fps=t.get("fps",32); rate=base_rate(fps); name=f"{ctx['fid']}_{s['id']}_{uuid.uuid4().hex[:6]}"; first,each=mend_time(ctx)
+    all_=moments.frames({"seconds":t["sec"]},rate); a,b=mend.span(m,t["sec"],rate,all_); part=(b-a)/rate; ref=COMFY_IN/f"{name}.png"; was=taken_by(ctx,s,t)
+    j["scene"]=s["id"]; j["step"]="Reading the movement"; j["eta"]=time.time()+first+each*part; P.check_stop(); W,H=P.follow_size(w,h)
+    try:
+        lead,masks,at=mend.film(t,old,m,rate,(W//2,H//2),all_,(max(0,a-P.FOLLOW_LAP),b+P.FOLLOW_JOIN+4),OUTDIR/f"{name}_stage",P.check_stop); P.frame_at(old,at,ref)
+        j["step"]=f"Animating, {m['from']:.1f} to {m['to']:.1f} s again, the rest stays"
+        with made.noting() as by: clip=_retry(lambda: P.follow(ref.name,lead,prompt(ctx,s,still=True,goes=danced(s)),t["sec"],w,h,OUTDIR/f"{name}.mp4",fps,masks,(old,a,b)))
+    finally:
+        for f in (OUTDIR/f"{name}_stage_lead.avi",OUTDIR/f"{name}_stage_masks.avi",ref): f.unlink(missing_ok=True)
+    keep_credit(ctx,clip.name,made.got(by,"",*was)); new={k:copy.deepcopy(v) for k,v in t.items() if k not in ("flaws","better","again",*(("pace","plain","sync","danced") if t.get("pace") else ()))}; same=lambda k: sorted(same_edge(t,k)|same_edge(even_time(t),k))  # a slowed clip stays as slow as it is: from now on it is the clip itself
+    new.update(clip=clip.name,sec=P.ff_dur(clip),qc=None,part=[a,b],mended=[*(t.get("mended") or []),m],edges={"start":same("start"),**({"end":same("end")} if b<all_ else {})})
+    new["thumb"]=P.frame_at(clip,min(m["at"],new["sec"]-.05),OUTDIR/f"{name}.jpg").name
+    if t.get("source"):  # the user's own video: from now on this is the clip that is kept, as in alter()
+        for k in ("speed","sound0","fit","shape","blur","aim"): new.pop(k,None)
+        new.update(source=clip.name,of=sorted(seen_from(ctx,s,t)),changed=t.get("changed") or "Corrected by hand",length=new["sec"])
+    s["takes"].append(new); s["take"]=len(s["takes"])-1; save(ctx)
 
 def unchecked(ctx, s):
     """Also a take of which only the camera was measured, because no model answered (picture None): its picture was never looked at."""
@@ -1865,7 +1912,7 @@ def check(j, ctx, i, fix, more=False):
         if not more: reviewer.unload()
         return q
     known=t.get("flaws"); q=verdict(t,more); torn=bool(t["flaws"])
-    if t.get("part"): return  # the user changed one moment and wants the rest as it was
+    if t.get("part") or t.get("mended"): return  # the user changed one moment and wants the rest as it was
     if not (q and fix and st["autofix"]) or q["picture"] is None and (known or not torn) or q["match"]>=st["qc_threshold"]: return  # None: nobody could say whether another take is better
     if s["id"] in j.get("fine",()) and (s.get("vet") or {}).get("match",good)<good: return  # the user took this picture although the checker did not: moving it once more changes nothing
     if more: reviewer.unload()
@@ -1890,7 +1937,7 @@ def workflows_ready(j, ctx, what, sid):
     for i,s in enumerate(ctx["scenes"]):
         if not (to_render(ctx,s) and not s["photo"] if what=="film" else not take(ctx,s) if what=="stills" else one is not None and one<=i<=last): continue
         goes=i and s["continues"] and what!="image"; has=s["own"] or s["image"] and (OUTDIR/s["image"]).is_file() and what not in ("take","image")
-        if not (goes or has or with_klein(ctx,s) or stage.start(s) and models.has("references")): asks.setdefault((drawer(ctx,s),"picture"),[]).append(i+1)
+        if not (goes or has or with_klein(ctx,s) or stage.start(s) and models.has("references") or drawing(s)): asks.setdefault((drawer(ctx,s),"picture"),[]).append(i+1)
         if what in ("film","take","animate","rest") and not (s["photo"] or steered(s) or mouth(ctx,s)): asks.setdefault((mover(ctx,s),"video"),[]).append(i+1)
     for (model,as_),where in asks.items():
         if not model.startswith(rig.MARK): continue
@@ -1904,11 +1951,11 @@ def render(j, ctx, *what, **more):
     try: work(j,ctx,*what,**more)
     finally:
         if (now:=sorted({*ctx.get("models",[]),*origin.named()}))!=ctx.get("models",[]): ctx["models"]=now; save(ctx)
-def work(j, ctx, what="film", sid=None, text="", who=()):
+def work(j, ctx, what="film", sid=None, text="", who=(), moment=None):
     """film: render what is missing or edited, check, mix. take (new image) / animate (same image) / image: one scene.
     rest: this scene and those that continue its shot. stills: preview images. end: the picture a scene arrives at.
     voice: record one scene's line, or say it again when there is a recording that fits (text: the number of the line that is said again, when there are several). sound: other sound effects for one scene. score: compose another version of the music. cast: draw a cast member anew, or all that have no
-    picture. same: compare who and what is seen in several scenes. alike: see one_look(), text is the name and sid the scene. hear: see captions.py, text is the language. retouch: change the picture of a scene or cast member as the text says. change: change a scene's take, see alter(). speed, fit: see recut(). pace: see repace(), text is {"points","sync"}."""
+    picture. same: compare who and what is seen in several scenes. alike: see one_look(), text is the name and sid the scene. hear: see captions.py, text is the language. retouch: change the picture of a scene or cast member as the text says. change: change a scene's take, see alter(). mend: correct one moment of it, see mended(). speed, fit: see recut(). pace: see repace(), text is {"points","sync"}."""
     scenes=ctx["scenes"]
     if what in ("cast","retouch","end","voice","sound","score","speed","fit","pace","same","alike","hear"):
         j["eta"]=time.time()+15; s=next((s for s in scenes if s["id"]==sid),None); j["scene"]=s and sid
@@ -1931,7 +1978,7 @@ def work(j, ctx, what="film", sid=None, text="", who=()):
             else: stills(j,ctx,[s]); start=OUTDIR/s["image"]
             end_picture(j,ctx,s,start,new=True); outdate(s,picture=False)
         save(ctx); return
-    if what!="change": workflows_ready(j,ctx,what,sid)
+    if what not in ("change","mend"): workflows_ready(j,ctx,what,sid)
     if what=="film":  # each kind of work for all scenes at once, as far as the scenes allow: every change of engine reloads gigabytes
         said=narrations(j,ctx,scenes)
         to_english(j,ctx,[x for s in scenes if to_render(ctx,s) and not own_take(s) for x in drawn_words(ctx,s,models.has("references"))])  # also the last pictures, which are drawn between the clips
@@ -1956,6 +2003,7 @@ def work(j, ctx, what="film", sid=None, text="", who=()):
         end=i+1
         while what=="rest" and end<len(scenes) and scenes[end]["continues"]: end+=1
         if what=="change": alter(j,ctx,s,text,who); end=i
+        if what=="mend": mended(j,ctx,s,moment); end=i
         for k in range(i,end): j["rest"]=scenes[k:end]; keeping(ctx,s,had,lambda: new_take(j,ctx,k,meet=what!="rest")); check(j,ctx,k,fix=False)
         same(j,ctx)
         if not ctx.get("file") or not all(take(ctx,x) for x in scenes): return  # no film yet to put it in

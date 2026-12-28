@@ -91,7 +91,7 @@ def keep_signs(id, signs):
 def keep_sign(id, src): keep_signs(id,{"logo":poster.cleared(cv2.imdecode(np.fromfile(src,np.uint8),cv2.IMREAD_UNCHANGED)),"logo_dark":None})
 
 @router.post("/poster")
-def poster_new(topic:str=Form(""),head:str=Form(""),text:str=Form(""),call:str=Form(""),small:str=Form(""),picture:str=Form(""),style:str=Form("photo"),font:str=Form("Heavy"),keep:bool=Form(True),brand:str=Form(""),pages:int=Form(1),file:UploadFile=File(None),logo:UploadFile=File(None)):
+def poster_new(topic:str=Form(""),head:str=Form(""),text:str=Form(""),call:str=Form(""),small:str=Form(""),qr:str=Form(""),picture:str=Form(""),style:str=Form("photo"),font:str=Form("Heavy"),keep:bool=Form(True),brand:str=Form(""),pages:int=Form(1),file:UploadFile=File(None),logo:UploadFile=File(None)):
     """topic: what it is for; the writer makes the words and the picture of it, unless they are given: head, text, call, small are used as they are, picture says what it shows.
     file: the user's own picture, used as it is, or with keep off put into a new one. logo: a picture of a logo.
     brand: the id of a brand; its colours and lettering come before the others, its logo when there is none here. The writer knows what the brand says about itself.
@@ -101,7 +101,7 @@ def poster_new(topic:str=Form(""),head:str=Form(""),text:str=Form(""),call:str=F
     if not (topic or own): raise HTTPException(400,"Say what it is for, or write the words yourself.")
     if not 1<=pages<=poster.PAGES: raise HTTPException(400,f"A post has 1 to {poster.PAGES} pictures.")
     worn=from_library(brands.get,brand) if brand else None; its=brands.signs(worn) if worn else {}
-    try: d=poster.bound({**own,"style":style,"font":font})
+    try: d=poster.bound({**own,"style":style,"font":font,"qr":qr})
     except ValueError as e: raise HTTPException(400,str(e))
     if style=="cut" and not M.has("cutout"): raise HTTPException(400,"Cutting out the subject needs the Cut-out models. You can download them on the Models page, or choose another style.")
     if mine and not keep and not M.has("references"): raise HTTPException(400,"Putting your picture into a new one needs FLUX.2 klein. You can download it on the Models page, or use your picture as it is.")
