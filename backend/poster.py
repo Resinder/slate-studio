@@ -3,7 +3,7 @@ A design is what `bound` returns, kept in the note of the result; `draw` lays it
 A post to swipe through is one design with `pages`: each further picture has words, a layout and a place of its own (LEAF), and shares colours, lettering and logo.
 A size may be laid out by itself: `alone` holds its PLACED, and `at_size` puts it in the place of the shared one.
 Lengths are pixels of the size that is drawn; letters are measured by the height of a capital."""
-import io, re, threading, zipfile
+import io, math, re, threading, zipfile
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import nullcontext
 from functools import lru_cache
@@ -43,7 +43,7 @@ STYLES = {"photo":"Full picture", "cut":"Cut out", "split":"Half and half", "fra
 SIDES = {"":"By itself", "start":"Top or left", "end":"Bottom or right"}  # where the words stand
 TEXTS = {"head":160, "text":400, "call":40, "small":160}  # the words, and how many letters each may have
 COLOURS = ("ground","ink","accent")
-DEFAULTS = {**dict.fromkeys(TEXTS,""),"style":"photo","font":"Heavy","textfont":"","upper":False,"side":"","at":None,"zoom":1.0,"logo":True,"sizes":[*FIRST],"bleed":False,"ground":"#101012","ink":"#f6f2ea","accent":"#ffcb3d","alone":{},"pages":[]}
+DEFAULTS = {**dict.fromkeys(TEXTS,""),"style":"photo","font":"Heavy","textfont":"","upper":False,"side":"","at":None,"zoom":1.0,"logo":True,"sizes":[*FIRST],"bleed":False,"qr":"","ground":"#101012","ink":"#f6f2ea","accent":"#ffcb3d","alone":{},"pages":[]}
 PLACED = ("style","side","at","zoom")  # what one size may have for itself: alone={size: these}
 LEAF = (*TEXTS,*PLACED,"alone")
 
@@ -111,6 +111,20 @@ def mark(img):
         plate=min(("#ffffff","#101012"),key=lambda c: lost(seen,c).mean()); h,w=img.shape[:2]; m=round(.16*min(w,h)); out=logo.drawn([([pill(w+2*m,h+2*m,m)],plate)],w+2*m,h+2*m,1); over(out[...,:3],img,m,m); return out
     return put
 
+# ---------------- QR code ----------------
+QR,CELLS = 300,69  # letters it may carry, and cells on a side: what 300 plain letters need, and it still fits on an end card 480 pixels high. A letter like ş counts as two there, an emoji as four
+@lru_cache(16)
+def cells(text):
+    """A QR code as a picture of one pixel per cell, dark 0 on light 255, with the quiet edge of four cells that the standard asks. ValueError when the text is too much for one."""
+    try: m=(getattr(cv2,"QRCodeEncoder_create",None) or cv2.QRCodeEncoder.create)().encode(text)
+    except cv2.error: m=None
+    if m is None or not m.size or len(m)+4>CELLS: raise ValueError("This is too long for a QR code.")
+    return cv2.copyMakeBorder(m,2,2,2,2,cv2.BORDER_CONSTANT,value=255)  # OpenCV leaves two
+def code_side(text, least, wanted):
+    """How large the code is drawn: whole pixels for each cell, at least `least` of them, so that a phone reads it."""
+    n=len(cells(text)); return n*max(math.ceil(least),round(wanted/n))
+def code_picture(text, side): return cv2.cvtColor(cv2.resize(cells(text),(side,side),interpolation=cv2.INTER_NEAREST),cv2.COLOR_GRAY2BGRA)
+
 # ---------------- words ----------------
 def split(words, wide, most):
     """Words with their widths in as few lines as fit a width -> [[word,...],...], or None when more than `most` are needed."""
@@ -158,6 +172,8 @@ def drawn(out, w, h):
 def pieces(d, what, wide, high, u, ground, middle=False):
     """The words of a design as pictures, one below the other, small enough for the box -> [(BGRA, room above it)], height. The headline gets what the others leave."""
     d={**d,"font":typefaces.here(d["font"])}; quiet=typefaces.here(d["textfont"]) if d["textfont"] else typefaces.small(d["font"]); s=1.0; upper=lambda t: logo.big({"name":d["head"]+d["text"],"tagline":d["call"]},t); what=[k for k in what if (d.get("mark") if k=="logo" else d[k].strip())]
+    def square():
+        side=code_side(d["qr"],*d["cell"]); return side,side,lambda: code_picture(d["qr"],side)
     put=lambda paths,k,dx,dy: [logo.moved(p,k,dx,dy) for p in paths]
     def text(t, font, size, ink, most, tall):
         k,rows,w,h=fitted(t,font,round(wide),max(1,round(tall)),round(size,1),most)
@@ -169,7 +185,7 @@ def pieces(d, what, wide, high, u, ground, middle=False):
         f=min(wide*.5/l.shape[1],.062*u*s/l.shape[0]*(1.5 if l.shape[0]>.7*l.shape[1] else 1)); w,h=(max(1,round(v*f)) for v in l.shape[1::-1]); return w,h,lambda: cv2.resize(l,(w,h),interpolation=cv2.INTER_AREA)
     for _ in range(14):
         got={k:(text(d[k],quiet,.025*u*s,d["ink"],9,10**6),.046) if k=="text" else (text(d[k],quiet,.019*u*s,mixed(d["ink"],ground,.22),5,10**6),.038) if k=="small" else
-            (button(d[k],.023*u*s),.05) if k=="call" else (sign(d["mark"](ground)),.05) for k in what if k!="head"}
+            (button(d[k],.023*u*s),.05) if k=="call" else (square(),.05) if k=="qr" else (sign(d["mark"](ground)),.05) for k in what if k!="head"}
         used=sum(o[1]+g*u*s for o,g in got.values())-(0 if "head" in what or not got else next(iter(got.values()))[1]*u*s)
         if used<=high*(.58 if "head" in what else 1): break
         s*=.92
@@ -208,7 +224,9 @@ def laid(d, size, pic, cut, scale):
     (_,W,H,top,foot),_=sized(size); W,H=round(W*scale),round(H*scale); wide=W>1.25*H; u=.6*min(W,H)+.4*max(W,H); m=round(.07*min(W,H)); top=max(m,round(top*H)); foot=max(m,round(foot*H)); g=d["ground"]
     style=d["style"] if pic is not None else "words"; style="photo" if style=="cut" and cut is None else style
     box,ends=subject(cut) if cut is not None else ((.25,.2,.75,.8),set()); at,zoom=d["at"],d["zoom"]
-    c=np.empty((H,W,3),np.uint8); c[:]=np.round(bgr(g)); every=("head","text","call","small","logo"); inner=W-2*m; tall=H-top-foot
+    mm=sized(size)[1]; code=(max(4,.4*W/mm[0]/scale) if mm else 4, max(.16*min(W,H),25*W/mm[0] if mm else 0))  # a cell of 0.4 mm and a code of 25 mm on paper, 4 pixels and a sixth of the short side on a screen
+    if scale!=1: code=(code[0]*scale,code[1])  # a smaller drawing shows the same, only smaller
+    d={**d,"cell":code}; c=np.empty((H,W,3),np.uint8); c[:]=np.round(bgr(g)); every=("head","text","call","small","logo","qr"); inner=W-2*m; tall=H-top-foot
     if style=="photo":
         w=(.44 if wide else 1)*W-(m if wide else 2*m); out,h=pieces(d,every,w,tall*(1 if wide else .55),u,g); start=d["side"]=="start"
         if not d["side"]: start=wide and (at[0] if at else (box[0]+box[2])/2)>=.45  # below the subject, whose upper part is what one looks at; beside it on the side with more room
@@ -258,6 +276,7 @@ def bound(d):
     if d["style"] not in STYLES or not typefaces.named(d["font"]) or d["textfont"] and not typefaces.named(d["textfont"]) or d["side"] not in SIDES: raise ValueError("unknown choice")
     if not all(re.fullmatch("#[0-9a-fA-F]{6}",str(d[k])) for k in COLOURS): raise ValueError("a colour is #rrggbb")
     for k,n in TEXTS.items(): d[k]="\n".join(" ".join(l.split()) for l in str(d[k])[:n].strip().splitlines()); d[k].strip() and [logo.letters(l,f) for l in d[k].splitlines() for f in {d["font"] if k=="head" else d["textfont"] or typefaces.small(d["font"])}]  # what a lettering lacks shows now
+    d["qr"]=str(d["qr"])[:QR].strip(); d["qr"] and cells(d["qr"])
     d["zoom"]=max(.4,min(3,float(d["zoom"]))); d["upper"],d["logo"]=bool(d["upper"]),bool(d["logo"]); d["at"]=d["at"] and [max(0,min(1,float(v))) for v in d["at"]][:2]
     if d["at"] and len(d["at"])<2: raise ValueError("a place is two numbers")
     keys=[isinstance(p,dict) and str(p.get("p")) for p in d["pages"]]

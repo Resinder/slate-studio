@@ -2,6 +2,7 @@
 import re, sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from test_film import *
+import cv2, numpy as np
 import titles as T
 
 def grey(f, at, crop="iw:ih"):
@@ -76,5 +77,19 @@ def test_film_text():
     assert not api("POST","/film",{"synopsis":"x","mode":"ad","cta":"Buy now","settings":{"card":False}})["settings"]["card"]
     media("tall.mp4","-f","lavfi","-i","testsrc=s=108x192:d=0.2"); P.upscale_video(TMP/"tall.mp4",TMP/"big.mp4",1080); assert P.ff_size(TMP/"big.mp4")==(1080,1920)
 
+def test_card_code():
+    """The QR code of the end card is read back from a picture of it, in every format, with and without logo and words."""
+    sign=TMP/"sign.png"; cv2.imwrite(str(sign),np.full((100,200,3),(30,160,20),np.uint8))
+    for w,h in ((832,480),(1920,1080),(1080,1920),(1080,1080),(480,832)):
+        for text,logo,words in (("https://example.com/menu",sign,"Try it\nexample.com"),("https://example.com/"+"a-long-way/"*25,None,"Try it"),("https://example.com/x",sign,"")):
+            out=TMP/"card.jpg"; st={**T.DEFAULTS,"card":True,"card_qr":text,"card_text":words}; T.bound(st)
+            T.sample("card",None,out,w,h,st,"en","",logo); got=cv2.QRCodeDetector().detectAndDecode(cv2.imread(str(out)))[0]
+            assert got==text[:300],(w,h,len(text),got[:40])
+    for text in ("ğ"*300,"😀"*300):
+        try: T.bound({**T.DEFAULTS,"card":True,"card_qr":text}); assert 0,text[0]
+        except ValueError as e: assert str(e)=="This is too long for a QR code."
+    st={**T.DEFAULTS,"card":True}; assert "card_qr" not in T.key(st,None),"a film of before is not made again"
+    assert T.key({**st,"card_qr":"x"},None)["card_qr"]=="x"
+
 if __name__ == "__main__":
-    test_words(); test_film_text(); shutil.rmtree(TMP,ignore_errors=True); print("titles self-check OK")
+    test_words(); test_card_code(); test_film_text(); shutil.rmtree(TMP,ignore_errors=True); print("titles self-check OK")

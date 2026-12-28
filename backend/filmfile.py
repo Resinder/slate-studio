@@ -9,7 +9,7 @@ KNOWN = 2  # raise it when an older Slate Studio could not work with the file. 2
 ENDS = "mp4|webm|wav|flac|mp3|png|jpe?g|webp"  # nothing that a browser would run
 LEFT = ("laid_by","removed","removed_sounds","removed_cast","error","failed","began","export","exports","root","echo")  # what only undo and the last job need, what the film is a version of, and what it was translated from
 # What people and the writer wrote. The page escapes these; nothing else can hold a sign that means something in a page or in a path.
-WORDS = {"title","style","synopsis","cta","name","own","look","text","visual","narration","how","action","acted","blocking","ending","sound","music_mood","changed","depicts","issues","title_text","card_text",
+WORDS = {"title","style","synopsis","cta","name","own","look","text","visual","narration","how","action","acted","blocking","ending","sound","music_mood","changed","depicts","issues","title_text","card_text","card_qr",
          "lyrics","musicstyle","musicbrief","brief","caption","course","music","fmt","imgmodel","vidmodel","lora","auto_model","built","key","endkey","tags","of","said","words","translated","english","skies","line","about","what","looks","noted","clash","by","manner","made"}
 BY = ("credits","credited")  # what made it, see made.py: beside the film in the file, because an older Slate Studio refuses what it does not know in the film itself
 SAFE = re.compile(r"(?![A-Za-z]:)[^<>\"'`&/\\]*")
