@@ -114,7 +114,7 @@ function banner(){
 async function reconnect(){
   if(kit) brandSave(); if(billLeft) savePoster(billLeft); if(lLeft) saveLogo(lLeft);  // what was changed while Slate was away
   try{
-    if(!O){O=await api("/options"); route();}
+    if(!O){const all=await api("/options"); if(!O){O=all; route();}}  // health() asks too: opened a second time, the page would forget what was pressed in between
     else if(page==="film"&&pending) flush().catch(oops);
     // a page that was opened while Slate did not answer is still empty
     else if(app.querySelector(".failed")) route(); else if((page==="home"||page==="work")&&!work.length) paintWork(); else if(page==="models"&&!I) loadMine();
