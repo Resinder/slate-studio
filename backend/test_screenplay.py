@@ -82,6 +82,7 @@ def test_table():
     assert [(s["seen"],s["sound"],[(l["speaker"],l["narration"]) for l in s["lines"]]) for s in r]==[("A cup on a table","rain",[("","Cold?")]),("Steam","",[("Ada","Not any more.")])],r
     assert said("A cup\tCold?\nSteam\tNot any more.")==[[("","Cold?")],[("","Not any more.")]]
     for t in ("| Video | Audio |\n| A cup | |\n| Steam | VO: Hot. |","Video\tAudio\nA cup\t\nSteam\tVO: Hot."): assert seen(t)==["A cup","Steam"] and said(t)==[[],[("","Hot.")]],S.read(t)  # nothing is said at first
+    for w in ("Voice","Narrator","Anlatıcı","Voix off"): t=f"| Scene | Visual | {w} |\n|---|---|---|\n| 1 | A cup | Cold? |"; assert seen(t)==["A cup"] and said(t)==[[("","Cold?")]],S.read(t)  # the row of headings is no scene
 
 def test_directions():
     """One picture for each bracket of its own and each paragraph of directions, though nobody speaks between them."""
