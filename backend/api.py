@@ -309,7 +309,7 @@ def make_film(c):
         finally: reviewer.unload()
     return film_job(fid,c,write)
 
-def make_versions(c): shapes(c); film_export(c.start,c.platforms,c.frame,False); return c.start
+def make_versions(c): shapes(c); film_export(c.start,c.platforms,c.frame,False,None); return c.start
 
 def make_translation(c):
     choose(lang=c.to); shapes(c); idle(c.start); ctx=get_film(c.start); renders(ctx)
@@ -396,7 +396,7 @@ def files_get(name:str):
     if m:=re.fullmatch(r"([0-9a-f]{12})\.(?!view\.)(\w+)(?:\.(\d+))?\.(png|pdf)",name):
         got=poster_file(m[1],m[2],m[4],page=m[3] or ""); got.headers["Content-Disposition"]=f'attachment; filename="{name}"'; return got
     if re.fullmatch("[0-9a-f]{12}",name): f=(m:=result(name)) and m.name
-    else: f=re.fullmatch(r"[0-9a-f]{12}(_(film|export)[0-9a-f]{8}|\.view)?\.(\w+)",name) and name.rsplit(".")[-1] in (*KINDS,"svg","zip") and name  # results only: not what a film is made of, and not its manifest
+    else: f=re.fullmatch(r"[0-9a-f]{12}(_(film|export)[0-9a-f]{8}|\.view)?\.(\w+)",name) and name.rsplit(".")[-1] in (*KINDS,"gif","svg","zip") and name  # results only: not what a film is made of, and not its manifest
     f=f and inside(OUTDIR,f)
     if not f: raise HTTPException(404,"There is no such file.")
     return FileResponse(f,filename=f.name)

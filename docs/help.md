@@ -679,6 +679,18 @@ Everything else has a download button under its result, and it is also under You
 
 The three dots beside the film's title have “Copy or save”. “Make a copy” gives a second film with the same scenes, takes, voices and music, for example for another format; the first one stays as it is. Choose one or several languages there: each becomes a film of its own, and the writer translates what is said and what is written on the picture. The films know each other: “Also in” above the settings leads from one to the next, and when you change a line in the first film, it offers to translate that line again in the others, but none you corrected by hand. Read the lines of the copy, then press “Update film”: only the voices and the words are made again, and a scene is animated again only when its new line is longer than its take, or when lips move in it. Lines you recorded yourself stay in the old language. “Save the file” puts the whole film in one .slate file, as a backup or for another computer. To open such a file, drop it on any page or choose “Start from a file” on the first page. The models are not in it.
 
+## The film as another file
+<!-- asfile #/work -->
+<!-- words: whatsapp email e-mail mail small smaller size megabyte mb compress too big mp3 wav sound only podcast radio gif animated television tv broadcast lufs loudness level küçült boyut sıkıştır e-posta gönder ses podcast radyo televizyon yayın hareketli -->
+Open a finished film, press Export and open “As another file”. Nothing is rendered again, each file is made from the finished film.
+
+- “Small to send” keeps the film under 16, 25 or 100 MB. Slate Studio works out how large the picture can stay and says so before it starts, also when it would look bad or the film is too long.
+- “Only the sound” gives an MP3 for a podcast or a page, or a WAV for a radio station or another program.
+- “GIF” takes up to 6 seconds. Choose where they start and how long they are; you see them at once. A GIF has no sound and is at most 480 points wide or high.
+- “For television” sets the sound to −23 LUFS (Europe) or −24 LUFS (USA), the level broadcasters ask for. The picture stays as it is.
+
+The files stand at the top of Export and go into “Everything in one zip”. When you change the film they go, and “Make them again” makes them anew.
+
 ## The film in another shape
 <!-- shapes #/work -->
 <!-- words: crop crops cut off shape upright vertical square 9:16 4:5 reframe move picture faces kırp kadraj dikey kare biçim kaydır yüz kesiliyor -->

@@ -127,7 +127,7 @@ def versions(broken):
     assert load(v["files"][2]["url"])[1]=="video/mp4" and load(v["files"][3]["url"])[0][:2]==b"PK" and P.ff_size(OUT/v["files"][2]["name"])==(1080,1920); jobs.JOBS.clear(); assert end(jid)==v
 
     was=export.version; at=threading.Event()
-    def waits(j,ctx,to,look): j["step"]="Framing"; at.set(); HOLD.wait(20); P.check_stop()
+    def waits(j,ctx,to,look,part=None): j["step"]="Framing"; at.set(); HOLD.wait(20); P.check_stop()
     HOLD.clear(); export.version=waits; make(kind="versions",start=jid,platforms=["reels","feed"]); assert at.wait(20); now=api("GET",f"{V}/jobs/{jid}"); assert (now["status"],now["step"],now["files"])==("running","Reels (1 of 2): Framing",[]),now
     refused(409,"conflict",order(kind="versions",start=jid,platforms=["reels"])); refused(409,"conflict",order(kind="translation",start=jid,to="de"))
     api("DELETE",f"{V}/jobs/{jid}"); HOLD.set(); w=end(jid); export.version=was; assert w["status"]=="cancelled" and w["files"]==v["files"],w   # what was there stays

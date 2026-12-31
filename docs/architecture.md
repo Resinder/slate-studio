@@ -7,13 +7,10 @@ backend/    (one short group per line: add a file to its group, so that two bran
             planner.py, props.py, pens.py, writer.py, reviewer.py
             origin.py
             film.py, times.py, sheet.py, night.py, tonight.py, motion.py, stage.py, posed.py, layout.py
-            titles.py, grade.py, finish.py, export.py, review.py (with review.html)
-            film.py, times.py, sheet.py, night.py, tonight.py, motion.py, stage.py, posed.py
-            titles.py, grade.py, finish.py, levels.py, export.py, review.py (with review.html)
+            titles.py, grade.py, finish.py, levels.py, export.py, asfile.py, review.py (with review.html)
             logo.py, poster.py, brands.py, typefaces.py
             solid.py
             dub.py, split.py, sung.py, natural.py, spoken.py, enhance.py, improve.py, captions.py, stretch.py, pace.py
-            dub.py, split.py, natural.py, spoken.py, enhance.py, improve.py, captions.py, stretch.py
             library.py, keeper.py, looks.py, faces.py
             onward.py
             dub.py, split.py, natural.py, spoken.py, enhance.py, improve.py, captions.py, stretch.py, pace.py
@@ -45,7 +42,7 @@ frontend/   (plain JavaScript, no build step)
             library.js, looks.js, ages.js, intake.js, voice.js
             writer.js, script.js, tell.js
             presets.js, serial.js, flow.js
-            sheet.js, export.js, review.js, post.js, filmfile.js, parcel.js
+            sheet.js, export.js, asfile.js, review.js, post.js, filmfile.js, parcel.js
             models.js, freeing.js, finds.js, made.js
             setup.js, accounts.js, place.js, copies.js, backup.js
             phone.js, connect.js, help.js
@@ -227,6 +224,9 @@ Look here first, then at the module below. The largest files have parts, each un
     Final Cut Pro 7 XML (`film.xml`). `test_export.py` plays it back and compares every picture with the film.
   - a key of `PLATFORMS` (`config.py`: frame and length limits): the takes are cropped to the faces or put on a blurred copy
     of themselves, joined again, and `titles.finish` draws the text for the new frame.
+  - a key of `asfile.KINDS` (**asfile.py**): made from the finished file alone. `mb16`, `mb25`, `mb100`: H.264 in two passes, the picture as large as it stays clean at
+    that rate (`small`), once more with a lower rate when it missed. `mp3`, `wav`. `gif`: `part` = [second, seconds]. `tv23`, `tv24`: the picture is copied, the sound
+    gets another level. `GET /film/{id}/asfile` says what a film can become before it is ordered.
   - `review` (**review.py**): `review.html` with a small copy of the film and the fonts inside, one file without a server. The client's
     answer is plain text, and `read` also understands an e-mail with times in it. `<id>_post.json` keeps the notes, the answer and
     what was sent (the spans of the scenes as they were then), so a note finds its scene after the film has changed.

@@ -3,7 +3,7 @@ import functools, hashlib, json, re, shutil, tempfile, uuid
 from pathlib import Path
 from urllib.parse import quote
 import cv2
-import brands, captions, dub, ends, enhance, export, faces, film, filmfile, made, improve, keeper, levels, library, marks, mend, onward, origin, planner, projects, review, reviewer, screenplay, scriptfile, series as serial, stage, stars, stretch, titles, webpage, writer
+import asfile, brands, captions, dub, ends, enhance, export, faces, film, filmfile, made, improve, keeper, levels, library, marks, mend, onward, origin, planner, projects, review, reviewer, screenplay, scriptfile, series as serial, stage, stars, stretch, titles, webpage, writer
 import models as M
 import night, sheet
 import pipeline as P
@@ -471,16 +471,24 @@ def film_clear_out(fid:str):
     return {**show(ctx),"freed":freed}
 
 @router.post("/film/{fid}/export")
-def film_export(fid:str, to:str|list[str]=Body([]), look:str=Body("fill"), again:bool=Body(False)):
-    """The finished film for a video editor (to: editor, a zip), as a page for whoever has to approve it (review) or for PLATFORMS, one or several. look: fill the frame, or fit into it. again: instead of that, the versions it had before its last change (`had`) and those in which the picture was moved since (`moved`), each with its own look."""
+def film_export(fid:str, to:str|list[str]=Body([]), look:str=Body("fill"), again:bool=Body(False), part:list[float]|None=Body(None)):
+    """The finished film for a video editor (to: editor, a zip), as a page for whoever has to approve it (review) for PLATFORMS or as another file (asfile.KINDS), one or several. look: fill the frame, or fit into it. again: instead of that, the versions it had before its last change (`had`) and those in which the picture was moved since (`moved`), each with its own look. part: [second, seconds] of a GIF."""
     to=list(dict.fromkeys([to] if isinstance(to,str) else to))
     with film.lock:
         idle(fid); ctx=get_film(fid)
-        pairs=[(x["to"],x["look"]) for x in ctx.get("had",[])+film.shifted(ctx)] if again else [(k,look) for k in to]
-        if not pairs or not {k for k,_ in pairs}<={"editor","review",*PLATFORMS} or look not in ("fill","fit"): raise HTTPException(400,"unknown export")
+        pairs=[(x["to"],x["look"],x.get("part")) for x in ctx.get("had",[])+film.shifted(ctx)] if again else [(k,look,part if k=="gif" else None) for k in to]
+        if not pairs or not {k for k,*_ in pairs}<={"editor","review",*PLATFORMS,*asfile.KINDS} or look not in ("fill","fit"): raise HTTPException(400,"unknown export")
         if film.view(ctx)["status"]!="done": raise HTTPException(400,"The film is not up to date. Update it first.")
-        film_job(ctx, lambda j: export.make(j,ctx,pairs), ["export",{"again":True} if again else {"to":to,"look":look}], what="export")
+        why={k:asfile.refused(ctx,k,p) for k,_,p in pairs}; pairs=[x for x in pairs if not why[x[0]]] if again else pairs
+        if not pairs or not again and any(why.values()): raise HTTPException(400,next(filter(None,why.values())))
+        film_job(ctx, lambda j: export.make(j,ctx,pairs), ["export",{"again":True} if again else {"to":to,"look":look,**({"part":part} if part else {})}], what="export")
     return show(ctx)
+@router.get("/film/{fid}/asfile")
+def film_asfile(fid:str):
+    """What the finished film can become as another file: {sec, sound: it has one, small: {kind: {w, h, poor: it looks bad, as_is: it is small enough already} or null: too long}}."""
+    ctx=get_film(fid)
+    try: return asfile.about(ctx)
+    except (KeyError,TypeError,OSError,RuntimeError): raise HTTPException(404,"This film is not finished.")
 @router.delete("/film/{fid}/had")
 def film_had_forget(fid:str):
     """The versions of before the last change are not wanted any more."""

@@ -25,7 +25,7 @@ narration, music, QC, gallery).
 
 ## Sound level
 The mix of every film, ads included, is mastered to −14 LUFS, the level YouTube and Spotify play at. Television asks for
-−23 (Europe) or −24 (US): change the level in an editor for that.
+−23 (Europe) or −24 (US): Export → As another file → For television makes that file.
 
 ## Out of scope (later)
 - On-screen product name/logo overlay and end card.

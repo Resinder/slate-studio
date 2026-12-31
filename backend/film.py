@@ -815,7 +815,7 @@ def mixes(ctx):
     return [(s["enter"],s["enter_sec"]) if i and s["enter"] and not s["continues"] else ("",0) for i,s in enumerate(ctx["scenes"])]
 def had(ctx):
     """The versions of the film before its last change, without their files, so that they can be made again. See export.py."""
-    now=[{k:x[k] for k in ("to","look")} for x in ctx.get("exports",[])]; return [x for x in ctx.get("had",[]) if x["to"] not in [y["to"] for y in now]]+now
+    now=[{k:x[k] for k in ("to","look","part") if k in x} for x in ctx.get("exports",[])]; return [x for x in ctx.get("had",[]) if x["to"] not in [y["to"] for y in now]]+now
 def crops(ctx, to, look):
     """Where the user put the picture in a version of this kind: {scene that begins a shot: [across, down]}."""
     p=PLATFORMS.get(to); return {s["id"]:s["crops"][p["shape"]] for i,s in enumerate(ctx["scenes"]) if not (i and s["continues"]) and p["shape"] in s.get("crops",{})} if p and look=="fill" else {}
