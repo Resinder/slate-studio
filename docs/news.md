@@ -6,6 +6,7 @@ The first number below is the version of this copy: the program shows it, and .g
 ## 0.9
 
 - New films are made in 1080p, with fine detail and sound effects when their models are there. Quality offers a quick look, good or best, and says how long each takes on your computer.
+- Words stay clear: where music or a sound covers what somebody says, it goes down for that line. The check of a film also names lips that are late and a style add-on that changes nothing.
 - What happened to somebody stays: a cut, sweat or a torn shirt shows in every scene after it, changes and heals from scene to scene, and goes on into the next episode. The writer notes it, the storyboard shows it, and you can change all of it.
 - Slate Studio tells you when there is a new version of it. In Setup you can also have new versions installed by themselves whenever it starts.
 - This is the first version with a number. Setup shows it, tells what is new after an update, and can go back to the version before.
