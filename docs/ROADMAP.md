@@ -142,6 +142,7 @@ Feature design docs live beside this file in `docs/`.
 - The versions of a film made again with one click after a change (#361)
 - Export: see every shape before it is made, and move the picture in the frame (#362)
 - Export: small enough to send, sound only, a GIF, and the loudness of television (#363)
+- On a phone, what is new after an update no longer covers your own work (#364)
 
 ## Under way
 - 1080p with detail and sound effects by default where the computer can (#304)
