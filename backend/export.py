@@ -109,14 +109,14 @@ def timeline(out, title, fps, size, total, video, sound):
     ET.indent(root); Path(out).write_bytes(b'<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE xmeml>\n'+ET.tostring(root,encoding="unicode").encode("utf-8"))
 
 # ---------------- for a platform ----------------
-def window(clips, W, H, tmp):
+def window(clips, W, H, tmp, how=""):
     """clips: (file, first second, seconds). Where the part of the picture sits that fills a W x H frame: 0-1 across and down. It shows as much of the faces as it can.
     shortcut: it stands still for a whole shot; follow the face when people walk out of it."""
     if not faces.ready(): return .5,.5
     boxes=[]; part=(1,1)  # both in parts of the picture
     for c,a,sec in clips:
         for t in LOOKS_AT:
-            P.check_stop(); im=faces.read(P.frame_at(c,a+t*sec,tmp/"look.png")); h,w=im.shape[:2]; k=max(W/w,H/h); part=(W/w/k,H/h/k)
+            P.check_stop(); im=faces.read(P.frame_at(c,a+t*sec,tmp/"look.png",how)); h,w=im.shape[:2]; k=max(W/w,H/h); part=(W/w/k,H/h/k)
             boxes+=[(x/w,y/h,a/w,b/h) for _,(x,y,a,b) in faces.find(im)]
     size=[a*b for _,_,a,b in boxes]; whole=sum(size)
     def best(side):

@@ -6,6 +6,8 @@ const macKeys=/Mac|iPhone|iPad/.test(navigator.platform), keysHere=s=>macKeys?s.
 const ICONS={
   more:'<path stroke-width="3" d="M5 12h.01M12 12h.01M19 12h.01"/>',
   phone:'<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/>',
+  turn:'<rect x="3.500" y="10.500" width="10" height="10" rx="1.500"/><path d="M11.500 4.500H14a5 5 0 015 5V13M16 10.500l3 3 3-3"/>',
+  mirror:'<path d="M12 3v18M9 7v10H3zM15 7v10h6z"/>',
   join:'<path d="M12 3v4M12 17v4M3 12h6M21 12h-6M6.500 9l3 3-3 3M17.500 9l-3 3 3 3"/>',
   notes:'<path d="M5 4.500h14A1.500 1.500 0 0120.500 6v9.500A1.500 1.500 0 0119 17h-6.500L8 20.500V17H5a1.500 1.500 0 01-1.500-1.500V6A1.500 1.500 0 015 4.500zM8 9h8M8 12.500h5"/>',
   ask:'<circle cx="12" cy="12" r="8.500"/><path d="M9.500 9.700a2.500 2.500 0 1 1 3.700 2.200c-.8.450-1.200.9-1.200 1.800M12 16.600v.1"/>',

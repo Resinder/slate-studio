@@ -138,9 +138,9 @@ Feature design docs live beside this file in `docs/`.
 - A change of format leaves your own clips as they are (#354)
 - Film files with your own photos open again (#355)
 - Another file in the place of your own clip, photo or sound, all else stays (#358)
+- Your own clip or photo turned, mirrored, and placed in the frame (#360)
 
 ## Under way
-- Your own clip or photo turned, mirrored, and placed in the frame
 - The versions of a film made again with one click after a change
 - 1080p with detail and sound effects by default where the computer can (#304)
 - Checks for covered words, lips against the voice, and add-ons without effect (#307)

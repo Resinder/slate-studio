@@ -2,10 +2,10 @@
 Every file of a film begins with the film's id, and so does its name in the manifest: with another id in both, nothing has to be made again.
 A .slate file may come from a stranger, so nothing in it is believed: see checked()."""
 import datetime, json, re, shutil, uuid, zipfile
-import captions, film, improve, layout, library, made, moved, pace, projects, review, typefaces
+import captions, film, improve, layout, library, made, moved, pace, planner, projects, review, typefaces
 from config import *
 
-KNOWN = 2  # raise it when an older Slate Studio could not work with the file. 2: a film with fonts of the user's own; without them the file says 1
+KNOWN = 3  # raise it when an older Slate Studio could not work with the file. 2: a film with fonts of the user's own; 3: with a photo or video that was turned or mirrored; without them the file says 1
 ENDS = "mp4|webm|wav|flac|mp3|png|jpe?g|webp"  # nothing that a browser would run
 LEFT = ("laid_by","removed","removed_sounds","removed_cast","error","failed","began","export","exports","root","echo")  # what only undo and the last job need, what the film is a version of, and what it was translated from
 # What people and the writer wrote. The page escapes these; nothing else can hold a sign that means something in a page or in a path.
@@ -77,7 +77,7 @@ def pack(ctx):
     """The .slate file, piece by piece. A font goes along when its maker allows it, else only its name does."""
     by={k:ctx[k] for k in BY if k in ctx}; own_=fonts(ctx); along={n:f for n in own_ if (f:=typefaces.file(n)) and (typefaces.of(n)[1] or {}).get("may")}; ctx={k:v for k,v in ctx.items() if k not in (*LEFT,*BY,"fonts")}; more=film.beside(ctx["fid"]); out=Out()
     with zipfile.ZipFile(out,"w") as z:
-        z.writestr("film.json",json.dumps({"slate":KNOWN if own_ else 1,"film":ctx,"beside":more,**by,**({"fonts":own_} if own_ else {})},ensure_ascii=False).encode("utf-8","replace"))
+        z.writestr("film.json",json.dumps({"slate":3 if any(x.get("turn") or x.get("mirror") for s in ctx["scenes"] for x in (*s["takes"],*s.get("placed",{}).values())) else 2 if own_ else 1,"film":ctx,"beside":more,**by,**({"fonts":own_} if own_ else {})},ensure_ascii=False).encode("utf-8","replace"))
         for f in files({**ctx,"beside":more}): yield from pour(z,out,f,f.name)
         for n,f in along.items(): yield from pour(z,out,f,f"fonts/{n}{f.suffix}")
     yield out.take()
@@ -87,17 +87,16 @@ def checked(x, key="", take=False):
     if key in WORDS and not (take and key=="sound"): return
     if isinstance(x,dict):
         for k,v in x.items():
-            if not re.fullmatch(rf"(?a:[\w-]{{1,80}}\.({ENDS}))" if key=="shape" else r"\w{1,40}",k): raise ValueError(k)
+            if not re.fullmatch(rf"(?a:[\w-]{{1,80}}\.({ENDS}))" if key in ("shape","placed") else r"\w{1,40}",k): raise ValueError(k)
             checked(v,k,take or key=="takes")
     elif isinstance(x,list):
         for y in x: checked(y,key,take or key=="takes")
     elif isinstance(x,str) and not SAFE.fullmatch(x): raise ValueError(key)
 def no_number(x): raise ValueError(x)
 def mended(t, fid):
-    """What improve.py and pace.py left in a take, out of a file: only what it writes there. Its names become paths, and "aim" goes to ffmpeg."""
-    if "aim" in t:
-        x,y=t["aim"]
-        if not all(type(k) in (int,float) and 0<=k<=1 for k in (x,y)): raise ValueError("aim")
+    """What improve.py and pace.py left in a take, out of a file: only what it writes there. Its names become paths, and how it lies in the frame goes to ffmpeg."""
+    as_said=lambda x: {k:x[k] for k in film.LAID if k in x}==planner.lying(x)
+    if not as_said(t): raise ValueError("lying")
     q=t.get("qc") or {}
     if any(d not in moved.DOES or type(far) not in (int,float) for d,far in q.get("way") or []) or type(q.get("picture",0)) not in (int,float,type(None)): raise ValueError("way")
     named=lambda n: isinstance(n,str) and re.fullmatch(own(fid),n)
@@ -109,7 +108,7 @@ def mended(t, fid):
     if "better" not in t: return
     b=t["better"]; of=b["of"]
     if not (named(of["source"]) and (of["sound"] is None or named(of["sound"])) and {*b["kinds"]}<={*improve.SOUND,*improve.PICTURE} and type(b["strength"]) in (int,float) and 0<=b["strength"]<=1
-            and {*b.get("fit",())}<={"","fill","whole"} and {*of}=={"source","sound"} and {*b}<={"of","kinds","strength","fit"}): raise ValueError("better")
+            and {*b.get("fit",())}<={"","fill","whole"} and {*of}=={"source","sound"} and {*b}<={"of","kinds","strength","fit","aim"} and as_said(b)): raise ValueError("better")
 def unpack(src):
     """A .slate file as a new film, or a Problem. Returns the film."""
     new=uuid.uuid4().hex[:12]
