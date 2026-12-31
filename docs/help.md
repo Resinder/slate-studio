@@ -679,6 +679,15 @@ Everything else has a download button under its result, and it is also under You
 
 The three dots beside the film's title have “Copy or save”. “Make a copy” gives a second film with the same scenes, takes, voices and music, for example for another format; the first one stays as it is. Choose one or several languages there: each becomes a film of its own, and the writer translates what is said and what is written on the picture. The films know each other: “Also in” above the settings leads from one to the next, and when you change a line in the first film, it offers to translate that line again in the others, but none you corrected by hand. Read the lines of the copy, then press “Update film”: only the voices and the words are made again, and a scene is animated again only when its new line is longer than its take, or when lips move in it. Lines you recorded yourself stay in the old language. “Save the file” puts the whole film in one .slate file, as a backup or for another computer. To open such a file, drop it on any page or choose “Start from a file” on the first page. The models are not in it.
 
+## The film in another shape
+<!-- shapes #/work -->
+<!-- words: crop crops cut off shape upright vertical square 9:16 4:5 reframe move picture faces kırp kadraj dikey kare biçim kaydır yüz kesiliyor -->
+A version for another platform often has another shape than the film. “Fill the frame” cuts off what does not fit and keeps faces in view; “Whole picture” shows all of it before a blurred copy.
+
+“See it, and move the picture” in Export shows every scene in that shape before the version is made, with its title, captions and logo. Drag the bright part to what should be seen, or use the arrow keys. The row below shows all scenes; a yellow dot marks those you moved. Scenes of one shot move together, and the picture stands still in the frame for the whole shot. “Place it by itself again” gives it back to Slate Studio. The same view opens from the settings of a scene.
+
+The film itself stays as it is. When a version was made before you moved the picture, Export says so, and “Make them again” makes it anew.
+
 ## Saying that AI made it
 <!-- madeby #/work -->
 <!-- words: ai label mark metadata made with ai generated disclose iptc xmp yapay zeka etiket işaret belirt -->

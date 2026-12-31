@@ -177,7 +177,7 @@ const begins=s=>F.scenes[0]===s?"":choice("enter",s.enter)+(s.enter?slide(`data-
 const ownMove=s=>(s.photo?asPhoto(s)+field("Seconds",`<input type="number" data-f="seconds" min="0.5" max="60" step="any" value="${s.seconds}">`)
     +`<span class="lab">Camera over the photo</span><div class="chips" role="group" aria-label="Camera over the photo">${["static",...Object.keys(O.glides)].map(m=>`<button type="button" class="chip" data-act="glide" data-v="${m}" data-k="g${m}" aria-pressed="${s.motion===m}">${m==="static"?"Still":nameOf("motion",m)}</button>`).join("")}</div>`
     :paceOf(s)+timeButton(s)+slide(`data-f="closer"`,"Closer",s.closer||0,0,50,1,"%")+`<p class="note small">Pull the edges of the clip on the timeline to trim it, or press S to split it at the play head.</p>`)
-  +inFrame(s.fit?s.fit==="whole":s.whole)+frameButton(s)+begins(s);
+  +inFrame(s.fit?s.fit==="whole":s.whole)+frameButton(s)+seeButton()+begins(s);
 // which model films the scene and why; paint() keeps it too
 const filmedBy=s=>s?.films?`<p class="note small">${tr("Filmed with {name}: {why}.",{name:esc(s.films[0]),why:because(s.films[1])})}</p>`:"";
 // what the video model is told. paint() keeps the note under it: only the server knows that the words are older than the description
@@ -206,7 +206,7 @@ const sides={
     +`<span class="lab">Size</span>`+chips("textsize","Size",[["small","Small"],["medium","Medium"],["large","Large"]],s.text_size)
     +fontPick("lettering",F.settings.lettering,s.text.split("\n")[0],{label:tr("Font, for the whole film"),fold:true,lang:F.settings.lang,was:F.fonts})
     +`<p class="note small">They are there as long as the clip. A title over the opening and captions of what is said are among the settings of the whole film, under Text.</p>`,
-  move:s=>joint(s)||s.photo?ownMove(s)+(joint(s)?levelPick(s):""):timeButton(s)+(s.state!=="new"&&current(s)?.source?paceOf(s)+inFrame(s.whole)+frameButton(s):s.image&&s.own?asPhoto(s):"")+choice("motion",s.motion).replace(`class="choice"`,`class="choice big"`)+`<div id="filmedby" role="status">${filmedBy(s)}</div>`+(joint(s)||s.photo||s.state!=="new"&&current(s)?.source||s.follow||s.talks?"":ownModel("vidmodel",s))
+  move:s=>joint(s)||s.photo?ownMove(s)+(joint(s)?levelPick(s):""):timeButton(s)+(s.state!=="new"&&current(s)?.source?paceOf(s)+inFrame(s.whole)+frameButton(s):s.image&&s.own?asPhoto(s):"")+choice("motion",s.motion).replace(`class="choice"`,`class="choice big"`)+`<div id="filmedby" role="status">${filmedBy(s)}</div>`+(joint(s)||s.photo||s.state!=="new"&&current(s)?.source||s.follow||s.talks?"":ownModel("vidmodel",s))+seeButton()
     +(s.follow||s.talks?"":moving(s))
     +(s.talks&&s.still?`<p class="note small">The camera stands still here, because somebody speaks. ${s.continues?"In a scene that continues the previous shot it can only move closer.":"It can move closer, back, sideways, up or down."}</p>`:"")
     +(F.scenes[0]===s?"":check(`data-f="continues"`,s.continues,"Continue the previous shot","No cut: this scene starts from the last frame of the one before."))

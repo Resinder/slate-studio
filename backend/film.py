@@ -298,7 +298,7 @@ def edit(ctx, e):
             sid=str(x.get("id","")); sid=sid if re.fullmatch("[0-9a-f]{6}",sid) and sid not in used else uuid.uuid4().hex[:6]
             used.add(sid); s=old.pop(sid,None) or (twin(every[x["like"]],sid,ctx) if x.get("like") in every else new_scene(sid))
             if sid not in styles and x.get("like") in styles: styles[sid]=styles[x["like"]]
-            was={"wears":{},"reworded":{},"off":[],"unmarked":[],"tension":0,"tension_own":False,"style":"","turn":{},"placed":{},**s}; s.update(planner.normalize_scene({**x,**{k:x.get(k,was[k]) for k in ("wears","reworded","off","unmarked","tension","tension_own","level","style","turn","placed")}})); s["cast"]=[c for c in s["cast"] if c in known]
+            was={"wears":{},"reworded":{},"off":[],"unmarked":[],"tension":0,"tension_own":False,"style":"","turn":{},"placed":{},"crops":{},**s}; s.update(planner.normalize_scene({**x,**{k:x.get(k,was[k]) for k in ("wears","reworded","off","unmarked","tension","tension_own","level","style","turn","placed","crops")}})); s["cast"]=[c for c in s["cast"] if c in known]
             for p in s["stage"]+s["stage_end"]:  # who stands on the stage is in the scene
                 if p["who"] in known and p["who"] not in s["cast"]: s["cast"].append(p["who"])
             s["wears"]=fitting(ctx,s)
@@ -816,6 +816,12 @@ def mixes(ctx):
 def had(ctx):
     """The versions of the film before its last change, without their files, so that they can be made again. See export.py."""
     now=[{k:x[k] for k in ("to","look")} for x in ctx.get("exports",[])]; return [x for x in ctx.get("had",[]) if x["to"] not in [y["to"] for y in now]]+now
+def crops(ctx, to, look):
+    """Where the user put the picture in a version of this kind: {scene that begins a shot: [across, down]}."""
+    p=PLATFORMS.get(to); return {s["id"]:s["crops"][p["shape"]] for i,s in enumerate(ctx["scenes"]) if not (i and s["continues"]) and p["shape"] in s.get("crops",{})} if p and look=="fill" else {}
+def shifted(ctx):
+    """The versions of this film in which the picture has been put somewhere else since."""
+    return [x for x in ctx.get("exports",[]) if x["film"]==ctx.get("file") and x.get("at",{})!=crops(ctx,x["to"],x["look"])]
 def signature(ctx):
     """Everything the finished file depends on; differs from ctx['built'] -> the file is out of date."""
     st=ctx["settings"]; nar=st["narrate"]
@@ -1015,7 +1021,7 @@ def view(ctx, job=None, brief=False):
     kept=beside(ctx["fid"])
     built=bool(f and set(states)<={"ok"} and ctx.get("built")==signature(ctx))  # the file has every change in it, also while a job makes something from it
     status=("running" if job else "done" if built else "changed" if f else "partial" if set(states)-{"new"} else "draft")
-    return {**{k:ctx.get(k) for k in ("fid","title","synopsis","mode","cta","style","levels","settings","error","failed","brand")},"sounds":ctx.get("sounds",[]),"threads":ctx.get("threads",[]),**{k:(ctx.get(k) or {}).get("name") for k in ("song","narrator")},"fonts":ctx.get("fonts") or {},"narrator_file":(ctx.get("narrator") or {}).get("wav"),"narrator_saved":(ctx.get("narrator") or {}).get("saved"),"teller":None if ctx["settings"]["voice"] or ctx.get("narrator") else (teller(ctx) or {}).get("wav"),"logo":ctx.get("logo"),"music":(m if (m:=ctx.get("score")) and m["tags"]==music_key(ctx) else None) or ctx.get("song"),"subtitles":list(subtitles(ctx)) if f else [],"holds":holds(ctx),**{k:kept.get(k) for k in ("post","cover","review")},"file":f,"checked":ctx.get("checked") if built else None,"built":built,"exports":[x for x in ctx.get("exports",[]) if x["film"]==f],"had":ctx.get("had",[]),"status":status,"interrupted":None if job else interrupted(ctx,status,states),
+    return {**{k:ctx.get(k) for k in ("fid","title","synopsis","mode","cta","style","levels","settings","error","failed","brand")},"sounds":ctx.get("sounds",[]),"threads":ctx.get("threads",[]),**{k:(ctx.get(k) or {}).get("name") for k in ("song","narrator")},"fonts":ctx.get("fonts") or {},"narrator_file":(ctx.get("narrator") or {}).get("wav"),"narrator_saved":(ctx.get("narrator") or {}).get("saved"),"teller":None if ctx["settings"]["voice"] or ctx.get("narrator") else (teller(ctx) or {}).get("wav"),"logo":ctx.get("logo"),"music":(m if (m:=ctx.get("score")) and m["tags"]==music_key(ctx) else None) or ctx.get("song"),"subtitles":list(subtitles(ctx)) if f else [],"holds":holds(ctx),**{k:kept.get(k) for k in ("post","cover","review")},"file":f,"checked":ctx.get("checked") if built else None,"built":built,"exports":[x for x in ctx.get("exports",[]) if x["film"]==f],"had":ctx.get("had",[]),"moved":[x["to"] for x in shifted(ctx)] if f else [],"status":status,"interrupted":None if job else interrupted(ctx,status,states),
             "cast":[{**c,"fits":first_voice(c["look"])} for c in ctx["cast"]],"tunes":[{"wav":t["wav"],"sec":t["sec"],"used":t["wav"]==(ctx.get("score") or {}).get("wav"),"told":{k:v for k,v in (t.get("told") or {}).items() if k!="of"} or None,"sung":t.get("sung")} for t in ctx["tunes"]],"references":with_klein(ctx),"auto":auto,"same":compared(ctx),
             "size":frame_size(ctx),**({} if brief else {"change_time":round(change_time(ctx)),"estimate":round(estimate(ctx)),"guessed":guessed(ctx,[s for s in ctx["scenes"] if to_render(ctx,s) or job and job.get("what") in ("take","animate","rest") and s["id"]==job.get("scene")]),"rev":mark(ctx)}),"scenes":scenes,
             "job":job and {"what":job.get("what"),"part":job.get("part"),"step":job["step"],"scene":job.get("scene"),"eta":left(ctx,job)}}
@@ -1122,6 +1128,13 @@ def uncut(ctx, sid, at):
     if not s or not own_take(s): raise KeyError(sid)
     t=s["takes"][s["take"]]; src=OUTDIR/t["source"]; out=OUTDIR/f"{ctx['fid']}_{uuid.uuid4().hex[:6]}_uncut.jpg"
     try: return P.frame_at(src,max(0,min(in_source(t,at),P.ff_dur(src)-.1)),out,"scale='min(1280,iw)':'min(1280,ih)':force_original_aspect_ratio=decrease,").read_bytes()
+    finally: out.unlink(missing_ok=True)
+def glimpse(ctx, sid, at):
+    """What a scene's take shows at this second of it, in the look of the film and without words: a JPEG of at most 1280 dots."""
+    s=next((s for s in ctx["scenes"] if s["id"]==sid),None); t=s and take(ctx,s)
+    if not t: raise KeyError(sid)
+    clip=OUTDIR/t["clip"]; out=OUTDIR/f"{ctx['fid']}_{uuid.uuid4().hex[:6]}_seen.jpg"; look=finish.graph(levels.look(ctx,s),*P.ff_size(clip),"","")
+    try: return P.frame_at(clip,max(0,min(at,t["sec"]-.1)),out,(look and look+",")+"scale='min(1280,iw)':'min(1280,ih)':force_original_aspect_ratio=decrease,").read_bytes()
     finally: out.unlink(missing_ok=True)
 def still(ctx, sid, at, out):
     """The picture that a scene's take shows at this second, as the file out. Returns what the photo of it takes over from the scene; attach() sets it. A video of the user's own gives it at its own size."""

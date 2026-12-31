@@ -1,8 +1,9 @@
 """Text and logo on the film: captions, the opening title and the end card. The text is one ASS script that ffmpeg (libass) draws
 in the last pass, after enlarging, so that letters are sharp in every size. film.py says what is spoken when."""
-import re, uuid
+import re, tempfile, uuid
 from pathlib import Path
 import cv2
+import numpy as np
 import finish as finishing, pipeline as P, typefaces
 from config import rid
 
@@ -178,6 +179,12 @@ def finish(video, out, short, st, lang, said, logo, fps, fade, words=()):
     """The last pass: enlarge the film until its short side has that many lines (0: leave it), then draw on it. Its last card_sec(st) seconds become the end card."""
     w,h=P.ff_size(video); up=short/min(w,h) if short else 1; w,h=(round(x*up/2)*2 for x in (w,h))
     return draw(["-i",video],out,f"scale={w}:{h}:flags=lanczos,setsar=1",["-map","0:a?","-c:a","copy",*finishing.encode(was=17)],w,h,P.ff_dur(video),st,lang,said,logo,fps,fade,words)
+
+def letters(w, h, at, dur, st, lang, said, logo, words=()):
+    """Only what finish() draws at this second, on nothing: a PNG that lies over any picture. Drawn once on black and once on white: what differs between them is seen through."""
+    with tempfile.TemporaryDirectory(prefix="slate_",ignore_cleanup_errors=True) as tmp:
+        on=[cv2.imread(str(draw(["-f","lavfi","-i",f"color=c={c}:s={w}x{h}"],Path(tmp)/f"{c}.png",f"format=gbrp,setpts=PTS+{at}/TB",["-frames:v","1"],w,h,dur,st,lang,said,logo,words=words))).astype(np.float32) for c in ("black","white")]
+    alpha=np.clip(255-(on[1]-on[0]).mean(2,keepdims=True),0,255); return cv2.imencode(".png",np.dstack([np.clip(on[0]*255/np.maximum(alpha,1),0,255),alpha]).round().astype(np.uint8))[1].tobytes()
 
 SAMPLE = "This is how your words look on the film."
 def sample(part, picture, out, w, h, st, lang, text, logo):

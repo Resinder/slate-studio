@@ -226,6 +226,12 @@ async function walk(name){
     await page.evaluate(()=>change(()=>{F.settings.vol_music=F.settings.vol_music===40?41:40;})); await has("changed",1,0); await page.evaluate(async()=>{F=await api(`/film/${F.fid}/render`,{what:"film"}); goal="film"; paint(); poll();}); await has("done",0,1);
     await press("[data-act=exports]"); await press("#dialog [data-act=exporthad]"); await has("done",1,0);
   });
+  await does("shows the film in another shape, moves the picture there and puts it back",async()=>{
+    const now=()=>page.evaluate(()=>!pending&&!saving&&JSON.stringify([F.scenes.map(s=>s.crops["1x1"]).filter(Boolean).length,F.moved,F.built]));
+    await open("film/"+fid); await until("the film",()=>page.evaluate(()=>!!F&&!busy()&&F.exports.length===1)); await press("[data-act=exports]"); await page.evaluate(()=>{EX.to=["square"]; paintExport();}); await press("#dialog [data-act=shapesee]"); await until("the picture",()=>page.evaluate(()=>!!SEE?.r&&SEE.shape==="1x1"));
+    await page.locator("#dialog .part").focus(); await page.keyboard.press("Shift+ArrowRight"); await page.keyboard.press("Shift+ArrowDown"); await until("it is kept, and the film is still finished",async()=>await now()==='[1,["square"],true]');
+    await press("[data-act=seeback]"); await page.locator("#dialog [data-act=exporthad]").waitFor(); await press("#dialog [data-act=shapesee]"); await press("[data-act=seeauto]"); await until("it lies as before",async()=>await now()==='[0,[],true]'); await page.keyboard.press("Escape"); await page.locator("dialog[open]").waitFor({state:"hidden"});
+  });
   await does("exports it",async()=>{await press("[data-act=exports]"); await page.locator("dialog[open]").waitFor(); const zip=page.locator("dialog [data-v=editor]"); assert(!await zip.isVisible(),"the rest is not folded"); await press("[data-fold=editor] summary"); await zip.waitFor(); await page.keyboard.press("Escape"); await page.locator("dialog[open]").waitFor({state:"hidden"});});
   await does("edits files of its own",async()=>{
     await open("make/edit"); const [choose]=await Promise.all([page.waitForEvent("filechooser"),press("main [data-act=startedit]")]), clips=path.join(__dirname,"../frontend/examples/cameras/");
