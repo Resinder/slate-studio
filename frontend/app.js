@@ -232,7 +232,7 @@ async function leaveBlank(){
   try{const v=await api("/film/"+fid); if(v.rev!==rev||v.status!=="draft"||v.tunes.length||v.review?.notes.length) return; await api("/item/"+fid,undefined,"DELETE"); await api("/deleted/"+fid,undefined,"DELETE");}catch{}
 }
 async function filmPage(id){
-  page="film"; clearTimeout(pollTimer); app.innerHTML=`<p class="page dust">Opening…</p>`;
+  const fromVoice=page==="voicestudio"&&V?.fid===id&&V; page="film"; clearTimeout(pollTimer); app.innerHTML=`<p class="page dust">Opening…</p>`;
   let v; try{v=await api("/film/"+id);}catch(e){if(location.hash!=="#/film/"+id) return; page="lost"; app.innerHTML=`<div class="page"></div>`; return failed(app.firstChild,e,["#/work","Your work"]);}
   if(location.hash!=="#/film/"+id) return;
   F=v; stopping=false; goal=""; sel=tone=block=null; muted.clear(); solo.clear(); also.clear(); checkOn=false; SH=null; shFor=""; board=F.mode!=="edit"&&(busy()||!F.file); phase=busy()&&SHOOTS.includes(F.job?.what)?"shoot":""; T=0; boardTop=0; cardAt=null; watching=ahead=false; zoom=0; panel="look"; side="picture"; member=null; forget(); rewritten.clear(); pending=unkept=false; document.body.classList.add("infilm");
@@ -240,6 +240,10 @@ async function filmPage(id){
   app.innerHTML=`<nav id="steps" aria-label="${tr("Steps of the film")}"></nav><div class="film"><h1 class="sr">${madeIn(F.mode).name}</h1><div id="prog" aria-live="polite"></div><section id="view" aria-label="Viewer"><div id="vtabs"></div><div class="screen" id="screen"></div><div id="trim"></div><div id="cap"></div></section><div id="strip" role="group" aria-label="Timeline">${TIMELINE}</div>
     <aside id="side" aria-label="Settings"><div id="whylocked"></div><div id="kin"></div><div id="shown"></div><div id="info"></div><fieldset id="first" aria-describedby="whylocked"></fieldset><div id="more"></div><fieldset id="fields" aria-describedby="whylocked"></fieldset></aside></div>`;
   paint(); paintFields(); poll(); if(nightPick?.fid===id){if(F.scenes.some(s=>s.id===nightPick.id)) pick(nightPick.id); nightPick=null;} if(untouched?.fid===id&&F.mode!=="edit"){pick(F.scenes[0].id); if(matchMedia("(pointer:fine)").matches) $("#side textarea").focus();}
+  if(fromVoice){  // back where its button was pressed: at a scene, at a person, or at the narrator
+    if(F.scenes.some(s=>s.id===voiceScene)) acts.words({dataset:{id:voiceScene}}); else{member=fromVoice.member||null; acts.panel({dataset:{v:member?"cast":"voice"}});}
+    $("#side [data-act=voice]")?.focus();
+  }
   if(waiting?.fid===id){const {files}=waiting; waiting=null; addClips(files,0).then(()=>{if(page==="film"&&F.fid===id) seek(0);});}
 }
 function paint(){ // everything that comes from the server; the form fields are painted apart so that typing is never disturbed

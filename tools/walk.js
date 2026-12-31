@@ -242,6 +242,15 @@ async function walk(name){
       await page.locator("#vpace").scrollIntoViewIfNeeded(); await press("[data-act=trait][data-v='husky timbre']"); assert(await seen("[data-act=changevoice]"),"Change is out of reach"); await press("[data-act=changevoice]"); await until("changed",()=>page.evaluate(()=>!V.busy&&!!V.tries.at(-1).was),40); assert(await seen(".voicecards li:last-child .hear"),"before and after are out of sight");}
     else{const size=page.viewportSize(); await page.setViewportSize({width:800,height:860}); await open("voice/new"); await press("[data-act=fourvoices]"); await until("four in a narrow window",()=>page.evaluate(()=>!V.busy&&V.tries.length===4),40); const y=await page.evaluate(()=>document.querySelector(".voicecards").getBoundingClientRect().top); await page.setViewportSize(size); assert(y>=0&&y<430,"the first voice of four is out of sight: "+y);}
   });
+  await does("goes back from the voice studio to where it was opened",async()=>{
+    await open("work"); const id=await page.evaluate(async()=>{const v=await api("/film",{blank:true,mode:"film"}); await api("/film/"+v.fid,{scenes:[{visual:"A quay",narration:"The boats are late today."}],cast:[{kind:"person",name:"Mina",look:"a sailor"}]}); return v.fid;});
+    const goes=async(way,there)=>{await press("#side [data-act=voice]"); await page.locator("#voicehead").waitFor(); await way(); await until("the button that was pressed",()=>page.evaluate(()=>document.activeElement.matches("#side [data-act=voice]"))); assert(await page.evaluate(there),"another place: "+there);};
+    const link=()=>press(".back"), key=()=>page.goBack();
+    await open("film/"+id); await page.evaluate(()=>acts.panel({dataset:{v:"cast"}})); await press("[data-act=member]"); await goes(link,()=>panel==="cast"&&member===F.cast[0].id&&!sel); await goes(key,()=>panel==="cast"&&member===F.cast[0].id&&!sel);
+    await page.evaluate(()=>acts.panel({dataset:{v:"voice"}})); await goes(link,()=>panel==="voice"&&!sel);
+    await page.evaluate(()=>acts.words({dataset:{id:F.scenes[0].id}})); await goes(link,()=>sel===F.scenes[0].id&&side==="sound");
+    await open("work"); await open("film/"+id); assert(await page.evaluate(()=>!sel&&!member&&panel!=="cast"&&panel!=="voice"),"a film opened from elsewhere starts as ever");
+  });
   await does("paints over a part of a picture and has only that drawn anew",async()=>{
     await open("make/picture"); await press("[data-act=paintmade]"); await page.locator("#painting canvas[data-ready]").waitFor(); const box=await page.locator("#painting canvas").boundingBox(), x=box.x+box.width*.4, y=box.y+box.height*.5, was=page.url();
     if(look.hasTouch) await page.touchscreen.tap(x,y); else{await page.mouse.move(x,y); await page.mouse.down(); await page.mouse.move(x+40,y+10,{steps:4}); await page.mouse.up();}
@@ -355,6 +364,12 @@ async function walk(name){
       await until("the samples are there",()=>page.evaluate(()=>[...document.querySelectorAll("[data-sample]")].every(i=>i.hidden||i.complete)));  // else the field moves away under the press
       await press("[data-k=scard_color]"); await press("#hues [aria-label='Last used'] [data-v='#2f7d4f']"); await page.keyboard.press("Escape"); await until("the end card is saved",async()=>(await get("film/"+fid)).settings.card_color==="#2f7d4f");
     }finally{await fetch(U+"brands/"+b,{method:"DELETE"});}  // else the next browser finds two
+  });
+  await does("goes from one tile's menu straight to the next",async()=>{
+    await open("work"); const menu=page.locator("#deeds"), dots=page.locator("#all [data-act=tilemenu]"), whose=()=>page.evaluate(()=>document.querySelector("#deeds:popover-open [data-id]")?.dataset.id); await dots.first().waitFor(); await press("#all [data-act=tilemenu]"); const one=await whose(); assert(one,"the first menu");
+    const two=await dots.evaluateAll((list,one)=>list.find(b=>{const r=b.getBoundingClientRect(); return b.dataset.id!==one&&b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));})?.dataset.id,one); assert(two,"no other tile beside the menu");
+    const its=`#all [data-act=tilemenu][data-id="${two}"]`; await press(its); await until("the second one's menu",async()=>await whose()===two); assert.equal(await page.evaluate(()=>document.querySelectorAll("[data-open]").length),1);
+    await page.evaluate(()=>paintAll()); await press(its); await until("the same button closes it",async()=>!await menu.isVisible());
   });
   await does("keeps the keyboard's place when something is deleted and comes back",async()=>{
     await open("work"); await press("#all [data-act=tilemenu]"); await press("#deeds [data-act=remove]"); await says("#toast",/deleted/); await until("the focus is on the page",held);
