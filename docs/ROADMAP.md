@@ -143,6 +143,9 @@ Feature design docs live beside this file in `docs/`.
 - Export: see every shape before it is made, and move the picture in the frame (#362)
 - Export: small enough to send, sound only, a GIF, and the loudness of television (#363)
 
+**1 January 2027**
+- Somebody with many pictures opens at the pictures, not below them (#365)
+
 ## Under way
 - 1080p with detail and sound effects by default where the computer can (#304)
 - Checks for covered words, lips against the voice, and add-ons without effect (#307)
@@ -153,6 +156,9 @@ The reasons behind this order are in [needs-analysis.md](needs-analysis.md).
 **P1 — clear and easy to use (next)**
 - #347 Models page: which files your own workflows can use, and sound, upscalers and VAEs sorted by what they do;
   a newer version compared with the one you have, and updated with one button
+- #366 All sides of a person or a place with one click, a scene that takes the side its camera sees, your own photo as a side, and a 3D model kept with them
+- #367 A new look says only what was said
+- #368 Smaller graphics cards: measured, and Setup says before the download what works
 - Several words on a picture, each with its own time, place and colour
 - The rest of the interface in Turkish
 
