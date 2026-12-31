@@ -133,6 +133,7 @@ Feature design docs live beside this file in `docs/`.
 - The menus of two tiles after each other open with one press each (#350)
 - The voice studio leads back to where it was opened, and its voices come into sight on a phone (#351, #353)
 - Words on a scene are seen while they are typed (#352)
+- A page opens once, so nothing that was pressed right after the start is forgotten (#357)
 - A change of format leaves your own clips as they are (#354)
 - Film files with your own photos open again (#355)
 
