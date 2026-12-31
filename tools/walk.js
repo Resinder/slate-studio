@@ -352,6 +352,12 @@ async function walk(name){
       await press("[data-k=scard_color]"); await press("#hues [aria-label='Last used'] [data-v='#2f7d4f']"); await page.keyboard.press("Escape"); await until("the end card is saved",async()=>(await get("film/"+fid)).settings.card_color==="#2f7d4f");
     }finally{await fetch(U+"brands/"+b,{method:"DELETE"});}  // else the next browser finds two
   });
+  await does("goes from one tile's menu straight to the next",async()=>{
+    await open("work"); const menu=page.locator("#deeds"), dots=page.locator("#all [data-act=tilemenu]"), whose=()=>page.evaluate(()=>document.querySelector("#deeds:popover-open [data-id]")?.dataset.id); await dots.first().waitFor(); await press("#all [data-act=tilemenu]"); const one=await whose(); assert(one,"the first menu");
+    const two=await dots.evaluateAll((list,one)=>list.find(b=>{const r=b.getBoundingClientRect(); return b.dataset.id!==one&&b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));})?.dataset.id,one); assert(two,"no other tile beside the menu");
+    const its=`#all [data-act=tilemenu][data-id="${two}"]`; await press(its); await until("the second one's menu",async()=>await whose()===two); assert.equal(await page.evaluate(()=>document.querySelectorAll("[data-open]").length),1);
+    await page.evaluate(()=>paintAll()); await press(its); await until("the same button closes it",async()=>!await menu.isVisible());
+  });
   await does("keeps the keyboard's place when something is deleted and comes back",async()=>{
     await open("work"); await press("#all [data-act=tilemenu]"); await press("#deeds [data-act=remove]"); await says("#toast",/deleted/); await until("the focus is on the page",held);
     await press("#toast [data-act=undelete]"); await says("#toast",/back/); await until("the focus is on the page again",held);
