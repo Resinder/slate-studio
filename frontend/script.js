@@ -48,7 +48,7 @@ async function readScript(){
     now.got=await api("/script",{text}); now.auto=now.got.scenes.map(s=>s.beats[0].at); now.words=now.got.scenes.flatMap(s=>s.beats.map(b=>b.words)); now.hand=keptCuts(was,now.words);
     if(now.hand.size) try{now.got=await api("/script",{text,cuts:cutsOf(now)});}catch{now.hand.clear();}  // with them it has too many scenes now
   }catch(e){now.error=e.message;}
-  if(DRAFT.synopsis===text){SC=now; if(now.got?.parts){const {title,parts}=now.got; keepLong({title,parts:parts.map(p=>({...p,made:LONG?.parts.some(o=>o.made&&o.text===p.text)}))});} paintCuts();}
+  if(DRAFT.synopsis===text){SC=now; if(now.got?.parts){const {title,parts}=now.got; keepLong({title,parts:parts.map(p=>({...p,made:LONG?.parts.some(o=>o.made&&o.text===p.text)}))});} paintCuts();} askQuality();
 }
 async function scriptTake(file){
   if(!file||writing) return; const fd=new FormData(); fd.set("file",file);

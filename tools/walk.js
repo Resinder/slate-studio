@@ -394,6 +394,14 @@ async function walk(name){
     await press("[data-act=brandnew]"); await out(); await gone();  // it was asked anew
     await open("library"); await press(".mhead [data-act=entry]"); await page.locator("[data-l=look]").fill("words"); await out(); await still("the entry is lost"); await press("#dialog [data-act=leavenow]"); await gone();
   });
+  await does("opens somebody with many pictures at the top, where the pictures are",async()=>{
+    await open("library"); const id=await page.evaluate(async()=>{
+      const c=Object.assign(document.createElement("canvas"),{width:300,height:400}); c.getContext("2d").fillRect(0,0,300,400); const pic=await new Promise(r=>c.toBlob(r,"image/png")), f=new FormData();
+      for(const [k,v] of Object.entries({kind:"person",name:"Walk Top",look:"a tall woman"})) f.append(k,v); f.append("photo",pic,"a.png"); const {id}=await api("/library",f); await loadKept(); paintKept(); return id;
+    });
+    await press(`#kept [data-act=entry][data-id="${id}"]`); const at=await page.evaluate(()=>[$("#dialog").scrollTop,document.activeElement.tagName,!!$("#dialog .lookgrid")]);
+    await page.keyboard.press("Escape"); await page.locator("dialog[open]").waitFor({state:"hidden"}); await fetch(U+"library/"+id,{method:"DELETE"}); assert.deepEqual(at,[0,"H2",true]);
+  });
   await does("takes many files into the library at once, and what fails stays with the reason",async()=>{
     await open("library"); await page.evaluate(async()=>{
       const c=document.createElement("canvas"); c.width=c.height=64; c.getContext("2d").fillRect(0,0,64,64); const png=await new Promise(r=>c.toBlob(r,"image/png")), t=new DataTransfer();

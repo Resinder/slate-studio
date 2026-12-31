@@ -16,7 +16,7 @@ backend/    (one short group per line: add a file to its group, so that two bran
             dub.py, split.py, natural.py, spoken.py, enhance.py, improve.py, captions.py, stretch.py, pace.py
             library.py, keeper.py, looks.py, ages.py, faces.py
             webpage.py, screenplay.py, scriptfile.py
-            projects.py, series.py, presets.py, stars.py, trash.py
+            projects.py, series.py, presets.py, quality.py, stars.py, trash.py
             filmfile.py, backup.py, copies.py, report.py
             models.py, suits.py, room.py, finds.py, made.py
             setup.py, place.py, awake.py, fresh.py
@@ -41,7 +41,7 @@ frontend/   (plain JavaScript, no build step)
             library.js, looks.js, intake.js, voice.js
             library.js, looks.js, ages.js, intake.js, voice.js
             writer.js, script.js, tell.js
-            presets.js, serial.js, flow.js
+            presets.js, quality.js, serial.js, flow.js
             sheet.js, export.js, asfile.js, review.js, post.js, filmfile.js, parcel.js
             models.js, freeing.js, finds.js, made.js
             setup.js, accounts.js, place.js, copies.js, backup.js
@@ -322,6 +322,9 @@ Look here first, then at the module below. The largest files have parts, each un
   a poster keeps two copies, `<id>.logo.png` and `<id>.logo_dark.png`, because its ground may still change. `textfont` of a brand, a poster and a film is the lettering of the smaller words, "" as before there were two. What is taken out stands in `gone` for a day, so that the page can undo it. The samples on its page are drawn by the same code as the films and posters. `planner.for_brand` puts the name and `about` above the brief, and `planner.tongue` finds the language of the brief first, because a local model would take that of the background; a film keeps both, so `writer.py` has them too.
 - **presets.py**: the look and settings of a film under a name, all in `data/presets.json`. What belongs to one film is left out
   (`MINE`; also its synopsis, scenes, cast, uploaded song and logo). A narrator's voice is kept as an entry of the library.
+- **quality.py**: Quick look, Good or Best for a new film: each is a set of the settings `upscale`, `detail` and `sfx`, by the models that are here; Best also takes the shape in HD where the computer has the memory
+  (`short_of`). `POST /film` and `/film/pictures` take it as `quality` and keep only the settings; without it (the public API, a preset) `film.DEFAULTS` counts as before. `POST /quality` says how long each takes: `film.estimate` of a film
+  that is not written yet. `times.py` learns fine detail too (`detail`), and `guessed` says when a model was never measured here in that size.
 - **api.py**: the public API under `/api/v1` ([api.md](api.md)), and `Gate`, the first middleware, which decides who gets in. The API
   makes nothing itself: it calls the same functions of `web/` as the pages. A job is described from `JOBS`, and
   after a restart from the files in `outputs/`. By default the server listens on 127.0.0.1 and `Gate` only checks the Host. With `api_open` or `phones_open`
@@ -672,6 +675,7 @@ Somebody who says only a few words gets a voice that is less like theirs. The so
 - `vector.js`: draws an SVG into a PNG. `api()` does so with every SVG in a form, so the server never reads one; in an `<img>` nothing of it can run or load.
 - `writer.js`: asking the writer, and putting its changes into the open film; other openings (`POST /film/{fid}/openings`), each of which becomes a copy (`/copy` with `opening`), and shorter versions (`POST /film/{fid}/shorter`, `/copy` with `shorter`). `writer.shorter` chooses scenes and words; `film.shorten` leaves the other scenes out of the copy; `film.into` trims the takes in the first mix, when the new words are spoken and their real length is known.
 - `presets.js`: saving a film's settings, and using them in a new film or, as an edit that can be undone, in the open one.
+- `quality.js`: the quality of a new film (`DRAFT.quality`), with the time of each from `POST /quality`; "" is what the preset says.
 - `names.js`: how names are said (`/names`), one dialog for films, the Voice room and dubs.
 - `pictures.js`: the pictures in the brief of a new film (`POST /film/pictures`, a job: look at each, write, save the film).
 - `cast.js`: who and what a new film is about (`DRAFT.cast`, ids of the library), products read from their web pages (`POST /page`), and one ad for each product.

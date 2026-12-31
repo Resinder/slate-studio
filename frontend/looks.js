@@ -20,7 +20,7 @@ function lookPart(){  // what stands above the form; E.open: the open look, "new
       ${field("In your own words",`<textarea data-look="words" maxlength="500" placeholder="${a.words}">${esc(E.lookWords||"")}</textarea>`)}${a.note?`<p class="dust small">${a.note}</p>${grownUp(E)?"":`<div class="tools">${Object.keys(AGE_WORDS).map(k=>`<button type="button" data-act="age" data-id="${k}"${off}>${AGE_WORDS[k].tile}</button>`).join("")}</div>`}`:""}
       <div class="tools"><button type="button" class="primary" data-act="lookdraw" data-k="lookdraw"${off}>${icon("spark")}${busy?a.busy:"Draw it"}</button></div></div>`:"";
   return `<section class="looks ${E.kind}" aria-label="${a.title}"><h3>${a.title}</h3><p class="dust small">${a.about()}</p>${again?"":needs("Drawing these","FLUX.2 klein")}
-    <div class="lookgrid"><div class="open">${lookPic({file:E.image,small:E.small})}<b>${a.base}</b></div>${E.looks.map(l=>tile(l.id,lookPic(l),esc(l.name),lookMark(l))).join("")}${again?tile("new",`<span class="pic">${icon("plus")}</span>`,a.add):""}</div>${panel}</section>`+airPart();
+    <div class="lookgrid"><div class="open">${lookPic({file:E.image,small:E.small})}<b>${a.base}</b></div>${E.looks.map(l=>tile(l.id,lookPic(l),esc(l.name),l.mark==="agreed"?"":lookMark(l))).join("")}${again?tile("new",`<span class="pic">${icon("plus")}</span>`,a.add):""}</div>${panel}</section>`+airPart();
 }
 function airPart(){  // the sound of a place
   if(!E.id||E.kind!=="place") return ""; const off=E.working?" disabled":"", make=can("effects"), s=E.sample, busy=E.working==="air";

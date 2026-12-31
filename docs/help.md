@@ -460,6 +460,8 @@ The graphics card does one job at a time. You can order several things: they run
 
 A film takes much longer than a picture. A shorter film, a smaller format and fewer pictures per second make it faster. The open film shows how long the rest takes. Slate Studio learns that from your own renders and remembers it. Until it has animated something on your graphics card, it says “not measured on this computer yet”: the time is then that of another card and can be far off. Enlarging the film to 1080p or 4K comes at the end.
 
+When you start a film, Quality shows how long each choice takes on your computer. “Quick look” is small and has no sound effects: good for trying a story. “Good” is 1080p, with fine detail and sound effects when their models are there. “Best” also animates in HD; it needs 32 GB of memory and a graphics card with 16 GB. With a preset, its own settings count until you choose another quality. You can change each setting later, under Finish.
+
 ## The engines and their lights
 <!-- engines -->
 <!-- words: light lights stop close quit exit shut gpu ışık kapat durdur motor çıkış ekran kartı -->

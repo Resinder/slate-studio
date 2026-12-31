@@ -37,3 +37,6 @@ def per(model, area):
     with lock: took=_read()["took"]
     got=took.get(_key(model,area)) or [x for k,v in took.items() if k.rsplit("|",1)[0]==model for x in v]
     return statistics.median(got) if got else None
+def measured(model, area):
+    """Was this model measured here in this size? A larger picture takes longer than its pixels say."""
+    with lock: return bool(_read()["took"].get(_key(model,area)))
