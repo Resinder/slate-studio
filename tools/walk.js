@@ -41,6 +41,12 @@ async function walk(name){
     await open("setup"); await until("what is above has come",()=>page.evaluate(()=>!!document.querySelector("#version").textContent&&!/^Looking/.test(document.querySelector("#pc").textContent)));  // else it moves away under the press
     await press("#versions summary"); await page.locator("#versions li").first().waitFor(); await press("[data-act=goback]"); await press("#dialog button[value='']"); await page.unroute(U+"news");
   });
+  await does("tells of a new version once, and lets the user choose what happens with the next",async()=>{
+    const comes=async r=>{const j=await (await r.fetch()).json(); await r.fulfill({json:{...j,jobs:[],comes:{count:3,at:1790000000}}});};
+    await page.route(U+"health",comes); await page.evaluate(()=>localStorage.removeItem("slate.newlater")); await open(""); await page.locator("#banner [data-act=renew]").waitFor();
+    await press("#banner [data-act=newlater]"); await until("the line is gone",()=>page.locator("#banner").isHidden()); await page.evaluate(()=>health()); assert(await page.locator("#banner").isHidden(),"it was told again"); await page.unroute(U+"health");
+    await open("setup"); const how=page.locator("#updates"); await how.waitFor(); assert.equal(await how.inputValue(),"tell"); for(const v of ["auto","off","tell"]){await how.selectOption(v); await until(v,async()=>(await get("news")).updates===v);}
+  });
   await does("says which model Automatic takes, in a film and in a clip",async()=>{
     await open("film/"+fid); const film=(await get("film/"+fid)).auto, button=k=>page.locator(`[data-k=b${k}] .named`).filter({visible:true}).first(); assert.equal(await button("vidmodel").innerText(),`Automatic: ${film.vidmodel.name}`);
     await open("make/video"); await until("its name",async()=>/^Automatic: ./.test(await button("vidmodel").innerText()));

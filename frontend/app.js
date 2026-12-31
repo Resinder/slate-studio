@@ -81,7 +81,7 @@ async function health(){
   clearTimeout(healthTimer);
   let h=null; try{const r=await fetch("/health",{signal:AbortSignal.timeout(12000)}); if(r.status===403) return location.reload(); h=await r.json();}catch{}  // 403: this phone was disconnected
   if(h&&!met){met=true; if(h.needs.length&&!location.hash&&!FAR) location.hash="#/setup";}  // the first thing a new user needs
-  if(h&&H?.runs&&h.runs!==H.runs) runs=h.runs; H=h; if(h){again=h.restarting; endedJobs(h.ended);}
+  if(h&&H?.runs&&h.runs!==H.runs) runs=h.runs; H=h; if(h){again=h.restarting; endedJobs(h.ended); tellNew();}
   if(runs&&h&&!again&&page==="setup") return location.reload();  // elsewhere the banner asks: there may be typed words
   const lamp=(e,name)=>`<span>${light(e)}${name}</span>`, now=h&&!h.restarting?`${h.engine.state} ${h.voice.state==="missing"}`:"";
   document.querySelectorAll(".lights").forEach(l=>put(l,lamp(h?.engine,"Picture")+lamp(h?.voice,"Voice")+lamp(h?.writer,"Writer"))); if(enginesOpen()) paintEngines(); paintJobs();
@@ -107,7 +107,8 @@ function banner(){
     ||(h.free<3e9?`<b>The disk with your films is almost full.</b> ${gb(h.free)} are free. <button class="quiet" data-act="settings">Make room</button>`:"")
     ||(h.uncopied&&!here?`<b>${tr("Your films have not been copied for {n} days.",{n:h.uncopied})}</b> ${FAR?"":`<button class="quiet" data-act="seecopies">${tr("Look")}</button>`}`:"")
     ||(brokenNew().length?`<b>Slate Studio cannot read ${brokenNew().length===1?"one of its files":`${brokenNew().length} of its files`}.</b> The rest works. <button class="quiet" data-act="broken">What is missing?</button>`:"")
-    ||(penLess(h.writer)&&without()?`<b>${penLess(h.writer)}</b> <span class="stillworks">${without()}</span>${more}`:"");
+    ||(penLess(h.writer)&&without()?`<b>${penLess(h.writer)}</b> <span class="stillworks">${without()}</span>${more}`:"")
+    ||(newHere()&&quietFor(NEWLATER)?`<b>${tr("A new version of Slate Studio is here.")}</b> <span class="stillworks">${tr("Your films, files and settings stay as they are.")}</span> &nbsp;<button data-act="renew">${tr("Update")}</button> <button class="quiet" data-act="newlater">${tr("Not now")}</button>`:"");
   put($("#banner"),msg); $("#banner").hidden=!msg; return msg;
 }
 async function reconnect(){

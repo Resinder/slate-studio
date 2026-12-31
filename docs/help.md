@@ -439,7 +439,9 @@ Nothing is ever deleted in that folder: a film you delete here stays there, unti
 ## Updating Slate Studio
 <!-- renew #/setup -->
 <!-- words: update version new upgrade güncelle sürüm yeni versiyon yükselt news back downgrade previous release number geri dön önceki eski numara -->
-Open Setup. When there is a new version, a yellow frame at the top says what has changed: press “Update Slate Studio”. It gets the new version from GitHub and starts again. Films, files, models and settings stay as they are. While something renders, it waits: update when it is done. Slate Studio asks GitHub only when you open Setup.
+Open Setup. When there is a new version, a yellow frame at the top says what has changed: press “Update Slate Studio”. It gets the new version from GitHub and starts again. Films, files, models and settings stay as they are. While something renders, it waits: update when it is done.
+
+Slate Studio asks GitHub once a day whether there is a new version, and a line at the top tells you. “Not now” hides it for a week. Under “New versions of Slate Studio” in Setup you can have them installed whenever Slate Studio starts, or have it look only when you open Setup.
 
 After an update, the first page and Setup tell what is new until you press “Got it”. “What is new in each version” in Setup keeps all of it.
 
@@ -706,6 +708,6 @@ Open a finished film, choose no scene, and open Notes. “Make the page” gives
 ## Privacy, licences and costs
 <!-- private #/models -->
 <!-- words: privacy private data internet cloud cost price free licence commercial sell paid paying gizli internet bulut veri ücret bedava lisans ticari para satabil yüklen -->
-Slate Studio works on your computer. Your films, pictures, voices and questions are not sent to a server, unless you set up a writer that runs somewhere else. The internet is used to download models and programs, and to search for models.
+Slate Studio works on your computer. Your films, pictures, voices and questions are not sent to a server, unless you set up a writer that runs somewhere else. The internet is used to download models and programs, to search for models, and to look for new versions.
 
 Slate Studio is free (MIT licence). The models have licences of their own. LTX-2 is free below 10 million US dollars of yearly revenue, and Stable Audio 3 (sound effects) below 1 million. The Models page shows the licence of each model.

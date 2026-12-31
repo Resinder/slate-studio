@@ -20,6 +20,14 @@ function endedJobs(list=[]){ // from health(): the long jobs that ended lately
     else if((j.kind==="film"||j.kind==="dub")&&location.hash!==to){tellTo=to; toast(`${name}: ${what}`,"goto","Show");}  // quick.js tells of the others
   }
 }
+// ---- a new version of Slate Studio (comes in /health): a line at the top and one notification, then a week of quiet. There is something new almost every day, and nobody wants to hear that every day ----
+const NEWLATER="slate.newlater", NEWTOLD="slate.newtold";
+const quietFor=k=>{try{return Date.now()-(+localStorage.getItem(k)||0)>7*864e5;}catch{return true;}}, quietNow=k=>{try{localStorage.setItem(k,Date.now());}catch{}};
+const newHere=()=>H?.comes&&!FAR&&page!=="setup"&&!H.jobs.length;  // the page Setup shows it itself, and while something is made it could not be installed
+function tellNew(){
+  if(!newHere()||!away()||!tells()||!quietFor(NEWLATER)||!quietFor(NEWTOLD)) return; quietNow(NEWTOLD);
+  try{const n=new Notification(tr("A new version of Slate Studio is here."),{body:tr("Open Slate Studio to update it."),tag:"slate-new",icon:"/static/mark.svg"}); n.onclick=()=>{window.focus(); go("#/setup"); n.close();};}catch{}
+}
 const unmark=()=>{if(!marked||away()) return; marked=false; if(!(page==="film"&&busy())) document.title=document.title.replace(/^● /,"");};  // a running film has the same mark
 window.addEventListener("focus",unmark); document.addEventListener("visibilitychange",unmark);
 // ---- what is being made, and what waits for its turn: in the menu of every page (jobs in /health) ----
@@ -60,5 +68,6 @@ const tellActs={
     if(b.dataset.v==="off") localStorage.setItem("slate.tell","off");
     else{localStorage.removeItem("slate.tell"); toast(await Notification.requestPermission()==="granted"?"Slate Studio tells you when a long job is done.":"Your browser did not allow it.");}
     if(enginesOpen()) paintEngines(); paintJobs(); if(page==="film") paint(); paintOrders();},
+  newlater:()=>{quietNow(NEWLATER); banner(); app.focus({preventScroll:true}); toast(tr("You find it under Setup at any time."));},
   goto:()=>{$("#toast").hidden=true; go(tellTo);},
 };
