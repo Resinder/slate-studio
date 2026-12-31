@@ -2,7 +2,7 @@
 import json, re, zipfile
 from pathlib import Path
 from urllib.parse import quote
-import dub, film, filmfile, logo, poster, titles
+import asfile, dub, export, film, filmfile, logo, poster, titles
 from config import LANG_NAMES, OUTDIR, PLATFORMS, mtime, read_note
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import StreamingResponse
@@ -37,6 +37,7 @@ def parts(ctx, v, name):
     post=v["post"] or {}; text="\n\n".join(x for k in ("title","words","tags") if (x:=(post.get(k) or "").strip())); made={x["to"]:OUTDIR/x["file"] for x in v["exports"]}
     out=[(f"{name}.mp4",OUTDIR/v["file"])]
     out+=[(f"Platforms/{p['name']} {p['w']}x{p['h']}.mp4",made[k]) for k,p in PLATFORMS.items() if k in made]
+    out+=[(f"Other files/{name} ({k}){made[k].suffix}",made[k]) for k in asfile.KINDS if k in made]
     out+=[(f"Subtitles/{LANG_NAMES[k]}.srt",titles.srt(said)) for k,said in film.subtitles(ctx).items()]
     if text: out.append(("Text for the post.txt",text))
     if v["cover"]: out.append(("Cover.jpg",OUTDIR/v["cover"]))
@@ -50,7 +51,7 @@ def package_show(fid:str):
     all_=family(get_film(fid)); films=[]
     for c in all_:
         v=show(c); done=v["status"]=="done"; got=parts(c,v,"film") if done else []; editor=sum(weight(x) for n,x in got if n=="Video editor.zip")
-        films.append({"fid":c["fid"],"title":c["title"],"done":done,"platforms":[PLATFORMS[x["to"]]["name"] for x in v["exports"] if x["to"] in PLATFORMS],"subtitles":v["subtitles"],"post":bool(v["post"]),"cover":bool(v["cover"]),"editor":editor,"size":sum(weight(x) for _,x in got)-editor})
+        films.append({"fid":c["fid"],"title":c["title"],"done":done,"platforms":[export.names(x["to"]) for x in v["exports"] if x["to"] in (*PLATFORMS,*asfile.KINDS)],"subtitles":v["subtitles"],"post":bool(v["post"]),"cover":bool(v["cover"]),"editor":editor,"size":sum(weight(x) for _,x in got)-editor})
     return {"films":films,"posters":[{"id":i,"title":n["title"],"pictures":len(n["poster"].get("pages",[]))+1} for i,n in posters_of([c["fid"] for c in all_])]}
 
 @router.get("/film/{fid}/package.zip")
@@ -59,7 +60,7 @@ def package_get(fid:str, films:str="", posters:str="", editor:bool=False):
     ctx=get_film(fid); all_=family(ctx); wanted=[x for x in films.split(",") if x]; pictures=[x for x in posters.split(",") if x]
     if not wanted and not pictures: raise HTTPException(400,"Choose what goes in.")
     if not {*wanted}<={c["fid"] for c in all_} or not {*pictures}<={i for i,_ in posters_of([c["fid"] for c in all_])}: raise HTTPException(400,"This does not belong to the film any more.")
-    todo=[]; taken={"posters","platforms","subtitles"}  # the folders beside the opened film
+    todo=[]; taken={"posters","platforms","subtitles","other files"}  # the folders beside the opened film
     for c in all_:
         if c["fid"] not in wanted: continue
         v=show(c)

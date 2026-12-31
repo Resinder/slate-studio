@@ -3,24 +3,24 @@ shape a platform wants. Nothing is rendered again: both are made from the takes 
 import functools, math, re, shutil, tempfile, uuid, zipfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
-import faces, film, finish, levels, origin, review, titles
+import asfile, faces, film, finish, levels, origin, review, titles
 import pipeline as P
 from config import *
 
 LOOKS_AT = (.1,.5,.9)  # where in a clip faces are looked for
 
 def make(j, ctx, to):
-    """to: pairs of "editor", "review" or one of PLATFORMS, and its look: fill the frame, or fit into it. Made one after the other. A film keeps the last export of each until it changes,
+    """to: for each its kind ("editor", "review", one of PLATFORMS or of asfile.KINDS), its look (fill the frame, or fit into it) and, for a GIF, its part: [second, seconds]. Made one after the other. A film keeps the last export of each until it changes,
     and then remembers which it had (film.had). What is finished stays when a later one fails or is stopped."""
-    for n,(k,look) in enumerate(to,1): j["part"]=f"{names(k)} ({n} of {len(to)})" if len(to)>1 else ""; version(j,ctx,k,look)
-def names(to): return {"editor":"Video editor","review":"Review"}.get(to) or PLATFORMS[to]["name"]
-def version(j, ctx, to, look):
+    for n,(k,look,*part) in enumerate(to,1): j["part"]=f"{names(k)} ({n} of {len(to)})" if len(to)>1 else ""; version(j,ctx,k,look,*part)
+def names(to): return {"editor":"Video editor","review":"Review",**asfile.KINDS}.get(to) or PLATFORMS[to]["name"]
+def version(j, ctx, to, look, part=None):
     P.check_stop(); at=film.crops(ctx,to,look)
     with tempfile.TemporaryDirectory(prefix="slate_",ignore_cleanup_errors=True) as tmp:
-        made=for_editor(j,ctx,Path(tmp)) if to=="editor" else review.page(j,ctx,Path(tmp)) if to=="review" else for_platform(j,ctx,Path(tmp),PLATFORMS[to],look)
-        if made.suffix==".mp4": origin.put(made,*film.marked(ctx))
+        made=asfile.make(j,ctx,Path(tmp),to,part) if to in asfile.KINDS else for_editor(j,ctx,Path(tmp)) if to=="editor" else review.page(j,ctx,Path(tmp)) if to=="review" else for_platform(j,ctx,Path(tmp),PLATFORMS[to],look)
+        if made.suffix not in (".zip",".html"): origin.put(made,*film.marked(ctx,*("voice","music","effects") if to in asfile.SOUND else ()))
         dst=OUTDIR/f"{ctx['fid']}_export{uuid.uuid4().hex[:8]}{made.suffix}"; shutil.move(made,dst)
-    old=ctx["exports"]; ctx["exports"]=[x for x in old if x["film"]==ctx["file"] and x["to"]!=to]+[{"to":to,"look":look,"file":dst.name,"film":ctx["file"],**({"at":at} if at else {})}]; ctx["had"]=[x for x in ctx.get("had",[]) if x["to"]!=to]; film.save(ctx)
+    old=ctx["exports"]; ctx["exports"]=[x for x in old if x["film"]==ctx["file"] and x["to"]!=to]+[{"to":to,"look":look,"file":dst.name,"film":ctx["file"],**({"at":at} if at else {}),**({"part":part} if part else {}),**({"size":dst.stat().st_size} if to in asfile.KINDS else {})}]; ctx["had"]=[x for x in ctx.get("had",[]) if x["to"]!=to]; film.save(ctx)
     for x in old:
         if x not in ctx["exports"]: film.discard(x["file"])
 

@@ -4,7 +4,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from test_film import *
 import base64, io, re, urllib.request, uuid, zipfile
 import xml.etree.ElementTree as ET
-import export, faces, origin, review
+import asfile, export, faces, improve, origin, review
 from test_titles import grey
 
 def moving(start, prompt, frames, w, h, fps=32, end=None, model="auto"):
@@ -185,5 +185,43 @@ def test_window():
         assert at((100,5,30,30),W=1920,H=540)[0]==.5 and at((100,5,30,30),W=1920,H=540)[1]<.05   # a wider frame moves up and down
     finally: faces.ready,faces.read,faces.find=was; export.found.cache_clear()
 
+def test_small():
+    """How large the picture stays in so many megabytes."""
+    of=lambda sec,most,w=1920,h=1080,sound=True: (p:=asfile.small(sec,w,h,24,most,sound)) and (p["w"],p["h"],p["poor"])
+    assert of(20,16)==(1920,1080,False) and of(60,16)==(1280,720,False) and of(60,16,1080,1920)==(720,1280,False) and of(300,16)[2] is False and of(900,16)[2] and of(3600,16) is None and of(300,100)==(1920,1080,False) and of(600,100)==(1280,720,False)
+    assert of(5,16,320,192)==(320,192,False) and of(60,25,1000,1002)==(1000,1002,False),(of(5,16,320,192),of(60,25,1000,1002))
+    for sec in (3,45,200,900):
+        for most in (16,25,100): p=asfile.small(sec,1920,1080,30,most); assert (p["video"]+p["audio"])*sec/8000<most and asfile.small(sec,1920,1080,30,most,False)["audio"]==0,(sec,most,p)
+def test_asfile(v):
+    """The film as another file: nothing is rendered, each has its mark, and they are kept and made again like the other versions."""
+    from test_library import fetch
+    fid=v["fid"]; last=lambda v,k: next(x for x in v["exports"] if x["to"]==k); file=lambda v,k: OUT/last(v,k)["file"]; src=OUT/v["file"]; dur=P.ff_dur(src); say=lambda: api("GET",f"/film/{fid}/asfile"); w,h=P.ff_size(src)
+    got=say(); assert got["sound"] and abs(got["sec"]-dur)<.02 and got["small"]["mb16"]=={"w":w,"h":h,"poor":False,"as_is":True},got; api("GET","/film/000000000000/asfile",fail=404)
+    CALLS.clear(); v=make(v,["mb16","mp3","wav","tv23","tv24"]); assert not CALLS and not v["error"],v["error"]
+    assert pictures(file(v,"mb16"),24)==pictures(src,24)==pictures(file(v,"tv23"),24) and all(last(v,k)["size"]==file(v,k).stat().st_size for k in ("mb16","mp3","tv24")),v["exports"]
+    for k in ("mp3","wav"): assert P.probe(file(v,k))==("audio",True) and abs(P.ff_dur(file(v,k))-dur)<.1 and abs(improve.loudness(file(v,k))-improve.loudness(src))<.5,k
+    for k,to in asfile.TV.items(): assert abs(improve.loudness(file(v,k))-to)<.5,(k,improve.loudness(file(v,k)))
+    assert all(origin.who(file(v,k))==origin.who(src) for k in ("mb16","mp3","wav","tv23")),[origin.who(file(v,k)) for k in ("mb16","mp3","wav","tv23")]
+    # a GIF needs its seconds, and keeps them for the next time; one that begins at the end shows the last seconds
+    for bad in (None,[0,7],[-1,3],[0,.1],[1],[0,2,3]): api("POST",f"/film/{fid}/export",{"to":"gif","part":bad},fail=400)
+    def gif(part): r=api("POST",f"/film/{fid}/export",{"to":"gif","part":part}); return wait(r["fid"])
+    v=gif([1,2]); f=file(v,"gif"); size=min(1,480/max(w,h)); assert P.ff_size(f)==(round(w*size),round(h*size)) and len(pictures(f,12.5))==25 and last(v,"gif")["part"]==[1,2] and origin.who(f)==origin.who(src) and f.read_bytes()[-1:]==b";"
+    a,b=pictures(f,12.5),pictures(src,24); at=[min(range(len(b)),key=lambda n:far(a[i],b[n])) for i in (0,12,24)]; assert all(abs(n-m)<=1 for n,m in zip(at,(24,47,70))),at   # the seconds that were chosen
+    v=gif([dur-.5,2]); assert len(pictures(file(v,"gif"),12.5))==25; v=gif([1,2])
+    names=zipfile.ZipFile(io.BytesIO(fetch(f"/film/{fid}/package.zip?films={fid}"))).namelist(); assert sum(n.startswith("Other files/") for n in names)==6 and any(n.endswith("(gif).gif") for n in names),names
+    # smaller than it is: under the limit, with its sound
+    was=dict(asfile.SMALL); most=(src.stat().st_size/2+20000)/1e6; asfile.SMALL["mb25"]=most
+    try: v=make(v,"mb25"); f=file(v,"mb25"); assert f.stat().st_size<most*1e6 and P.probe(f)==("video",True) and abs(P.ff_dur(f)-dur)<.1,(f.stat().st_size,most)
+    finally: asfile.SMALL.update(was)
+    # too long, or without a sound: said before it starts. Made again, what the film cannot be any more is left out
+    facts=asfile.facts; asfile.facts=lambda n: (7200,w,h,False,10**9)
+    try:
+        assert say()["small"]=={"mb16":None,"mb25":None,"mb100":{"w":asfile.small(7200,w,h,24,100,False)["w"],"h":asfile.small(7200,w,h,24,100,False)["h"],"poor":False,"as_is":False}} and not say()["sound"],say()
+        for k in ("mb16","mp3","tv23"): api("POST",f"/film/{fid}/export",{"to":[k,"mb100"]},fail=400)
+    finally: asfile.facts=facts
+    v=run(edit(v,settings={"fade":not v["settings"]["fade"]})); assert v["exports"]==[] and next(x for x in v["had"] if x["to"]=="gif")["part"]==[1,2],v["had"]
+    api("POST",f"/film/{fid}/export",{"again":True}); v=wait(fid); assert not v["error"] and not v["had"] and last(v,"gif")["part"]==[1,2] and {"mb16","mp3","wav","tv23","tv24"}<={x["to"] for x in v["exports"]},v["exports"]
+    return v
+
 if __name__ == "__main__":
-    test_window(); v=test_platform(test_editor()); test_package(v); v=test_shapes(v); test_review(api("GET",f"/film/{v['fid']}")); shutil.rmtree(TMP,ignore_errors=True); print("export self-check OK")
+    test_window(); test_small(); v=test_platform(test_editor()); test_package(v); v=test_shapes(v); v=test_asfile(v); test_review(api("GET",f"/film/{v['fid']}")); shutil.rmtree(TMP,ignore_errors=True); print("export self-check OK")
