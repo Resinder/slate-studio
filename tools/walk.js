@@ -260,7 +260,7 @@ async function walk(name){
   });
   await does("keeps a button under the finger when a notice comes",async()=>{
     await open("make/film"); await page.waitForFunction(()=>H); const button=page.locator("main [data-act=presets]"); if(look.hasTouch) return;  // a tap is too short for it
-    await page.evaluate(()=>{H.free=1e10; banner();}); const at=await button.boundingBox(); await page.mouse.move(at.x+at.width/2,at.y+at.height/2); await page.mouse.down();
+    await page.evaluate(()=>{H.free=1e10; banner();}); await button.hover(); const at=await button.boundingBox(); await page.mouse.down();  // hover waits until the page has come to rest
     await page.evaluate(()=>{H.free=1; banner();}); assert.deepEqual(await button.boundingBox(),at,"the button moved away"); await page.mouse.up(); await page.locator("dialog[open]").waitFor(); await until("the notice comes",()=>page.evaluate(()=>/almost full/.test(document.querySelector("#banner").textContent)&&!document.querySelector("#banner").hidden));
     await page.keyboard.press("Escape"); await page.evaluate(()=>health());
   });
