@@ -448,14 +448,20 @@ def film_clear_out(fid:str):
     return {**show(ctx),"freed":freed}
 
 @router.post("/film/{fid}/export")
-def film_export(fid:str, to:str|list[str]=Body(...), look:str=Body("fill")):
-    """The finished film for a video editor (to: editor, a zip), as a page for whoever has to approve it (review) or for PLATFORMS, one or several. look: fill the frame, or fit into it."""
+def film_export(fid:str, to:str|list[str]=Body([]), look:str=Body("fill"), again:bool=Body(False)):
+    """The finished film for a video editor (to: editor, a zip), as a page for whoever has to approve it (review) or for PLATFORMS, one or several. look: fill the frame, or fit into it. again: instead of that, the versions it had before its last change (`had`), each with its own look."""
     to=list(dict.fromkeys([to] if isinstance(to,str) else to))
     with film.lock:
         idle(fid); ctx=get_film(fid)
-        if not to or not {*to}<={"editor","review",*PLATFORMS} or look not in ("fill","fit"): raise HTTPException(400,"unknown export")
+        pairs=[(x["to"],x["look"]) for x in ctx.get("had",[])] if again else [(k,look) for k in to]
+        if not pairs or not {k for k,_ in pairs}<={"editor","review",*PLATFORMS} or look not in ("fill","fit"): raise HTTPException(400,"unknown export")
         if film.view(ctx)["status"]!="done": raise HTTPException(400,"The film is not up to date. Update it first.")
-        film_job(ctx, lambda j: export.make(j,ctx,to,look), ["export",{"to":to,"look":look}], what="export")
+        film_job(ctx, lambda j: export.make(j,ctx,pairs), ["export",{"again":True} if again else {"to":to,"look":look}], what="export")
+    return show(ctx)
+@router.delete("/film/{fid}/had")
+def film_had_forget(fid:str):
+    """The versions of before the last change are not wanted any more."""
+    with film.lock: idle(fid); ctx=get_film(fid); ctx["had"]=[]; film.save(ctx)
     return show(ctx)
 
 @router.post("/film/{fid}/notes")

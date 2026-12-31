@@ -221,7 +221,7 @@ Look here first, then at the module below. The largest files have parts, each un
   estimated from the length of the words. In an upright film `SAFE` keeps captions out of what the apps cover (`ZONES` in `captions.js`; `test_captions.py` compares the two). The pictures in the Text panel (`/film/{fid}/text/{part}.jpg`) come from the same code. The fonts in
   `fonts/` are under the SIL Open Font License; for other scripts libass takes a font of the system.
 - **export.py**: `POST /film/{id}/export`, only for a film that is up to date; nothing is rendered again. One order can name
-  several platforms; a film keeps one version for each (`exports`) until it is mixed again. The timing is the film's own: `film.lay`, `film.join` and `film.tracks` do the work for `film.mix` too.
+  several platforms; a film keeps one version for each (`exports`) until it is mixed again, and then which it had (`had`). The timing is the film's own: `film.lay`, `film.join` and `film.tracks` do the work for `film.mix` too.
   - `editor`: a zip with the whole takes on the first video track, where the timeline leaves out what is trimmed; matched colours are in the pictures. Transitions, fades and the end card are cut out of the joined
     film and lie on the second track, because a take that is not trimmed has no pictures left after its end to blend with. The timeline is
     Final Cut Pro 7 XML (`film.xml`). `test_export.py` plays it back and compares every picture with the film.

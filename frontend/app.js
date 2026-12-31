@@ -398,7 +398,7 @@ function flush(){
   const once=[f,...f.cast,...f.scenes].map(o=>{const was={}; for(const k of ONCE) if(k in o){was[k]=o[k]; delete o[k];} return [o,was];});
   return saving=api("/film/"+f.fid,sent).then(v=>{ unkept=false;
     if(f.again===sent.narrator) delete f.again;
-    for(const k of ["rev","file","built","status","size","change_time","estimate","guessed","error","failed","job","song","narrator","narrator_file","teller","logo","subtitles","tunes","references","exports","music","post","cover","review","same"]) if(f[k]!==false||sent[k]===false||!["song","narrator","logo"].includes(k)) f[k]=v[k];  // taken out since then: that is still to be sent
+    for(const k of ["rev","file","built","status","size","change_time","estimate","guessed","error","failed","job","had","song","narrator","narrator_file","teller","logo","subtitles","tunes","references","exports","music","post","cover","review","same"]) if(f[k]!==false||sent[k]===false||!["song","narrator","logo"].includes(k)) f[k]=v[k];  // taken out since then: that is still to be sent
     v.cast.forEach(n=>{const c=f.cast.find(x=>x.id===n.id); if(!c) return; for(const k of ["image","own","sample","base","double"]) c[k]=n[k]; if(JSON.stringify(c.marks)===JSON.stringify(sent.cast.find(x=>x.id===n.id)?.marks)) c.marks=n.marks;});  // a step whose scene is gone begins in the next one now
     v.scenes.forEach((n,i)=>{const s=f.scenes.find(x=>x.id===n.id); if(!s) return; delete s.like;
       if(s.take===sent.scenes[i].take) s.take=n.take;

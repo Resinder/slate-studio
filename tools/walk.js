@@ -220,6 +220,12 @@ async function walk(name){
     await press("[data-act=blockuse]"); await until("the first version",async()=>(await line()).wav===was); assert.equal(await takes(),drawn,"a picture was made again");
     await press("[data-act=chsolo]"); assert(await page.evaluate(()=>rough()&&silent("music")&&!silent("narr")),"the music is still heard"); await press("[data-act=challs]"); assert(!await page.evaluate(()=>quieted()));
   });
+  await does("makes a version, changes the film and makes the version again",async()=>{
+    const has=(status,made,had)=>until(`${status}, ${made} made, ${had} from before`,()=>page.evaluate(([s,m,h])=>!busy()&&!pending&&!saving&&F.status===s&&F.exports.length===m&&F.had.length===h,[status,made,had]),60);
+    await open("film/"+fid); await has("done",0,0); await press("[data-act=exports]"); await page.evaluate(()=>{EX.to=["square"]; paintExport();}); await press("#dialog [data-act=export][data-v=platform]"); await has("done",1,0);
+    await page.evaluate(()=>change(()=>{F.settings.vol_music=F.settings.vol_music===40?41:40;})); await has("changed",1,0); await page.evaluate(async()=>{F=await api(`/film/${F.fid}/render`,{what:"film"}); goal="film"; paint(); poll();}); await has("done",0,1);
+    await press("[data-act=exports]"); await press("#dialog [data-act=exporthad]"); await has("done",1,0);
+  });
   await does("exports it",async()=>{await press("[data-act=exports]"); await page.locator("dialog[open]").waitFor(); const zip=page.locator("dialog [data-v=editor]"); assert(!await zip.isVisible(),"the rest is not folded"); await press("[data-fold=editor] summary"); await zip.waitFor(); await page.keyboard.press("Escape"); await page.locator("dialog[open]").waitFor({state:"hidden"});});
   await does("edits files of its own",async()=>{
     await open("make/edit"); const [choose]=await Promise.all([page.waitForEvent("filechooser"),press("main [data-act=startedit]")]), clips=path.join(__dirname,"../frontend/examples/cameras/");
@@ -337,6 +343,7 @@ async function walk(name){
     }
   });
   await does("finds the latest work first",async()=>{
+    await open(""); await page.evaluate(async()=>api("/night/read",{upto:(await api("/night")).upto}));  // the report on the films made by the steps before stands above it until it is read
     await open(""); await page.locator("#latest .tile").first().waitFor(); const [last,doors]=await page.evaluate(()=>["#latest .tile","#doors"].map(s=>document.querySelector(s).getBoundingClientRect()));
     assert(last.top<doors.top&&last.bottom<page.viewportSize().height,"the latest work is not on the first screen");
   });

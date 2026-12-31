@@ -665,7 +665,7 @@ Under Music, Slate Studio composes music that fits the scenes, or you upload you
 ## Exporting and downloading
 <!-- export #/work -->
 <!-- words: download save send share upload youtube tiktok reels instagram square short subtitle srt cover premiere resolve copy format dışa aktar indir paylaş gönder kare dikey kısa kapak altyazı kopya sürüm -->
-Open a finished film and press Export. Download the film as it is, or make versions for TikTok, Reels, Shorts, Instagram, a square or YouTube, several at once. Everything else is a line below that opens, such as the zip for DaVinci Resolve and Premiere Pro. A film with changes must be updated first.
+Open a finished film and press Export. Download the film as it is, or make versions for TikTok, Reels, Shorts, Instagram, a square or YouTube, several at once. Everything else is a line below that opens, such as the zip for DaVinci Resolve and Premiere Pro. A film with changes must be updated first. Its versions show the film before the change, so they go then. Export remembers which they were, and “Make them again” makes all of them, each as it was.
 
 “Shorter versions” makes the film fit into 6, 15, 30 or 60 seconds. The writer chooses the scenes that matter and shortens the words; you see each version before it is made. Each one you choose becomes a film of its own beside this one, with the takes it already has. A scene in which lips move, or which you spoke yourself, keeps its words.
 

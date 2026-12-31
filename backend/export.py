@@ -9,10 +9,10 @@ from config import *
 
 LOOKS_AT = (.1,.5,.9)  # where in a clip faces are looked for
 
-def make(j, ctx, to, look):
-    """to: "editor", "review" and any of PLATFORMS, made one after the other; look: fill the frame, or fit into it. A film keeps the last export of each until it changes.
-    What is finished stays when a later one fails or is stopped."""
-    for n,k in enumerate(to,1): j["part"]=f"{names(k)} ({n} of {len(to)})" if len(to)>1 else ""; version(j,ctx,k,look)
+def make(j, ctx, to):
+    """to: pairs of "editor", "review" or one of PLATFORMS, and its look: fill the frame, or fit into it. Made one after the other. A film keeps the last export of each until it changes,
+    and then remembers which it had (film.had). What is finished stays when a later one fails or is stopped."""
+    for n,(k,look) in enumerate(to,1): j["part"]=f"{names(k)} ({n} of {len(to)})" if len(to)>1 else ""; version(j,ctx,k,look)
 def names(to): return {"editor":"Video editor","review":"Review"}.get(to) or PLATFORMS[to]["name"]
 def version(j, ctx, to, look):
     P.check_stop()
@@ -20,7 +20,7 @@ def version(j, ctx, to, look):
         made=for_editor(j,ctx,Path(tmp)) if to=="editor" else review.page(j,ctx,Path(tmp)) if to=="review" else for_platform(j,ctx,Path(tmp),PLATFORMS[to],look)
         if made.suffix==".mp4": origin.put(made,*film.marked(ctx))
         dst=OUTDIR/f"{ctx['fid']}_export{uuid.uuid4().hex[:8]}{made.suffix}"; shutil.move(made,dst)
-    old=ctx["exports"]; ctx["exports"]=[x for x in old if x["film"]==ctx["file"] and x["to"]!=to]+[{"to":to,"look":look,"file":dst.name,"film":ctx["file"]}]; film.save(ctx)
+    old=ctx["exports"]; ctx["exports"]=[x for x in old if x["film"]==ctx["file"] and x["to"]!=to]+[{"to":to,"look":look,"file":dst.name,"film":ctx["file"]}]; ctx["had"]=[x for x in ctx.get("had",[]) if x["to"]!=to]; film.save(ctx)
     for x in old:
         if x not in ctx["exports"]: film.discard(x["file"])
 
