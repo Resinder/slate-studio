@@ -93,6 +93,8 @@ async function health(){
 // The writer is missed only where words are written: an open film, a poster, dubbing. A new film says it itself, above the words (paintPenless).
 const penLess=w=>w.state!=="ready"?tr("The writer (Ollama) is not running."):w.error?tr("The writer has no model yet."):"";
 const without=()=>page==="film"&&F?.mode!=="edit"?tr("Writing, translating and checking pictures wait for it. The rest works."):page==="quick"&&Q.kind==="poster"?tr("Without it, write the words and what the picture shows yourself."):page==="dubs"||page==="dub"?tr("Without it, you translate the lines yourself."):"";
+let pressing=false;  // a notice that comes now would push the button away from under the finger, and its click would be lost
+for(const kind of ["pointerdown","pointerup","pointercancel"]) addEventListener(kind,()=>{pressing=kind==="pointerdown"; if(!pressing) setTimeout(banner);},true);
 function banner(){
   if(H===undefined) return ""; const h=H, set=`<a class="btn" href="#/setup">Open the setup</a>`, here=page==="setup", more=FAR?"":` <a href="#/setup">${tr("Set up")}</a>`;
   const trouble=(k,name,wait)=>{const {state,error}=h[k]; if(state==="missing") return here?"":`<b>The ${name} is missing.</b> ${esc(error)} ${set}`; return state!=="starting"&&state!=="failed"?"":state==="starting"?wait&&`<b>The ${name} is starting.</b> ${wait}`
@@ -109,7 +111,7 @@ function banner(){
     ||(brokenNew().length?`<b>Slate Studio cannot read ${brokenNew().length===1?"one of its files":`${brokenNew().length} of its files`}.</b> The rest works. <button class="quiet" data-act="broken">What is missing?</button>`:"")
     ||(penLess(h.writer)&&without()?`<b>${penLess(h.writer)}</b> <span class="stillworks">${without()}</span>${more}`:"")
     ||(newHere()&&quietFor(NEWLATER)?`<b>${tr("A new version of Slate Studio is here.")}</b> <span class="stillworks">${tr("Your films, files and settings stay as they are.")}</span> &nbsp;<button data-act="renew">${tr("Update")}</button> <button class="quiet" data-act="newlater">${tr("Not now")}</button>`:"");
-  put($("#banner"),msg); $("#banner").hidden=!msg; return msg;
+  if(!pressing){put($("#banner"),msg); $("#banner").hidden=!msg;} return msg;
 }
 async function reconnect(){
   if(kit) brandSave(); if(billLeft) savePoster(billLeft); if(lLeft) saveLogo(lLeft);  // what was changed while Slate was away
