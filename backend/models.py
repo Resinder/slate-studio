@@ -499,10 +499,25 @@ GET = {}      # how to get something that is not a model: "how" of the download 
 hold = False  # Slate is about to start again: the rest of the list waits for that
 leaving = False  # it ends now: a job that began in these seconds would be lost
 def downloads():
-    """needs: the site that gives the file only with an API key, while there is none. shut: the maker sells it, so trying again does not help. page: where the site shows the model."""
+    """needs: the site that gives the file only with an API key, while there is none. shut: the maker sells it, so trying again does not help. no: what Hugging Face wants first (NO). page: where the site shows the model."""
     with lock: all_=[dict(d) for d in DOWNLOADS.values()]
     has=has_keys(); needs=lambda d,s: s if d["status"]=="error" and "API key" in d["error"] and s and not has[s] else ""
-    return {"items":[{**{k:d[k] for k in ("id","name","file","size","done","status","error","step","how")},"needs":needs(d,site_of(d["url"])),"page":(d["info"] or {}).get("url",""),"shut":d.get("shut",False)} for d in all_],"restarting":hold}
+    return {"items":[{**{k:d[k] for k in ("id","name","file","size","done","status","error","step","how")},"needs":needs(d,site_of(d["url"])),"page":(d["info"] or {}).get("url","") or ("/".join(d["url"].split("/")[:5]) if site_of(d["url"])=="huggingface" else ""),"shut":d.get("shut",False),"no":d.get("no","")} for d in all_],"restarting":hold}
+NO = {"key":"Hugging Face does not accept your API key any more. Put in a new one.",
+    "terms":"The maker asks you to accept the terms of this model once, on its page. Then try again.",
+    "waits":"You have asked for this model, and its maker has not said yes yet. Try again later.",
+    "token":"Your API key may not open models with terms. Make one of the kind “Read” and put it in.",
+    "":"Hugging Face does not give this file with your key. Its page says why."}
+def hugging_no(e):
+    """What Hugging Face wants before it gives a file although there is a key, as its refusal tells: a name in NO."""
+    if e.code==401: return "key"  # with a key it knows, it answers 403
+    said=str(e.headers.get("X-Error-Message") or "").lower()
+    return "waits" if "awaiting" in said else "token" if "fine-grained" in said else "terms" if e.headers.get("X-Error-Code")=="GatedRepo" else ""
+def door(repo):
+    """What stands before the files of a repository, asked before a download: "" nothing, "none" an account, or what hugging_no tells."""
+    try: ask(f"{HUGGING}/api/models/{repo}/auth-check",timeout=10).close(); return ""
+    except urllib.error.HTTPError as e: return "" if e.code not in (401,403) else hugging_no(e) if has_keys()["huggingface"] else "none"
+    except OSError: return ""  # nothing is known, so nothing is claimed
 def closed(d, answer=None):
     """Why a site does not give a file: its maker sells it, it wants a key, or the key there is does not open it. answer: the refusal itself, which holds the reason."""
     site=site_of(d["url"]) or "huggingface"; name=NAMES[site]; until=(d["info"] or {}).get("paid",""); said={}
@@ -512,7 +527,9 @@ def closed(d, answer=None):
     if until:
         d["shut"]=True; free=day(until)
         return Problem(f"The maker gives this file only to people who paid for it on Civitai. "+(f"It will be free from {free}." if free else "See if another version of the model is free, or buy it on its page and try again."))
-    if has_keys()[site]: return Problem(f"{name} does not give this file with your key. Open the model's page: it may be paid, or ask you to accept terms first.")
+    if has_keys()[site]:
+        if site!="huggingface": return Problem(f"{name} does not give this file with your key. Its page says why.")
+        d["no"]=hugging_no(answer) if answer else ""; return Problem(NO[d["no"]])
     return Problem(f"{name} gives this file only to people with an account{'' if site=='civitai' else ' who accepted its terms'}. Add your {name} API key, then try again.")
 
 def add(name, url, size, sha, folder, info, file, how=""):

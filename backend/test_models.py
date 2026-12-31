@@ -163,6 +163,22 @@ def main():
     # what its maker sells is not the key's fault, and has nothing to do with one
     for body,word in ((b'{"error":"Early Access","deadline":"2099-01-01T06:29:02.348Z"}',"free from 1 January 2099"),(b'{"error":"Early Access"}',"another version"),(b"<html>","Add your Civitai API key")):
         d={"url":M.CIVITAI+"/x","info":{}}; e=str(M.closed(d,io.BytesIO(body))); assert word in e and bool(d.get("shut"))==("key" not in e),e
+    # Hugging Face: what is asked for follows from its answer, and is never money
+    keep,real,sites=M.has_keys,M.ask,M.SITES; page="https://huggingface.co/a/b"; url=page+"/resolve/main/x.safetensors"; answers=[]; M.SITES={**sites,"huggingface":"https://huggingface.co"}
+    def no(code,said="",gated=True): return M.urllib.error.HTTPError(url,code,"",{**({"X-Error-Code":"GatedRepo"} if gated else {}),"X-Error-Message":said},io.BytesIO(b"no"))
+    def asked(*a,**k): raise answers[-1]
+    M.has_keys=lambda: {"civitai":True,"huggingface":True}; M.ask=asked
+    for e,want in ((no(401,"Access to model a/b is restricted. You must have access to it and be authenticated to access it. Please log in."),"key"),(no(401,"",False),"key"),
+        (no(403,"Access to model a/b is restricted and you are not in the authorized list. Visit the page to ask for access."),"terms"),(no(403,"Your request to access model a/b is awaiting a review from the repo authors."),"waits"),
+        (no(403,"Please enable access to public gated repositories in your fine-grained token settings",False),"token"),(no(403,"",False),"")):
+        d={"url":url,"info":None}; why=str(M.closed(d,e)); assert d["no"]==want and why==M.NO[want] and "paid" not in why and not d.get("shut"),(want,d,why)
+        answers.append(e); assert M.door("a/b")==want
+    assert "Its page says why" in str(M.closed({"url":M.CIVITAI+"/x","info":{}},io.BytesIO(b"no")))
+    M.has_keys=lambda: {"civitai":False,"huggingface":False}; assert M.door("a/b")=="none"
+    answers.append(OSError("no network")); assert M.door("a/b")==""; M.ask,M.has_keys=real,keep
+    with M.lock: M.DOWNLOADS["try"]={"id":"try","name":"x","file":"x","size":1,"done":0,"status":"error","error":M.NO["terms"],"step":"","how":"","info":None,"url":url,"no":"terms"}
+    d=next(d for d in M.downloads()["items"] if d["id"]=="try"); assert d["no"]=="terms" and not d["needs"] and d["page"]==page,d; M.SITES=sites
+    with M.lock: del M.DOWNLOADS["try"]
     for wrong in ("wrong","ş"):
         try: M.set_keys({"civitai":wrong}); assert False
         except M.Problem as e: assert "Copy it again" in str(e)

@@ -63,6 +63,7 @@ The heading of a room is its name in the menu; only Film, Ad and Edit begin with
 - State what is going on, not how the program works: "Ready, starts when needed", not "resting".
 - Never say that there is nothing more when nobody has looked.
 - A key, a folder or an account is set on Setup, and the place that needs it leads there.
+- A click beside a dialog closes it, like Escape and its cross. Only unsaved work keeps it open, and it says so.
 - A question about unsaved work stands in the same dialog, with what was typed still there; never in the browser's own window.
 - The same choice looks the same everywhere: the format of a film and of a single video are the same drawn tiles.
 - A field that has no effect at the moment is not shown: a voice from the library needs no gender, age or tone.
