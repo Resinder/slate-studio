@@ -546,19 +546,20 @@ def film_cover(fid:str, file:UploadFile=File(...)):
     return {"cover":f.name}
 
 @router.post("/film/{fid}/upload")
-def film_upload(fid:str, file:UploadFile|None=File(None), use:str=Form("picture"), scene:str=Form(""), at:float=Form(-1), of:str=Form(""), frame:float=Form(0), said:str=Form("")):
-    """The user's own file. use: see film.prepare. scene: a scene, or for cast and voice a cast member. at: a picture or video becomes a new scene at this place; a sound starts at this second.
+def film_upload(fid:str, file:UploadFile|None=File(None), use:str=Form("picture"), scene:str=Form(""), at:float=Form(-1), of:str=Form(""), frame:float=Form(0), said:str=Form(""), also:str=Form("")):
+    """The user's own file. use: see film.prepare. scene: a scene, for cast and voice a cast member, or for sound one of the film's sounds. Where that is a file of the user's own already, the new one takes its place:
+    place, length, words, transition, speed, loudness and frame stay; also: the ids of more such, with commas between them. at: a picture or video becomes a new scene at this place; a sound starts at this second.
     of: instead of a file, the picture that this scene shows at the second frame of its take; it becomes a photo at at. said: for a sketch, JSON of who is who in it, see layout.checked."""
     if use not in ("picture","end","sketch","follow","cast","recording","music","voice","logo","sound") or at!=at or frame!=frame: raise HTTPException(400,"unknown use")
     try: said=json.loads(said or "{}")
     except ValueError: raise HTTPException(400,"unknown sketch")
     if use=="sketch" and not scene: raise HTTPException(400,"Choose a scene first.")
     if not (file or of and use=="picture" and not scene): raise HTTPException(422,"Choose a file.")
-    idle(fid); ctx=get_film(fid)
+    idle(fid); ctx=get_film(fid); also=also.split(",") if scene and also else []
     if file: raw=receive(file,fid)
     else: raw=OUTDIR/f"{fid}_{uuid.uuid4().hex[:6]}_still.png"
     try:
-        kept=None if file else film.still(ctx,of,frame,raw); new=film.prepare(ctx,use,raw,file and file.filename)
+        kept=None if file else film.still(ctx,of,frame,raw); new=film.prepare(ctx,use,raw,file and file.filename,[scene,*also])
         if kept: new["still"]=kept
         if use=="sketch": new["said"]=said
     except KeyError: raise HTTPException(404,"This scene does not exist any more.")
@@ -567,8 +568,8 @@ def film_upload(fid:str, file:UploadFile|None=File(None), use:str=Form("picture"
     finally: raw.unlink(missing_ok=True)
     with film.lock:
         idle(fid); ctx=get_film(fid); was=film.snapshot(ctx)
-        try: film.attach(ctx,use,scene,new,at)
-        except KeyError: raise HTTPException(404,"This scene does not exist any more.")
+        try: film.attach(ctx,use,scene,new,at,also)
+        except KeyError: raise HTTPException(404,"This sound is not in the film any more." if use=="sound" else "This scene does not exist any more.")
         except ValueError as e: raise HTTPException(400,str(e))
         film.save(ctx)
     return shown(ctx,was)

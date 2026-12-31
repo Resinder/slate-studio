@@ -224,6 +224,16 @@ async function walk(name){
     await press("[data-act=tofilmend]"); await press("dialog[open] .way[value='go on']"); await until("it lasts as long as the film",()=>page.evaluate(()=>F.sounds[0].base&&Math.abs(F.sounds[0].at+F.sounds[0].len-planned())<.1));
     await until("undo",async()=>{await press("#tools [data-act=undo]"); return page.evaluate(()=>!F.sounds[0]?.base);});
   });
+  await does("puts another file in the place of a clip, and goes back to the one before",async()=>{
+    const now=()=>page.evaluate(()=>{const s=scene(); return !busy()&&!pending&&!saving&&{n:F.scenes.length,take:s.take,takes:s.takes.length,text:s.text,at:starts(),sounds:F.sounds.map(x=>x.at)};}), inPlace="#side [data-act=swapfile]";
+    await page.evaluate(()=>{pick(F.scenes.find(s=>current(s)?.source).id); change(()=>{scene().text="Hello";});}); await until("the words",now); const was=await now();
+    if(!await page.locator(inPlace).isVisible()) await press("[data-act=scenemore]");
+    const [choose]=await Promise.all([page.waitForEvent("filechooser"),press(inPlace)]); await choose.setFiles(path.join(__dirname,"../frontend/examples/cameras/dolly-in.mp4"));
+    await until("the new file",async()=>(await now()).takes===2); assert.deepEqual(await now(),{...was,take:1,takes:2},"something else changed"); assert.match(await page.locator("#toast").innerText(),/in its place/);
+    if(!await page.locator("#side .take").first().isVisible()) await press("[data-act=scenemore]");
+    await press("#side .take[data-n='0']"); await until("the one before",async()=>(await now()).take===0); assert.deepEqual(await now(),{...was,takes:2});
+    const mark=await page.evaluate(()=>{const el=document.querySelector(`.shot[data-id="${sel}"]`), t=new DataTransfer(); t.items.add(new File(["x"],"x.mp4",{type:"video/mp4"})); const over=altKey=>{el.dispatchEvent(new DragEvent("dragover",{bubbles:true,cancelable:true,dataTransfer:t,altKey})); const on=el.classList.contains("drop"); undrop(); return on;}; return [over(true),over(false)];}); assert.deepEqual(mark,[true,false],"only with Alt a file takes the place");
+  });
   for(const [room,made] of [["picture","img"],["video","video"],["music","audio"],["voice","audio"]]) await does(`makes one: ${room}`,async()=>{
     const words=`Something for ${name}`; await open("make/"+room); await page.locator("#quick textarea:visible").first().fill(words); await page.evaluate(()=>document.querySelector("#quick").requestSubmit());
     await until("the result",()=>page.evaluate(([w,t])=>{const m=document.querySelector(".made"); return m?.innerText.includes(w)&&!!(m.querySelector(t)||document.querySelector(t));},[words,made]),40);

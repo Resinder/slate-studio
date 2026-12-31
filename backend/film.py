@@ -324,7 +324,10 @@ def edit(ctx, e):
             t=x.get("take")
             if t!=s["take"] and isinstance(t,int) and 0<=t<len(s["takes"]):
                 s["take"]=t; s["stale"]=False
-                if not s["own"]: s["image"]=s["takes"][t]["image"]
+                now=s["takes"][t]
+                if not s["own"] or now.get("source"): s["image"]=now["image"]
+                elif now.get("photo"): s["image"]=now["photo"]
+                if s["own"] and original(now): s["photo"]=bool(now.get("photo"))  # one file of the user's in the place of another: the page says it too
                 end_with_take(s)
             if x.get("keep"):
                 s["stale"]=False
@@ -1029,13 +1032,13 @@ def card(ctx, job=None):
             "mtime":mtime(manifest(v["fid"]))}
 
 # ---------------- the user's own pictures, videos, music and voice ----------------
-def prepare(ctx, use, raw, name):
+def prepare(ctx, use, raw, name, ids=()):
     """Turn an uploaded file into what the film needs; slow, so it runs before attach() and without the lock.
     use: picture (or video; for a scene), end (picture a scene arrives at), sketch (how a scene's picture is composed, see layout.py), cast (picture of a cast member), recording (a scene's
-    narration), follow (a video that shows a scene's people how to move), music, logo, voice (a sample of the narrator, or of a cast member), sound (a piece anywhere under the film)."""
+    narration), follow (a video that shows a scene's people how to move), music, logo, voice (a sample of the narrator, or of a cast member), sound (a piece anywhere under the film). ids: the scenes or sounds of the user's own in whose place it goes, see in_place."""
     kind=P.probe(raw)[0]; by=made.given(raw,{"music":"music","sound":"effects","voice":"voice","recording":"voice"}.get(use) or ("video" if kind=="video" else "pictures"))  # before the file is moved
-    return {**prepared(ctx,use,raw,name),"credits":by}
-def prepared(ctx, use, raw, name):
+    return {**prepared(ctx,use,raw,name,ids),"credits":by}
+def prepared(ctx, use, raw, name, ids=()):
     fid=ctx["fid"]; tag=f"{fid}_{uuid.uuid4().hex[:6]}"; name=(name or "your file")[:120]; kind,sound=P.probe(raw); src=origin.source(origin.who(raw))  # the file is written anew, and what it says about itself goes with it
     if use=="follow":
         if kind!="video": raise ValueError("There is no video in this file.")
@@ -1044,15 +1047,51 @@ def prepared(ctx, use, raw, name):
     if use not in ("picture","end","cast","logo","sketch"):
         if not sound: raise ValueError("There is no sound in this file.")
         wav=(P.own_voice if use=="voice" else P.own_sound)(raw, OUTDIR/f"{tag}_{use}.wav"); src and origin.put(wav,src)
-        return {"wav":wav.name,"name":name,"sec":P.ff_dur(wav)}
+        new={"wav":wav.name,"name":name,"sec":P.ff_dur(wav)}; speeds={x["id"]:x.get("speed",1) for x in ctx.get("sounds",[]) if x["id"] in ids}
+        paced={k:stretch.fit({**new,"from":0,"len":new["sec"]},new["sec"],k,lambda: OUTDIR/f"{tag}_{uuid.uuid4().hex[:6]}_sound.wav")[0] for k in {*speeds.values()} if k!=1}
+        return {**new,**({"places":{i:{**new,**{a:b for a,b in paced.get(k,{}).items() if a in ("wav","sec","base","speed")}} for i,k in speeds.items()}} if speeds else {})}
     size=P.ff_size(raw) if kind in ("image","video") else (1,1)
     if kind=="image": pic=P.own_photo(raw, OUTDIR/f"{tag}.png",clear=use=="logo"); src and origin.put(pic,src); return {"image":pic.name,"shape":size[0]/size[1],**({"name":name} if use=="logo" else {})}
     if kind!="video" or use!="picture": raise ValueError("There is no picture in this file." if kind!="video" else "Choose a picture here, not a video.")
     snd=P.own_sound(raw, OUTDIR/f"{tag}_sound.wav") if sound else None
     t={"source":f"{tag}_source","sound":snd and snd.name,"follows":None,"qc":None,"lines":min(size),"shape":size[0]/size[1]}
-    fit(ctx,t,raw); t["length"]=t["sec"]; first=P.frame_at(OUTDIR/t["clip"], 0, OUTDIR/f"{tag}.png"); t["image"]=first.name
+    made={}; places={}
+    for s in [s for s in ctx["scenes"] if s["id"] in ids and swaps(s)] or [None]:  # pieces of one clip share the new one
+        like=heritage(s,P.ff_dur(raw)) if s else {}; key=json.dumps(like,sort_keys=True)
+        if key not in made:
+            x={**t,**like}; fit(ctx,x,raw); x["length"]=x["sec"]; x["image"]=P.frame_at(OUTDIR/x["clip"],0,OUTDIR/f"{tag}{len(made) or ''}.png").name
+            if x["sound"] and like.keys()&{"speed","pace"}: resound(ctx,x,x["sound"])
+            made[key]=x
+        if s: places[s["id"]]=made[key]
     os.replace(raw, OUTDIR/t["source"])  # kept: another film format is cut from the original again
-    return {"image":first.name,"take":t}
+    t=next(iter(made.values())); return {"image":t["image"],"take":t,**({"places":places} if places else {})}
+
+def swaps(s):
+    """The scene shows a photo or video of the user's own as it is, so that another file can take its place."""
+    return own_take(s) or bool(s["own"] and s["photo"])
+def heritage(s, sec):
+    """What a new video of sec seconds takes over from the one in whose place it goes: speed, frame, and how time runs in it, when it is long enough for that."""
+    if not own_take(s): return {"fit":s["fit"]}
+    t=s["takes"][s["take"]]; same={k:t[k] for k in ("speed","fit") if k in t}; sec/=t.get("speed",1)
+    if t.get("pace") and sec>t["plain"]["sec"]-.05: same|={**{k:t[k] for k in ("pace","sync","effects") if k in t},"plain":{},"sec":sec}
+    return same
+def begins_at(a, long, sec):
+    """Where a new file of sec seconds begins in the place of a piece that began at second a and lasted long: at the same second; so that its end is seen, when it is too short for that; at its start when all of it is shorter."""
+    return a if a+long<=sec+.05 else max(0,sec-long)
+def in_place(s, new):
+    """Another photo or video of the user's own where a scene shows one: as long as before when there is enough of it, and all that lies on the scene stays. The video before stays as a take."""
+    t=copy.deepcopy(new.get("places",{}).get(s["id"]) or new.get("take")); old=s["takes"][s["take"]] if own_take(s) else None
+    a,long=(ends(old if t and t.get("pace") else even_time(old))[0],length(old)) if old else (0,s["seconds"]); s.update(image=new["image"],continues=False)
+    if t:
+        a=begins_at(a,long,t["sec"]); trim(t,(a,max(0,t["sec"]-a-long))); s["takes"].append(t); s.update(image=t["image"],take=len(s["takes"])-1,stale=False,photo=False); return
+    s["shape"]={**(s.get("shape") or {}),new["image"]:new["shape"]}
+    if old: s.update(photo=True,seconds=round(max(.5,min(60,long)),2),fit=old.get("fit",""),take=None,stale=False)
+    else: s["stale"]=bool(s["takes"])
+def sound_in_place(x, new):
+    """Another sound where one of the user's lies: at the same second, as loud, and as long as before when there is enough of it."""
+    new=new.get("places",{}).get(x["id"],new); a=begins_at(x["from"],x["len"],new["sec"])
+    for k in ("base","speed"): x.pop(k,None)
+    x.update({**{k:v for k,v in new.items() if k!="places"},"from":round(a,3),"len":round(min(x["len"],new["sec"]-a),3)})
 
 def still(ctx, sid, at, out):
     """The picture that a scene's take shows at this second, as the file out. Returns what the photo of it takes over from the scene; attach() sets it. A video of the user's own gives it at its own size."""
@@ -1131,12 +1170,18 @@ def repace(j, ctx, s, points, sync=True):
     if points: trim(t,(a and pace.there(points,old["sec"],a),b and t["sec"]-pace.there(points,old["sec"],old["sec"]-b))); t["plain"]["ends"]=[ends(t),[a,b]]
     else: trim(t,(a,b))
 
-def attach(ctx, use, sid, new, at=-1):
-    """Put a prepared upload in the film. A picture or video without a scene goes to the first empty scene, or a new one; with at: to a new one at this place."""
+def attach(ctx, use, sid, new, at=-1, also=()):
+    """Put a prepared upload in the film. A picture or video without a scene goes to the first empty scene, or a new one; with at: to a new one at this place. For a scene that shows the user's own already it takes the place
+    of that one, as a sound does with sid; also: more of them, such as the other pieces of the same clip."""
     by=new.pop("credits",None)
     if "still" in new: s=next((s for s in ctx["scenes"] if s["id"]==new["still"]["of"]),None); by=s and s["takes"] and taken_by(ctx,s,s["takes"][s["take"]])
     for f in (new.get("image"),new.get("wav"),(new.get("take") or {}).get("source")) if by else (): keep_credit(ctx,f,by) if f else None
     if use=="music": ctx["song"]=new; ctx["settings"]["music"]=True; return
+    if use=="sound" and sid:
+        if not any(x["id"]==sid for x in ctx.get("sounds",[])): raise KeyError(sid)
+        for x in ctx["sounds"]:
+            if x["id"]==sid or x["id"] in also: sound_in_place(x,new)
+        return
     if use=="sound":
         if len(ctx.setdefault("sounds",[]))>=SOUNDS_MAX: raise ValueError(f"A film can have {SOUNDS_MAX} sounds of your own.")
         ctx["sounds"].append({"id":uuid.uuid4().hex[:6],**new,"at":round(max(0,min(36000,at)),3),"from":0,"len":new["sec"],"vol":100,"talk":False,"fade":False}); return
@@ -1160,6 +1205,10 @@ def attach(ctx, use, sid, new, at=-1):
     if use=="end": s.update(end=new["image"],end_own=True); outdate(s,picture=False); return
     if use=="sketch":
         s["sketch"]={"image":new["image"],**layout.checked(new.get("said"),{c["id"] for c in ctx["cast"] if c["kind"]=="person"})}; s["cast"]+=[w for w in s["sketch"]["who"] if w and w not in s["cast"]]; outdate(s); return
+    if sid and swaps(s):
+        for x in ctx["scenes"]:
+            if x is s or x["id"] in also and swaps(x): in_place(x,new)
+        return
     s["image"]=new["image"]; s["own"]=True; image_changed(s)
     if "shape" in new: s["shape"]={new["image"]:new["shape"]}
     if not sid and "take" not in new: s["photo"]=ctx["mode"]=="edit"
