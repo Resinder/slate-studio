@@ -232,6 +232,15 @@ async function walk(name){
     await page.locator("#dialog .part").focus(); await page.keyboard.press("Shift+ArrowRight"); await page.keyboard.press("Shift+ArrowDown"); await until("it is kept, and the film is still finished",async()=>await now()==='[1,["square"],true]');
     await press("[data-act=seeback]"); await page.locator("#dialog [data-act=exporthad]").waitFor(); await press("#dialog [data-act=shapesee]"); await press("[data-act=seeauto]"); await until("it lies as before",async()=>await now()==='[0,[],true]'); await page.keyboard.press("Escape"); await page.locator("dialog[open]").waitFor({state:"hidden"});
   });
+  await does("makes a GIF and a sound file of it, and says what it cannot be",async()=>{
+    const made=(...kinds)=>until("made: "+kinds,()=>page.evaluate(k=>!busy()&&k.every(x=>F.exports.some(e=>e.to===x)),kinds),60);
+    await open("film/"+fid); await until("the film",()=>page.evaluate(()=>!!F&&!busy()&&F.built)); await press("[data-act=exports]"); await press("[data-fold=file] summary"); await press("[data-act=afkind][data-v=gif]");
+    await page.locator("[data-gif=len]").fill("1"); await page.locator("[data-gif=at]").fill("0.5"); await press("[data-act=afmake]"); await made("gif"); assert.deepEqual(await page.evaluate(()=>F.exports.find(e=>e.to==="gif").part),[.5,1]);
+    await press("[data-act=exports]"); await press("[data-fold=file] summary"); await press("[data-act=afkind][data-v=small]"); await page.locator("#dialog [data-asfile] a[download]").waitFor(); await press("[data-act=afkind][data-v=sound]"); await press("[data-act=afmake]"); await made("gif","mp3");
+    await press("[data-act=exports]"); await page.locator("#dialog .made a[download$='.mp3']").waitFor(); await page.locator("#dialog .made a[download$='.gif']").waitFor(); await press("[data-fold=file] summary");
+    await press("[data-act=afkind][data-v=small]"); await page.evaluate(()=>{AF.got.small.mb16=null; afPaint();}); assert(await page.locator("[data-act=afmake]").isDisabled(),"a film that is too long can be ordered"); await page.evaluate(()=>{AF.of="";});
+    await page.keyboard.press("Escape"); await page.locator("dialog[open]").waitFor({state:"hidden"});
+  });
   await does("exports it",async()=>{await press("[data-act=exports]"); await page.locator("dialog[open]").waitFor(); const zip=page.locator("dialog [data-v=editor]"); assert(!await zip.isVisible(),"the rest is not folded"); await press("[data-fold=editor] summary"); await zip.waitFor(); await page.keyboard.press("Escape"); await page.locator("dialog[open]").waitFor({state:"hidden"});});
   await does("edits files of its own",async()=>{
     await open("make/edit"); const [choose]=await Promise.all([page.waitForEvent("filechooser"),press("main [data-act=startedit]")]), clips=path.join(__dirname,"../frontend/examples/cameras/");

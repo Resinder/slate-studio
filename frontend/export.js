@@ -4,7 +4,7 @@ const EX={to:[],look:"fill",cuts:["6","15"],subs:[],open:""};  // the last choic
 const fullLength=()=>planned()+(F.settings.card?+F.settings.card_sec:0), cutLengths=()=>F.scenes.length>1?["6","15","30","60"].filter(n=>n<fullLength()*.85):[];
 const alike=p=>Math.abs(p.w/p.h*F.size[1]/F.size[0]-1)<.03;  // the film has this shape already
 const newSubs=()=>EX.subs.filter(k=>!F.subtitles.includes(k));  // chosen, and not there yet
-const versionName=k=>O.platforms[k]?.name||(k==="review"?tr("For review"):tr("For a video editor"));
+const versionName=k=>O.platforms[k]?.name||(k==="review"?tr("For review"):afIs(k)?afName(k):tr("For a video editor"));
 // Most people want the film or a version for a platform. The rest is a line each, and one of them is open at a time.
 const fold=(k,name,about,html)=>`<details name="export" data-fold="${k}"${EX.open===k?" open":""}><summary><h3>${name}</h3><span class="dust small">${about}</span></summary>${html}</details>`;
 document.addEventListener("toggle",e=>{const k=e.target.dataset?.fold; if(k) EX.open=e.target.open?k:EX.open===k?"":EX.open;},true);
@@ -20,6 +20,7 @@ function paintExport(){
   $("#dialog").innerHTML=`<div class="shead"><h2>Export</h2><form method="dialog"><button class="icon quiet" aria-label="Close">${icon("x")}</button></form></div>
     <section><div><h3>The film</h3><p class="dust">One video file, as you see it here.</p></div>${get(F.file,F.title+".mp4","Download",!F.exports.length)}</section>`
     +F.exports.map(x=>{const p=O.platforms[x.to]; return x.to==="review"?`<section class="made"><div><h3>For review, version ${F.review.sent.at(-1).no}</h3><p class="dust">One page with the film. The answer goes under Notes.</p></div>${reviewLink(x,true)}</section>`:p?`<section class="made"><div><h3>${esc(p.name)}</h3><p class="dust">${p.w}×${p.h}${alike(p)?"":x.look==="fit"?", whole picture":", frame filled"}</p></div>${get(x.file,`${F.title} (${p.name}).mp4`,"Download",true)}</section>`
+      :afIs(x.to)?`<section class="made"><div><h3>${afName(x.to)}</h3><p class="dust">${afLine(x)}</p></div>${get(x.file,F.title+(/^(mb|tv)/.test(x.to)?` (${afName(x.to)})`:"")+x.file.slice(x.file.lastIndexOf(".")),tr("Download"),true)}</section>`
       :`<section class="made"><div><h3>For a video editor</h3><p class="dust">Clips, sound tracks and a timeline</p></div>${get(x.file,F.title+" (editor).zip","Download zip",true)}</section>`;}).join("")
     +(F.had.length?`<section class="had"><div><h3>${tr("Versions from before your change")}</h3><p class="dust">${esc(F.had.map(x=>versionName(x.to)).join(", "))}</p></div><div class="btnrow"><button type="button" class="quiet" data-act="forgethad"${busy()?" disabled":""}>${tr("Forget them")}</button><button type="button"${old?"":' class="primary"'} data-act="exporthad"${off}>${icon("redo")}${tr("Make them again")}</button></div></section>`:"")
     +(F.moved.length?`<section class="had"><div><h3>${tr("The picture was moved")}</h3><p class="dust">${tr("These versions show it where it was before: {names}",{names:esc(F.moved.map(versionName).join(", "))})}</p></div>${F.had.length?"":`<div class="btnrow"><button type="button"${old?"":' class="primary"'} data-act="exporthad"${off}>${icon("redo")}${tr("Make them again")}</button></div>`}</section>`:"")
@@ -37,6 +38,7 @@ function paintExport(){
     <div class="btnrow">${F.subtitles.map(k=>`<a class="btn" href="/film/${F.fid}/subtitles.srt?lang=${k}" download="${esc(F.title)}.${k}.srt" aria-label="Download the subtitles: ${esc(tongue(k))}">${icon("download")}${esc(tongue(k))}</a>`).join("")}</div>
     ${F.subtitles.length<Object.keys(O.langs).length?`<span class="lab" id="moresubs">More languages</span><div class="chips" role="group" aria-labelledby="moresubs">${Object.keys(O.langs).filter(k=>!F.subtitles.includes(k)).map(k=>`<button type="button" class="chip" ${pressed("subs",k)}>${esc(tongue(k))}</button>`).join("")}</div>
     <button type="button" data-act="moresubs"${subs.length?off:" disabled"}>${icon("globe")}${subs.length>1?`Translate into ${subs.length} languages`:subs.length?`Translate into ${esc(tongue(subs[0]))}`:"Choose more languages"}</button>`:""}`):""}
+    ${afPart()}
     ${fold("review","For review","Your client's notes and yes",`<p class="dust">One page with the film for whoever has to approve it. They open it in a browser, write notes at the right second, and send you their answer.</p>
     <button type="button" data-act="export" data-v="review"${off}>Make the page</button>`)}
     ${fold("editor","For a video editor","Resolve, Premiere",`<p class="dust">A zip for DaVinci Resolve or Premiere Pro: every scene as its own clip, voice, music and effects on separate tracks, the subtitles, and a timeline with the same cuts and transitions.</p>
