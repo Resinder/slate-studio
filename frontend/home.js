@@ -62,9 +62,10 @@ function dock(m,b){ // m, a popover, beside the button b
   const home=b.closest("dialog")||document.body, r=b.getBoundingClientRect(), low=r.top>innerHeight-r.bottom, wide=r.right>280; if(m.parentElement!==home) home.append(m);
   Object.assign(m.style,{top:low?"auto":r.bottom+4+"px",bottom:low?innerHeight-r.top+4+"px":"auto",left:wide?"auto":"8px",right:wide?document.documentElement.clientWidth-r.right+"px":"auto",maxHeight:(low?r.top:innerHeight-r.bottom)-12+"px"});
 }
-let deeds;  // held here: a dialog that is emptied takes it off the page
+let deeds, deedsOf;  // held here: a dialog that is emptied takes it off the page. Whose menu it is, by name: the page may have painted the button anew
 function fillActs(b,html){
-  const m=deeds??=$("#deeds"); m.innerHTML=html; [...m.children].find(x=>!x.disabled).autofocus=true; dock(m,b);
+  const m=deeds??=$("#deeds"), of=[b.dataset.act,b.dataset.k,b.dataset.id].join(" "); if(of!==deedsOf&&m.matches(":popover-open")) m.hidePopover(); deedsOf=of;  // open for another button: the browser would now close it, so that it opens it instead
+  m.innerHTML=html; [...m.children].find(x=>!x.disabled).autofocus=true; dock(m,b);
   document.querySelector("[data-open]")?.removeAttribute("data-open"); b.dataset.open="";
 }
 const kitOf=x=>x.kind==="logo"||x.kind==="poster"?`/${x.kind}/${x.id}.zip`:x.file&&url(x.file);  // what Download gets
