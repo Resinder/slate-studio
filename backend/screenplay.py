@@ -20,7 +20,7 @@ FIELDS = {w:k for k,words in {
     "text":"super|supers|on screen|on-screen|on screen text|on-screen text|text on screen|caption|lower third|ekran yazısı|ekranda|yazı|einblendung|texte à l'écran|texto en pantalla",
     "see":"visual|visuals|video|picture|image|shot|action|scene|görüntü|görsel|sahne|bild|szene|plan|imagen|immagine"}.items() for w in words.split("|")}
 COLUMNS = {**{w:"see" for w in "video|visual|visuals|picture|image|action|description|görüntü|görsel|bild|imagen|immagine".split("|")},
-    **{w:"say" for w in "audio|sound|voice over|voice-over|voiceover|vo|v.o.|narration|script|dialogue|ses|metin|ton|text|son|texte|sonido|texto".split("|")},
+    **{w:"say" for w in NARRATOR.union("audio|sound|script|dialogue|dialog|ses|metin|ton|text|son|texte|sonido|texto".split("|"))},
     **{w:"text" for w in "super|supers|on screen|on-screen|on screen text|on-screen text|ekran yazısı".split("|")}}
 FRONT = re.compile(r"(title|credit|author|authors|written by|source|draft|draft date|date|contact|copyright|client|product|length|duration|başlık|yazan|müşteri|süre)\s*:\s*(.*)",re.I)
 PLACE = re.compile(r"(?:(?i:int|ext|est|i/e|iç|dış)|İÇ|İç|DIŞ)\s*[./]\s*\S|(?:INT|EXT)\s+\S")
