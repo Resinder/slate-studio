@@ -135,9 +135,9 @@ Feature design docs live beside this file in `docs/`.
 - Words on a scene are seen while they are typed (#352)
 - A change of format leaves your own clips as they are (#354)
 - Film files with your own photos open again (#355)
+- Another file in the place of your own clip, photo or sound, all else stays (#358)
 
 ## Under way
-- Another file in the place of your own clip, photo or sound, all else stays
 - Your own clip or photo turned, mirrored, and placed in the frame
 - The versions of a film made again with one click after a change
 - 1080p with detail and sound effects by default where the computer can (#304)
