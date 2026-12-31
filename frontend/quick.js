@@ -8,7 +8,7 @@ window.addEventListener("pagehide",()=>{
   if(page==="quick") LEFT[Q.kind]=typedIn(); if(page==="flow"&&flow){flowLeave(); leftAt=location.hash;}
   try{sessionStorage.setItem("slate.rooms",JSON.stringify({left:LEFT,at:leftAt}));}catch{}
 });
-window.addEventListener("hashchange",()=>{leftAt="";});  // opened anew, a result has its own settings; a page that was just loaded can open twice
+window.addEventListener("hashchange",()=>{leftAt="";});  // opened anew, a result has its own settings
 const QUICK={video:["What do you want to see?","A red fox crossing a frozen lake at dawn, low sun"],image:["What do you want to see?","A ceramic coffee cup on wet stone, morning light"],
   logo:["What should the mark show?","A lighthouse, seen from the side. Leave empty for a logo of letters only."],
   poster:["What is it for?","The opening of a small coffee house in Kadıköy on Saturday. First cup free."],
