@@ -59,7 +59,7 @@ def test_editor():
 
     # a transition, fades and an end card: they are on the second track, and the timeline is still the film
     old=OUT/v["exports"][0]["file"]; v=edit(v,scenes=[{**s,"enter":["","","dissolve"][i],"enter_sec":1} for i,s in enumerate(v["scenes"])],settings={"fade":True})
-    api("POST",f"/film/{fid}/export",{"to":"editor"},fail=400); v=run(v); assert v["exports"]==[] and v["had"]==[{"to":"editor","look":"fill"}] and v["status"]=="done" and not old.exists()
+    api("POST",f"/film/{fid}/export",{"to":"editor"},fail=400); v=run(v); assert v["exports"]==[] and v["had"]==[{"to":k,"look":"fill"} for k in ("square","editor")] and v["status"]=="done" and not old.exists()
     v=make(v,"editor"); assert played(v)[1]==["fade-in","scene-03-dissolve","fade-out"]
     v=run(edit(v,settings={"card":True,"card_sec":2,"card_text":"The end","music":False,"sfx":False,"upscale":"1080p"})); v=make(v,"editor")
     d,above=played(v); assert above==["fade-in","scene-03-dissolve","end-card"] and not (d/"music.wav").exists() and not (d/"effects.wav").exists() and P.ff_size(d/"end-card.mp4")==(320,192), above
