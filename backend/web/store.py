@@ -66,7 +66,7 @@ def models_installed():
 @router.get("/models/search")
 def models_search(site:str="civitai", q:str="", kind:str="picture", base:str="", cursor:str="", order:str="popular"): return ask_site(M.search,site,q.strip()[:200],kind,base,cursor,order)
 @router.get("/models/files")
-def models_files(repo:str, kind:str="lora", base:str=""): return ask_site(M.hugging_models,repo,kind,base)
+def models_files(repo:str, kind:str="lora", base:str=""): return {**ask_site(M.hugging_models,repo,kind,base),"door":M.door(repo)}
 @router.get("/models/downloads")
 def models_downloads(): return M.downloads()
 @router.post("/models/download")
