@@ -265,7 +265,7 @@ const fullScreen=()=>document.fullscreenElement?document.exitFullscreen():$("#sc
 function addText(){const s=F.scenes[clipAt(T)], at=T; if(busy()) return; if(rolling) roll(false); side="text"; sheetMore=true; pick(s.id); if(F.mode==="edit") seek(at); $("#fields [data-f=text]")?.focus();}
 
 const timelineActs={
-  addtext:addText, moretools:moreTools, title:b=>{side="text"; sheetMore=true; pick(b.dataset.id); if(F.mode==="edit") seekTo(b.dataset.id); $("#fields [data-f=text]")?.focus();},
+  addtext:addText, moretools:moreTools, title:b=>{side="text"; sheetMore=true; pick(b.dataset.id); if(F.mode==="edit"){toWords(); seek(T);} $("#fields [data-f=text]")?.focus();},
   clip:(b,e)=>{ // with Ctrl or Shift several
     const id=b.dataset.id, i=F.scenes.findIndex(s=>s.id===id);
     if((e?.ctrlKey||e?.metaKey||e?.shiftKey)&&!busy()){

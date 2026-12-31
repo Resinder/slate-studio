@@ -205,6 +205,7 @@ Look here first, then at the module below. The largest files have parts, each un
   without a writer, `matching` finds the parts with the same words instead, so a question never takes the graphics card from a render.
 - **fresh.py**: updates of Slate itself, with git or, in a copy from a ZIP file, by replacing the files. Both bring main. `note` writes down what an update replaced (`data/update.json`, the files in `data/update.before`), and `back` puts it back, one step, as long as the copy is still what that update made of it.
   The number of the version is the first one in `docs/news.md`; `/news` gives what is new since the number in `settings.json` (`news`: read until there). `/health` says which commit runs (an open page of another version offers to reload) and whether the files are newer.
+  `watch`, called every hour by `server.py`, asks GitHub once a day and keeps the answer in `data/comes.json`; `/health` gives it as `comes`, and the page tells of it at most once a week. With `updates: auto` in `settings.json`, `first` installs it at the next start, before the engines run, with one try for each find.
 - **setup.py**: the setup page. What is missing (`needs`: without it no film is made), and getting it through the same
   list: ComfyUI's portable release for this graphics card (elsewhere than on Windows `build_comfy` puts its source, a Python of its own and the right
   PyTorch together, and `renew_comfy` updates that), the writer's model

@@ -300,7 +300,7 @@ def test_phones():
     is_(200,"POST","/pair",{"code":""},**me); assert len(setup.keys_of("phones"))==1
     is_(200,"POST","/cancel/000000000000",{},**me); is_(403,"POST","/cancel/000000000000",{},origin="http://evil.example",**me)
     whose(is_,me)
-    for how,path in (("GET","/setup/phones"),("POST","/setup/phones"),("DELETE","/setup/phones/x"),("GET","/setup/api"),("POST","/setup/api/keys"),("POST","/setup/folders"),("POST","/setup/restart"),("POST","/setup/version"),("POST","/setup/"),("POST","//setup/api"),
+    for how,path in (("GET","/setup/phones"),("POST","/setup/phones"),("DELETE","/setup/phones/x"),("GET","/setup/api"),("POST","/setup/api/keys"),("POST","/setup/folders"),("POST","/setup/restart"),("POST","/setup/version"),("POST","/setup/updates"),("POST","/setup/"),("POST","//setup/api"),
         ("POST","/%73etup/api"),("HEAD","/setup/phones"),("POST","/quit"),("POST","/update"),("POST","/models/keys"),("POST","/models/keys/")): is_(403,how,path,{},**me)
     refused(403,"forbidden",ask("GET",V+"/jobs",**me)); refused(403,"forbidden",ask("GET","/",kind="websocket",**me))   # the API wants its own key
     for wrong in (key[:-1],key.replace("slate_phone","x"),"slate_phone=","slate_phone="+setup.keys_of("phones")[0]["id"]): is_(403,"GET","/films",**far,cookie=wrong)

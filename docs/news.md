@@ -6,6 +6,7 @@ The first number below is the version of this copy: the program shows it, and .g
 ## 0.9
 
 - What happened to somebody stays: a cut, sweat or a torn shirt shows in every scene after it, changes and heals from scene to scene, and goes on into the next episode. The writer notes it, the storyboard shows it, and you can change all of it.
+- Slate Studio tells you when there is a new version of it. In Setup you can also have new versions installed by themselves whenever it starts.
 - This is the first version with a number. Setup shows it, tells what is new after an update, and can go back to the version before.
 - Change one thing from a scene on, or in all scenes: a coat, a place, a person or a voice. You see first what would be made again and how long that takes.
 - An episode can begin with “Previously” and the opening of its series, and end with rolling credits and “Next time”.

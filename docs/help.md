@@ -57,9 +57,9 @@ Your own videos, photos and music on a timeline. No model is needed.
 <!-- words: undo redo scene take character cast consistent same geri al sahne çekim karakter oyuncu kadro aynı görün tutarlı açılış yeniden çiz kendiliğinden kaydet -->
 The storyboard and the timeline of a film or an ad. Changes are saved by themselves; Ctrl+Z takes them back.
 
-1. **Four steps.** Story holds the words and the cast, Storyboard the pictures, Shoot shows how far the scenes are, Edit is the timeline. Each says how far it is, and you can go to any of them at any time. <!-- #steps -->
+1. **Four steps.** Story holds the words and the cast, Storyboard the pictures, Shoot shows how far the scenes are, Edit is the timeline. Each says how far it is, and you can go to any at any time. <!-- #steps -->
 2. **Choose a scene.** Click its card, or its clip on the timeline. Drag it to move it; on the timeline, pull its edges to trim it. On a phone it opens in a sheet, with the rest under More. <!-- .board,#strip -->
-3. **Change it.** With a scene chosen, its picture, movement, sound and text are here. Without one, these are the settings of the whole film: look, voice, music, text and finish. <!-- #side -->
+3. **Change it.** With a scene chosen, its picture, movement, sound and text are here. You see its text while you type it. Without one: look, voice, music, text and finish of the whole film. <!-- #side -->
 4. **Press the yellow button.** It always names what comes next, and how long that takes: “Draw the pictures”, then “All fine, shoot”, and “Export” at the end. “Render film”, beside it, makes everything at once. <!-- #acts -->
 
 A changed scene is marked “Edited”, and “Update film” renders only what changed. You can stop at any time: what is finished is kept, and “Continue” goes on from there.
@@ -70,7 +70,7 @@ Every render of a scene is kept as a take, and you choose which one is in the fi
 
 Under Voice, “Use your own voice” sounds most natural. Or say how the film is told, and Slate Studio makes a narrator for it. “Who tells the film” gives the narration to somebody of the cast, in the voice of their own lines. How a character sounds, for example “male, elderly, deep and hoarse”, stands under Cast: change the words, and their lines get another voice.
 
-“Try other openings”, in the step Story, suggests three other first scenes. Each one you choose becomes a film of its own beside this one, and only its first scene is made new. Show them to different people, and keep the one they stay for.
+“Try other openings”, in the step Story, suggests three other first scenes. Each you choose becomes a film of its own beside this one, and only its first scene is made new. Show them to different people, and keep the one they stay for.
 
 The cast holds people, places and things that come back. Slate Studio draws each one once and builds the scenes from that picture, so they stay the same; the time of day and the weather are those of the scene. This needs the model FLUX.2 klein.
 
@@ -261,7 +261,7 @@ The page where a voice is made, compared, changed and kept. It opens from the li
 3. **Make 4 voices.** Each time you get four other people. Listen and choose one, or ask for more. <!-- [data-act=fourvoices] -->
 4. **Or copy a real voice.** Record 10 to 30 seconds, or choose a recording, and say whose voice it is. Use only your own, or one whose owner agreed. <!-- #ownvoice -->
 
-To change one thing, choose a voice, move a slider and press “Change”. The person stays, and you hear before and after. Another sex or accent is another person: make new voices for that. The pace is heard at once.
+To change one thing, choose a voice, move a slider and press “Change”. The person stays, and you hear before and after. On a phone both buttons stay at the bottom, and the voices come above the sliders. Another sex or accent is another person: make new voices for that. The pace is heard at once.
 
 “Keep this voice” puts it into your library: with the person it belongs to, or under a name of its own. Opened from a film, it is used there too. Other films keep their copy and offer the new one under Cast.
 
@@ -441,7 +441,9 @@ Nothing is ever deleted in that folder: a film you delete here stays there, unti
 ## Updating Slate Studio
 <!-- renew #/setup -->
 <!-- words: update version new upgrade güncelle sürüm yeni versiyon yükselt news back downgrade previous release number geri dön önceki eski numara -->
-Open Setup. When there is a new version, a yellow frame at the top says what has changed: press “Update Slate Studio”. It gets the new version from GitHub and starts again. Films, files, models and settings stay as they are. While something renders, it waits: update when it is done. Slate Studio asks GitHub only when you open Setup.
+Open Setup. When there is a new version, a yellow frame at the top says what has changed: press “Update Slate Studio”. It gets the new version from GitHub and starts again. Films, files, models and settings stay as they are. While something renders, it waits: update when it is done.
+
+Slate Studio asks GitHub once a day whether there is a new version, and a line at the top tells you. “Not now” hides it for a week. Under “New versions of Slate Studio” in Setup you can have them installed whenever Slate Studio starts, or have it look only when you open Setup.
 
 After an update, the first page and Setup tell what is new until you press “Got it”. “What is new in each version” in Setup keeps all of it.
 
@@ -708,6 +710,6 @@ Open a finished film, choose no scene, and open Notes. “Make the page” gives
 ## Privacy, licences and costs
 <!-- private #/models -->
 <!-- words: privacy private data internet cloud cost price free licence commercial sell paid paying gizli internet bulut veri ücret bedava lisans ticari para satabil yüklen -->
-Slate Studio works on your computer. Your films, pictures, voices and questions are not sent to a server, unless you set up a writer that runs somewhere else. The internet is used to download models and programs, and to search for models.
+Slate Studio works on your computer. Your films, pictures, voices and questions are not sent to a server, unless you set up a writer that runs somewhere else. The internet is used to download models and programs, to search for models, and to look for new versions.
 
 Slate Studio is free (MIT licence). The models have licences of their own. LTX-2 is free below 10 million US dollars of yearly revenue, and Stable Audio 3 (sound effects) below 1 million. The Models page shows the licence of each model.

@@ -27,6 +27,10 @@ const rough=()=>!(F.built&&!ahead)||quieted();          // the finished film is 
 const onFilm=()=>watching||!sel&&!board;
 const finished=()=>onFilm()&&!rough()?$("#screen>video"):null;  // the rendered film, when that is what the viewer shows
 
+// Words are being put on the scene that is open: the viewer shows them on its picture, as they will be, instead of the take that has none
+const wording=()=>!!scene()?.text&&!onFilm()&&!board&&sideOf(scene())==="text";
+function toWords(){const s=scene(), i=F.scenes.indexOf(s), at=starts()[i]+mixOf(s,i)+.01; if(clipAt(T)!==i||T<at) T=at;}  // where the open scene is seen by itself, not still blended with the one before
+
 function moved(s,p){ // the camera move over a photo at p (0–1), as the render makes it
   const path=O.glides[s.motion]; if(!path) return "none";
   const k=s.motion==="crash zoom"?Math.max(0,Math.min(1,(p-.15)/.08)):p, [z,x,y]=path[0].map((a,n)=>a+(path[1][n]-a)*k);
@@ -60,7 +64,8 @@ function show(t=T){
   const words=F.settings.narrate?heardAt(s,i,o):""; said.hidden=!words; if(words&&said.textContent!==words) said.textContent=words; said.classList.toggle("up",!!s.text&&s.text_at==="bottom");
   put.hidden=!s.text; if(s.text){ // as titles.py writes it: a font size there is the height of a line
     const font=fontFamily(F.settings.lettering), high=(O.text_sizes[font]||O.text_sizes.Modern)[s.text_size]*(faceOf(font)?.scale??1)*100; if(put.textContent!==s.text) put.textContent=s.text; put.dataset.at=s.text_at;
-    put.style.cssText=`font-family:"slate ${font}";line-height:${high}cqmin;font-size:${high/letterFace(font)}cqmin;opacity:${rolling&&s.text_at!=="roll"?Math.max(0,Math.min(1,o/.3,(span(s,i)-o)/.3)):1}`+(s.text_at==="roll"?`;transform:translateY(calc(${(1-o/span(s,i)).toFixed(4)}*100cqh - ${(o/span(s,i)).toFixed(4)}*100%))`:"");
+    const up=!rolling&&s.id===sel&&sideOf(s)==="text"&&o<=mixOf(s,i)+.02?.5:o/span(s,i);  // how far they have rolled: at the start they would still be under the picture
+    put.style.cssText=`font-family:"slate ${font}";line-height:${high}cqmin;font-size:${high/letterFace(font)}cqmin;opacity:${rolling&&s.text_at!=="roll"?Math.max(0,Math.min(1,o/.3,(span(s,i)-o)/.3)):1}`+(s.text_at==="roll"?`;transform:translateY(calc(${(1-up).toFixed(4)}*100cqh - ${up.toFixed(4)}*100%))`:"");
   }
 }
 const faces=new Map();

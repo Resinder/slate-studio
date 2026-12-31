@@ -48,6 +48,37 @@ def news():
     if os.environ.get("SLATE_IMAGE") and out["new"]: out["note"]=IMAGE
     return out
 
+# ---- without being asked: once a day it looks, and says what it found or installs it (settings: updates) ----
+WAYS=("tell","auto","off"); FOUND="comes.json"  # of: the version it was looked for, at, count, tried: installing it by itself was begun, open: the page has to be opened after that
+def way(): return SETTINGS.get("updates") or "tell"
+def look():
+    """news(), and what it found is kept for the pages."""
+    v,_=version(); n=news()
+    try: v and M.store(FOUND,{"of":v,"at":time.time(),"count":0 if n["note"] else len(n["new"])})
+    except OSError as e: print("update: not kept,",e)
+    return n
+def watch():
+    """Called every hour. An error, for example no internet, is no news: the next hour tries again."""
+    f=M.stored(FOUND)
+    if way()=="off" or os.environ.get("SLATE_IMAGE") or f.get("of")==version()[0] and abs(time.time()-f["at"])<86400: return
+    try: look()
+    except (M.Problem,OSError,ValueError,KeyError) as e: print("update:",e)
+def found(v):
+    """What a page tells the user who has version v, or None. Who has it installed by itself hears of it only when that failed."""
+    f=M.stored(FOUND); tell=way()=="tell" or way()=="auto" and f.get("tried")
+    return {"count":f["count"],"at":f["at"]} if tell and v and f.get("of")==v and f.get("count") else None
+def first(opening, step=lambda s:None):
+    """At the start, before anything runs that it could interrupt: install what was found, when the user wants that. True: Slate has to start again. One try for each find, or a bad one would hold up every start."""
+    f=M.stored(FOUND)
+    if way()!="auto" or os.environ.get("SLATE_IMAGE") or not f.get("count") or f.get("tried") or f["of"]!=version()[0]: return False
+    try: M.store(FOUND,{**f,"tried":True,"open":opening}); get(step); return True
+    except (M.Problem,OSError) as e: print("update:",e); return False
+def opened():
+    """Whether the start before this one, which only installed a version, was to open the page. serve() opens it for the first start alone."""
+    f=M.stored(FOUND); was=f.pop("open",False)
+    if was: M.store(FOUND,f)
+    return was
+
 def packages(wanted):
     """Install what the new version needs before anything changes: without it Slate would not start again."""
     if wanted.split()==(HOME/"requirements.txt").read_text(encoding="utf-8").split(): return

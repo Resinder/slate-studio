@@ -41,6 +41,12 @@ async function walk(name){
     await open("setup"); await until("what is above has come",()=>page.evaluate(()=>!!document.querySelector("#version").textContent&&!/^Looking/.test(document.querySelector("#pc").textContent)));  // else it moves away under the press
     await press("#versions summary"); await page.locator("#versions li").first().waitFor(); await press("[data-act=goback]"); await press("#dialog button[value='']"); await page.unroute(U+"news");
   });
+  await does("tells of a new version once, and lets the user choose what happens with the next",async()=>{
+    const comes=async r=>{const j=await (await r.fetch()).json(); await r.fulfill({json:{...j,jobs:[],comes:{count:3,at:1790000000}}});};
+    await page.route(U+"health",comes); await page.evaluate(()=>localStorage.removeItem("slate.newlater")); await open(""); await page.locator("#banner [data-act=renew]").waitFor();
+    await press("#banner [data-act=newlater]"); await until("the line is gone",()=>page.locator("#banner").isHidden()); await page.evaluate(()=>health()); assert(await page.locator("#banner").isHidden(),"it was told again"); await page.unroute(U+"health");
+    await open("setup"); const how=page.locator("#updates"); await how.waitFor(); assert.equal(await how.inputValue(),"tell"); for(const v of ["auto","off","tell"]){await how.selectOption(v); await until(v,async()=>(await get("news")).updates===v);}
+  });
   await does("says which model Automatic takes, in a film and in a clip",async()=>{
     await open("film/"+fid); const film=(await get("film/"+fid)).auto, button=k=>page.locator(`[data-k=b${k}] .named`).filter({visible:true}).first(); assert.equal(await button("vidmodel").innerText(),`Automatic: ${film.vidmodel.name}`);
     await open("make/video"); await until("its name",async()=>/^Automatic: ./.test(await button("vidmodel").innerText()));
@@ -174,6 +180,13 @@ async function walk(name){
   await does("makes the film",async()=>{
     await fetch(U+`film/${fid}/render`,{method:"POST",headers:{"Content-Type":"application/json"},body:'{"what":"film"}'}); await until("the film",async()=>(await get("film/"+fid)).file,90);
   });
+  await does("shows the words on a scene while they are typed",async()=>{
+    await open("film/"+fid); await page.evaluate(()=>{board=false; sheetMore=true; pick(F.scenes[1].id);}); await page.locator("#screen>video").waitFor(); await press("#side [data-act=side][data-v=text]"); assert(await page.locator("#screen>video").isVisible(),"without words the take stays");
+    const box=page.locator("#fields [data-f=text]"), seen=page.locator("#screen .put"), inside=()=>seen.evaluate(p=>{const a=p.getBoundingClientRect(), b=p.parentNode.getBoundingClientRect(); return a.height>4&&a.top>=b.top&&a.bottom<=b.bottom+1&&!!document.elementFromPoint(a.left+a.width/2,a.top+a.height/2)?.closest(".rough");});  // on a phone, not under the sheet
+    await box.fill("Istanbul, 1987"); await until("the words are on the picture",async()=>await seen.innerText()==="Istanbul, 1987"&&await inside()); assert(await page.locator("#screen .rough>.on").isVisible(),"no picture under the words"); assert.equal(await page.evaluate(()=>clipAt(T)),1);
+    await press("[data-act=textat][data-v=roll]"); await until("words that roll up are seen too",inside); await press("#side [data-act=side][data-v=picture]"); await page.locator("#screen>video").waitFor();
+    await press("#side [data-act=side][data-v=text]"); await press("[data-act=textat][data-v=bottom]"); await box.fill(""); await page.locator("#screen>video").waitFor(); await until("saved",()=>page.evaluate(()=>!pending&&!saving));
+  });
   await does("corrects one moment of a finished clip by hand",async()=>{
     await open("film/"+fid); await page.evaluate(()=>{pick(F.scenes[0].id); sheetMore=true; paintInfo();}); await press("[data-act=mend]"); const hand=page.locator("#mendgrips [data-id=rwri]"); await hand.waitFor(); assert(await page.locator("#mendgo").isDisabled());
     const had=(await get("film/"+fid)).scenes[0].takes.length, was=await hand.boundingBox(); await hand.focus(); await page.keyboard.press("ArrowUp"); await until("the hand went up",async()=>!await page.locator("#mendgo").isDisabled()&&(await hand.boundingBox()).y<was.y);
@@ -241,6 +254,19 @@ async function walk(name){
   await does("makes four voices, changes one and keeps it",async()=>{
     await open("voice/new"); assert.match(await page.evaluate(()=>{const b=()=>document.querySelector("[data-act=fourvoices]"); b().click(); return b().textContent;}),/4 to go/); await until("four voices",()=>page.evaluate(()=>!V.busy&&V.tries.length===4),40); if(!look.hasTouch){await page.focus("[data-act=fourvoices]"); await page.keyboard.press("Enter"); await until("four more",()=>page.evaluate(()=>!V.busy&&V.tries.length===8),40); assert.equal(await page.evaluate(()=>document.activeElement.dataset.act),"fourvoices","the keyboard lost its place");} await press("[data-act=pickvoicetry]"); await press("[data-act=trait][data-v='husky timbre']");
     await press("[data-act=changevoice]"); await until("before and after",()=>page.evaluate(()=>!V.busy&&!!V.tries.at(-1).was)); await page.locator("#keepvoice [data-v=name]").fill("Voice of "+name); await press("#keepvoice .primary"); await until("it is kept",()=>page.evaluate(n=>!V.busy&&kept.some(e=>e.name===n&&e.asks.timbre==="husky timbre"),"Voice of "+name));
+    if(look.hasTouch){const seen=s=>page.evaluate(s=>{const r=document.querySelector(s).getBoundingClientRect(); return !!document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)?.closest(s);},s);  // change one thing and hear before and after, without looking for them
+      await open("voice/new"); await press("[data-act=fourvoices]"); await until("the first voice is on the screen",()=>page.evaluate(()=>!!V.tries.length)); assert(await seen(".voicecards .hear"),"the voices are out of sight"); await until("four",()=>page.evaluate(()=>!V.busy),40); await press("[data-act=pickvoicetry]");
+      await page.locator("#vpace").scrollIntoViewIfNeeded(); await press("[data-act=trait][data-v='husky timbre']"); assert(await seen("[data-act=changevoice]"),"Change is out of reach"); await press("[data-act=changevoice]"); await until("changed",()=>page.evaluate(()=>!V.busy&&!!V.tries.at(-1).was),40); assert(await seen(".voicecards li:last-child .hear"),"before and after are out of sight");}
+    else{const size=page.viewportSize(); await page.setViewportSize({width:800,height:860}); await open("voice/new"); await press("[data-act=fourvoices]"); await until("four in a narrow window",()=>page.evaluate(()=>!V.busy&&V.tries.length===4),40); const y=await page.evaluate(()=>document.querySelector(".voicecards").getBoundingClientRect().top); await page.setViewportSize(size); assert(y>=0&&y<430,"the first voice of four is out of sight: "+y);}
+  });
+  await does("goes back from the voice studio to where it was opened",async()=>{
+    await open("work"); const id=await page.evaluate(async()=>{const v=await api("/film",{blank:true,mode:"film"}); await api("/film/"+v.fid,{scenes:[{visual:"A quay",narration:"The boats are late today."}],cast:[{kind:"person",name:"Mina",look:"a sailor"}]}); return v.fid;});
+    const goes=async(way,there)=>{await press("#side [data-act=voice]"); await page.locator("#voicehead").waitFor(); await way(); await until("the button that was pressed",()=>page.evaluate(()=>document.activeElement.matches("#side [data-act=voice]"))); assert(await page.evaluate(there),"another place: "+there);};
+    const link=()=>press(".back"), key=()=>page.goBack();
+    await open("film/"+id); await page.evaluate(()=>acts.panel({dataset:{v:"cast"}})); await press("[data-act=member]"); await goes(link,()=>panel==="cast"&&member===F.cast[0].id&&!sel); await goes(key,()=>panel==="cast"&&member===F.cast[0].id&&!sel);
+    await page.evaluate(()=>acts.panel({dataset:{v:"voice"}})); await goes(link,()=>panel==="voice"&&!sel);
+    await page.evaluate(()=>acts.words({dataset:{id:F.scenes[0].id}})); await goes(link,()=>sel===F.scenes[0].id&&side==="sound");
+    await open("work"); await open("film/"+id); assert(await page.evaluate(()=>!sel&&!member&&panel!=="cast"&&panel!=="voice"),"a film opened from elsewhere starts as ever");
   });
   await does("paints over a part of a picture and has only that drawn anew",async()=>{
     await open("make/picture"); await press("[data-act=paintmade]"); await page.locator("#painting canvas[data-ready]").waitFor(); const box=await page.locator("#painting canvas").boundingBox(), x=box.x+box.width*.4, y=box.y+box.height*.5, was=page.url();
@@ -355,6 +381,12 @@ async function walk(name){
       await until("the samples are there",()=>page.evaluate(()=>[...document.querySelectorAll("[data-sample]")].every(i=>i.hidden||i.complete)));  // else the field moves away under the press
       await press("[data-k=scard_color]"); await press("#hues [aria-label='Last used'] [data-v='#2f7d4f']"); await page.keyboard.press("Escape"); await until("the end card is saved",async()=>(await get("film/"+fid)).settings.card_color==="#2f7d4f");
     }finally{await fetch(U+"brands/"+b,{method:"DELETE"});}  // else the next browser finds two
+  });
+  await does("goes from one tile's menu straight to the next",async()=>{
+    await open("work"); const menu=page.locator("#deeds"), dots=page.locator("#all [data-act=tilemenu]"), whose=()=>page.evaluate(()=>document.querySelector("#deeds:popover-open [data-id]")?.dataset.id); await dots.first().waitFor(); await press("#all [data-act=tilemenu]"); const one=await whose(); assert(one,"the first menu");
+    const two=await dots.evaluateAll((list,one)=>list.find(b=>{const r=b.getBoundingClientRect(); return b.dataset.id!==one&&b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));})?.dataset.id,one); assert(two,"no other tile beside the menu");
+    const its=`#all [data-act=tilemenu][data-id="${two}"]`; await press(its); await until("the second one's menu",async()=>await whose()===two); assert.equal(await page.evaluate(()=>document.querySelectorAll("[data-open]").length),1);
+    await page.evaluate(()=>paintAll()); await press(its); await until("the same button closes it",async()=>!await menu.isVisible());
   });
   await does("keeps the keyboard's place when something is deleted and comes back",async()=>{
     await open("work"); await press("#all [data-act=tilemenu]"); await press("#deeds [data-act=remove]"); await says("#toast",/deleted/); await until("the focus is on the page",held);
