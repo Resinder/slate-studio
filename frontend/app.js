@@ -81,7 +81,7 @@ async function health(){
   clearTimeout(healthTimer);
   let h=null; try{const r=await fetch("/health",{signal:AbortSignal.timeout(12000)}); if(r.status===403) return location.reload(); h=await r.json();}catch{}  // 403: this phone was disconnected
   if(h&&!met){met=true; if(h.needs.length&&!location.hash&&!FAR) location.hash="#/setup";}  // the first thing a new user needs
-  if(h&&H?.runs&&h.runs!==H.runs) runs=h.runs; H=h; if(h){again=h.restarting; endedJobs(h.ended);}
+  if(h&&H?.runs&&h.runs!==H.runs) runs=h.runs; H=h; if(h){again=h.restarting; endedJobs(h.ended); tellNew();}
   if(runs&&h&&!again&&page==="setup") return location.reload();  // elsewhere the banner asks: there may be typed words
   const lamp=(e,name)=>`<span>${light(e)}${name}</span>`, now=h&&!h.restarting?`${h.engine.state} ${h.voice.state==="missing"}`:"";
   document.querySelectorAll(".lights").forEach(l=>put(l,lamp(h?.engine,"Picture")+lamp(h?.voice,"Voice")+lamp(h?.writer,"Writer"))); if(enginesOpen()) paintEngines(); paintJobs();
@@ -107,7 +107,8 @@ function banner(){
     ||(h.free<3e9?`<b>The disk with your films is almost full.</b> ${gb(h.free)} are free. <button class="quiet" data-act="settings">Make room</button>`:"")
     ||(h.uncopied&&!here?`<b>${tr("Your films have not been copied for {n} days.",{n:h.uncopied})}</b> ${FAR?"":`<button class="quiet" data-act="seecopies">${tr("Look")}</button>`}`:"")
     ||(brokenNew().length?`<b>Slate Studio cannot read ${brokenNew().length===1?"one of its files":`${brokenNew().length} of its files`}.</b> The rest works. <button class="quiet" data-act="broken">What is missing?</button>`:"")
-    ||(penLess(h.writer)&&without()?`<b>${penLess(h.writer)}</b> <span class="stillworks">${without()}</span>${more}`:"");
+    ||(penLess(h.writer)&&without()?`<b>${penLess(h.writer)}</b> <span class="stillworks">${without()}</span>${more}`:"")
+    ||(newHere()&&quietFor(NEWLATER)?`<b>${tr("A new version of Slate Studio is here.")}</b> <span class="stillworks">${tr("Your films, files and settings stay as they are.")}</span> &nbsp;<button data-act="renew">${tr("Update")}</button> <button class="quiet" data-act="newlater">${tr("Not now")}</button>`:"");
   put($("#banner"),msg); $("#banner").hidden=!msg; return msg;
 }
 async function reconnect(){
@@ -231,7 +232,7 @@ async function leaveBlank(){
   try{const v=await api("/film/"+fid); if(v.rev!==rev||v.status!=="draft"||v.tunes.length||v.review?.notes.length) return; await api("/item/"+fid,undefined,"DELETE"); await api("/deleted/"+fid,undefined,"DELETE");}catch{}
 }
 async function filmPage(id){
-  page="film"; clearTimeout(pollTimer); app.innerHTML=`<p class="page dust">Opening…</p>`;
+  const fromVoice=page==="voicestudio"&&V?.fid===id&&V; page="film"; clearTimeout(pollTimer); app.innerHTML=`<p class="page dust">Opening…</p>`;
   let v; try{v=await api("/film/"+id);}catch(e){if(location.hash!=="#/film/"+id) return; page="lost"; app.innerHTML=`<div class="page"></div>`; return failed(app.firstChild,e,["#/work","Your work"]);}
   if(location.hash!=="#/film/"+id) return;
   F=v; stopping=false; goal=""; sel=tone=block=null; muted.clear(); solo.clear(); also.clear(); checkOn=false; SH=null; shFor=""; board=F.mode!=="edit"&&(busy()||!F.file); phase=busy()&&SHOOTS.includes(F.job?.what)?"shoot":""; T=0; boardTop=0; cardAt=null; watching=ahead=false; zoom=0; panel="look"; side="picture"; member=null; forget(); rewritten.clear(); pending=unkept=false; document.body.classList.add("infilm");
@@ -239,6 +240,10 @@ async function filmPage(id){
   app.innerHTML=`<nav id="steps" aria-label="${tr("Steps of the film")}"></nav><div class="film"><h1 class="sr">${madeIn(F.mode).name}</h1><div id="prog" aria-live="polite"></div><section id="view" aria-label="Viewer"><div id="vtabs"></div><div class="screen" id="screen"></div><div id="trim"></div><div id="cap"></div></section><div id="strip" role="group" aria-label="Timeline">${TIMELINE}</div>
     <aside id="side" aria-label="Settings"><div id="whylocked"></div><div id="kin"></div><div id="shown"></div><div id="info"></div><fieldset id="first" aria-describedby="whylocked"></fieldset><div id="more"></div><fieldset id="fields" aria-describedby="whylocked"></fieldset></aside></div>`;
   paint(); paintFields(); poll(); if(nightPick?.fid===id){if(F.scenes.some(s=>s.id===nightPick.id)) pick(nightPick.id); nightPick=null;} if(untouched?.fid===id&&F.mode!=="edit"){pick(F.scenes[0].id); if(matchMedia("(pointer:fine)").matches) $("#side textarea").focus();}
+  if(fromVoice){  // back where its button was pressed: at a scene, at a person, or at the narrator
+    if(F.scenes.some(s=>s.id===voiceScene)) acts.words({dataset:{id:voiceScene}}); else{member=fromVoice.member||null; acts.panel({dataset:{v:member?"cast":"voice"}});}
+    $("#side [data-act=voice]")?.focus();
+  }
   if(waiting?.fid===id){const {files}=waiting; waiting=null; addClips(files,0).then(()=>{if(page==="film"&&F.fid===id) seek(0);});}
 }
 function paint(){ // everything that comes from the server; the form fields are painted apart so that typing is never disturbed
@@ -297,7 +302,7 @@ const speaker=s=>{const c=F.cast.find(c=>c.id===s.speaker); return c?`<b>${esc(n
 const quote=s=>s.recording?speaker(s)+"Your recording: "+esc(s.recording):linesOf(s).map(x=>speaker(x)+"“"+esc(x.narration)+"”").join(" ");
 function paintView(){
   $(".film").classList.toggle("storied",stepNow()==="story"&&F.mode!=="edit"); $(".film").classList.toggle("sheeted",checkOn); if(checkOn){$(".film").classList.remove("boarded"); glow($("#view"),F.scenes.map(thumb).find(Boolean)); viewer=SHEET; $("#view").style.setProperty("--ar",F.size[0]/F.size[1]); put($("#vtabs"),boardBar()); put($("#screen"),SHEET); put($("#cap"),""); put($("#shown"),""); return paintSheet();}
-  const s=scene(), t=s&&current(s), film=onFilm(), cards=onBoard(), quick=film&&rough(), edit=F.mode==="edit"; let media, note="", one="";
+  const s=scene(), t=s&&current(s), typed=wording(), film=onFilm()||typed, cards=onBoard(), quick=typed||film&&rough(), edit=F.mode==="edit"; let media, note="", one="";
   const blank=html=>`<div class="blank">${html}</div>`;
   if(film) media=!quick?`<video src="${url(F.file)}" controls playsinline aria-label="The whole film"></video>`:edit&&F.scenes.every(bare)?blank(`${noMouse?"<p>Your videos, photos and music</p>":`<p>Drop your videos, photos and music here.</p><p class="small">Or straight on the timeline, where they should go.</p>`}${busy()?"":`<button data-act="addfiles" data-k="firstfiles">${icon("upload")}Choose files</button>`}`):ROUGH;
   else if(!s) media=BOARD;
@@ -307,11 +312,12 @@ function paintView(){
   else media=blank(`<p>${esc(s.visual)||"This scene has no description yet."}</p>`+(s.continues&&F.scenes[0]!==s?`<p class="small">Starts where the previous scene ends.</p>`:busy()||noMouse?"":`<p class="small">Drop your own picture or video here to start from it.</p>`));
   if(cards){if(s&&!onSheet()&&/^<(img|video)/.test(media)) one=media; media=BOARD;}  // the board stays, and the scene is in the panel
   else if(s&&!film&&says(s)) note=`<p class="cap">${quote(s)}</p>`;
+  else if(typed) note=`<p class="dust small">${tr("A quick preview. The words are drawn into the film when it is rendered.")}</p>`;
   else if(quick&&media===ROUGH) note=`<p class="dust small">A quick preview. Titles and captions are drawn when the film is ${edit?"finished":"rendered"}.</p>`;
   const view=$("#view"), was=$(".board"); if(was) boardTop=was.scrollTop; $(".film").classList.toggle("boarded",cards&&phase!=="story"); view.style.setProperty("--ar",F.size[0]/F.size[1]); glow(view,s?thumb(s):F.scenes.map(thumb).find(Boolean)); if(rolling&&(!film||viewer!==media)) still(); viewer=media;
   put($("#vtabs"),edit?"":boardBar());
   wearLook(view,!film||quick,film?undefined:toneOf(s)); put($("#screen"),media); put($("#cap"),note); paintTrim(s,s&&!film&&!cards&&s.state!=="new"&&!(next(s)&&!old)&&t);
-  if(quick) show(); else if(film&&!rolling){const v=finished(); if(v&&!v.seeking&&Math.abs(v.currentTime-T)>.05) v.currentTime=T;}
+  if(typed){toWords(); follow();} if(quick) show(); else if(film&&!rolling){const v=finished(); if(v&&!v.seeking&&Math.abs(v.currentTime-T)>.05) v.currentTime=T;}
   put($("#shown"),one); if(cards){paintBoard(); if(!was&&boardTop) $(".board").scrollTop=boardTop;}
   seeZone();
 }
