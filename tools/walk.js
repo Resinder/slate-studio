@@ -358,6 +358,7 @@ async function walk(name){
     }
   });
   await does("finds the latest work first",async()=>{
+    await open(""); await page.evaluate(async()=>api("/night/read",{upto:(await api("/night")).upto}));  // the report on the films made by the steps before stands above it until it is read
     await open(""); await page.locator("#latest .tile").first().waitFor(); const [last,doors]=await page.evaluate(()=>["#latest .tile","#doors"].map(s=>document.querySelector(s).getBoundingClientRect()));
     assert(last.top<doors.top&&last.bottom<page.viewportSize().height,"the latest work is not on the first screen");
   });
