@@ -1,6 +1,7 @@
 # Slate Studio — Roadmap
 
-Authoritative, prioritized plan. Mirrored by the pinned GitHub issue #18.
+Authoritative, prioritized plan. The pinned GitHub issue #18 shows what is new, under way and next.
+A pull request that ships something moves or adds its line here.
 Feature design docs live beside this file in `docs/`.
 
 ## Shipped
@@ -109,17 +110,60 @@ Feature design docs live beside this file in `docs/`.
 - Models that fit your graphics card are suggested without a search, newer versions of yours are found, and the accounts of the sites are under Setup
 - Your own Wan 2.2 video models in films and videos; both halves are found, downloaded and deleted together
 
+**Up to 28 December 2026**
+- The film page in four steps with one main button; every picture and line on one page before anything is animated (#263, #277)
+- Several films rendered through the night, with a report in the morning (#271)
+- Series: episodes with the same cast, your own notes, the course of the story, "Previously", opening, end credits and "Next time" (#220, #330, #336, #337)
+- What happened to somebody stays from scene to scene; one thing changed from a scene on, or in all scenes (#340, #341)
+- Key moments inside a scene, slow motion, a held moment, and one moment of a finished clip corrected by hand (#322, #335, #342)
+- Levels of reality, living shadows, the same person as a child, and one style that turns into another (#323, #332, #334)
+- A sketch or a photo says how a picture is composed; a part of a picture painted over (#260, #338)
+- Slate checks its own work: finished films, spoken lines, false subtitles, people drawn twice (#278, #293, #294, #331, #333)
+- One voice studio: make four voices, compare, change one thing, keep (#297); captions that follow every spoken word (#255)
+- Music: XL and Flash models to choose, better descriptions, checked words, and music of your own that ends, loops or is cut to length (#302, #309, #310, #344, #346)
+- Posters: more sizes, one size of its own, print with bleed, another one like this, a QR code (#316, #320, #329, #343)
+- Your own fonts, and brands with several logos, more colours and two fonts (#318, #321)
+- Several languages at once, for dubbing and for copies of a film (#319)
+- ComfyUI workflows for a film, a scene, a picture or a video, with their add-ons (#232, #239, #240)
+- Slate Studio in a container (#259); the first part of it in Turkish (#258)
+
+**31 December 2026**
+- Slate Studio tells of a new version of itself, and can install it when it starts (#349)
+- Models: a model that asks for terms or a key says which and leads there; a click beside a window closes it (#348)
+- The menus of two tiles after each other open with one press each (#350)
+- The voice studio leads back to where it was opened, and its voices come into sight on a phone (#351, #353)
+- Words on a scene are seen while they are typed (#352)
+- A page opens once, so nothing that was pressed right after the start is forgotten (#357)
+- A notice that comes while you press a button no longer pushes it away (#359)
+- A change of format leaves your own clips as they are (#354)
+- Film files with your own photos open again (#355)
+- Another file in the place of your own clip, photo or sound, all else stays (#358)
+- Your own clip or photo turned, mirrored, and placed in the frame (#360)
+- The versions of a film made again with one click after a change (#361)
+
+## Under way
+- 1080p with detail and sound effects by default where the computer can (#304)
+- Checks for covered words, lips against the voice, and add-ons without effect (#307)
+
 ## Prioritized backlog
 The reasons behind this order are in [needs-analysis.md](needs-analysis.md).
 
-**P1 — a studio for everything (next)**
-- #114 Moving lips when several people talk to each other in one scene
+**P1 — clear and easy to use (next)**
+- #347 Models page: which files your own workflows can use, and sound, upscalers and VAEs sorted by what they do;
+  a newer version compared with the one you have, and updated with one button
+- Export: see every shape before it is made, and move the picture in the frame
+- Export: small enough to send, sound only, a GIF, and the loudness of television
+- Several words on a picture, each with its own time, place and colour
+- The rest of the interface in Turkish
 
 **P2 — creative control**
+- #114 Moving lips when several people talk to each other in one scene
+- Timeline: fades, effects on a part of a scene, and one more picture over the film
+- The stage: every joint exactly, and things that are held
 - #46 Compare newer video models with Wan 2.2
 
 **P3 — distribution and upkeep**
-- #38 Lower peak memory
+- `film.py`, `pipeline.py`, `app.js` and `app.css` in smaller files
 
 ## Notes
 - The recurring "it broke" was the memory reaper of the development tool killing services, not the pipeline. Start
