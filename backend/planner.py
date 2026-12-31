@@ -99,6 +99,13 @@ PART = re.compile(r"style|turn|turning|shot|angle|visual|where|look_[0-9a-f]{6}|
 def reworded(x):
     """{part: {text: what the user wants the models to be told instead, of: what it stood in for}}. An empty text leaves the part out."""
     return {k:{"text":v["text"].strip()[:2000],"of":str(v.get("of") or "")[:4000]} for k,v in x.items() if isinstance(k,str) and PART.fullmatch(k) and isinstance(v,dict) and isinstance(v.get("text"),str)} if isinstance(x,dict) else {}
+def lying(x):
+    """How a photo or video of the user's own lies in the frame: turn (quarter turns clockwise), mirror (left and right changed over, after that), aim (which part is seen when not all of it fits: 0-1 across and down, of the picture as it lies then).
+    Only what is not as the file came."""
+    if not isinstance(x,dict): return {}
+    turn,aim=x.get("turn"),x.get("aim")
+    return {**({"turn":turn} if type(turn) is int and 0<turn<4 else {}),**({"mirror":True} if x.get("mirror") is True else {}),
+        **({"aim":[round(k,3) for k in aim]} if isinstance(aim,(list,tuple)) and len(aim)==2 and all(type(k) in (int,float) and 0<=k<=1 for k in aim) else {})}
 NO_MOOD = re.compile(r"(?:none|no music|silence|silent|n/?a|null|-*)\.?",re.I)  # an answer, but nothing to compose from
 def normalize_scene(s):
     photo=s.get("photo") is True; sec=float(s.get("seconds") or 5)
@@ -112,6 +119,7 @@ def normalize_scene(s):
         "stage":stage.checked(s.get("stage")),"stage_end":stage.checked(s.get("stage_end")),"moments":moments.checked(s.get("moments")),"aim":stage.aimed(s.get("aim")),
         "vol":100 if s.get("vol") is None else max(0,min(200,int(s["vol"]))),"fit":pick("fit",("fill","whole")),  # vol: how loud its own sound is; fit: how a photo sits in the frame, see film.whole
         "text":str(s.get("text") or "").strip()[:2000 if s.get("text_at")=="roll" else 300],"text_at":pick("text_at",("top","middle","bottom","roll"),"bottom"),"text_size":pick("text_size",("small","medium","large"),"medium"),
+        "placed":{n:y for n,x in list(p.items())[:50] if isinstance(n,str) and re.fullmatch(r"(?a:[\w-]{1,80}\.\w{1,5})",n) and (y:=lying(x))} if isinstance(p:=s.get("placed"),dict) else {},  # per picture, so that each photo keeps its own: see film.placing
         "continues":str(s.get("continues","")).lower()=="true","reworded":reworded(s.get("reworded")),
         "tension":min(10,round(float(v))) if re.fullmatch(r"\d{1,3}(\.\d+)?",v:=str(s.get("tension")).strip()) else 0,"tension_own":s.get("tension_own") is True}  # 0: nobody has said it; tension_own: the user did, so the writer leaves it
 

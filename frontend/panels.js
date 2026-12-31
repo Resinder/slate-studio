@@ -171,13 +171,13 @@ function formManners(form){const el=form.elements.how; if(el) put(form.querySele
 const chip=(act,id,on,pic,name)=>`<button type="button" class="chip${pic?" who":""}" data-act="${act}" data-id="${id}" data-k="${act}${id}" aria-pressed="${on}">${pic}${esc(name)}</button>`;
 const asPhoto=s=>check(`data-f="photo"`,s.photo,"Keep it a still photo","It stands still, or the camera moves over it slowly. Off: the video model brings it to life.");
 const SPEEDS=[.25,.5,.75,1,1.25,1.5,2,4,8];
-const inFrame=now=>`<span class="lab">In the frame</span>`+chips("inframe","In the frame",[["fill","Fill it","What stands out is cut away"],["whole","Show all of it","Before a blurred copy of itself"]],now?"whole":"fill");
+const inFrame=(now,act="inframe")=>`<span class="lab">${tr("In the frame")}</span>`+chips(act,tr("In the frame"),[["fill",tr("Fill it"),tr("What stands out is cut away")],["whole",tr("Show all of it"),tr("Before a blurred copy of itself")]],now?"whole":"fill");
 const paceOf=s=>`<span class="lab">Speed</span>`+chips("speed","Speed",SPEEDS.map(x=>[x,x===1?"Normal":x+"×",x<1?"Slower":x>1?"Faster":""]),current(s).speed||1);
 const begins=s=>F.scenes[0]===s?"":choice("enter",s.enter)+(s.enter?slide(`data-f="enter_sec"`,"How long the transition takes",s.enter_sec,...MIX,.1," s"):"");
 const ownMove=s=>(s.photo?asPhoto(s)+field("Seconds",`<input type="number" data-f="seconds" min="0.5" max="60" step="any" value="${s.seconds}">`)
     +`<span class="lab">Camera over the photo</span><div class="chips" role="group" aria-label="Camera over the photo">${["static",...Object.keys(O.glides)].map(m=>`<button type="button" class="chip" data-act="glide" data-v="${m}" data-k="g${m}" aria-pressed="${s.motion===m}">${m==="static"?"Still":nameOf("motion",m)}</button>`).join("")}</div>`
     :paceOf(s)+timeButton(s)+slide(`data-f="closer"`,"Closer",s.closer||0,0,50,1,"%")+`<p class="note small">Pull the edges of the clip on the timeline to trim it, or press S to split it at the play head.</p>`)
-  +inFrame(s.fit?s.fit==="whole":s.whole)+begins(s);
+  +inFrame(s.fit?s.fit==="whole":s.whole)+frameButton(s)+begins(s);
 // which model films the scene and why; paint() keeps it too
 const filmedBy=s=>s?.films?`<p class="note small">${tr("Filmed with {name}: {why}.",{name:esc(s.films[0]),why:because(s.films[1])})}</p>`:"";
 // what the video model is told. paint() keeps the note under it: only the server knows that the words are older than the description
@@ -206,7 +206,7 @@ const sides={
     +`<span class="lab">Size</span>`+chips("textsize","Size",[["small","Small"],["medium","Medium"],["large","Large"]],s.text_size)
     +fontPick("lettering",F.settings.lettering,s.text.split("\n")[0],{label:tr("Font, for the whole film"),fold:true,lang:F.settings.lang,was:F.fonts})
     +`<p class="note small">They are there as long as the clip. A title over the opening and captions of what is said are among the settings of the whole film, under Text.</p>`,
-  move:s=>joint(s)||s.photo?ownMove(s)+(joint(s)?levelPick(s):""):timeButton(s)+(s.state!=="new"&&current(s)?.source?paceOf(s)+inFrame(s.whole):s.image&&s.own?asPhoto(s):"")+choice("motion",s.motion).replace(`class="choice"`,`class="choice big"`)+`<div id="filmedby" role="status">${filmedBy(s)}</div>`+(joint(s)||s.photo||s.state!=="new"&&current(s)?.source||s.follow||s.talks?"":ownModel("vidmodel",s))
+  move:s=>joint(s)||s.photo?ownMove(s)+(joint(s)?levelPick(s):""):timeButton(s)+(s.state!=="new"&&current(s)?.source?paceOf(s)+inFrame(s.whole)+frameButton(s):s.image&&s.own?asPhoto(s):"")+choice("motion",s.motion).replace(`class="choice"`,`class="choice big"`)+`<div id="filmedby" role="status">${filmedBy(s)}</div>`+(joint(s)||s.photo||s.state!=="new"&&current(s)?.source||s.follow||s.talks?"":ownModel("vidmodel",s))
     +(s.follow||s.talks?"":moving(s))
     +(s.talks&&s.still?`<p class="note small">The camera stands still here, because somebody speaks. ${s.continues?"In a scene that continues the previous shot it can only move closer.":"It can move closer, back, sideways, up or down."}</p>`:"")
     +(F.scenes[0]===s?"":check(`data-f="continues"`,s.continues,"Continue the previous shot","No cut: this scene starts from the last frame of the one before."))

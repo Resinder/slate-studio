@@ -99,6 +99,18 @@ def test_film():
     try: I.apply(j,bare,bare["scenes"][0]["id"],["noise"]); raise SystemExit("mended a clip that is not the user's")
     except ValueError: pass
 
+def test_who_places():
+    """The user lays the video in the frame, and "upright" looks for the faces: the last of the two counts, and without "upright" it is again as the user had it."""
+    own=filmed("own_raw",scene(),change=lambda x,k:.35+x*.35); I.models.has=lambda x: False; how=lambda t: {k:t[k] for k in ("fit",*film.LAID) if k in t}
+    ctx=film.create("x","edit","",{"fmt":"Custom","cw":128,"ch":224,"music":False},{"title":"x","scenes":[{}]}); film.attach(ctx,"picture",ctx["scenes"][0]["id"],film.prepare(ctx,"picture",own,"own.mp4")); [s]=ctx["scenes"]; now=lambda: film.take(ctx,s); found=lambda: {x["kind"] for x in I.measure(ctx,s["id"])["findings"]}
+    mine={"fit":"fill","turn":2,"mirror":True,"aim":[.1,.5]}; film.recut({},ctx,s,"place",mine); assert how(now())==mine and "upright" in found(); n=s["take"]
+    I.apply({},ctx,s["id"],["flat","upright"],.7); t=now(); assert how(t)=={**mine,"aim":[.5,.5]} and t["better"]["fit"]==["fill"] and t["better"]["aim"]==[.1,.5], t
+    I.apply({},ctx,s["id"],["upright"],.7); I.apply({},ctx,s["id"],["flat"],.7); assert how(now())==mine and "fit" not in now()["better"]
+    I.apply({},ctx,s["id"],["flat","upright"],.7); film.recut({},ctx,s,"place",{"fit":"fill","aim":[.9,.5]}); t=now(); assert how(t)=={"fit":"fill","aim":[.9,.5]} and t["better"]["kinds"]==["flat"] and I.measure(ctx,s["id"])["on"]==["flat"], t
+    I.apply({},ctx,s["id"],["upright"],.7); film.recut({},ctx,s,"fit","whole"); t=now(); assert how(t)=={"fit":"whole","aim":[.9,.5]} and t["blur"] and "better" not in t, t
+    film.recut({},ctx,s,"place",mine); assert s["take"]==n, "made before"
+    film.recut({},ctx,s,"place",{"fit":"","turn":1}); assert "upright" not in found(), "turned it stands already"
+
 def test_carried():
     """A mended video goes along in a copy of the film and in a .slate file, and works there. A file from a stranger names no other file in it, and gives ffmpeg no words."""
     import copy, filmfile
@@ -112,7 +124,7 @@ def test_carried():
         film.recut({},c,z,"speed",2.0); I.apply({},c,z["id"],[]); assert (O/film.take(c,z)["source"]).read_bytes()==raw, "back shows the user's own file"
     before={x.name for x in O.iterdir()}
     for where,what in ((("better","of","source"),"../../../etc/hostname"),(("better","of","source"),"hostname"),(("better","of","source"),None),(("better","of","sound"),"/etc/hostname"),(("better","of"),"x"),(("better","kinds"),["<b>"]),(("better","strength"),"x"),(("better","fit"),["a,b"]),(("better","more"),"x"),(("better",),"x"),
-                       (("aim",),"0,movie=x"),(("aim",),["0,movie=x",.5]),(("aim",),[.5]),(("aim",),[.5,2])):
+                       (("aim",),"0,movie=x"),(("aim",),["0,movie=x",.5]),(("aim",),[.5]),(("aim",),[.5,2]),(("turn",),"1,movie=x"),(("turn",),5),(("turn",),True),(("mirror",),"x"),(("better","aim"),["0,movie=x",.5])):
         evil=copy.deepcopy(ctx); at=film.take(evil,evil["scenes"][0])
         for k in where[:-1]: at=at[k]
         at[where[-1]]=what; f.write_bytes(b"".join(filmfile.pack(evil)))
@@ -123,5 +135,5 @@ def test_carried():
 
 if __name__=="__main__":
     import sys
-    for n in sys.argv[1:] or ("sound","picture","film","carried"): globals()["test_"+n]()
+    for n in sys.argv[1:] or ("sound","picture","film","who_places","carried"): globals()["test_"+n]()
     print("ok: improve")

@@ -243,6 +243,26 @@ async function walk(name){
     await press("[data-act=tofilmend]"); await press("dialog[open] .way[value='go on']"); await until("it lasts as long as the film",()=>page.evaluate(()=>F.sounds[0].base&&Math.abs(F.sounds[0].at+F.sounds[0].len-planned())<.1));
     await until("undo",async()=>{await press("#tools [data-act=undo]"); return page.evaluate(()=>!F.sounds[0]?.base);});
   });
+  await does("puts another file in the place of a clip, and goes back to the one before",async()=>{
+    const now=()=>page.evaluate(()=>{const s=scene(); return !busy()&&!pending&&!saving&&{n:F.scenes.length,take:s.take,takes:s.takes.length,text:s.text,at:starts(),sounds:F.sounds.map(x=>x.at)};}), inPlace="#side [data-act=swapfile]";
+    await page.evaluate(()=>{pick(F.scenes.find(s=>current(s)?.source).id); change(()=>{scene().text="Hello";});}); await until("the words",now); const was=await now();
+    if(!await page.locator(inPlace).isVisible()) await press("[data-act=scenemore]");
+    const [choose]=await Promise.all([page.waitForEvent("filechooser"),press(inPlace)]); await choose.setFiles(path.join(__dirname,"../frontend/examples/cameras/dolly-in.mp4"));
+    await until("the new file",async()=>(await now()).takes===2); assert.deepEqual(await now(),{...was,take:1,takes:2},"something else changed"); assert.match(await page.locator("#toast").innerText(),/in its place/);
+    if(!await page.locator("#side .take").first().isVisible()) await press("[data-act=scenemore]");
+    await press("#side .take[data-n='0']"); await until("the one before",async()=>(await now()).take===0); assert.deepEqual(await now(),{...was,takes:2});
+    const mark=await page.evaluate(()=>{const el=document.querySelector(`.shot[data-id="${sel}"]`), t=new DataTransfer(); t.items.add(new File(["x"],"x.mp4",{type:"video/mp4"})); const over=altKey=>{el.dispatchEvent(new DragEvent("dragover",{bubbles:true,cancelable:true,dataTransfer:t,altKey})); const on=el.classList.contains("drop"); undrop(); return on;}; return [over(true),over(false)];}); assert.deepEqual(mark,[true,false],"only with Alt a file takes the place");
+  });
+  await does("turns a clip, mirrors it and chooses the part that is seen",async()=>{
+    const lies=()=>page.evaluate(()=>{const s=scene(), t=current(s); return !busy()&&!pending&&!saving&&{takes:s.takes.length,fit:t.fit,turn:t.turn||0,mirror:!!t.mirror,aim:t.aim||null};}), aim=()=>page.evaluate(()=>framed.aim), button="#side [data-act=frame]", go="dialog[open] #framego";
+    await page.evaluate(()=>pick(F.scenes.find(s=>current(s)?.source).id)); await until("nothing runs",lies); const was=await lies(); if(!await page.locator(button).isVisible()) await press("[data-act=scenemore]");
+    const open=async()=>{await press(button); await until("all of the picture",()=>page.evaluate(()=>framed?.r>0&&!document.querySelector(".lay").hidden));}; await open(); assert(await page.locator(go).isDisabled(),"nothing is changed yet");
+    const at=await page.evaluate(()=>{const r=document.querySelector("#dialog").getBoundingClientRect(); return Math.abs(r.left+r.right-innerWidth);}); assert(at<3,"the window does not stand in the middle: "+at);
+    await press("dialog[open] [data-act=frameturn]"); await press("dialog[open] [data-act=framefit][data-v=fill]"); const lay=await page.locator(".lay").boundingBox(); await page.mouse.click(lay.x+lay.width/2,lay.y+4); assert.deepEqual(await aim(),[.5,0],"a click beside the part brings it there");
+    await page.keyboard.press("Shift+ArrowDown"); const [,down]=await aim(); assert(down>.1&&down<.3,"the arrow keys do not move it: "+down); await press("dialog[open] [data-act=framemirror]"); assert(await page.locator("#frameback").isVisible(),"writing reads backwards");
+    await press(go); await until("the clip lies as chosen",async()=>(await lies()).takes===was.takes+1); assert.deepEqual(await lies(),{takes:was.takes+1,fit:"fill",turn:1,mirror:true,aim:[.5,down]});
+    if(!await page.locator(button).isVisible()) await press("[data-act=scenemore]"); await open(); assert.deepEqual(await aim(),[.5,down],"the window forgot it"); await page.keyboard.press("Escape"); await until("the window is gone",()=>page.evaluate(()=>!framed)); assert.equal((await lies()).takes,was.takes+1);
+  });
   for(const [room,made] of [["picture","img"],["video","video"],["music","audio"],["voice","audio"]]) await does(`makes one: ${room}`,async()=>{
     const words=`Something for ${name}`; await open("make/"+room); await page.locator("#quick textarea:visible").first().fill(words); await page.evaluate(()=>document.querySelector("#quick").requestSubmit());
     await until("the result",()=>page.evaluate(([w,t])=>{const m=document.querySelector(".made"); return m?.innerText.includes(w)&&!!(m.querySelector(t)||document.querySelector(t));},[words,made]),40);
@@ -263,6 +283,12 @@ async function walk(name){
     await page.evaluate(()=>acts.panel({dataset:{v:"voice"}})); await goes(link,()=>panel==="voice"&&!sel);
     await page.evaluate(()=>acts.words({dataset:{id:F.scenes[0].id}})); await goes(link,()=>sel===F.scenes[0].id&&side==="sound");
     await open("work"); await open("film/"+id); assert(await page.evaluate(()=>!sel&&!member&&panel!=="cast"&&panel!=="voice"),"a film opened from elsewhere starts as ever");
+  });
+  await does("opens a page once, also when Slate Studio is slow to answer",async()=>{
+    await open("work"); const id=await page.evaluate(async()=>(await api("/film",{blank:true,mode:"film"})).fid), health=()=>page.waitForResponse(r=>new URL(r.url()).pathname==="/health"); let times=0, known;
+    const slow=async r=>{await known; await pause(500); await r.continue();};  // the choices come after the state of the engines, which asks for them too
+    const count=r=>{if(r.method()==="GET"&&new URL(r.url()).pathname==="/film/"+id) times++;}; await page.route("**/options",slow); page.on("request",count);
+    try{await page.goto("about:blank"); known=health(); await open("film/"+id); await pause(1500);}finally{page.off("request",count); await page.unroute("**/options",slow);} assert.equal(times,1,"the film was opened "+times+" times");
   });
   await does("paints over a part of a picture and has only that drawn anew",async()=>{
     await open("make/picture"); await press("[data-act=paintmade]"); await page.locator("#painting canvas[data-ready]").waitFor(); const box=await page.locator("#painting canvas").boundingBox(), x=box.x+box.width*.4, y=box.y+box.height*.5, was=page.url();

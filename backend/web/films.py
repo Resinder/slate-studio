@@ -340,13 +340,19 @@ def film_back(fid:str, to:str=Body(...,embed=True)):
         was=film.snapshot(ctx); film.go_back(ctx,snap); film.save(ctx)
     return shown(ctx,was)
 
+@router.get("/film/{fid}/uncut/{sid}")
+def film_uncut(fid:str, sid:str, at:float=0):
+    """All of the user's own video, as it came, at this second of the scene's take: to choose which part of it is seen (render: place)."""
+    try: return Response(film.uncut(get_film(fid),sid,at if at==at else 0),media_type="image/jpeg")
+    except (KeyError,OSError,RuntimeError): raise HTTPException(404,"There is no video of your own in this scene.")
+
 @router.post("/film/{fid}/render")
 def film_render(fid:str, what:str=Body("film"), scene:str=Body(""), text:str=Body(""), who:list[str]=Body([]), moment:dict|None=Body(None)):
     """what: film (everything missing or edited, then the mix), sheet (what the page on which every scene is approved still lacks) / approved (animate the scenes that are fine there): see sheet.py; take / animate / image (one scene), rest (it and the scenes that continue its shot), stills (preview images);
-    end / voice / sound / score / cast / retouch / change / mend (moment: one moment of the scene's video, corrected by hand, see mend.py) / same / alike / hear (write down what is said in a video of the user's own, or in all of them; text: its language): see film.render. pace: time runs differently in a scene, text is {"points": [[second, speed 0.1 to 4, seconds it stands still]], "sync": the sound follows}; no points: evenly again. alike without a scene: as the library shows it. scene: also the id of a cast member, for cast and retouch. who: the cast members change puts in the video."""
+    end / voice / sound / score / cast / retouch / change / mend (moment: one moment of the scene's video, corrected by hand, see mend.py) / same / alike / hear (write down what is said in a video of the user's own, or in all of them; text: its language): see film.render. place: how a video of the user's own lies in the frame, text is {"fit", "turn": quarter turns clockwise, "mirror", "aim": [0-1 across, 0-1 down] of what is seen when not all of it fits}. pace: time runs differently in a scene, text is {"points": [[second, speed 0.1 to 4, seconds it stands still]], "sync": the sound follows}; no points: evenly again. alike without a scene: as the library shows it. scene: also the id of a cast member, for cast and retouch. who: the cast members change puts in the video."""
     with film.lock:
         idle(fid); ctx=get_film(fid)
-        if what not in ("film","stills","sheet","approved","take","animate","image","rest","end","voice","sound","score","cast","retouch","change","mend","speed","fit","pace","same","alike","hear"): raise HTTPException(400,"unknown render")
+        if what not in ("film","stills","sheet","approved","take","animate","image","rest","end","voice","sound","score","cast","retouch","change","mend","speed","fit","place","pace","same","alike","hear"): raise HTTPException(400,"unknown render")
         if what in ("end","cast","retouch","alike") and not M.has("references"): raise HTTPException(400,"This needs FLUX.2 klein. You can download it on the Models page.")
         someone=next((c for c in ctx["cast"] if c["id"]==scene),None) if what in ("cast","retouch") else None; one=next((s for s in ctx["scenes"] if s["id"]==scene),None)
         todo=sheet.ready(ctx) if what=="approved" else []
@@ -357,9 +363,12 @@ def film_render(fid:str, what:str=Body("film"), scene:str=Body(""), text:str=Bod
             if len(who)>4 or not all(any(c["id"]==w and c["image"] for c in ctx["cast"]) for w in who): raise HTTPException(400,"Choose up to four of the cast who have a picture.")
             if not (text.strip() or who): raise HTTPException(400,"Say what should change.")
         if what=="mend" and not (moment:=mending(ctx,one,moment))["people"]: raise HTTPException(400,"Move somebody first.")
-        if what in ("speed","fit"):
+        if what in ("speed","fit","place"):
             if not (one and film.own_take(one)): raise HTTPException(400,"This works with videos of your own.")
-            if not (text in ("fill","whole") if what=="fit" else re.fullmatch(r"\d(\.\d+)?",text) and .25<=float(text)<=8): raise HTTPException(400,"unknown choice")
+            if what=="place":
+                try: asked=json.loads(text); fit=asked.get("fit"); text=json.dumps({"fit":fit if fit in ("fill","whole") else "",**planner.lying(asked)})
+                except (AttributeError,ValueError): raise HTTPException(400,"unknown choice")
+            elif not (text in ("fill","whole") if what=="fit" else re.fullmatch(r"\d(\.\d+)?",text) and .25<=float(text)<=8): raise HTTPException(400,"unknown choice")
         if what=="pace":
             try: asked=json.loads(text); points=film.may_pace(ctx,one,asked["points"]); text=json.dumps({"points":points,"sync":bool(asked.get("sync",True))})
             except (KeyError,TypeError,AttributeError,json.JSONDecodeError): raise HTTPException(400,"unknown time")
@@ -552,19 +561,20 @@ def film_cover(fid:str, file:UploadFile=File(...)):
     return {"cover":f.name}
 
 @router.post("/film/{fid}/upload")
-def film_upload(fid:str, file:UploadFile|None=File(None), use:str=Form("picture"), scene:str=Form(""), at:float=Form(-1), of:str=Form(""), frame:float=Form(0), said:str=Form("")):
-    """The user's own file. use: see film.prepare. scene: a scene, or for cast and voice a cast member. at: a picture or video becomes a new scene at this place; a sound starts at this second.
+def film_upload(fid:str, file:UploadFile|None=File(None), use:str=Form("picture"), scene:str=Form(""), at:float=Form(-1), of:str=Form(""), frame:float=Form(0), said:str=Form(""), also:str=Form("")):
+    """The user's own file. use: see film.prepare. scene: a scene, for cast and voice a cast member, or for sound one of the film's sounds. Where that is a file of the user's own already, the new one takes its place:
+    place, length, words, transition, speed, loudness and frame stay; also: the ids of more such, with commas between them. at: a picture or video becomes a new scene at this place; a sound starts at this second.
     of: instead of a file, the picture that this scene shows at the second frame of its take; it becomes a photo at at. said: for a sketch, JSON of who is who in it, see layout.checked."""
     if use not in ("picture","end","sketch","follow","cast","recording","music","voice","logo","sound") or at!=at or frame!=frame: raise HTTPException(400,"unknown use")
     try: said=json.loads(said or "{}")
     except ValueError: raise HTTPException(400,"unknown sketch")
     if use=="sketch" and not scene: raise HTTPException(400,"Choose a scene first.")
     if not (file or of and use=="picture" and not scene): raise HTTPException(422,"Choose a file.")
-    idle(fid); ctx=get_film(fid)
+    idle(fid); ctx=get_film(fid); also=also.split(",") if scene and also else []
     if file: raw=receive(file,fid)
     else: raw=OUTDIR/f"{fid}_{uuid.uuid4().hex[:6]}_still.png"
     try:
-        kept=None if file else film.still(ctx,of,frame,raw); new=film.prepare(ctx,use,raw,file and file.filename)
+        kept=None if file else film.still(ctx,of,frame,raw); new=film.prepare(ctx,use,raw,file and file.filename,[scene,*also])
         if kept: new["still"]=kept
         if use=="sketch": new["said"]=said
     except KeyError: raise HTTPException(404,"This scene does not exist any more.")
@@ -573,8 +583,8 @@ def film_upload(fid:str, file:UploadFile|None=File(None), use:str=Form("picture"
     finally: raw.unlink(missing_ok=True)
     with film.lock:
         idle(fid); ctx=get_film(fid); was=film.snapshot(ctx)
-        try: film.attach(ctx,use,scene,new,at)
-        except KeyError: raise HTTPException(404,"This scene does not exist any more.")
+        try: film.attach(ctx,use,scene,new,at,also)
+        except KeyError: raise HTTPException(404,"This sound is not in the film any more." if use=="sound" else "This scene does not exist any more.")
         except ValueError as e: raise HTTPException(400,str(e))
         film.save(ctx)
     return shown(ctx,was)

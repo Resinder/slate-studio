@@ -104,6 +104,11 @@ def test_filmfile():
     c,s=at(v); assert film.whole(c,s) and s["shape"]=={s["image"]:1.5},s; data=fetch(f"/film/{v['fid']}/file")
     for y in (send("/film/open",data),api("POST",f"/film/{v['fid']}/copy")): c,s=at(y); assert film.whole(c,s) and s["shape"]=={s["image"]:1.5} and s["image"].startswith(y["fid"]),s
     before=sorted(f.name for f in OUT.iterdir())
+    # turned: an older Slate Studio, that knows nothing of it, does not open the file
+    slate=lambda data: json.loads(zipfile.ZipFile(io.BytesIO(data)).read("film.json"))["slate"]; assert slate(data)==1; how={"turn":1,"aim":[0,1]}; c,s=at(v); v=edit(v,scenes=[{**s,"placed":{s["image"]:how}}]); data=fetch(f"/film/{v['fid']}/file"); assert slate(data)==3
+    for y in (send("/film/open",data),api("POST",f"/film/{v['fid']}/copy")): c,s=at(y); assert film.placing(s)==how and len(s["placed"])==1 and not film.whole(c,s),s
+    y=send("/film/open",again(data,lambda d: [s["placed"].update({k:{"turn":"1,movie=x","aim":["0",9]} for k in s["placed"]}) for s in d["film"]["scenes"]])); assert not at(y)[1]["placed"]
+    before=sorted(f.name for f in OUT.iterdir())
     for x in ({"../x.png":1.5},{"<b>.png":1.5},{"x.html":1.5},{"x.png":"1.5"},{"x.png":0},{"x.png":True},{"x.png":10**400},[1.5],"x"): send("/film/open",again(data,lambda d: d["film"]["scenes"][0].update(shape=x)),400); assert sorted(f.name for f in OUT.iterdir())==before,x
 def problem(fn):
     try: fn()

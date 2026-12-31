@@ -556,6 +556,10 @@ def framed(w, h, whole=False, at=(.5,.5)):
     return (f"split[a][b];[a]{fill(w//8*2,h//8*2)},gblur=sigma={w/100:.1f},eq=brightness=-0.08,scale={w}:{h},setsar=1[back];"
             f"[b]scale={w}:{h}:force_original_aspect_ratio=decrease:force_divisible_by=2:flags=lanczos,setsar=1[whole];[back][whole]overlay=(W-w)/2:(H-h)/2")
 
+def laid(turn=0, mirror=False):
+    """The filter that turns a picture by quarter turns clockwise and then changes left and right over, with a comma behind."""
+    return ("","transpose=1,","hflip,vflip,","transpose=2,")[turn]+("hflip," if mirror else "")
+
 def even(src):
     """What an old or a camcorder's video needs before any other filter, with a comma behind; "" for all others: whole pictures, where each is two halves of different moments, and square dots, where the picture is saved narrower than it is."""
     said=says(src); line=next((l for l in said.splitlines() if " Video: " in l and "attached pic" not in l),""); dots=re.search(r"\[SAR (\d+):(\d+) ",line)
@@ -575,12 +579,12 @@ def own_photo(src, out, clear=False):
     ff("-i",src,"-vf",size if clear else size+",format=rgba,split[a][b];[a]lutrgb=r=255:g=255:b=255:a=255[white];[white][b]overlay=format=rgb,format=rgb24","-frames:v","1",out)
     return out
 
-def own_clip(src, w, h, out, sec=0, fps=32, speed=1, whole=False, at=(.5,.5)):
-    """The user's video as a scene clip: the film's size and frame rate, no sound. Holds its last frame until sec. at: where the part sits that fills the frame, 0-1 across and down."""
+def own_clip(src, w, h, out, sec=0, fps=32, speed=1, whole=False, at=(.5,.5), turn=0, mirror=False):
+    """The user's video as a scene clip: the film's size and frame rate, no sound. Holds its last frame until sec. at: where the part sits that fills the frame, 0-1 across and down. turn, mirror: see laid()."""
     # shortcut: slow motion shows pictures twice; draw the ones in between with a frame interpolation model when that looks rough
     tone=sdr(src); tone=tone and f"scale={w}:{h}:force_original_aspect_ratio=increase:force_divisible_by=2,{tone},"
     enc=["-an","-c:v","libx264","-pix_fmt","yuv420p","-preset","fast","-crf","18",out]
-    vf=even(src)+(f"setpts=PTS/{speed}," if speed!=1 else "")+f"fps={fps},"+tone+framed(w,h,whole,at)  # after a scale the fps filter no longer knows how long the last picture lasts and drops it
+    vf=even(src)+laid(turn,mirror)+(f"setpts=PTS/{speed}," if speed!=1 else "")+f"fps={fps},"+tone+framed(w,h,whole,at)  # after a scale the fps filter no longer knows how long the last picture lasts and drops it
     ff("-i",src,"-map","0:v:0","-vf",vf,*enc); d=ff_dur(out)
     if sec>d: ff("-i",src,"-map","0:v:0","-vf",vf+f",tpad=stop_mode=clone:stop_duration={sec-d:.3f}",*enc)
     return out
@@ -803,9 +807,9 @@ BLEND = 0.6  # seconds a transition takes when nothing else is chosen
 def tint(gain):
     """The filter that multiplies red, green and blue, and then sets contrast and black when gain has them (see grade.gains). setpts: the change to RGB loses how long the last frame lasts, and a later fps would drop that frame."""
     return "format=gbrp10le,colorchannelmixer=rr={:.4f}:gg={:.4f}:bb={:.4f}".format(*gain)+(",lutrgb="+":".join(f"{c}='clip(val*{gain[3]:.4f}+{gain[4]:.4f}*maxval,0,maxval)'" for c in "rgb") if len(gain)>3 else "")+",format=yuv420p,setpts=N/FR/TB"
-def nearer(clip, by): w,h=ff_size(clip); W,H=(round(x*(1+by/100)/2)*2 for x in (w,h)); return f",scale={W}:{H}:flags=lanczos,crop={w}:{h}:{(W-w)//2}:{round((H-h)*.4)},setsar=1"
+def nearer(clip, by, at=(.5,.4)): w,h=ff_size(clip); W,H=(round(x*(1+by/100)/2)*2 for x in (w,h)); return f",scale={W}:{H}:flags=lanczos,crop={w}:{h}:{int((W-w)*at[0])}:{round((H-h)*at[1])},setsar=1"
 GROUP = 6  # clips one ffmpeg joins: it decodes ahead in all of them at once. 12 in 4K took over 5 GB, and 7 GB with 16 threads for each, as many as a large processor would start
-def concat_clips(clips, out, fps=32, enter=(), fade=False, hold=0, cuts=(), gains=(), long=(), look="none", last=False, closer=(), late=0):
+def concat_clips(clips, out, fps=32, enter=(), fade=False, hold=0, cuts=(), gains=(), long=(), look="none", last=False, closer=(), late=0, aims=()):
     """Concat clips; drop the first (shared/duplicate) frame of every clip after the first. enter: per clip the xfade transition it
     comes in with, or "", and long: the seconds it takes. Meanwhile the clip before it goes on with what was cut off its end, and then holds its last
     frame: so a transition never changes how long the film is, and the sound stays in step. fade: from and to black, or (from, to). hold: seconds the
@@ -813,7 +817,7 @@ def concat_clips(clips, out, fps=32, enter=(), fade=False, hold=0, cuts=(), gain
     gains: per clip what its red, green and blue are multiplied with. look: one of finish.LOOKS, over all of it, or a list with one for each clip. last: nothing is encoded after this.
     closer: per clip by how many per cent it is seen larger, a little above the middle, where faces are.
     More than GROUP clips are joined in parts, which are then put together as they are, without encoding them again. late: for such a part, by how many seconds the film before it is too long, so that the next transition is in step again."""
-    fade=fade if isinstance(fade,tuple) else (fade,fade); closer=closer or [0]*len(clips); cuts=cuts or [(0,0)]*len(clips); gains=gains or [(1,1,1)]*len(clips)
+    fade=fade if isinstance(fade,tuple) else (fade,fade); closer=closer or [0]*len(clips); aims=aims or [None]*len(clips); cuts=cuts or [(0,0)]*len(clips); gains=gains or [(1,1,1)]*len(clips)
     each=look if isinstance(look,list) else [look]*len(clips); look=each[0] if len({*each})==1 else "none"  # one look for all goes over everything at once, as before there were several
     if len(clips)==1 and not any(fade) and not hold and not any(cuts[0]) and set(gains[0])=={1} and not closer[0] and not finish.graph(look,2,2): shutil.copy(clips[0],out); return out
     cmd=[]; parts=[]; groups=[]; same=f"fps={fps},settb=1/{fps},format=yuv420p"  # groups: clips joined by cuts, [transition, labels, seconds, how long the transition takes]
@@ -827,7 +831,7 @@ def concat_clips(clips, out, fps=32, enter=(), fade=False, hold=0, cuts=(), gain
                 if k<count:  # the last clip of a part goes on in the next one, from a picture in the middle of what no transition covers
                     start=cuts[i][0]+1/fps; at=(round((durs[i]-cuts[i][1])*fps)-max(1,int((secs[i]-mix[i])*fps/2)))/fps; some[-1]=(some[-1][0],durs[i]-at); cuts[i]=(at,cuts[i][1])
                 made.append(out.with_name(f"{out.stem}_part{k}.mp4"))
-                concat_clips(clips[a:b],made[-1],fps,enter[a:b],(fade[0] and k==1,fade[1] and k==count),hold if k==count else 0,some,gains[a:b],long[a:b],each[a:b],last,closer[a:b],off); a=i
+                concat_clips(clips[a:b],made[-1],fps,enter[a:b],(fade[0] and k==1,fade[1] and k==count),hold if k==count else 0,some,gains[a:b],long[a:b],each[a:b],last,closer[a:b],off,aims[a:b]); a=i
             names.write_text("".join(f"file '{p.name}'\n" for p in made),encoding="utf-8"); ff("-f","concat","-safe","0","-i",names,"-c","copy",out)
         finally:
             for p in (*made,names): rid(p)
@@ -835,7 +839,7 @@ def concat_clips(clips, out, fps=32, enter=(), fade=False, hold=0, cuts=(), gain
     for i,(c,d,(a,b),gain) in enumerate(zip(clips,durs,cuts,gains)):
         first=bool(i)+round(a*fps); stop=f":end_frame={round((d-b+min(b,mix[i+1]))*fps)}" if b else ""
         cmd+=["-threads",2,"-i",c]; parts.append(f"[{i}:v]{f'fps={fps},trim=start_frame={first}{stop},' if first or stop else ''}setpts=PTS-STARTPTS,{same}"
-            +(nearer(c,closer[i]) if closer[i] else "")+(","+tint(gain) if set(gain)!={1} else "")+f"[v{i}]")
+            +(nearer(c,closer[i],aims[i] or (.5,.4)) if closer[i] else "")+(","+tint(gain) if set(gain)!={1} else "")+f"[v{i}]")
         if len({*each})>1 and (graded:=finish.graph(each[i],*ff_size(c),f"[v{i}]",f"[w{i}]")): parts.append(graded+f";[w{i}]{same}[z{i}]")
         if mix[i] or not i: groups.append([enter[i] if i else "","",0.0,mix[i]])
         groups[-1][1]+=f"[{'z' if parts[-1].endswith(f'[z{i}]') else 'v'}{i}]"; groups[-1][2]+=secs[i]
@@ -1000,9 +1004,9 @@ def melt(clip, other, first=""):
     ff("-i",clip,"-i",other,*more,"-filter_complex",how+",format=yuv420p[v]","-map","[v]","-frames:v",n,*finish.encode(False,15),out)
     swap(out,clip); return clip
 
-def frame_at(mp4, t, out_png):
-    """Extract the frame at t seconds from mp4 as an image (for QC / thumbnails)."""
-    at=("-ss",f"{max(0,t):.2f}"); out=("-vf",even(mp4)+(sdr(mp4) or "null"),"-frames:v","1",out_png); Path(out_png).unlink(missing_ok=True)
+def frame_at(mp4, t, out_png, how=""):
+    """Extract the frame at t seconds from mp4 as an image (for QC / thumbnails). how: filters it goes through, with a comma behind."""
+    at=("-ss",f"{max(0,t):.2f}"); out=("-vf",even(mp4)+how+(sdr(mp4) or "null"),"-frames:v","1",out_png); Path(out_png).unlink(missing_ok=True)
     ff(*at,"-i",mp4,*out)
     if not Path(out_png).exists(): ff("-i",mp4,*at,*out)  # a .ts or .mts with few whole pictures: ffmpeg jumps behind the last of them and finds nothing. Slower: from the start
     return out_png
@@ -1047,10 +1051,10 @@ def moving(move, n):
     z,x,y=(f"({a}+({b-a})*{p})" for a,b in zip(*TALK_MOVES[move])); l,t=f"(W-W/{z})*{x}",f"(H-H/{z})*{y}"; r,b=f"{l}+W/{z}",f"{t}+H/{z}"
     return f"perspective=x0='{l}':y0='{t}':x1='{r}':y1='{t}':x2='{l}':y2='{b}':x3='{r}':y3='{b}':interpolation=cubic:eval=frame"
 
-def photo(src, out, w, h, sec, fps, move="", whole=False):
-    """A picture as a clip of sec seconds and one frame (join leaves the first one out): still, or with a move of TALK_MOVES. The move is made on a larger picture, so that its closest point is still sharp."""
+def photo(src, out, w, h, sec, fps, move="", whole=False, at=(.5,.5), turn=0, mirror=False):
+    """A picture as a clip of sec seconds and one frame (join leaves the first one out): still, or with a move of TALK_MOVES. The move is made on a larger picture, so that its closest point is still sharp. at, turn, mirror: as in own_clip."""
     n=round(sec*fps)+1; path=TALK_MOVES.get(move); k=max(z for z,_,_ in path) if path else 1
-    ff("-i",src,"-vf",f"{framed(*(round(x*k/2)*2 for x in (w,h)),whole)},format=yuv420p,loop=loop=-1:size=1,setpts=N/{fps}/TB"+(f",{moving(move,n)},scale={w}:{h},setsar=1" if path else ""),
+    ff("-i",src,"-vf",f"{laid(turn,mirror)}{framed(*(round(x*k/2)*2 for x in (w,h)),whole,at)},format=yuv420p,loop=loop=-1:size=1,setpts=N/{fps}/TB"+(f",{moving(move,n)},scale={w}:{h},setsar=1" if path else ""),
        "-r",fps,"-frames:v",n,*finish.encode(False,16),out)
     return handheld(out) if move=="handheld" else out
 
