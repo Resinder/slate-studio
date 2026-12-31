@@ -69,7 +69,7 @@ function voiceCard(t){
 function paintVoices(){ // apart from the form: somebody may be typing there when a voice arrives
   const e=voiceEntry(), t=voicePick(), base=voiceBase(), off=V.busy?" disabled":"", mute=!can("speech"), differs=base?voiceDiffers(base):[], paced=e?.sample&&!t&&Math.abs(V.pace-e.speed)>.001, needsName=!e&&!V.member;
   const now=e?.sample?`<section><h2>${tr("The voice now")}</h2><div class="mine">${listen(e.sample.wav,tr("Hear the voice"))}<span>${esc(described(e.asks)||e.sample.name)}</span><button type="button" class="quiet" data-act="voicesay" data-k="voicesay"${off||(mute?" disabled":"")}>${V.busy==="say"?tr("Speaking…"):tr("Hear your sentence")}</button></div>${V.said?`<div class="mine">${listen(V.said,tr("Hear your sentence"))}<span>${tr("Your sentence in this voice")}</span></div>`:""}${paced?`<button type="button" class="primary" data-act="voicepace" data-k="voicepace"${off}>${tr("Keep this pace")}</button>`:""}</section>`:"";
-  const make=`<section><h2>${tr("Make and compare")}</h2>${mute?needs("Speech","VoxCPM2"):""}<div class="btnrow"><button type="button" class="${t||paced?"":"primary"}" data-act="fourvoices" data-k="four"${off||(mute?" disabled":"")}>${icon("spark")}${V.busy==="make"?tr("Speaking, {n} to go…",{n:V.left}):V.tries.some(x=>x.made)?tr("4 more voices"):tr("Make 4 voices")}</button>
+  const make=`<section id="voicemake"><h2>${tr("Make and compare")}</h2>${mute?needs("Speech","VoxCPM2"):""}<div class="btnrow"><button type="button" class="${t||paced?"":"primary"}" data-act="fourvoices" data-k="four"${off||(mute?" disabled":"")}>${icon("spark")}${V.busy==="make"?tr("Speaking, {n} to go…",{n:V.left}):V.tries.some(x=>x.made)?tr("4 more voices"):tr("Make 4 voices")}</button>
     ${base?`<button type="button" data-act="changevoice" data-k="change"${off||(mute||!differs.length?" disabled":"")}>${icon("mix")}${V.busy==="change"?tr("Changing it…"):t?tr("Change {name}",{name:esc(t.title)}):tr("Change the voice")}</button>`:""}</div>
     <p class="dust small" role="status">${base?differs.length?tr("“Change” keeps the person and makes: {what}. “Make 4 voices” gives new people.",{what:esc(differs.map(k=>k==="own"?V.asks.own.trim():voiceWord(V.asks[k])).join(", "))}):tr("To change only one thing, move a slider and press “Change”. You then hear before and after."):t?tr("Keep your recording first. Then you can change it."):tr("The same words give a different voice every time. Listen, choose one, or ask for more.")}</p>
     ${V.tries.length?`<ul class="voicecards" aria-label="${tr("Voices to compare")}">${V.tries.map(voiceCard).join("")}</ul>`:""}</section>`;
@@ -78,8 +78,13 @@ function paintVoices(){ // apart from the form: somebody may be typing there whe
   const moods=e?.sample&&!t?`<section><h2>${tr("The same voice, in other moods")}</h2><p class="dust small">${tr("So you hear whether it still sounds like the same person. In a film, each line says for itself how it is spoken.")}</p>${e.samples.map(s=>`<div class="mine">${listen(s.wav,tr("Hear it: {mood}",{mood:voiceWord(s.mood)}))}<span>${voiceWord(s.mood)}</span></div>`).join("")}
     <div class="chips">${[["sad","whispering","shouting"],[...O.voice_how.mood,...O.voice_how.body].filter(m=>!["sad","whispering","shouting"].includes(m))].flat().map(m=>`<button type="button" class="chip" data-act="voicemood" data-v="${m}" data-k="m${m}"${off||(mute?" disabled":"")}>${V.busy===m?tr("Speaking…"):voiceWord(m)}</button>`).join("")}</div></section>`:"";
   const engine=can("natural")?"FireRedTTS3":can("steady")?"ZONOS3-Mini":"VoxCPM2";
-  put($("#voices"),now+make+keepIt+moods+`<details><summary>${tr("Details")}</summary><p class="dust small">${tr("New and changed voices are made by VoxCPM2. Calm lines are spoken by {calm}, acted ones by {acted}. Slate Studio chooses by itself.",{calm:engine,acted:can("acting")?"Drama 3":"VoxCPM2"})}</p></details>`);
+  $(".voicing").classList.toggle("some",!!(e?.sample||V.tries.length||V.busy)); const row=$(".voicecards")?.scrollLeft||0;
+  put($("#voices"),now+make+keepIt+moods+`<details><summary>${tr("Details")}</summary><p class="dust small">${tr("New and changed voices are made by VoxCPM2. Calm lines are spoken by {calm}, acted ones by {acted}. Slate Studio chooses by itself.",{calm:engine,acted:can("acting")?"Drama 3":"VoxCPM2"})}</p></details>`); if(row) $(".voicecards").scrollLeft=row;
 }
+
+// In one column the voices are above the form, on a phone in one row: the page goes there when some are made, and the row to the one that has come
+const seesVoices=()=>{const y=$("#voicemake").getBoundingClientRect().top; return y>=0&&y<=innerHeight/2;}, toVoices=()=>seesVoices()||$("#voicemake").scrollIntoView();
+const toVoice=t=>{const li=$(`#voices [data-k="p${t.n}"]`).closest("li"); li.parentNode.scrollLeft=li.offsetLeft-li.parentNode.offsetLeft;};
 
 // ---- making ----
 async function voiceWork(what,fn){ // one thing at a time; the page may have been left when it is done
@@ -92,16 +97,16 @@ function voiceArrives(mine,t){
 }
 const speakable=()=>V.text.trim().length>=25||(toast(tr("Write a longer sentence: a voice is copied from it, and one word has no melody.")),$("#voiceform textarea").focus(),false);
 const fourVoices=()=>speakable()&&!V.busy&&(V.left=VOICES_AT_ONCE,voiceWork("make",async mine=>{
-  const asks={...mine.asks}, text=mine.text.trim(), about=described(asks);
+  const asks={...mine.asks}, text=mine.text.trim(), about=described(asks); toVoices();
   while(mine.left&&(mine.left===VOICES_AT_ONCE||studioHere(mine))){
     const file=await jobDone(await api("/voice/try",{text,instruct:asVoice(TRAITS.map(k=>asks[k]).filter(Boolean)),own:asks.own||"",steady:!mine.fid||!!mine.member})), first=mine.left===VOICES_AT_ONCE; mine.left--;
-    voiceArrives(mine,{file,asks,about,text,made:true}); if(studioHere(mine)){paintVoices(); if(first&&!playing) hear(file);}
+    const t=voiceArrives(mine,{file,asks,about,text,made:true}); if(studioHere(mine)){const looks=seesVoices(); paintVoices(); if(looks) toVoices(); if(first){toVoice(t); if(!playing) hear(file);}}  // the browser holds what is under a new row in its place, and moves the row out of sight
   }
 }));
 const changeVoice=()=>speakable()&&voiceWork("change",async mine=>{ // always from the voice it began with: a copy of a copy drifts away
-  const base=voiceBase(), root=base.root||base, words=voiceDiffers(root), text=mine.text.trim(), asks={...root.asks,...Object.fromEntries(words.map(k=>[k,mine.asks[k]]))};
+  const base=voiceBase(), root=base.root||base, words=voiceDiffers(root), text=mine.text.trim(), asks={...root.asks,...Object.fromEntries(words.map(k=>[k,mine.asks[k]]))}; toVoices();
   const file=await jobDone(await api("/voice/try",{text,voice:root.file,change:true,instruct:asVoice(words.filter(k=>k!=="own").map(k=>mine.asks[k])),own:words.includes("own")?mine.asks.own:""}));
-  const was=base.file.startsWith("lib:")?kept.find(e=>"lib:"+e.id===base.file).sample.wav:base.file, t=voiceArrives(mine,{file,asks,about:described(asks),text,root:{file:root.file,asks:root.asks},was}); mine.pick=t.n; if(studioHere(mine)){if(playing) hear(playing); hear(file);}
+  const was=base.file.startsWith("lib:")?kept.find(e=>"lib:"+e.id===base.file).sample.wav:base.file, t=voiceArrives(mine,{file,asks,about:described(asks),text,root:{file:root.file,asks:root.asks},was}); mine.pick=t.n; if(studioHere(mine)){paintVoices(); toVoice(t); if(playing) hear(playing); hear(file);}
 });
 const keepVoice=()=>voiceWork("keep",async mine=>{
   const t=voicePick(), f=new FormData(); let id=mine.entry;
