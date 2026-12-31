@@ -130,5 +130,5 @@ What comes next is in [docs/ROADMAP.md](docs/ROADMAP.md), the reasons behind it 
 
 Slate Studio's code is MIT, see [LICENSE](LICENSE). The font Instrument Sans is under the SIL Open Font License
 ([OFL.txt](frontend/fonts/OFL.txt)), the 3D viewer [model-viewer](https://github.com/google/model-viewer) under the Apache License 2.0 ([LICENSE](frontend/viewer/LICENSE)). The models have their own licences. **Stable Audio 3 (sound effects),
-LTX-2 (moving lips) and Drama 3 (acted lines) are free only below a yearly revenue** of 1, 10 and 0.5 million US dollars. Details are in the
+LTX-2 (moving lips), Drama 3 (acted lines) and [ACE Music](https://acemusic.ai) V1 Flash (music, for who chooses it) are free only below a yearly revenue** of 1, 10, 0.5 and 0.5 million US dollars. Details are in the
 [needs analysis](docs/needs-analysis.md).

@@ -62,8 +62,8 @@ def spelled(): return f"{code['typed'][:4]}-{code['typed'][4:]}"
 
 def drawn(text):
     """A QR code as [cells on a side, SVG path of the dark ones], with a quiet edge of four cells around it, as the standard asks."""
-    import cv2  # slow to load, and only this needs it here
-    m=(getattr(cv2,"QRCodeEncoder_create",None) or cv2.QRCodeEncoder.create)().encode(text); m=cv2.copyMakeBorder(m,2,2,2,2,cv2.BORDER_CONSTANT,value=255)  # OpenCV leaves two
+    from poster import cells  # loads OpenCV, which is slow and only this needs it here
+    m=cells(text)
     return [len(m),"".join(f"M{x} {y}h1v1h-1z" for y,row in enumerate(m) for x,cell in enumerate(row) if not cell)]
 def ours():
     """The addresses of this computer with their names, first the one that leads to the internet: a phone is hardly in the network of a virtual machine."""

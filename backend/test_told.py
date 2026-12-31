@@ -23,10 +23,10 @@ c=ctx(scene()); got=film.tells(c,0); assert got["picture"]["after"]==P.FINE.stri
 # what is on Automatic is on the list without words: the model decides
 assert parts(c,"picture")["lens"]["slate"]=="" and parts(c,"picture")["light"]["text"]
 
-# somebody who speaks: word for word what kept its picture on the card in 4 of 4 clips (12-27). With words about the face, the light or the look LTX-2 cut to a close-up of its own
+# somebody who speaks: what kept its picture on the card (12-27), without the line itself, which came out as a false subtitle (T5576). With words about the face, the light or the look LTX-2 cut to a close-up of its own
 MAN='a 56 year old Turkish man, stout with a round belly, 1.72 m, round jolly face, thick salt and pepper moustache, balding with short grey hair at the sides, warm brown eyes with laugh lines, wearing a white shirt with rolled up sleeves, a dark burgundy vest, beige trousers, a small cloth over the shoulder'
 def says(**k): s=scene(**{"speaker":"aaaaaa","narration":"Seni bekliyordum kızım. Baban sana bir şey bıraktı.","ending":"","blocking":"at a table",**k}); return film.spoken({**ctx(s),"cast":[{**KAYA,"look":MAN}]},s),film.rests(s)
-assert says(how="moved, soft and slow")==(MAN+'. This person speaks (moved, soft and slow), the lips clearly forming the words: "Seni bekliyordum kızım. Baban sana bir şey bıraktı."',True)
+assert says(how="moved, soft and slow")==(MAN+'. This person speaks (moved, soft and slow), the lips clearly forming every word',True)
 t,back=says(ending="he falls."); assert not back and t.endswith("In the end: he falls"),t
 assert says(reworded=own(spoken=("Kaya sings.","x")))==("Kaya sings",False)
 
@@ -52,37 +52,56 @@ assert film.tells(ctx(scene(photo=True)),0)["movement"]=={"none":"photo"} and fi
 
 # a picture is drawn from English words, whatever language the film is written in
 import json
-P.release=lambda engine: LOG.append("release"); LOG=[]; WORDS={"Kaya ip atlıyor":"Kaya is skipping rope","kırmızı şortlu boksör":"a boxer in red shorts","ringin ortasında":"in the middle of the ring","mürekkep":"ink","Kaya yere düşer":"Kaya falls down","Kaya torbaya vuruyor":"Kaya punches the bag"}
-def writer(texts,names): LOG.append(list(texts)); assert names==["Kaya"]; return {x:WORDS[x] for x in texts if x in WORDS}
+P.release=lambda engine: LOG.append("release"); LOG=[]; ASKED=[]; WORDS={"Kaya ip atlıyor":"Kaya is skipping rope","kırmızı şortlu boksör":"a boxer in red shorts","ringin ortasında":"in the middle of the ring","mürekkep":"ink","Kaya yere düşer":"Kaya falls down","Kaya torbaya vuruyor":"Kaya punches the bag"}
+GONE=[]; planner.unload=lambda: GONE.append(len(ASKED))
+def writer(texts,names,more=False): assert more; LOG.append(list(texts)); ASKED.append(names); return {x:WORDS[x] for x in texts if x in WORDS}
 def first(words,model,w,h,tag,*lora): LOG.append(words); f=config.COMFY_IN/f"{tag}.png"; f.write_bytes(b"x"); return f.name
 real,planner.seen_in_english=planner.seen_in_english,writer; P.first_frame=first; P.image_models=lambda lora="":["m"]
 def turkish(sid="bbbbbb",**k): return scene(sid,**{"visual":"Kaya ip atlıyor.","blocking":"ringin ortasında","ending":"Kaya yere düşer",**k})
 def film_of(*s): return {**ctx(*s),"fid":"1"*12,"auto_model":"m","style":"mürekkep","cast":[{**KAYA,"look":"kırmızı şortlu boksör."}]}
 c=film_of(turkish(),turkish("cccccc",visual="Kaya torbaya vuruyor.")); a,b=c["scenes"]; was=[film.told(c,s) for s in (a,b)],film.same_key(c); video=film.prompt(c,a); seen=film.describe(c,a)
 assert film.tells(c,0)["picture"]["later"] and "ip atlıyor" in parts(c,"picture")["visual"]["text"]
-film.stills({},c,[a,b]); asked=[x for x in LOG if isinstance(x,list)]; assert len(asked)==1 and len(asked[0])==5 and LOG.index(asked[0])==2,LOG  # one question, before the first picture; nothing twice
-one,two=LOG[3:]; assert all(x in one for x in ("ink","Kaya is skipping rope. in the middle of the ring. Kaya: a boxer in red shorts",film.LIGHTS["neon"])) and "punches the bag" in two and "atlıyor" not in one+two,LOG
+film.stills({},c,[a,b]); asked=[x for x in LOG if isinstance(x,list)]; assert [len(x) for x in asked]==[4,1] and LOG[2:4]==asked and ASKED==[["Kaya"],[]] and GONE==[2],(LOG,ASKED,GONE)  # the scenes, then the look, before the first picture; nothing twice, and the writer leaves the memory once, after the last
+one,two=LOG[4:]; assert all(x in one for x in ("ink","Kaya is skipping rope. in the middle of the ring. Kaya: a boxer in red shorts",film.LIGHTS["neon"])) and "punches the bag" in two and "atlıyor" not in one+two,LOG
 p=parts(c,"picture"); assert p["visual"]["text"]=="Kaya is skipping rope" and p["visual"]["slate"]=="Kaya ip atlıyor" and not p["visual"]["mine"] and p["look_aaaaaa"]["text"]=="Kaya: a boxer in red shorts" and not film.tells(c,0)["picture"]["later"]
 # nothing is out of date by it, the video and the checker get the words as before, and it is kept with the film
 assert was==([film.told(c,s) for s in (a,b)],film.same_key(c)) and film.mark(c)==film.mark({**c,"english":{}}) and film.prompt(c,a)==video and film.describe(c,a)==seen and film.load(c["fid"])["english"]["mürekkep"]=="ink"
 LOG.clear(); a["image"]=None; film.stills({},c,[a]); assert LOG==[one],LOG
 # words the user said differently stay as they are, and nobody is asked about what they stand in for
-s=turkish(reworded=own(visual=("Kaya dans ediyor","Kaya ip atlıyor"))); c=film_of(s); LOG.clear(); film.stills({},c,[s]); assert "Kaya ip atlıyor" not in LOG[2] and "Kaya dans ediyor" in LOG[3] and "red shorts" in LOG[3],LOG
+s=turkish(reworded=own(visual=("Kaya dans ediyor","Kaya ip atlıyor"))); c=film_of(s); LOG.clear(); film.stills({},c,[s]); assert "Kaya ip atlıyor" not in LOG[2]+LOG[3] and "Kaya dans ediyor" in LOG[4] and "red shorts" in LOG[4],LOG
 # a name that is new in the cast has to be in the English too
 c=film_of(turkish()); c["english"]={"Kaya ip atlıyor":"the boxer is skipping rope"}; assert film.english(c,"Kaya ip atlıyor") is None
+# a name that is a plain word as well: in its own look it is that word, in the look of somebody else it stays only with a capital, and in a scene it stays
+who=[{**film.new_member(kind=k,name=n,look=l),"id":i} for i,k,n,l in (("aaaaaa","person","Kaya","ring kenarında, Gölge gibi zayıf"),("dddddd","person","Gölge","Kaya'nın canlanmış gölgesi"),("eeeeee","place","Ev","Ev, masa, iki sandalye"),("ffffff","place","Ring","ring ışıkları"))]
+s=scene(visual="Gölge ringe giriyor",blocking="",ending="",cast=[x["id"] for x in who]); c={**film_of(s),"cast":who}; ASKED.clear(); LOG.clear()
+WORDS.update({"Gölge ringe giriyor":"Gölge enters the ring","ring kenarında, Gölge gibi zayıf":"at the ringside, thin like Gölge","Kaya'nın canlanmış gölgesi":"Kaya's shadow come alive","Ev, masa, iki sandalye":"a small house, table, two chairs","ring ışıkları":"ring lights"})
+c["english"]={"Ev, masa, iki sandalye":"Ev, table, two chairs"}  # from before: with the name in it
+skies=[]; was,planner.skies=planner.skies,lambda scenes: skies.extend(scenes) or [None]*len(scenes); film.stills({},c,[s]); planner.skies=was; assert ASKED==[["Kaya","Gölge","Ev","Ring"],["Gölge"],["Kaya"],[]],ASKED
+assert all(x in LOG[-1] for x in ("Gölge enters the ring","Kaya: at the ringside, thin like Gölge","Gölge: Kaya's shadow come alive","the place: a small house, table, two chairs","the place: ring lights")) and not film.tells(c,0)["picture"]["later"],LOG[-1]
+assert skies[0][2]=={"eeeeee":"a small house, table, two chairs","ffffff":"ring lights"},skies  # who reads the weather out of a place gets its English too
+c["english"]["Kaya: ring kenarında, Gölge gibi zayıf"]="thin like a shadow"; assert film.english(c,who[0]["look"],"aaaaaa") is None and film.english(c,"Gölge","dddddd") is None and film.english(c,"Gölge")=="Gölge"
 # the last picture: its key is the user's words, so one from before stays
 c=film_of(turkish()); s=c["scenes"][0]; drew=[]; film.models.has=lambda sid: sid=="references"; film.drawn=lambda draw,w,h: draw(w,h); P.klein=lambda words,refs,w,h: drew.append(words) or config.COMFY_IN/"a.png"; (config.COMFY_IN/"a.png").write_bytes(b"x")
 film.end_picture({},c,s,config.COMFY_IN/"a.png"); assert "Now: Kaya falls down." in drew[0] and s["endkey"][0]=="Kaya yere düşer.".rstrip("."),(drew,s["endkey"]); film.end_picture({},c,s,config.COMFY_IN/"a.png"); assert len(drew)==1
 film.portrait({},c,c["cast"][0]); assert drew[1].startswith("ink, a boxer in red shorts seen from head to knees"),drew; film.models.has=lambda sid: False
 # English is not asked about, nor what is only a name. No writer: the words as they are, and one question for the whole job
 assert film.english(c,"A man with a glove.")=="A man with a glove" and film.english(c,"Kaya")=="Kaya" and film.english(c,"Kaya ring kenarinda") is None
-planner.seen_in_english=lambda texts,names: LOG.append(list(texts)) or {}; c=film_of(turkish(),turkish("cccccc")); LOG.clear(); j={}
+planner.seen_in_english=lambda texts,names,more=False: LOG.append(list(texts)) or {}; c=film_of(turkish(),turkish("cccccc")); LOG.clear(); j={}
 for s in c["scenes"]: film.stills(j,c,[s])
 assert sum(isinstance(x,list) for x in LOG)==1 and "Kaya ip atlıyor" in LOG[-1] and film.tells(c,0)["picture"]["later"],LOG
+# the writer leaves the memory too when a question fails or the job is stopped in one
+def broken(error):
+    def ask(*a,**k): raise error
+    return ask
+for error in (RuntimeError("x"),P.Cancelled()):
+    planner.seen_in_english=broken(error); GONE.clear()
+    try: film.to_english({},film_of(turkish()),[("ip","")])
+    except type(error): assert len(GONE)==1
+    else: assert False
 # the writer: what it leaves out, or loses the name of, is asked about once more
 said=[]; answers=[{"0":"The boxer jumps.","1":" red   gloves. "},{"0":"Kaya jumps"}]; chat=planner._llm_chat; planner._llm_chat=lambda m,**k: said.append(m[1]["content"]) or "Here: "+json.dumps(answers.pop(0))
 assert real(["Kaya'nın ipi","kırmızı eldiven"],["Kaya","Gölge"])=={"Kaya'nın ipi":"Kaya jumps","kırmızı eldiven":"red gloves"} and "eldiven" not in said[1] and "Gölge" in said[0],said
-answers=[[1],{"0":5}]; assert real(["ip"],[])=={}
+answers=[[1],{"0":5}]; assert real(["ip"],[])=={} and "names of people" not in said[-1]
 def nobody(*a,**k): said.append(1); raise OSError("refused")
 said.clear(); planner._llm_chat=nobody; assert real(["ip"],[])=={} and said==[1]; planner._llm_chat=chat; planner.seen_in_english=real
 # the time of day and the weather are the scene's, not those of the place in the library: its picture and its words are of a dawn, the scene plays in a snowy night

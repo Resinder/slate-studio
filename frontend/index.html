@@ -20,7 +20,7 @@
 </header>
 <button id="helpme" data-act="helpme" title="{{Help}}" aria-label="{{Help}}" aria-controls="guide" aria-expanded="false">?</button>
 <aside id="guide" aria-labelledby="guidename" tabindex="-1" hidden>
-  <div class="shead"><h2 id="guidename">{{Help}}</h2><button type="button" class="icon quiet" data-act="helpme" aria-label="{{Close the help}}">✕</button></div>
+  <div class="shead"><h2 id="guidename">{{Help}}</h2><button type="button" class="icon quiet" data-act="helpme" aria-label="{{Close the help}}"></button></div>
   <div id="guidestep" aria-live="polite"></div>
   <form id="helpform"><label for="question">{{Ask Slate, in your language}}</label><div><input type="text" id="question" name="question" maxlength="500" autocomplete="off" placeholder="{{How do I put my logo in a film?}}"><button>{{Ask}}</button></div></form>
   <div id="guidereply" aria-live="polite"></div>
@@ -32,12 +32,14 @@
 <main id="app" tabindex="-1"></main>
 <div id="toast" popover="manual" role="status" aria-live="polite" hidden></div>
 <dialog id="dialog"></dialog>
+<div id="hues" popover role="dialog"></div>
 <div id="deeds" popover role="menu" aria-label="{{What to do with it}}"></div>
 <input type="file" id="file" hidden>
 <noscript>{{Slate Studio needs JavaScript.}}</noscript>
 <!--words-->
 <script src="/static/lang.js"></script>
 <script src="/static/icons.js"></script>
+<script src="/static/beside.js"></script>
 <script src="/static/craft.js"></script>
 <script src="/static/brushes.js"></script>
 <script src="/static/vector.js"></script>
@@ -48,6 +50,7 @@
 <script src="/static/kept.js"></script>
 <script src="/static/made.js"></script>
 <script src="/static/quick.js"></script>
+<script src="/static/fonts.js"></script>
 <script src="/static/logo.js"></script>
 <script src="/static/poster.js"></script>
 <script src="/static/brands.js"></script>
@@ -56,41 +59,55 @@
 <script src="/static/flow.js"></script>
 <script src="/static/library.js"></script>
 <script src="/static/looks.js"></script>
+<script src="/static/ages.js"></script>
 <script src="/static/intake.js"></script>
 <script src="/static/voice.js"></script>
 <script src="/static/trim.js"></script>
 <script src="/static/rough.js"></script>
 <script src="/static/finish.js"></script>
+<script src="/static/levels.js"></script>
+<script src="/static/styles.js"></script>
 <script src="/static/tones.js"></script>
 <script src="/static/channels.js"></script>
 <script src="/static/timeline.js"></script>
 <script src="/static/board.js"></script>
+<script src="/static/course.js"></script>
 <script src="/static/sheet.js"></script>
 <script src="/static/insert.js"></script>
 <script src="/static/stretch.js"></script>
+<script src="/static/swap.js"></script>
+<script src="/static/frame.js"></script>
 <script src="/static/enhance.js"></script>
 <script src="/static/improve.js"></script>
 <script src="/static/captions.js"></script>
+<script src="/static/pace.js"></script>
 <script src="/static/writer.js"></script>
 <script src="/static/presets.js"></script>
 <script src="/static/quality.js"></script>
 <script src="/static/serial.js"></script>
+<script src="/static/ends.js"></script>
 <script src="/static/names.js"></script>
+<script src="/static/onward.js"></script>
 <script src="/static/pictures.js"></script>
 <script src="/static/cast.js"></script>
 <script src="/static/script.js"></script>
 <script src="/static/export.js"></script>
+<script src="/static/shapes.js"></script>
+<script src="/static/asfile.js"></script>
 <script src="/static/review.js"></script>
 <script src="/static/post.js"></script>
 <script src="/static/filmfile.js"></script>
 <script src="/static/parcel.js"></script>
 <script src="/static/print.js"></script>
 <script src="/static/stage.js"></script>
+<script src="/static/stays.js"></script>
+<script src="/static/mend.js"></script>
 <script src="/static/mentions.js"></script>
 <script src="/static/gets.js"></script>
 <script src="/static/tell.js"></script>
 <script src="/static/trash.js"></script>
 <script src="/static/paint.js"></script>
+<script src="/static/sketch.js"></script>
 <script src="/static/app.js"></script>
 <script src="/static/models.js"></script>
 <script src="/static/freeing.js"></script>

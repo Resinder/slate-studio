@@ -67,7 +67,11 @@ def test_jobs():
     assert end(make(kind="image",prompt="a cup",start=pic["id"],**SMALL))["status"]=="done"
     refused(400,"bad_request",ask("POST",V+"/jobs",{"kind":"image","start":pic["id"],"cutout":True}))   # its model is missing; words are not
     HAVE.add("references"); ASKED.clear(); end(make(kind="image",prompt="image 1 and image 2",refs=[pic["id"],pic["id"]],**SMALL)); assert len(ASKED[0][1])==2,ASKED
-    m=end(make(kind="music",prompt="lo-fi",seconds=6,start=tune["id"])); assert (m["kind"],m["files"][0]["type"],MUSIC[-1])==("music","audio",(6,.5)),(m,MUSIC)
+    m=end(make(kind="music",prompt="lo-fi",seconds=6,start=tune["id"])); assert (m["kind"],m["files"][0]["type"],MUSIC[-1])==("music","audio",(8,.5)),(m,MUSIC)
+    was=quick.sung.dub.hears,quick.sung.words; quick.sung.dub.hears=lambda: True; quick.sung.words=lambda f,lang,alone: "bir iki"
+    try: s=end(make(kind="music",prompt="folk",seconds=6,lyrics="bir iki",lyrics_lang="tr"))
+    finally: quick.sung.dub.hears,quick.sung.words=was
+    of=lambda id: next(x for x in api("GET","/gallery")["items"] if x["id"]==id); assert of(s["id"])["sung"]==1 and "sung" not in of(m["id"]),of(s["id"])
     w=end(make(kind="voice",prompt="Hello.",how="whispering")); assert w["kind"]=="voice" and w["files"][0]["type"]=="audio" and ASKED[-1][0]=="Hello.",(w,ASKED)
     x=end(make(kind="video",prompt="a fox",seconds=1,**SMALL)); assert x["files"][0]["type"]=="video",x
     assert end(make(kind="video",prompt="a fox",start=up["id"],voicetext="Hello there.",music=True,**SMALL))["status"]=="done"
@@ -123,7 +127,7 @@ def versions(broken):
     assert load(v["files"][2]["url"])[1]=="video/mp4" and load(v["files"][3]["url"])[0][:2]==b"PK" and P.ff_size(OUT/v["files"][2]["name"])==(1080,1920); jobs.JOBS.clear(); assert end(jid)==v
 
     was=export.version; at=threading.Event()
-    def waits(j,ctx,to,look): j["step"]="Framing"; at.set(); HOLD.wait(20); P.check_stop()
+    def waits(j,ctx,to,look,part=None): j["step"]="Framing"; at.set(); HOLD.wait(20); P.check_stop()
     HOLD.clear(); export.version=waits; make(kind="versions",start=jid,platforms=["reels","feed"]); assert at.wait(20); now=api("GET",f"{V}/jobs/{jid}"); assert (now["status"],now["step"],now["files"])==("running","Reels (1 of 2): Framing",[]),now
     refused(409,"conflict",order(kind="versions",start=jid,platforms=["reels"])); refused(409,"conflict",order(kind="translation",start=jid,to="de"))
     api("DELETE",f"{V}/jobs/{jid}"); HOLD.set(); w=end(jid); export.version=was; assert w["status"]=="cancelled" and w["files"]==v["files"],w   # what was there stays
@@ -154,6 +158,7 @@ def test_film_in_one():
     v=end(make(kind="film",prompt="a robot",cast=[e["id"]],settings=SMALL)); assert v["status"]=="done" and "Ada" in [c["name"] for c in api("GET","/film/"+v["id"])["cast"]],v; refused(404,"not_found",ask("POST",V+"/jobs",{"kind":"film","prompt":"x","cast":["0"*12]}))
     # a finished script: what cannot be read is refused at once, and its words are the film's
     says="Ada: Tea?\nBo: Please.\n\n[An empty cup]"; assert [len(s["lines"]) for s in api("POST","/script",{"text":says})["scenes"]]==[2,0]; api("POST","/script",{"text":"FADE IN:"},fail=400)
+    assert [len(s["lines"]) for s in api("POST","/script",{"text":says,"cuts":[1,2]})["scenes"]]==[1,1,0]
     long=api("POST","/script",{"text":"Title: Tea\n"+"".join(f"\nINT. ROOM {i}\n" for i in range(60))}); assert long["title"]=="Tea" and long["scenes"]==[] and [p["scenes"] for p in long["parts"]]==[48,12],long
     assert send("/script/file",says.encode())=={"text":says}; send("/script/file",b"%PDF-1.7",fail=400)
     refused(400,"bad_request",ask("POST",V+"/jobs",{"kind":"film","prompt":"FADE IN:","exact":True}))
@@ -295,7 +300,7 @@ def test_phones():
     is_(200,"POST","/pair",{"code":""},**me); assert len(setup.keys_of("phones"))==1
     is_(200,"POST","/cancel/000000000000",{},**me); is_(403,"POST","/cancel/000000000000",{},origin="http://evil.example",**me)
     whose(is_,me)
-    for how,path in (("GET","/setup/phones"),("POST","/setup/phones"),("DELETE","/setup/phones/x"),("GET","/setup/api"),("POST","/setup/api/keys"),("POST","/setup/folders"),("POST","/setup/restart"),("POST","/setup/version"),("POST","/setup/"),("POST","//setup/api"),
+    for how,path in (("GET","/setup/phones"),("POST","/setup/phones"),("DELETE","/setup/phones/x"),("GET","/setup/api"),("POST","/setup/api/keys"),("POST","/setup/folders"),("POST","/setup/restart"),("POST","/setup/version"),("POST","/setup/updates"),("POST","/setup/"),("POST","//setup/api"),
         ("POST","/%73etup/api"),("HEAD","/setup/phones"),("POST","/quit"),("POST","/update"),("POST","/models/keys"),("POST","/models/keys/")): is_(403,how,path,{},**me)
     refused(403,"forbidden",ask("GET",V+"/jobs",**me)); refused(403,"forbidden",ask("GET","/",kind="websocket",**me))   # the API wants its own key
     for wrong in (key[:-1],key.replace("slate_phone","x"),"slate_phone=","slate_phone="+setup.keys_of("phones")[0]["id"]): is_(403,"GET","/films",**far,cookie=wrong)

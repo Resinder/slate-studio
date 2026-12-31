@@ -30,6 +30,6 @@ function saveKeys(form){
   const keys=Object.fromEntries([...new FormData(form)].filter(([,v])=>v.trim())); if(Object.keys(keys).length) sendKeys(keys,form.id==="unlock"?"The key is saved. The downloads have started.":"The key works and is saved.",form); else toast("Paste a key first.");
 }
 Object.assign(acts,together(acts,{
-  addkey:()=>{toKeys=true; page==="setup"?paintAccounts():location.hash="#/setup";},
+  addkey:()=>{toKeys=true; if($("#dialog").open) $("#dialog").close(); page==="setup"?paintAccounts():location.hash="#/setup";},
   nokey:b=>sendKeys({[b.dataset.v]:""},`The key for ${SITE[b.dataset.v][0]} is removed.`),
 }));

@@ -64,9 +64,12 @@ the material to someone else. From that follows what matters most, in this order
 | Model | Used for | Licence | Commercial use |
 |---|---|---|---|
 | Wan 2.2 I2V 14B | video | Apache-2.0 | yes |
+| lightx2v speed-up 1022 for Wan 2.2 | video, for those who choose it | Apache-2.0 | yes |
 | Z-Image Turbo | pictures | Apache-2.0 | yes |
 | FLUX.2 klein 4B | the cast, changing pictures | Apache-2.0 | yes |
 | ACE-Step 1.5 (or v1) | music | MIT (v1: Apache-2.0) | yes |
+| ACE-Step 1.5 XL turbo | music, for those who choose it | MIT | yes |
+| ACE Music V1 Flash | music, for those who choose it | ACE Music Community License | yes, below 500,000 US dollars of revenue a year; not for a music service for others; not to imitate a real singer; shows a link "ACE Music" to acemusic.ai where music is made, in the credits and in the README |
 | VoxCPM2 | the narrator, voices from words, dubbing, every line when the next two are missing | Apache-2.0 | yes |
 | ZONOS3-Mini | calm lines of characters, and the narrator for who picks it | Apache-2.0 | yes |
 | Drama 3 | lines that are acted | Fish Audio Community License | yes, below 500,000 US dollars of revenue a year; not for a voice service for others; name it: "Built with Fish Audio" |
@@ -144,8 +147,37 @@ outputs may not be shown there (V.4), and whoever offers a product with it must 
 | zoom out | hardly moves | the place changes |
 | tilt up, from a wide picture | does not happen | goes to the sky and comes back |
 
-So Automatic gives aerial and crane up to LTX-2 when it is installed and the picture is wide, and everything else to Wan. When the scene names no shot, the first picture is drawn wide for these
-moves. For crane down the scene says that the camera hardly goes down. What may help is a first and a last picture for such moves. `tools/compare_motion.py moves` tries it again.
+So LTX-2 films aerial and crane up from a wide picture when it is installed and no last picture can be drawn (see below), and Wan films everything else. When the scene names no shot, the first picture is drawn wide for these
+moves. Words alone do not cure the others, so with Automatic these moves get a first and a last picture, and the model films the way between them (`config.ENDS`, `film.lands`):
+
+| Camera move | First picture | Last picture, drawn from the first by FLUX.2 klein |
+|---|---|---|
+| crane down | from high above, when the shot is wide or open | low, just over the ground |
+| zoom out | as the scene says | much wider, the subject small |
+| aerial, crane up | as the scene says | from high above, the subject tiny |
+
+The checker says from where the last picture is seen, and the code compares that with the move (`config.SEEN_FROM`, `reviewer.arrived`); a zoom out is told by how small the people became. It asks who they are only where they
+stay large enough. When two drawings do not fit, the scene is filmed without a last picture. Asked about 22 pictures from this trial
+(28 December 2026, five moves) it kept all 5 good ones and refused 15 of 17 wrong ones, in about 4 seconds each. It missed a camera that had not moved (crane down) and another street at night (zoom out).
+
+What the models make of it, measured on 27 December 2026: one clip of 5 seconds for each move and way, one seed, one scene. The number says how far the end of the clip is from the drawn last picture (mean difference of the blurred
+pictures, 0 to 255); a low one means that the camera arrived:
+
+| Camera move | Wan 2.2, words only | LTX-2, words only | Wan 2.2 with the last picture |
+|---|---|---|---|
+| crane down | 35.7 | 111.1 | 2.4 |
+| zoom out | 22.6 | 51.9 | 2.9 |
+| tilt up | 79.2 | 84.1 | 1.4 |
+| crane up | 62.4 | 39.0 | 2.8 |
+| aerial | 50.3 | 76.3 | 3.6 |
+
+With its last picture Wan arrives each time, in the same time (about 127 s, LTX-2 60 s). LTX-2 lost the place or the light in crane down, zoom out, crane up and aerial, and in aerial it did not rise. These are five cases with one
+seed, and the words were tuned on them.
+
+**Tilting up has no last picture.** In the first drawing the man was gone, and the clip dissolved into it. With words that kept him, and that named "the sky, or the ceiling of the same room", the picture model drew the ceiling of
+a room over a harbour in four of four drawings, and the checker let two of them pass. Named alone, the sky or the ceiling came out right in 6 of 8 drawings (four places, two each; the street with a tower did not tilt), but the checker refused
+the good ones too, for the people at the edge are too small for it. So Slate Studio would have to know whether a scene is outside, and the checker to count small people, before this move can have one.
+`tools/compare_motion.py moves` films each move without and with its last picture. Without FLUX.2 klein the scene still says that the camera hardly goes down.
 
 **5. Two of the three engines could go, and are gone (December 2026).** SwarmUI only passed work on to ComfyUI, and of
 VoiceStudio only the speech model was used. ComfyUI is worth keeping. The reasons and the steps are in #60 and in [architecture.md](architecture.md).

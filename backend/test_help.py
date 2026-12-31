@@ -43,6 +43,7 @@ assert "export" in help.matching("Can I export for TikTok?")
 assert help.matching("Is this private?")[0]=="private"
 assert help.matching("xyzzy")==[]
 QUESTIONS = [  # (what somebody asks, the parts that answer it)
+ ("Can she wear another coat in all later scenes?","onward"), ("Buradan sonra bütün sahnelerde palto değişsin","onward"),
  ("How do I put subtitles on my film?","text export"), ("Can I use my own voice as the narrator?","voice lips storyboard"), ("Why is it so slow?","waiting"),
  ("I deleted a film by mistake, can I get it back?","work"), ("How do I make a version for TikTok?","export"), ("My character looks different in the next scene","storyboard"),
  ("Can I use this for a paying client?","private models ad"), ("The program ran out of memory","trouble"), ("How can I open it on my phone?","setup"), ("How do I translate a video into German?","dub"),

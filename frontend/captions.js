@@ -32,9 +32,9 @@ async function captions(typed){ // typed: the lines as they were left for “Lis
   const s=scene(); if(!s||busy()) return; if(!s.written) return captionsAsk(s.id); const {fid}=F; let got;
   try{await settle(); got=await api(`/film/${fid}/heard/${s.id}`);}catch(e){return oops(e);}
   if(page!=="film"||F.fid!==fid||sel!==s.id||$("#dialog").open) return;
-  hearing={id:s.id,got}; const d=$("#dialog"), begin=ends(current(s))[0], speed=current(s).speed||1; d.className="tidy heard"; d._html=null;
+  hearing={id:s.id,got}; const d=$("#dialog"), begin=ends(current(s))[0]; d.className="tidy heard"; d._html=null;
   d.innerHTML=`<h2>What is said</h2><p class="dust">Correct what was misheard. The times stay with the words. An empty line is not shown.</p><form method="dialog">
-    ${got.lines.length?`<ul>${got.lines.map((l,n)=>{const at=clock(Math.max(0,l.start/speed-begin)); return `<li><button type="button" class="quiet icon" data-act="heardplay" data-n="${n}" title="Listen" aria-label="Listen at ${at}">${icon("play")}</button><textarea rows="${Math.min(4,Math.ceil(l.text.length/42))}" maxlength="2000" lang="${esc(got.language)}" dir="auto" data-heard="${n}" aria-label="Said at ${at}">${esc(typed?.[n]??l.text)}</textarea></li>`;}).join("")}</ul>`:`<p class="note small">Nothing is said in this part of the video.</p>`}
+    ${got.lines.length?`<ul>${got.lines.map((l,n)=>{const at=clock(Math.max(0,l.at-begin)); return `<li><button type="button" class="quiet icon" data-act="heardplay" data-n="${n}" title="Listen" aria-label="Listen at ${at}">${icon("play")}</button><textarea rows="${Math.min(4,Math.ceil(l.text.length/42))}" maxlength="2000" lang="${esc(got.language)}" dir="auto" data-heard="${n}" aria-label="Said at ${at}">${esc(typed?.[n]??l.text)}</textarea></li>`;}).join("")}</ul>`:`<p class="note small">Nothing is said in this part of the video.</p>`}
     <div class="end"><button value="again" class="quiet">Listen again</button><button value="">Cancel</button><button class="primary" value="yes">Save</button></div></form>`;
   d.returnValue=""; d.onclose=()=>{d.className=""; tidyEar.pause(); const {id,got}=hearing, all=[...d.querySelectorAll("[data-heard]")]; hearing=null;
     if(d.returnValue==="again"){const typed=all.map(x=>x.value); return captionsAsk(id,()=>captions(typed));}

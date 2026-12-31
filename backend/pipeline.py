@@ -6,7 +6,7 @@ import cv2, psutil
 import numpy as np
 from pathlib import Path
 from config import *
-import animate, draw, engines, finish, grade, made, models, motion, planner, remote, spoken, stills
+import animate, bars, choice, draw, engines, finish, grade, made, models, motion, planner, remote, spoken, stills, tune
 from draw import N
 
 # ---- HTTP helpers ----
@@ -130,13 +130,6 @@ def run_graph(graph, timeout, every):
                 return saved if every else saved[0]
         time.sleep(1.5)
 
-def guess_tempo(tags):
-    """Beats per minute for a description that may not name them."""
-    m=re.search(r"(\d{2,3}) ?bpm",tags,re.I)
-    if m: return max(40,min(220,int(m[1])))
-    return 72 if re.search("slow|ambient|calm|sad|tender|dreamy|lullaby|gentle|quiet|melanchol",tags,re.I) else 126 if re.search("techno|house|dance|energetic|fast|upbeat|driving|action|punk|chase",tags,re.I) else 98
-def guess_key(tags): return "A minor" if re.search("sad|dark|tense|minor|melanchol|myster|noir|horror|epic|lonely|storm",tags,re.I) else "C major"
-
 def peaks(f, n=90):
     """How loud a sound is from beginning to end: n numbers from 0 to 1, to draw it."""
     raw=subprocess.run([FFMPEG,"-v","error","-i",str(f),"-ac","1","-ar","4000","-f","f32le","-"],capture_output=True).stdout
@@ -202,6 +195,17 @@ def breathe(f, text):
             up=np.linspace(0,1,soft); out+=[a[done:i+half-soft],a[i+half-soft:i+half]*(1-up)+a[k-half-soft:k-half]*up]; done=k-half
     if out: write_wav(f,np.concatenate([*out,a[done:]]))
 
+def air(a):
+    """The faint sound of the room in a recording (as read_wav gives it): its quietest .12 s. None when it has no such moment, or only digital silence."""
+    a=a[:len(a)//480*480]; x=a.reshape(-1,480); e=(x**2).mean(1)
+    if len(e)<12: return None
+    twelve=np.convolve(e,np.ones(12)/12,"valid"); dead=np.convolve(abs(x).max(1)<2/32768,np.ones(12),"valid")>.5; twelve[dead]=np.inf; i=int(twelve.argmin())
+    return a[i*480:(i+12)*480] if twelve[i]<np.percentile(e,90)/10**2.4 else None  # 24 dB under the voice, as in _rests
+def between(a, b, sec):
+    """The sound of a rest between two recordings: the room of the first, that becomes the room of the second."""
+    n=round(sec*48000); t=np.linspace(0,np.pi/2,n)
+    return sum(np.resize(np.concatenate([r[::-1],r]),n)*way for r,way in ((air(a),np.cos(t)),(air(b),np.sin(t))) if r is not None)+np.zeros(n)
+
 def height(a):
     """How high somebody speaks in a recording (as read_wav gives it): the middle of it in Hz, 0 when nothing in it has a tone."""
     a=a[:len(a)//3*3].reshape(-1,3).mean(1); found=[]  # 16000 a second
@@ -223,35 +227,73 @@ def pause(f):
     return max(worst,2*run)
 
 OLD_MUSIC = "ace_step_v1_3.5b.safetensors"  # for who has not downloaded the new one
-def g_music(tags, seconds, song=None, change=0.5, tempo=0, key="", beat="4", lyrics="", language="en", ends=False):
-    """Music from a description. With song (a file as long as wanted), change says how far to move away from it (0-1).
+_briefs={}  # what the writer said once: several versions of one piece differ in the playing, not in the idea
+def music_brief(**wish):
+    """What to tell the composer, see tune.brief."""
+    if str(wish.get("fixed") or "").strip(): return tune.brief(**wish)
+    if (k:=json.dumps(wish,sort_keys=True)) not in _briefs:
+        release("voice"); release("comfy"); got=tune.brief(**wish)  # the writer needs the memory for a moment
+        if got["by"]!="writer": return got  # it may answer the next time
+        _briefs[k]=got
+    return dict(_briefs[k])
+def flash(caption, seconds, bpm, key, beat, lyrics, language, seed):
+    """The graph of ACE Music V1 Flash, as its makers draw it but without a score. Tempo, key and time are given as a plan, else it chooses its own."""
+    engines.ready("comfy",check_stop)
+    if not jget(COMFY+"/object_info/TextEncodeAceMusicFlash"): raise RuntimeError("ACE Music V1 Flash needs ComfyUI 0.49 or newer. Update ComfyUI, or switch this model off on the Models page.")
+    if not lyrics and not re.search("instrumental",caption,re.I): caption=caption.rstrip(". ")+". Instrumental."
+    caption=caption[:max(200,4000-len(lyrics))]; seconds=float(min(600,round(seconds)))  # it reads 4096 letters of both
+    plan="\n".join((f"bpm: {bpm}","caption: "+json.dumps(caption,ensure_ascii=False),f"duration: {seconds:g}","keyscale: "+re.sub("^([A-G])b",r"\1♭",key),"language: "+json.dumps(language if lyrics else "unknown"),f"timesignature: {beat}/{8 if beat=='6' else 4}"))
+    return {"ck":N("CheckpointLoaderSimple",ckpt_name="ace_music_v1_flash_int8_convrot.safetensors"),
+        "te":N("TextEncodeAceMusicFlash",clip=["ck",1],caption=caption,lyrics=lyrics,duration=seconds,seed=seed,use_abc=False,abc="",**{"plan_mode":"use supplied plan","plan_mode.plan":plan}),
+        "zo":N("ConditioningZeroOut",conditioning=["te",0]),"la":N("EmptyAceMusicFlashLatentAudio",seconds=["te",1],batch_size=1),
+        "ks":N("KSampler",model=["ck",0],positive=["te",0],negative=["zo",0],latent_image=["la",0],seed=seed,steps=15,cfg=1.0,sampler_name="ab3",scheduler="simple",denoise=1.0),
+        "da":N("VAEDecodeAudio",samples=["ks",0],vae=["ck",2]),"sa":N("SaveAudio",audio=["da",0],filename_prefix="slate_music")}
+def room(way, song=False):
+    """Seconds that a piece of its own is made longer than wanted, see bars.WAYS. With 5 more, ACE-Step mostly came to its end at 38 to 44 of 40 seconds (T5472): it stops some seconds before its time is up. A loop and a part are cut out of it on bar lines."""
+    return 15 if way in ("loop","part") else 2 if way and song else 5
+def closed(f, way, seconds, bpm, beat):
+    """(the piece with the end it should have, how far that is from what was wanted: 0 is right). A piece that did not come to its end by itself dies away on its last bar line."""
+    a=bars.read(f); out=f.with_name(f.stem+"_cut.flac")
+    if way=="loop": return bars.write(bars.loop(a,seconds,bpm,beat),out),0
+    if way=="part": return bars.write(bars.part(a,seconds,bpm,beat),out),0
+    b,ended=bars.trimmed(a)
+    return bars.write(b if ended else bars.part(a,seconds,bpm,beat),out),max(0,seconds-6-len(b)/bars.RATE)+(not ended)
+def g_music(tags, seconds, song=None, change=0.5, tempo=0, key="", beat="4", lyrics="", language="en", ends=False, seed=None, course=""):
+    """Music from a description, see music_brief. course: the sections of a piece without words. With song (a file as long as wanted), change says how far to move away from it (0-1).
     tempo 0 and key "" are chosen from the description; nobody sings without lyrics. ends: a piece of its own, about as
-    long as wanted, that comes to its end; without it the music plays all the time, to fade out with a film."""
-    seed=random.randint(1,2**31); best=None
+    long as wanted: one of bars.WAYS, and its song is room() longer; without it the music plays all the time, to fade out with a film."""
+    seed=random.randint(1,2**31) if seed is None else seed; best=None; bpm=0 if song else int(tempo) or tune.tempo(tags)
     if models.has("music"):
         # The model ends a piece about 5 seconds early, up to 10, and leaves silence. So it gets more time, and what is too much is cut off.
         # Recorded and planned seconds more than wanted; measured: under a film the music then played to the end in 28 of 28 pieces, before in 3 of 32.
-        more,plan=(0,0) if song else (5,5) if ends or lyrics.strip() else (15,30)
+        more,plan=(room(ends,True) if ends else 0,)*2 if song else (room(ends),)*2 if ends=="end" or lyrics.strip() else (15,30)
         g={"ck":N("CheckpointLoaderSimple",ckpt_name="ace_step_1.5_turbo_aio.safetensors"),
-           "te":N("TextEncodeAceStepAudio1.5",clip=["ck",1],tags=tags,lyrics=lyrics.strip() or "[Instrumental]",seed=seed,bpm=int(tempo) or guess_tempo(tags),duration=float(seconds+plan),timesignature=str(beat),language=language,
-                  keyscale=key or guess_key(tags),generate_audio_codes=not song,cfg_scale=2.0,temperature=0.85,top_p=0.9,top_k=0,min_p=0.0),
+           "te":N("TextEncodeAceStepAudio1.5",clip=["ck",1],tags=tags,lyrics=lyrics.strip() or course or "[Instrumental]",seed=seed,bpm=int(tempo) or tune.tempo(tags),duration=float(seconds+plan),timesignature=str(beat),language=language,
+                  keyscale=key or tune.key(tags),generate_audio_codes=not song,cfg_scale=2.0,temperature=0.85,top_p=1.0,top_k=0,min_p=0.0),  # no top_p: the makers' engine never applies the .9 they name; with it 9 of their 12 ballads got stuck, without it 2 (ACE-Music-V1-Flash, PR 283)
            "zo":N("ConditioningZeroOut",conditioning=["te",0]),"la":N("EmptyAceStep1.5LatentAudio",seconds=float(seconds+more),batch_size=1),"ms":N("ModelSamplingAuraFlow",model=["ck",0],shift=3.0),
            "ks":N("KSampler",model=["ms",0],positive=["te",0],negative=["zo",0],latent_image=["la",0],seed=seed,steps=8,cfg=1.0,sampler_name="euler",scheduler="simple",denoise=1.0),
            "da":N("VAEDecodeAudio",samples=["ks",0],vae=["ck",2]),"sa":N("SaveAudio",audio=["da",0],filename_prefix="slate_music")}
+        if choice.used("music")=="music_xl": g["xl"]=N("UNETLoader",unet_name="acestep_v1.5_xl_turbo_bf16.safetensors",weight_dtype="default"); g["ms"]["inputs"]["model"]=["xl",0]  # its makers compose with the same settings
         if song: g["lo"]=N("LoadAudio",audio=to_input(song,"song")); g["la"]=N("VAEEncodeAudio",audio=["lo",0],vae=["ck",2]); g["ks"]["inputs"]["denoise"]=float(change)
-        cut=["-af","areverse,silenceremove=start_periods=1:start_threshold=-50dB:start_silence=0.3,areverse"] if ends else ["-t",f"{seconds:.3f}"]
-        for n in range(3):  # one in five of the longer pieces has a pause that sounds like an error
+        new=choice.used("music")=="music_flash" and not song  # it cannot start from a song
+        # A piece of its own with 2 more ended at 32 to 42 seconds of 40, 37.6 in the middle (8 pieces, T5472), so it gets 4.
+        # shortcut: 10 seconds more under a film are a guess, for it may end early; measure when it runs on a card (T5472)
+        if new: g=flash(tags,seconds+(4 if ends=="end" else 20 if ends else 10),int(tempo) or tune.tempo(tags),key or tune.key(tags),str(beat),lyrics.strip(),language,seed)
+        cut=[*(["-af",f"apad=whole_dur={seconds:.3f}"] if new else []),"-t",f"{seconds:.3f}"]  # what is too short is as long as the film all the same, and pause() hears the silence
+        for n in range(1 if ends and (song or lyrics.strip()) else 3):  # one in five of the longer pieces has a pause that sounds like an error, and some do not come to their end. sung.py orders several takes of a song itself, and what starts from a song never ends
             g["te"]["inputs"]["seed"]=g["ks"]["inputs"]["seed"]=seed+n
-            a=comfy_run(g); out=a.with_name(a.stem+"_cut.flac"); ff("-i",a,*cut,out); gap=0 if ends or song else pause(out)
+            a=comfy_run(g)
+            if ends: out,gap=closed(a,ends,seconds,bpm,beat)
+            else: out=a.with_name(a.stem+"_cut.flac"); ff("-i",a,*cut,out); gap=0 if song else pause(out)
             if not best or gap<best[0]: best=(gap,out)
-            if gap<=max(2,seconds/15): break
+            if gap<=(0 if ends else max(2,seconds/15)): break
         return best[1]
     # the older model, for who has not downloaded the new one: it knows tempo and key only as words
     tags=", ".join(x for x in (tags,f"{tempo} bpm" if tempo else "",key) if x)
     g={"ck":{"class_type":"CheckpointLoaderSimple","inputs":{"ckpt_name":OLD_MUSIC}},
        "te":{"class_type":"TextEncodeAceStepAudio","inputs":{"clip":["ck",1],"tags":tags,"lyrics":lyrics,"lyrics_strength":0.99}},
        "zo":{"class_type":"ConditioningZeroOut","inputs":{"conditioning":["te",0]}},
-       "la":{"class_type":"EmptyAceStepLatentAudio","inputs":{"seconds":float(seconds),"batch_size":1}},
+       "la":{"class_type":"EmptyAceStepLatentAudio","inputs":{"seconds":float(seconds+(room(ends) if ends else 0)),"batch_size":1}},
        "ms":{"class_type":"ModelSamplingSD3","inputs":{"model":["ck",0],"shift":5.0}},
        "ks":{"class_type":"KSampler","inputs":{"model":["ms",0],"positive":["te",0],"negative":["zo",0],"latent_image":["la",0],"seed":seed,"steps":50,"cfg":5.0,"sampler_name":"euler","scheduler":"simple","denoise":1.0}},
        "da":{"class_type":"VAEDecodeAudio","inputs":{"samples":["ks",0],"vae":["ck",2]}},
@@ -259,7 +301,7 @@ def g_music(tags, seconds, song=None, change=0.5, tempo=0, key="", beat="4", lyr
     if song:
         g["lo"]={"class_type":"LoadAudio","inputs":{"audio":to_input(song,"song")}}
         g["la"]={"class_type":"VAEEncodeAudio","inputs":{"audio":["lo",0],"vae":["ck",2]}}; g["ks"]["inputs"]["denoise"]=float(change)
-    return comfy_run(g)
+    a=comfy_run(g); return closed(a,ends,seconds,bpm,beat)[0] if ends else a
 
 SFX_MIN = 12  # seconds: shorter ones often miss what was asked for
 def g_sfx(words, seconds):
@@ -294,6 +336,12 @@ def script(text, how):
     said="".join(p+(f" [{mid[i%len(mid)]}] " if mid else " ") for i,p in enumerate(parts[:-1]))+parts[-1]
     if "whisper" in ", ".join(ways): said=f"<whisper>{said}</whisper>"
     return " ".join([f"[{', '.join(ways)}]",*(f"[{x}]" for x in before[:2]),said,*(f"[{x}]" for x in after[:1])])
+def louder(how, said):
+    """How many dB a line lies above one that is just said. said: what acted() makes of how; words of the user's own count when they whisper or shout."""
+    words=[x.strip().lower() for x in how.split(",")]
+    if "whisper" in said.lower(): return LOUDER["whispering"]
+    if any(w in ACTING for w in words): return max(LOUDER["whispering"],min(LOUDER["shouting"],sum(LOUDER.get(w,0) for w in words)))
+    return LOUDER["shouting"] if re.search(r"\b(shout|scream|yell)",said,re.I) else 0
 WHISPER="highpass=f=150,afftfilt=real='hypot(re,im)*cos((random(0)*2-1)*2*3.14)':imag='hypot(re,im)*sin((random(1)*2-1)*2*3.14)':win_size=512:overlap=0.8"  # takes the pitch out: the model only speaks softly
 READS=("en","fr","de","es","it","pt","ja","zh")  # the languages whose numbers ZONOS3 reads
 def language(text):
@@ -308,7 +356,7 @@ def engine_for(text, like, how="", lang="", words="", steady=True, acted_only=Fa
     if how.strip(" ,") and not acted_only and models.has("acting") and (steady or any(w.strip().lower() in ACTING for w in how.split(","))): return "acting"
     if how or acted_only or lang not in READS and re.search(r"\d",text): return "voice"
     return "natural" if lang in LANG_NAMES and (words if like else steady) and models.has("natural") else "steady" if steady and models.has("steady") else "voice"
-def composer(): return models.titled("music") if models.has("music") else "ACE-Step 1" if models.there(MODELS/"checkpoints"/OLD_MUSIC) else ""  # what g_music composes with
+def composer(): return models.titled(choice.used("music")) if models.has("music") else "ACE-Step 1" if models.there(MODELS/"checkpoints"/OLD_MUSIC) else ""  # what g_music composes with
 def g_voice(text, like=None, instruct="", how="", speed=0, effect_preset="", seed=0, plain=None, lang="", acted_only=False, steady=True, words=""):
     """A wav of somebody saying the text, in the language it is written in (lang, when it is known). like: a recording whose voice
     is copied; without one, instruct describes the voice. how: the way it is said (whispering, afraid). effect_preset: one of
@@ -336,11 +384,15 @@ def g_voice(text, like=None, instruct="", how="", speed=0, effect_preset="", see
         n=len(files); chain="".join(f"[{i}:a]{'apad=pad_dur=0.3' if i<n-1 else 'anull'}[a{i}];" for i in range(n))+"".join(f"[a{i}]" for i in range(n))+f"concat=n={n}:v=0:a=1"
         if speed and speed!=1: chain+=f",atempo={speed}"
         effect=",".join(x for x in ("whisper" in ways[1].lower() and WHISPER,VOICE_EFFECTS.get(effect_preset)) if x)
-        def save(files, chain, to):
-            src=[x for f in files for x in ("-i",f)]
-            loud=float(re.findall(r"I:\s+(\S+) LUFS",ff(*src,"-filter_complex",chain+",ebur128[a]","-map","[a]","-f","null","-"))[-1])  # some voices come out much quieter than others
-            ff(*src,"-filter_complex",chain+f",volume={max(-12,min(20,-18-loud)):.1f}dB,alimiter=limit=0.9:level=false[a]","-map","[a]","-ar","48000","-ac","1",to)
-        save(files,chain+(","+effect if effect else ""),out)
+        def save(files, chain, to, by=0):
+            raw=Path(to).with_suffix(".raw.wav")
+            try:
+                ff(*(x for f in files for x in ("-i",f)),"-filter_complex",chain+"[a]","-map","[a]","-ar","48000","-ac","1","-c:a","pcm_f32le",raw); first,last,_=_rests(read_wav(raw))
+                # some voices come out much quieter than others. ebur128 hears nothing shorter than .4 s, and the quiet around a short word as part of it: so the voice alone, four times
+                loud=float(re.findall(r"I:\s+(\S+) LUFS",ff("-i",raw,"-af",f"atrim={first}:{last},asetpts=PTS-STARTPTS,aloop=loop=3:size=2147483647,ebur128","-f","null","-"))[-1])
+                ff("-i",raw,"-af",f"volume={max(-12,min(20,-18-loud))+by:.1f}dB,alimiter=limit=0.9:level=false","-ar","48000","-ac","1",to)
+            finally: rid(raw)
+        save(files,chain+(","+effect if effect else ""),out,louder(how,ways[1]))
         if plain: save([like],"[0:a]anull",plain) if acts else save(files,chain,plain)  # nobody copies a voice from its sobs
     finally:
         for f in (*files,design): f and rid(f)
@@ -504,6 +556,10 @@ def framed(w, h, whole=False, at=(.5,.5)):
     return (f"split[a][b];[a]{fill(w//8*2,h//8*2)},gblur=sigma={w/100:.1f},eq=brightness=-0.08,scale={w}:{h},setsar=1[back];"
             f"[b]scale={w}:{h}:force_original_aspect_ratio=decrease:force_divisible_by=2:flags=lanczos,setsar=1[whole];[back][whole]overlay=(W-w)/2:(H-h)/2")
 
+def laid(turn=0, mirror=False):
+    """The filter that turns a picture by quarter turns clockwise and then changes left and right over, with a comma behind."""
+    return ("","transpose=1,","hflip,vflip,","transpose=2,")[turn]+("hflip," if mirror else "")
+
 def even(src):
     """What an old or a camcorder's video needs before any other filter, with a comma behind; "" for all others: whole pictures, where each is two halves of different moments, and square dots, where the picture is saved narrower than it is."""
     said=says(src); line=next((l for l in said.splitlines() if " Video: " in l and "attached pic" not in l),""); dots=re.search(r"\[SAR (\d+):(\d+) ",line)
@@ -523,12 +579,12 @@ def own_photo(src, out, clear=False):
     ff("-i",src,"-vf",size if clear else size+",format=rgba,split[a][b];[a]lutrgb=r=255:g=255:b=255:a=255[white];[white][b]overlay=format=rgb,format=rgb24","-frames:v","1",out)
     return out
 
-def own_clip(src, w, h, out, sec=0, fps=32, speed=1, whole=False, at=(.5,.5)):
-    """The user's video as a scene clip: the film's size and frame rate, no sound. Holds its last frame until sec. at: where the part sits that fills the frame, 0-1 across and down."""
+def own_clip(src, w, h, out, sec=0, fps=32, speed=1, whole=False, at=(.5,.5), turn=0, mirror=False):
+    """The user's video as a scene clip: the film's size and frame rate, no sound. Holds its last frame until sec. at: where the part sits that fills the frame, 0-1 across and down. turn, mirror: see laid()."""
     # shortcut: slow motion shows pictures twice; draw the ones in between with a frame interpolation model when that looks rough
     tone=sdr(src); tone=tone and f"scale={w}:{h}:force_original_aspect_ratio=increase:force_divisible_by=2,{tone},"
     enc=["-an","-c:v","libx264","-pix_fmt","yuv420p","-preset","fast","-crf","18",out]
-    vf=even(src)+(f"setpts=PTS/{speed}," if speed!=1 else "")+f"fps={fps},"+tone+framed(w,h,whole,at)  # after a scale the fps filter no longer knows how long the last picture lasts and drops it
+    vf=even(src)+laid(turn,mirror)+(f"setpts=PTS/{speed}," if speed!=1 else "")+f"fps={fps},"+tone+framed(w,h,whole,at)  # after a scale the fps filter no longer knows how long the last picture lasts and drops it
     ff("-i",src,"-map","0:v:0","-vf",vf,*enc); d=ff_dur(out)
     if sec>d: ff("-i",src,"-map","0:v:0","-vf",vf+f",tpad=stop_mode=clone:stop_duration={sec-d:.3f}",*enc)
     return out
@@ -647,8 +703,8 @@ def talk(start, wav, prompt, sec, w, h, out, fps=32, rests=False, seed=None):
         for seed in (random.randint(1,2**31) if seed is None else seed,random.randint(1,2**31)):
             g=ltx(prompt,rate)|{
                "cam":N("LoraLoaderModelOnly",model=["lo",0],lora_name="ltx-2-19b-lora-camera-control-static.safetensors",strength_model=1.0),
-               # img_compression: from a clean picture the model likes to make a clip that does not move at all
-               "im":N("LoadImage",image=start),"sc":N("ImageScale",image=["im",0],upscale_method="lanczos",width=gw,height=gh,crop="center"),"pp":N("LTXVPreprocess",image=["sc",0],img_compression=60),
+               # img_compression: from a clean picture the model likes to make a clip that does not move at all. With 60 its blocks stayed to the end of a clip that comes back to it (T5562)
+               "im":N("LoadImage",image=start),"sc":N("ImageScale",image=["im",0],upscale_method="lanczos",width=gw,height=gh,crop="center"),"pp":N("LTXVPreprocess",image=["sc",0],img_compression=33),
                "lv":N("EmptyLTXVLatentVideo",width=gw,height=gh,length=frames,batch_size=1),"iv":N("LTXVImgToVideoInplace",vae=["ck",2],image=["pp",0],latent=["lv",0],strength=1.0,bypass=False),
                "la":N("LoadAudio",audio=heard),"ae":N("LTXVAudioVAEEncode",audio=["la",0],audio_vae=["av",0]),"mk":N("SolidMask",value=0.0,width=1024,height=1024),"am":N("SetLatentNoiseMask",samples=["ae",0],mask=["mk",0]),
                "al":N("LTXVConcatAVLatent",video_latent=["iv",0],audio_latent=["am",0]),"g":N("CFGGuider",model=["cam",0],positive=["c",0],negative=["c",1],cfg=1.0),
@@ -670,10 +726,11 @@ def talk(start, wav, prompt, sec, w, h, out, fps=32, rests=False, seed=None):
     finally:
         for f in (level,voice): rid(f)
 
+def smooths(): return (f:=MODELS/"frame_interpolation"/SMOOTH).is_file() or remote.has(f)
 def smooth(g, images, times):
     """Add to a graph what draws the pictures between its frames: times as many of them -> the link to take instead."""
     if times==1: return images
-    if not ((f:=MODELS/"frame_interpolation"/SMOOTH).is_file() or remote.has(f)): raise RuntimeError("Smooth motion needs one more file (70 MB), which belongs to Slate Studio's video model. Download it on the Models page.")
+    if not smooths(): raise RuntimeError("Smooth motion needs one more file (70 MB), which belongs to Slate Studio's video model. Download it on the Models page.")
     g|={"fm":N("FrameInterpolationModelLoader",model_name=SMOOTH),"fi":N("FrameInterpolate",interp_model=["fm",0],images=images,multiplier=times)}
     return ["fi",0]
 
@@ -703,7 +760,7 @@ def comfy_i2v(start_name, prompt, frames, w=640, h=640, fps=32, end=None, model=
     model: one of animate.usable(). LTX-2 has a graph of its own. A Wan model with the speed-up built in cannot do that first quarter without it."""
     own=animate.pick(model); seed=random.randint(1,2**31) if seed is None else seed
     if own==animate.QUICK: return quick_i2v(start_name,prompt,frames,w,h,fps,end,seed)
-    only("wan")
+    only("wan"); fast=choice.loras("video")
     g={"clip":{"class_type":"CLIPLoader","inputs":{"clip_name":"umt5_xxl_fp8_e4m3fn_scaled.safetensors","type":"wan","device":"default"}},
        "vae":{"class_type":"VAELoader","inputs":{"vae_name":"wan_2.1_vae.safetensors"}},
        "pos":{"class_type":"CLIPTextEncode","inputs":{"clip":["clip",0],"text":prompt}},
@@ -711,8 +768,8 @@ def comfy_i2v(start_name, prompt, frames, w=640, h=640, fps=32, end=None, model=
        "img":{"class_type":"LoadImage","inputs":{"image":start_name}},
        "mhi":{"class_type":"UNETLoader","inputs":{"unet_name":"wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors","weight_dtype":"default"}},
        "mlo":{"class_type":"UNETLoader","inputs":{"unet_name":"wan2.2_i2v_low_noise_14B_fp8_scaled.safetensors","weight_dtype":"default"}},
-       "lhi":{"class_type":"LoraLoaderModelOnly","inputs":{"model":["mhi",0],"lora_name":"wan2.2_i2v_lightx2v_4steps_lora_v1_high_noise.safetensors","strength_model":1.0}},
-       "llo":{"class_type":"LoraLoaderModelOnly","inputs":{"model":["mlo",0],"lora_name":"wan2.2_i2v_lightx2v_4steps_lora_v1_low_noise.safetensors","strength_model":1.0}},
+       "lhi":{"class_type":"LoraLoaderModelOnly","inputs":{"model":["mhi",0],"lora_name":fast[0],"strength_model":1.0}},
+       "llo":{"class_type":"LoraLoaderModelOnly","inputs":{"model":["mlo",0],"lora_name":fast[1],"strength_model":1.0}},
        "shi":{"class_type":"ModelSamplingSD3","inputs":{"model":["lhi",0],"shift":5.0}},
        "slo":{"class_type":"ModelSamplingSD3","inputs":{"model":["llo",0],"shift":5.0}},
        "i2v":{"class_type":"WanImageToVideo","inputs":{"positive":["pos",0],"negative":["neg",0],"vae":["vae",0],"width":int(w),"height":int(h),"length":int(frames),"batch_size":1,"start_image":["small",0]}},
@@ -750,17 +807,18 @@ BLEND = 0.6  # seconds a transition takes when nothing else is chosen
 def tint(gain):
     """The filter that multiplies red, green and blue, and then sets contrast and black when gain has them (see grade.gains). setpts: the change to RGB loses how long the last frame lasts, and a later fps would drop that frame."""
     return "format=gbrp10le,colorchannelmixer=rr={:.4f}:gg={:.4f}:bb={:.4f}".format(*gain)+(",lutrgb="+":".join(f"{c}='clip(val*{gain[3]:.4f}+{gain[4]:.4f}*maxval,0,maxval)'" for c in "rgb") if len(gain)>3 else "")+",format=yuv420p,setpts=N/FR/TB"
-def nearer(clip, by): w,h=ff_size(clip); W,H=(round(x*(1+by/100)/2)*2 for x in (w,h)); return f",scale={W}:{H}:flags=lanczos,crop={w}:{h}:{(W-w)//2}:{round((H-h)*.4)},setsar=1"
+def nearer(clip, by, at=(.5,.4)): w,h=ff_size(clip); W,H=(round(x*(1+by/100)/2)*2 for x in (w,h)); return f",scale={W}:{H}:flags=lanczos,crop={w}:{h}:{int((W-w)*at[0])}:{round((H-h)*at[1])},setsar=1"
 GROUP = 6  # clips one ffmpeg joins: it decodes ahead in all of them at once. 12 in 4K took over 5 GB, and 7 GB with 16 threads for each, as many as a large processor would start
-def concat_clips(clips, out, fps=32, enter=(), fade=False, hold=0, cuts=(), gains=(), long=(), look="none", last=False, closer=(), late=0):
+def concat_clips(clips, out, fps=32, enter=(), fade=False, hold=0, cuts=(), gains=(), long=(), look="none", last=False, closer=(), late=0, aims=()):
     """Concat clips; drop the first (shared/duplicate) frame of every clip after the first. enter: per clip the xfade transition it
     comes in with, or "", and long: the seconds it takes. Meanwhile the clip before it goes on with what was cut off its end, and then holds its last
     frame: so a transition never changes how long the film is, and the sound stays in step. fade: from and to black, or (from, to). hold: seconds the
     last picture stays (the end card is drawn on it, and then fades instead). cuts: per clip the seconds to leave out at its start and end.
-    gains: per clip what its red, green and blue are multiplied with. look: one of finish.LOOKS, over all of it. last: nothing is encoded after this.
+    gains: per clip what its red, green and blue are multiplied with. look: one of finish.LOOKS, over all of it, or a list with one for each clip. last: nothing is encoded after this.
     closer: per clip by how many per cent it is seen larger, a little above the middle, where faces are.
     More than GROUP clips are joined in parts, which are then put together as they are, without encoding them again. late: for such a part, by how many seconds the film before it is too long, so that the next transition is in step again."""
-    fade=fade if isinstance(fade,tuple) else (fade,fade); closer=closer or [0]*len(clips); cuts=cuts or [(0,0)]*len(clips); gains=gains or [(1,1,1)]*len(clips)
+    fade=fade if isinstance(fade,tuple) else (fade,fade); closer=closer or [0]*len(clips); aims=aims or [None]*len(clips); cuts=cuts or [(0,0)]*len(clips); gains=gains or [(1,1,1)]*len(clips)
+    each=look if isinstance(look,list) else [look]*len(clips); look=each[0] if len({*each})==1 else "none"  # one look for all goes over everything at once, as before there were several
     if len(clips)==1 and not any(fade) and not hold and not any(cuts[0]) and set(gains[0])=={1} and not closer[0] and not finish.graph(look,2,2): shutil.copy(clips[0],out); return out
     cmd=[]; parts=[]; groups=[]; same=f"fps={fps},settb=1/{fps},format=yuv420p"  # groups: clips joined by cuts, [transition, labels, seconds, how long the transition takes]
     durs=[ff_dur(c) for c in clips]; secs=[d-a-b-(1/fps if i else 0) for i,(d,(a,b)) in enumerate(zip(durs,cuts))]
@@ -773,7 +831,7 @@ def concat_clips(clips, out, fps=32, enter=(), fade=False, hold=0, cuts=(), gain
                 if k<count:  # the last clip of a part goes on in the next one, from a picture in the middle of what no transition covers
                     start=cuts[i][0]+1/fps; at=(round((durs[i]-cuts[i][1])*fps)-max(1,int((secs[i]-mix[i])*fps/2)))/fps; some[-1]=(some[-1][0],durs[i]-at); cuts[i]=(at,cuts[i][1])
                 made.append(out.with_name(f"{out.stem}_part{k}.mp4"))
-                concat_clips(clips[a:b],made[-1],fps,enter[a:b],(fade[0] and k==1,fade[1] and k==count),hold if k==count else 0,some,gains[a:b],long[a:b],look,last,closer[a:b],off); a=i
+                concat_clips(clips[a:b],made[-1],fps,enter[a:b],(fade[0] and k==1,fade[1] and k==count),hold if k==count else 0,some,gains[a:b],long[a:b],each[a:b],last,closer[a:b],off,aims[a:b]); a=i
             names.write_text("".join(f"file '{p.name}'\n" for p in made),encoding="utf-8"); ff("-f","concat","-safe","0","-i",names,"-c","copy",out)
         finally:
             for p in (*made,names): rid(p)
@@ -781,9 +839,10 @@ def concat_clips(clips, out, fps=32, enter=(), fade=False, hold=0, cuts=(), gain
     for i,(c,d,(a,b),gain) in enumerate(zip(clips,durs,cuts,gains)):
         first=bool(i)+round(a*fps); stop=f":end_frame={round((d-b+min(b,mix[i+1]))*fps)}" if b else ""
         cmd+=["-threads",2,"-i",c]; parts.append(f"[{i}:v]{f'fps={fps},trim=start_frame={first}{stop},' if first or stop else ''}setpts=PTS-STARTPTS,{same}"
-            +(nearer(c,closer[i]) if closer[i] else "")+(","+tint(gain) if set(gain)!={1} else "")+f"[v{i}]")
+            +(nearer(c,closer[i],aims[i] or (.5,.4)) if closer[i] else "")+(","+tint(gain) if set(gain)!={1} else "")+f"[v{i}]")
+        if len({*each})>1 and (graded:=finish.graph(each[i],*ff_size(c),f"[v{i}]",f"[w{i}]")): parts.append(graded+f";[w{i}]{same}[z{i}]")
         if mix[i] or not i: groups.append([enter[i] if i else "","",0.0,mix[i]])
-        groups[-1][1]+=f"[v{i}]"; groups[-1][2]+=secs[i]
+        groups[-1][1]+=f"[{'z' if parts[-1].endswith(f'[z{i}]') else 'v'}{i}]"; groups[-1][2]+=secs[i]
     now=""; end=-late
     for n,(blend,labels,sec,took) in enumerate(groups):
         parts.append(labels+f"concat=n={labels.count('[')}:v=1,{same}"+(f",tpad=stop_mode=clone:stop_duration={groups[n+1][3]+0.2:.3f}" if n+1<len(groups) else "")+f"[g{n}]")
@@ -862,11 +921,17 @@ def change(src, words, out, fps, refs=(), status=lambda s:None):
     return out
 
 FOLLOW_AREA, FOLLOW_PIECE, FOLLOW_LAP = 832*480, 81, 5  # pixels SCAIL-2 draws; frames of one piece and how many of them the next one starts from, as it was trained
-def follow(start, lead, words, sec, w, h, out, fps):
-    """The people in the picture (in ComfyUI input) move like the people in the video lead, from left to right (SCAIL-2). words: what is seen, in English. Lasts at least sec; when lead is shorter, they stay as they are at its end."""
-    only("follow"); k=min(1,(FOLLOW_AREA/w/h)**.5); W,H=(max(256,round(x*k/32)*32) for x in (w,h)); rate=base_rate(fps); name=f"film_lead_{uuid.uuid4().hex[:6]}.mp4"
-    n=max(5,math.ceil((sec*rate-1)/4)*4+1)  # the model counts in fours
-    ff("-i",lead,"-an","-vf",f"{fill(W,H)},fps={rate},tpad=stop_mode=clone:stop_duration={sec+1:.3f}","-frames:v",str(n),"-c:v","libx264","-pix_fmt","yuv420p","-crf","12",COMFY_IN/name); seed=random.randint(1,2**31)
+def follow_size(w, h): k=min(1,(FOLLOW_AREA/w/h)**.5); return [max(256,round(x*k/32)*32) for x in (w,h)]
+FOLLOW_JOIN = 4  # pictures in which a part that is made again goes over into the old clip
+def follow(start, lead, words, sec, w, h, out, fps, masks=None, kept=None, seed=None):
+    """The people in the picture (in ComfyUI input) move like the people in the video lead, from left to right (SCAIL-2). words: what is seen, in English. Lasts at least sec; when lead is shorter, they stay as they are at its end.
+    masks: a video as long as lead with one flat colour for each person, from left to right as SCAIL2ColoredMask has them, for a lead that Slate drew itself: nobody has to be looked for in it.
+    kept: (an earlier clip of this scene, from, to): only the pictures from..to at base_rate(fps) are made, out of the ones before them, and joined into that clip."""
+    only("follow"); W,H=follow_size(w,h); rate=base_rate(fps); name=f"film_lead_{uuid.uuid4().hex[:6]}.mp4"
+    n=max(5,math.ceil((sec*rate-1)/4)*4+1); a=0  # the model counts in fours
+    if kept:
+        old,a,b=kept; a=a if a>=FOLLOW_LAP else 0; total=n; n=min(n,b+FOLLOW_JOIN); n+=-(n-a-(not a))%4; ends=n>=total
+    ff("-i",lead,"-an","-vf",f"{fill(W,H)},fps={rate},tpad=stop_mode=clone:stop_duration={sec+1:.3f}","-frames:v",str(n),"-c:v","libx264","-pix_fmt","yuv420p","-crf","12",COMFY_IN/name); seed=seed or random.randint(1,2**31)
     g={"v":N("LoadVideo",file=name),"c":N("GetVideoComponents",video=["v",0]),"im":N("LoadImage",image=start),"ref":N("ImageScale",image=["im",0],upscale_method="lanczos",width=W,height=H,crop="center"),
        "sam":N("CheckpointLoaderSimple",ckpt_name="sam3.1_multiplex_fp16.safetensors"),"who":N("CLIPTextEncode",clip=["sam",1],text="person"),
        "tv":N("SAM3_VideoTrack",images=["c",0],model=["sam",0],conditioning=["who",0],detection_threshold=0.5,max_objects=4,detect_interval=1),
@@ -878,10 +943,14 @@ def follow(start, lead, words, sec, w, h, out, fps):
        "u":N("UNETLoader",unet_name="wan2.1_14B_SCAIL_2_int8_convrot.safetensors",weight_dtype="default"),"m1":N("LoraLoaderModelOnly",model=["u",0],lora_name="wan2.1_SCAIL_2_DPO_lora_bf16.safetensors",strength_model=1.0),
        "m2":N("LoraLoaderModelOnly",model=["m1",0],lora_name="Wan21_I2V_14B_lightx2v_cfg_step_distill_lora_rank64.safetensors",strength_model=0.8),"m":N("ModelSamplingSD3",model=["m2",0],shift=5.0),
        "k":N("KSamplerSelect",sampler_name="euler"),"s":N("BasicScheduler",model=["m2",0],scheduler="simple",steps=6,denoise=1)}
+    if masks:
+        shutil.copy(masks,COMFY_IN/(own:=name.replace(".mp4","_masks.avi"))); g|={"mv":N("LoadVideo",file=own),"mc":N("GetVideoComponents",video=["mv",0])}; g.pop("tv"); g["mk"]["inputs"]["driving_track_data"]=["tr",0]
     done=0; whole=None
+    if a:
+        ff("-i",old,"-an","-vf",f"fps={rate},{fill(W,H)}","-frames:v",str(a),"-c:v","libx264","-pix_fmt","yuv420p","-crf","10",COMFY_IN/(was:=name.replace(".mp4","_was.mp4"))); g|={"kv":N("LoadVideo",file=was),"kc":N("GetVideoComponents",video=["kv",0])}; done=a; whole=["kc",0]
     while done<n:
         i=str(done); f=min(FOLLOW_PIECE,n-done+(FOLLOW_LAP if done else 0)); more={"previous_frames":whole} if done else {}
-        g["w"+i]=N("WanSCAILToVideo",positive=["p",0],negative=["q",0],vae=["vae",0],width=W,height=H,length=f,batch_size=1,pose_video=["c",0],pose_video_mask=["mk",0],replacement_mode=False,pose_strength=1.0,pose_start=0.0,pose_end=1.0,
+        g["w"+i]=N("WanSCAILToVideo",positive=["p",0],negative=["q",0],vae=["vae",0],width=W,height=H,length=f,batch_size=1,pose_video=["c",0],pose_video_mask=["mc",0] if masks else ["mk",0],replacement_mode=False,pose_strength=1.0,pose_start=0.0,pose_end=1.0,
                     reference_image=["ref",0],reference_image_mask=["mk",1],clip_vision_output=["see",0],video_frame_offset=done,previous_frame_count=FOLLOW_LAP,**more)
         g["d"+i]=N("SamplerCustom",model=["m",0],add_noise=True,noise_seed=seed,cfg=1,positive=["w"+i,0],negative=["w"+i,1],sampler=["k",0],sigmas=["s",0],latent_image=["w"+i,2])
         g["o"+i]=N("VAEDecode",samples=["d"+i,1],vae=["vae",0]); new=["o"+i,0]
@@ -889,12 +958,55 @@ def follow(start, lead, words, sec, w, h, out, fps):
             g|={"n"+i:N("ImageFromBatch",image=new,batch_index=FOLLOW_LAP,length=4096),"l"+i:N("ImageFromBatch",image=whole,batch_index=-1,length=1),
                 "x"+i:N("ColorTransfer",image_target=["n"+i,0],image_ref=["l"+i,0],method="reinhard_lab",source_stats="per_frame",strength=1.0),"b"+i:N("ImageBatch",image1=whole,image2=["x"+i,0])}; new=["b"+i,0]
         whole=new; done+=f-(FOLLOW_LAP if done else 0)
-    ff("-i",filmed(g,whole,fps),"-an","-vf",fill(w,h),*finish.encode(False,16),out)
-    return out
+    new=filmed(g,whole,fps)
+    if not kept: ff("-i",new,"-an","-vf",fill(w,h),*finish.encode(False,16),out); return out
+    return rejoined(old,new,round(a/rate*fps),None if ends else int((n-1)/rate*fps),round(FOLLOW_JOIN/rate*fps),w,h,out,fps)
 
-def frame_at(mp4, t, out_png):
-    """Extract the frame at t seconds from mp4 as an image (for QC / thumbnails)."""
-    at=("-ss",f"{max(0,t):.2f}"); out=("-vf",even(mp4)+(sdr(mp4) or "null"),"-frames:v","1",out_png); Path(out_png).unlink(missing_ok=True)
+def rejoined(old, new, a, b, over, w, h, out, fps):
+    """The clip old with the pictures a..b (None: to its end) from the clip new, which begins at the same second. In the last ones before b it goes over into old again."""
+    even_=f"setpts=PTS-STARTPTS,fps={fps},settb=AVTB,format=yuv420p"  # fps after setpts, which forgets it in ffmpeg 7, and xfade wants to know it
+    parts=[f"[0:v]{even_},split=2[o][p]",f"[1:v]{fill(w,h)},{even_}[n]",f"[n]trim=start_frame={a}"+(f":end_frame={b}" if b else "")+f",{even_}[y]"]; got="[y]"
+    parts.append(f"[o]trim=end_frame={a},setpts=PTS-STARTPTS[x]" if a else "[o]nullsink")
+    if a: parts.append(f"[x][y]concat=n=2:v=1,{even_}[z]"); got="[z]"
+    if b: parts.append(f"[p]trim=start_frame={b-over},{even_}[q]"); parts.append(f"{got}[q]xfade=transition=fade:duration={over/fps:.5f}:offset={(b-over)/fps:.5f}[v]"); got="[v]"
+    else: parts.append("[p]nullsink")
+    ff("-i",old,"-i",new,"-filter_complex",";".join(parts),"-map",got,"-an","-frames:v",str(frames_in(old)),*finish.encode(False,16),out); return out
+
+CLOSE = .1  # of the size of the largest person: who is smaller hangs on a poster or sits far away in the crowd, and belongs to the place (measured: posters up to .08, a trainer behind a boxer .7)
+def people(src):
+    """Where the people are (SAM 3.1), white on black: of a picture a picture, of a clip a clip with as many pictures.
+    shortcut: in a clip those of its first picture; who comes in later goes with the place. Look for them again when that is seen."""
+    clip=Path(src).suffix==".mp4"; first=frame_at(src,0,Path(COMFY_IN)/f"film_who_{uuid.uuid4().hex[:6]}.png") if clip else src; w,h=ff_size(src)
+    sam={"sam":N("CheckpointLoaderSimple",ckpt_name="sam3.1_multiplex_fp16.safetensors")}
+    found=comfy_run({**sam,"who":N("CLIPTextEncode",clip=["sam",1],text="person:64"),"i":N("LoadImage",image=to_input(first,"who")),  # without a number it finds only one
+        "d":N("SAM3_Detect",model=["sam",0],image=["i",0],conditioning=["who",0],threshold=0.5,refine_iterations=2,individual_masks=True),"mi":N("MaskToImage",mask=["d",0]),
+        "none":N("EmptyImage",width=w,height=h,batch_size=1,color=0),"all":N("ImageBatch",image1=["none",0],image2=["mi",0]),"o":N("SaveImage",images=["all",0],filename_prefix="slate_who")},every=True)
+    each=[cv2.imdecode(np.fromfile(f,np.uint8),cv2.IMREAD_GRAYSCALE) for f in found]; big=[(m>127).sum() for m in each]; kept=[n for n,x in enumerate(big) if x and x>=CLOSE*max(big)]
+    if not clip or not kept:
+        out=found[0].with_name(found[0].stem+"_all.png"); cv2.imencode(".png",np.maximum.reduce([each[n] for n in kept] or each))[1].tofile(out); return out
+    g={**sam,"v":N("LoadVideo",file=to_input(src,"who")),"c":N("GetVideoComponents",video=["v",0])}; masks=None
+    for n in kept:
+        g[f"i{n}"]=N("LoadImage",image=to_input(found[n],"who"))
+        if masks: g[f"b{n}"]=N("ImageBatch",image1=masks,image2=[f"i{n}",0])
+        masks=[f"b{n}" if masks else f"i{n}",0]
+    return comfy_run(g|{"im":N("ImageToMask",image=masks,channel="red"),"t":N("SAM3_VideoTrack",images=["c",0],model=["sam",0],initial_mask=["im",0],detection_threshold=0.5,max_objects=0,detect_interval=1),
+        "d":N("SAM3_TrackToMask",track_data=["t",0],object_indices=""),"mi":N("MaskToImage",mask=["d",0]),"cv":N("CreateVideo",images=["mi",0],fps=["c",2]),"o":N("SaveVideo",video=["cv",0],filename_prefix="slate_who",format="auto",codec="auto")})
+
+def melt(clip, other, first=""):
+    """One clip goes over into another of the same movement and size, in place, evenly from its first picture to its last. first: what changes ahead, "place" or "people"; the other is done in the second half."""
+    n=frames_in(clip); out=clip.with_name(clip.stem+"_m.mp4"); w,_=ff_size(clip); last=ff_dur(clip)*max(1,n-1)/n; over=lambda at,sec: f"xfade=duration={sec:.5f}:offset={at:.5f}"
+    clock=f"fps={n/ff_dur(clip):.5f},settb=AVTB"  # xfade wants the same rate and clock in both, and ffmpeg 7 forgets the rate after setpts
+    ready="[0:v]{clock},format=gbrp{};[1:v]tpad=stop_mode=clone:stop=2,{clock},format=gbrp{};".replace("{clock}",clock)
+    if first:
+        mid=last/2-last/max(1,n-1)/4; late=f"trim=start={mid:.5f},setpts=PTS-STARTPTS,{clock}"; ahead,behind=("p","q") if first=="place" else ("q","p")  # xfade begins its second film only where it goes over; a quarter of a picture early, so that rounding never takes the next one
+        more=["-i",people(clip)]; how=ready.format(",split[a][c]",",split[b][d]")+f"[a][b]{over(0,mid)}[{ahead}];[d]{late}[e];[c][e]{over(mid,last-mid)}[{behind}];[2:v]{clock},format=gbrp,gblur={w/260:.2f}[m];[p][q][m]maskedmerge"
+    else: more=[]; how=ready.format("[a]","[b]")+"[a][b]"+over(0,last)
+    ff("-i",clip,"-i",other,*more,"-filter_complex",how+",format=yuv420p[v]","-map","[v]","-frames:v",n,*finish.encode(False,15),out)
+    swap(out,clip); return clip
+
+def frame_at(mp4, t, out_png, how=""):
+    """Extract the frame at t seconds from mp4 as an image (for QC / thumbnails). how: filters it goes through, with a comma behind."""
+    at=("-ss",f"{max(0,t):.2f}"); out=("-vf",even(mp4)+how+(sdr(mp4) or "null"),"-frames:v","1",out_png); Path(out_png).unlink(missing_ok=True)
     ff(*at,"-i",mp4,*out)
     if not Path(out_png).exists(): ff("-i",mp4,*at,*out)  # a .ts or .mts with few whole pictures: ffmpeg jumps behind the last of them and finds nothing. Slower: from the start
     return out_png
@@ -939,13 +1051,19 @@ def moving(move, n):
     z,x,y=(f"({a}+({b-a})*{p})" for a,b in zip(*TALK_MOVES[move])); l,t=f"(W-W/{z})*{x}",f"(H-H/{z})*{y}"; r,b=f"{l}+W/{z}",f"{t}+H/{z}"
     return f"perspective=x0='{l}':y0='{t}':x1='{r}':y1='{t}':x2='{l}':y2='{b}':x3='{r}':y3='{b}':interpolation=cubic:eval=frame"
 
-def photo(src, out, w, h, sec, fps, move="", whole=False):
-    """A picture as a clip of sec seconds and one frame (join leaves the first one out): still, or with a move of TALK_MOVES. The move is made on a larger picture, so that its closest point is still sharp."""
+def photo(src, out, w, h, sec, fps, move="", whole=False, at=(.5,.5), turn=0, mirror=False):
+    """A picture as a clip of sec seconds and one frame (join leaves the first one out): still, or with a move of TALK_MOVES. The move is made on a larger picture, so that its closest point is still sharp. at, turn, mirror: as in own_clip."""
     n=round(sec*fps)+1; path=TALK_MOVES.get(move); k=max(z for z,_,_ in path) if path else 1
-    ff("-i",src,"-vf",f"{framed(*(round(x*k/2)*2 for x in (w,h)),whole)},format=yuv420p,loop=loop=-1:size=1,setpts=N/{fps}/TB"+(f",{moving(move,n)},scale={w}:{h},setsar=1" if path else ""),
+    ff("-i",src,"-vf",f"{laid(turn,mirror)}{framed(*(round(x*k/2)*2 for x in (w,h)),whole,at)},format=yuv420p,loop=loop=-1:size=1,setpts=N/{fps}/TB"+(f",{moving(move,n)},scale={w}:{h},setsar=1" if path else ""),
        "-r",fps,"-frames:v",n,*finish.encode(False,16),out)
     return handheld(out) if move=="handheld" else out
 
+def through(wav, how, out):
+    """The sound as it is heard through these filters of ffmpeg, as loud as before."""
+    ff("-i",wav,"-af",how,"-c:a","pcm_f32le",out); a,b=(float(np.sqrt(np.mean(read_wav(f)**2)+1e-12)) for f in (wav,out)); raw=out.with_suffix(".raw.wav"); os.replace(out,raw)
+    try: ff("-i",raw,"-af",f"volume={min(8,a/b):.4f},alimiter=limit=0.95:level=false","-ar","48000","-c:a","pcm_s16le",out)
+    finally: rid(raw)
+    return out
 def build_track(items, total_dur, out):
     """items: [(wav|None, scene_seconds[, seconds of the wav to skip[, how loud (1: as it is)[, fade in and out; ((seconds, curve), (seconds, curve)): in and out like this]]])] for all scenes in order; negative seconds go back. Place each scene's audio (narration or SFX) at its scene offset; fit to total_dur. None if no audio."""
     cmd=[]; fc=[]; labels=[]; off=0.0; k=0

@@ -20,7 +20,7 @@ import api, copies, engines, fresh, mcp, phones, place, report, setup, trash, wo
 import models as M
 import psutil
 from config import DATA, FRONTEND, INDEX_HTML
-from web import dubs, files, films, flows, jobs, kept, logos, nights, objects, packages, paint, posters, quick, serials, sheets, stages, store, studio, voices
+from web import dubs, ends, files, films, flows, jobs, kept, logos, nights, objects, packages, paint, posters, quick, serials, sheets, stages, store, studio, voices
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, JSONResponse
@@ -54,7 +54,7 @@ app.mount("/static", StaticFiles(directory=FRONTEND))
 @app.get("/", response_class=HTMLResponse)
 def index(request:Request): return words.page(INDEX_HTML,request)
 
-for m in (jobs,quick,logos,objects,flows,posters,paint,files,dubs,films,sheets,nights,packages,kept,serials,voices,stages,store,studio,api,mcp): app.include_router(m.router)
+for m in (jobs,quick,logos,objects,flows,posters,paint,files,dubs,films,ends,sheets,nights,packages,kept,serials,voices,stages,store,studio,api,mcp): app.include_router(m.router)
 for e in (StarletteHTTPException,RequestValidationError,Exception): app.add_exception_handler(e,api.failed)
 
 PORT=setup.PORT; HOME=f"http://127.0.0.1:{PORT}"
@@ -105,14 +105,17 @@ if __name__=="__main__":
     import uvicorn; report.keep(); lock=alone(); door=lock and claim(setup.listens())  # lock: held as long as this runs
     if not door: report.say("Slate Studio runs already: this one ends."); "--open" in sys.argv and webbrowser.open(HOME); sys.exit(0)
     if not (DATA/"settings.json").exists() and fresh.NUMBER: setup.save(news=fresh.NUMBER)  # to who is new, nothing is news
+    opening="--open" in sys.argv
+    if fresh.first(opening,report.say): sys.exit(AGAIN)
+    opening=fresh.opened() or opening
     engines.start(); M.resume(); nights.start(); copies.start()
     if setup.HOST: phones.announce()
-    if "--open" in sys.argv: threading.Timer(2,webbrowser.open,(HOME,)).start()
+    if opening: threading.Timer(2,webbrowser.open,(HOME,)).start()
     # proxy_headers: uvicorn would believe a local program that says for whom it asks
     studio.SERVER=uvicorn.Server(uvicorn.Config(app,host=setup.listens(),port=PORT,proxy_headers=False,timeout_graceful_shutdown=5,use_colors=False))
     def sweeping():
         setup.writer()  # which model writes, also when no page is open
-        while True: api.sweep(); trash.empty(trash.KEEP); time.sleep(3600)
+        while True: api.sweep(); trash.empty(trash.KEEP); fresh.watch(); time.sleep(3600)
     threading.Thread(target=sweeping,daemon=True).start()
     try: studio.SERVER.run(sockets=[door])
     finally: engines.end(); place.finish()

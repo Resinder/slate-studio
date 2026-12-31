@@ -219,8 +219,8 @@ addEventListener("resize",()=>{if(page==="film"&&F) paintStrip();});
 document.addEventListener("contextmenu",e=>{
   const hit=e.target.closest?.("#tracks :is(.shot,.tone,.block[data-act=block])"); if(!hit) return; e.preventDefault(); if(busy()||grab?.on) return; letGo(true);
   const r=hit.getBoundingClientRect(), sound=hit.matches(".tone"), made=hit.matches(".block"); if(made) channelActs.block(hit); else if(sound) toneActs.tone(hit); else if(!held().includes(hit.dataset.id)) pick(hit.dataset.id);
-  const m=$("#menu"), item=(act,name,key,off,more="")=>`<button role="menuitem" class="quiet" data-act="${act}"${more}${off?" disabled":""}><span>${name}</span><kbd>${keysHere(key)}</kbd></button>`, i=F.scenes.findIndex(s=>s.id===sel);
-  m.innerHTML=made?blockMenu():item("split","Split at the play head","S")+(sound?item("cutto","Cut away what is before","Q",false,` data-v="0"`)+item("cutto","Cut away what is after","W",false,` data-v="1"`)+item("copy","Duplicate","Ctrl+D")+item("left","A little earlier","Ctrl+←")+item("right","A little later","Ctrl+→"):item("freeze","Freeze the picture","H")+item("copy","Duplicate","Ctrl+D")+item("clipcopy","Copy","Ctrl+C")+item("clipcut","Cut","Ctrl+X")+item("clippaste","Paste after it","Ctrl+V",!clipped)+item("left","Move earlier","Ctrl+←",!i)+item("right","Move later","Ctrl+→",i===F.scenes.length-1))+item("drop","Delete","Del");
+  const m=$("#menu"), item=(act,name,key,off,more="")=>`<button role="menuitem" class="quiet" data-act="${act}"${more}${off?" disabled":""}><span>${name}</span>${key?`<kbd>${keysHere(key)}</kbd>`:""}</button>`, i=F.scenes.findIndex(s=>s.id===sel);
+  m.innerHTML=made?blockMenu():item("split","Split at the play head","S")+(sound?item("cutto","Cut away what is before","Q",false,` data-v="0"`)+item("cutto","Cut away what is after","W",false,` data-v="1"`)+item("copy","Duplicate","Ctrl+D")+item("left","A little earlier","Ctrl+←")+item("right","A little later","Ctrl+→"):item("freeze","Freeze the picture","H")+item("copy","Duplicate","Ctrl+D")+item("clipcopy","Copy","Ctrl+C")+item("clipcut","Cut","Ctrl+X")+item("clippaste","Paste after it","Ctrl+V",!clipped)+item("left","Move earlier","Ctrl+←",!i)+item("right","Move later","Ctrl+→",i===F.scenes.length-1))+(sound||!made&&swaps(scene())?item("swapfile",tr("Another file in its place"),""):"")+item("drop","Delete","Del");
   m.setAttribute("aria-label",sound||made?"Sound":"Clip"); m.showPopover(); beside(m,e.clientX||r.left+20,e.clientY||r.top+20); m.querySelector("button:enabled").focus();
 });
 document.addEventListener("click",e=>{if(e.target.closest?.("#menu [data-act]")) $("#menu")?.hidePopover();});
@@ -228,15 +228,15 @@ document.addEventListener("click",e=>{if(e.target.closest?.("#menu [data-act]"))
 // ---------------- keys ----------------
 const HELP=[["Space","Play, pause"],["← →","One picture back, forward; with Shift one second"],["↑ ↓","To the cut before, after"],["Home End","To the start, the end"],["J K L","Play backwards, stop, play; J or L again is faster"],["S","Split at the play head"],["Q W","Cut away what is before, after the play head"],["H","Freeze the picture at the play head for 2 seconds"],["T","Words on the clip at the play head"],["Del","Delete the selected clips or sound"],["Ctrl+C X V","Copy, cut, paste"],["Ctrl+D","Duplicate"],["Ctrl+A","Select all clips"],["Ctrl+← →","Move the selected clips or sound"],["Alt+← →","On the storyboard: move the scenes; the arrows alone go from card to card"],["↑ ↓ ← →","On a sound: to the next one, and to the next channel"],["Ctrl+Z Y","Undo, redo"],["+ −","Zoom; also Ctrl with the wheel"],["F","Full screen"],["Ctrl+K","Search everything, also in this film"]];
 function keyHelp(){const d=$("#dialog"); d.className="keylist"; d.onclose=()=>{d.className="";}; d._html=null;
-  d.innerHTML=`<h2>Keys and gestures</h2><p class="dust">Drag a clip to move it, pull its edges to trim it. Slide it a little over the clip beside it and the two blend; slide it back for a cut. ${keysHere("Ctrl")} or Shift and a click selects several. Drop files where they should go. With a sound selected, S, Q and W cut the sound instead of the clip; pull its end and it goes on, pull its line to make it louder or softer, and its corners to fade it.</p><dl>${HELP.map(([k,v])=>`<div><dt>${k.split(" ").map(x=>`<kbd>${keysHere(x)}</kbd>`).join(" ")}</dt><dd>${keysHere(v)}</dd></div>`).join("")}</dl><form method="dialog" class="end"><button class="primary">Close</button></form>`; d.showModal();}
+  d.innerHTML=`<h2>Keys and gestures</h2><p class="dust">Drag a clip to move it, pull its edges to trim it. Slide it a little over the clip beside it and the two blend; slide it back for a cut. ${keysHere("Ctrl")} or Shift and a click selects several. Drop files where they should go; hold ${keysHere("Alt")} over a clip or a sound of yours, and the file takes its place. With a sound selected, S, Q and W cut the sound instead of the clip; pull its end and it goes on, pull its line to make it louder or softer, and its corners to fade it.</p><dl>${HELP.map(([k,v])=>`<div><dt>${k.split(" ").map(x=>`<kbd>${keysHere(x)}</kbd>`).join(" ")}</dt><dd>${keysHere(v)}</dd></div>`).join("")}</dl><form method="dialog" class="end"><button class="primary">Close</button></form>`; d.showModal();}
 document.addEventListener("keydown",e=>{
   const el=e.target, k=e.key, low=k.toLowerCase(), ctrl=e.ctrlKey||e.metaKey, typing=el.matches?.("input,textarea,select,video,audio");
-  if(page!=="film"||!F||$("#dialog").open) return;
+  if(page!=="film"||!F||$("#dialog").open||el.closest?.("#hues")) return;
   if(sheetKey(e)||checkOn&&!e.ctrlKey&&!e.metaKey||boardKey(e)) return;
   if(grab?.on){if(k==="Escape"){e.preventDefault(); letGo(true);} return;}
   if(el.closest?.("#menu")){const list=[...$("#menu").querySelectorAll("button:enabled")], n=list.indexOf(el); if(k==="ArrowDown"||k==="ArrowUp"){e.preventDefault(); list.at((n+(k==="ArrowDown"?1:-1))%list.length).focus();} return;}
-  if(k==="Escape"&&onSheet()&&!e.defaultPrevented&&!guide.open&&!$(":is(#menu,#deeds):popover-open")){e.preventDefault(); return pick(null);}
-  if(typing&&!(el.dataset.trim&&ctrl)) return;
+  if(k==="Escape"&&onSheet()&&!e.defaultPrevented&&!guide.open&&!$(":is(#menu,#deeds,#hues):popover-open")){e.preventDefault(); return pick(null);}
+  if(typing&&!((el.dataset.trim||el.dataset.tension)&&ctrl)) return;
   const go=fn=>{e.preventDefault(); if(!e.repeat||["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","z","y"].includes(low)||/Arrow/.test(k)) fn();};
   if(ctrl){
     if(low==="z") return go(e.shiftKey?redo:undo); if(low==="y") return go(redo);
@@ -265,7 +265,7 @@ const fullScreen=()=>document.fullscreenElement?document.exitFullscreen():$("#sc
 function addText(){const s=F.scenes[clipAt(T)], at=T; if(busy()) return; if(rolling) roll(false); side="text"; sheetMore=true; pick(s.id); if(F.mode==="edit") seek(at); $("#fields [data-f=text]")?.focus();}
 
 const timelineActs={
-  addtext:addText, moretools:moreTools, title:b=>{side="text"; sheetMore=true; pick(b.dataset.id); if(F.mode==="edit") seekTo(b.dataset.id); $("#fields [data-f=text]")?.focus();},
+  addtext:addText, moretools:moreTools, title:b=>{side="text"; sheetMore=true; pick(b.dataset.id); if(F.mode==="edit"){toWords(); seek(T);} $("#fields [data-f=text]")?.focus();},
   clip:(b,e)=>{ // with Ctrl or Shift several
     const id=b.dataset.id, i=F.scenes.findIndex(s=>s.id===id);
     if((e?.ctrlKey||e?.metaKey||e?.shiftKey)&&!busy()){

@@ -46,7 +46,7 @@ const failed=(el,e,back)=>put(el,`<div class="empty failed" role="alert">${icon(
 let opener=null;
 document.addEventListener("focusin",e=>{if(!$("#dialog").contains(e.target)) opener=e.target;});
 new MutationObserver(()=>{const d=$("#dialog"), k=opener?.dataset.k, a=document.activeElement;
-  if(d.open) d.setAttribute("aria-label",d.querySelector("h2")?.textContent||"");
+  if(d.open){reworked=false; d.setAttribute("aria-label",d.querySelector("h2")?.textContent||"");}
   else if(k&&!opener.isConnected&&(a===document.body||d.contains(a))) document.querySelector(`[data-k="${CSS.escape(k)}"]`)?.focus();
 }).observe($("#dialog"),{attributes:true,attributeFilter:["open"]});
 let toastTimer=0;
@@ -81,7 +81,7 @@ async function health(){
   clearTimeout(healthTimer);
   let h=null; try{const r=await fetch("/health",{signal:AbortSignal.timeout(12000)}); if(r.status===403) return location.reload(); h=await r.json();}catch{}  // 403: this phone was disconnected
   if(h&&!met){met=true; if(h.needs.length&&!location.hash&&!FAR) location.hash="#/setup";}  // the first thing a new user needs
-  if(h&&H?.runs&&h.runs!==H.runs) runs=h.runs; H=h; if(h){again=h.restarting; endedJobs(h.ended);}
+  if(h&&H?.runs&&h.runs!==H.runs) runs=h.runs; H=h; if(h){again=h.restarting; endedJobs(h.ended); tellNew();}
   if(runs&&h&&!again&&page==="setup") return location.reload();  // elsewhere the banner asks: there may be typed words
   const lamp=(e,name)=>`<span>${light(e)}${name}</span>`, now=h&&!h.restarting?`${h.engine.state} ${h.voice.state==="missing"}`:"";
   document.querySelectorAll(".lights").forEach(l=>put(l,lamp(h?.engine,"Picture")+lamp(h?.voice,"Voice")+lamp(h?.writer,"Writer"))); if(enginesOpen()) paintEngines(); paintJobs();
@@ -93,6 +93,8 @@ async function health(){
 // The writer is missed only where words are written: an open film, a poster, dubbing. A new film says it itself, above the words (paintPenless).
 const penLess=w=>w.state!=="ready"?tr("The writer (Ollama) is not running."):w.error?tr("The writer has no model yet."):"";
 const without=()=>page==="film"&&F?.mode!=="edit"?tr("Writing, translating and checking pictures wait for it. The rest works."):page==="quick"&&Q.kind==="poster"?tr("Without it, write the words and what the picture shows yourself."):page==="dubs"||page==="dub"?tr("Without it, you translate the lines yourself."):"";
+let pressing=false;  // a notice that comes now would push the button away from under the finger, and its click would be lost
+for(const kind of ["pointerdown","pointerup","pointercancel"]) addEventListener(kind,()=>{pressing=kind==="pointerdown"; if(!pressing) setTimeout(banner);},true);
 function banner(){
   if(H===undefined) return ""; const h=H, set=`<a class="btn" href="#/setup">Open the setup</a>`, here=page==="setup", more=FAR?"":` <a href="#/setup">${tr("Set up")}</a>`;
   const trouble=(k,name,wait)=>{const {state,error}=h[k]; if(state==="missing") return here?"":`<b>The ${name} is missing.</b> ${esc(error)} ${set}`; return state!=="starting"&&state!=="failed"?"":state==="starting"?wait&&`<b>The ${name} is starting.</b> ${wait}`
@@ -107,13 +109,14 @@ function banner(){
     ||(h.free<3e9?`<b>The disk with your films is almost full.</b> ${gb(h.free)} are free. <button class="quiet" data-act="settings">Make room</button>`:"")
     ||(h.uncopied&&!here?`<b>${tr("Your films have not been copied for {n} days.",{n:h.uncopied})}</b> ${FAR?"":`<button class="quiet" data-act="seecopies">${tr("Look")}</button>`}`:"")
     ||(brokenNew().length?`<b>Slate Studio cannot read ${brokenNew().length===1?"one of its files":`${brokenNew().length} of its files`}.</b> The rest works. <button class="quiet" data-act="broken">What is missing?</button>`:"")
-    ||(penLess(h.writer)&&without()?`<b>${penLess(h.writer)}</b> <span class="stillworks">${without()}</span>${more}`:"");
-  put($("#banner"),msg); $("#banner").hidden=!msg; return msg;
+    ||(penLess(h.writer)&&without()?`<b>${penLess(h.writer)}</b> <span class="stillworks">${without()}</span>${more}`:"")
+    ||(newHere()&&quietFor(NEWLATER)?`<b>${tr("A new version of Slate Studio is here.")}</b> <span class="stillworks">${tr("Your films, files and settings stay as they are.")}</span> &nbsp;<button data-act="renew">${tr("Update")}</button> <button class="quiet" data-act="newlater">${tr("Not now")}</button>`:"");
+  if(!pressing){put($("#banner"),msg); $("#banner").hidden=!msg;} return msg;
 }
 async function reconnect(){
   if(kit) brandSave(); if(billLeft) savePoster(billLeft); if(lLeft) saveLogo(lLeft);  // what was changed while Slate was away
   try{
-    if(!O){O=await api("/options"); route();}
+    if(!O){const all=await api("/options"); if(!O){O=all; route();}}  // health() asks too: opened a second time, the page would forget what was pressed in between
     else if(page==="film"&&pending) flush().catch(oops);
     // a page that was opened while Slate did not answer is still empty
     else if(app.querySelector(".failed")) route(); else if((page==="home"||page==="work")&&!work.length) paintWork(); else if(page==="models"&&!I) loadMine();
@@ -195,7 +198,8 @@ async function newFilm(blank){
   if(!blank&&eachAd()) return writeAds();
   if(!blank&&scriptOn()&&SC.text===DRAFT.synopsis&&SC.got?.parts){toast("Choose a part first: each one becomes a film."); return $("#cuts .divided button")?.focus();}
   const sent=JSON.stringify(DRAFT), script=!blank&&scriptOn()&&DRAFT.synopsis; writing=true; paintBrief();
-  try{const v=pics.length?await filmFromPics():blank?await api("/film",{...DRAFT,cast:stars().map(e=>e.id),scenes:+DRAFT.scenes||4,blank}):await penned(await api("/film",{...DRAFT,cast:stars().map(e=>e.id),scenes:+DRAFT.scenes||4,later:true})); if(blank) untouched=v; if(!DRAFT.series) gather(v.fid); unseen(v); writing=false; if(script) longDone(script);
+  try{if(script&&SC.hand?.size&&SC.text!==script) await readScript();  // typed a moment ago: the cuts go with the new text
+    const v=pics.length?await filmFromPics():blank?await api("/film",{...DRAFT,cast:stars().map(e=>e.id),scenes:+DRAFT.scenes||4,blank}):await penned(await api("/film",{...DRAFT,cast:stars().map(e=>e.id),scenes:+DRAFT.scenes||4,...ownCuts(),later:true})); if(blank) untouched=v; if(!DRAFT.series) gather(v.fid); unseen(v); writing=false; if(script) longDone(script);
     const same=JSON.stringify(DRAFT)===sent; if(same) {Object.assign(DRAFT,{synopsis:"",cta:"",cast:[],exact:false}); noSerial();}  // else another film is being described meanwhile
     if(page==="films"&&same) location.hash="#/film/"+v.fid; else{copied=v.fid; toast(`The storyboard for “${v.title}” is ready.`,"opencopy","Open"); if(page==="films") paintBrief();}}
   catch(e){writing=false; oops(e); if(page==="films") paintBrief();}
@@ -223,7 +227,7 @@ async function filmOrder(say,ask){ // -> the film; undefined: another page is op
 }
 let panel="look";                    // which settings of the film are open
 let old=false;                       // look at the take although a picture for the next one is waiting
-const next=s=>s.state==="stale"&&s.image&&s.image!==current(s).image?s.image:null;
+const next=s=>s.state==="stale"&&!s.refit&&s.image&&s.image!==current(s).image?s.image:null;
 let untouched=null;                          // the blank film that was just started
 // Nobody did anything with it: it does not stay behind as one more "Untitled".
 async function leaveBlank(){
@@ -231,14 +235,18 @@ async function leaveBlank(){
   try{const v=await api("/film/"+fid); if(v.rev!==rev||v.status!=="draft"||v.tunes.length||v.review?.notes.length) return; await api("/item/"+fid,undefined,"DELETE"); await api("/deleted/"+fid,undefined,"DELETE");}catch{}
 }
 async function filmPage(id){
-  page="film"; clearTimeout(pollTimer); app.innerHTML=`<p class="page dust">Opening…</p>`;
+  const fromVoice=page==="voicestudio"&&V?.fid===id&&V; page="film"; clearTimeout(pollTimer); app.innerHTML=`<p class="page dust">Opening…</p>`;
   let v; try{v=await api("/film/"+id);}catch(e){if(location.hash!=="#/film/"+id) return; page="lost"; app.innerHTML=`<div class="page"></div>`; return failed(app.firstChild,e,["#/work","Your work"]);}
   if(location.hash!=="#/film/"+id) return;
   F=v; stopping=false; goal=""; sel=tone=block=null; muted.clear(); solo.clear(); also.clear(); checkOn=false; SH=null; shFor=""; board=F.mode!=="edit"&&(busy()||!F.file); phase=busy()&&SHOOTS.includes(F.job?.what)?"shoot":""; T=0; boardTop=0; cardAt=null; watching=ahead=false; zoom=0; panel="look"; side="picture"; member=null; forget(); rewritten.clear(); pending=unkept=false; document.body.classList.add("infilm");
   $("#slot").innerHTML=`<a class="btn quiet icon" href="#/make/${madeIn(F.mode).id}" title="Back" aria-label="Back">${icon("left")}</a><input type="text" id="title" aria-label="Title" data-g="title" value="${esc(F.title)}" maxlength="120" placeholder="Untitled"><span id="state" class="dust small"></span><button type="button" class="quiet icon" popovertarget="deeds" data-act="filmmenu" title="Copy, save, project, delete" aria-label="More for this film" aria-haspopup="menu">${icon("more")}</button><div id="acts"></div>`;
   app.innerHTML=`<nav id="steps" aria-label="${tr("Steps of the film")}"></nav><div class="film"><h1 class="sr">${madeIn(F.mode).name}</h1><div id="prog" aria-live="polite"></div><section id="view" aria-label="Viewer"><div id="vtabs"></div><div class="screen" id="screen"></div><div id="trim"></div><div id="cap"></div></section><div id="strip" role="group" aria-label="Timeline">${TIMELINE}</div>
-    <aside id="side" aria-label="Settings"><div id="whylocked"></div><div id="shown"></div><div id="info"></div><fieldset id="first" aria-describedby="whylocked"></fieldset><div id="more"></div><fieldset id="fields" aria-describedby="whylocked"></fieldset></aside></div>`;
+    <aside id="side" aria-label="Settings"><div id="whylocked"></div><div id="kin"></div><div id="shown"></div><div id="info"></div><fieldset id="first" aria-describedby="whylocked"></fieldset><div id="more"></div><fieldset id="fields" aria-describedby="whylocked"></fieldset></aside></div>`;
   paint(); paintFields(); poll(); if(nightPick?.fid===id){if(F.scenes.some(s=>s.id===nightPick.id)) pick(nightPick.id); nightPick=null;} if(untouched?.fid===id&&F.mode!=="edit"){pick(F.scenes[0].id); if(matchMedia("(pointer:fine)").matches) $("#side textarea").focus();}
+  if(fromVoice){  // back where its button was pressed: at a scene, at a person, or at the narrator
+    if(F.scenes.some(s=>s.id===voiceScene)) acts.words({dataset:{id:voiceScene}}); else{member=fromVoice.member||null; acts.panel({dataset:{v:member?"cast":"voice"}});}
+    $("#side [data-act=voice]")?.focus();
+  }
   if(waiting?.fid===id){const {files}=waiting; waiting=null; addClips(files,0).then(()=>{if(page==="film"&&F.fid===id) seek(0);});}
 }
 function paint(){ // everything that comes from the server; the form fields are painted apart so that typing is never disturbed
@@ -257,7 +265,7 @@ function paint(){ // everything that comes from the server; the form fields are 
     :F.interrupted?`<div class="fail" role="alert"><span>${brokenOff()}</span><button type="button" data-act="goon" data-k="goon">Go on</button><button type="button" class="quiet icon" data-act="hush" data-k="hush" title="Close" aria-label="Close">${icon("x")}</button></div>`:"");
   put($("#whylocked"),!run?"":`<p class="note small"><span>${loading()?`${loading()} You can change this again when that is done.`:`${j.step.startsWith("Waiting")?"The film waits in the queue":j.what==="export"?"The film is being exported":"Slate Studio is working on this film"}. You can change this again when it is finished.`}</span>${loading()?"":`<button type="button" class="stop" data-act="stop" data-k="stophere"${stopping?" disabled":""}>${stopping?"Stopping…":"Stop"}</button>`}</p>`);
   put($("#aged"),agedWords(scene())); put($("#filmedby"),filmedBy(scene())); put($("#drawnby"),drawnBy(scene())); paintFaces(); put($("#saysit"),scene()?saysIt(scene()):"");
-  paintView(); paintStrip(); paintInfo();
+  paintView(); paintStrip(); paintInfo(); paintKin();
 }
 let unkept=false;                    // the last try to save got no answer
 function showKept(){ // in the head: is what was typed safe
@@ -289,7 +297,7 @@ const strayed=(s,run)=>`<div class="note warn"><b>${DOES[s.strays.does]()}</b>, 
 // what a small picture of a scene says about it
 function flag(s,notes=true){
   const m=current(s)?.qc?.match;
-  return busy()&&F.job?.scene===s.id?`<span class="live">Now</span>`:rewritten.has(s.id)?`<span class="flag">Rewritten</span>`:s.state==="stale"?`<span class="flag">Edited</span>`:s.state==="new"?(thumb(s)&&!s.photo?`<span class="dust">Preview</span>`:""):notes&&todo(s).length?`<span class="flag">${todo(s).length>1?todo(s).length+" notes":"Note"}</span>`:differs(s).length?`<span class="flag">Looks different</span>`:m==null?"":`<span class="${m>=70?"":m>=F.settings.qc_threshold?"flag":"bad"}">${m}%</span>`;
+  return busy()&&F.job?.scene===s.id?`<span class="live">Now</span>`:rewritten.has(s.id)?`<span class="flag">Rewritten</span>`:s.refit?"":s.state==="stale"?`<span class="flag">Edited</span>`:s.state==="new"?(thumb(s)&&!s.photo?`<span class="dust">Preview</span>`:""):notes&&todo(s).length?`<span class="flag">${todo(s).length>1?todo(s).length+" notes":"Note"}</span>`:differs(s).length?`<span class="flag">Looks different</span>`:s.line?.fresh&&s.line.weak?.length?`<span class="flag">${tr("Listen")}</span>`:m==null?"":`<span class="${m>=70?"":m>=F.settings.qc_threshold?"flag":"bad"}">${m}%</span>`;
 }
 const linesOf=s=>[s,...s.replies||[]].filter(x=>x.narration.trim());  // what is said in a scene, one after the other
 const says=s=>F.settings.narrate?s.recording||linesOf(s).map(x=>x.narration).join(" "):"";
@@ -297,7 +305,7 @@ const speaker=s=>{const c=F.cast.find(c=>c.id===s.speaker); return c?`<b>${esc(n
 const quote=s=>s.recording?speaker(s)+"Your recording: "+esc(s.recording):linesOf(s).map(x=>speaker(x)+"“"+esc(x.narration)+"”").join(" ");
 function paintView(){
   $(".film").classList.toggle("storied",stepNow()==="story"&&F.mode!=="edit"); $(".film").classList.toggle("sheeted",checkOn); if(checkOn){$(".film").classList.remove("boarded"); glow($("#view"),F.scenes.map(thumb).find(Boolean)); viewer=SHEET; $("#view").style.setProperty("--ar",F.size[0]/F.size[1]); put($("#vtabs"),boardBar()); put($("#screen"),SHEET); put($("#cap"),""); put($("#shown"),""); return paintSheet();}
-  const s=scene(), t=s&&current(s), film=onFilm(), cards=onBoard(), quick=film&&rough(), edit=F.mode==="edit"; let media, note="", one="";
+  const s=scene(), t=s&&current(s), typed=wording(), film=onFilm()||typed, cards=onBoard(), quick=typed||film&&rough(), edit=F.mode==="edit"; let media, note="", one="";
   const blank=html=>`<div class="blank">${html}</div>`;
   if(film) media=!quick?`<video src="${url(F.file)}" controls playsinline aria-label="The whole film"></video>`:edit&&F.scenes.every(bare)?blank(`${noMouse?"<p>Your videos, photos and music</p>":`<p>Drop your videos, photos and music here.</p><p class="small">Or straight on the timeline, where they should go.</p>`}${busy()?"":`<button data-act="addfiles" data-k="firstfiles">${icon("upload")}Choose files</button>`}`):ROUGH;
   else if(!s) media=BOARD;
@@ -307,11 +315,12 @@ function paintView(){
   else media=blank(`<p>${esc(s.visual)||"This scene has no description yet."}</p>`+(s.continues&&F.scenes[0]!==s?`<p class="small">Starts where the previous scene ends.</p>`:busy()||noMouse?"":`<p class="small">Drop your own picture or video here to start from it.</p>`));
   if(cards){if(s&&!onSheet()&&/^<(img|video)/.test(media)) one=media; media=BOARD;}  // the board stays, and the scene is in the panel
   else if(s&&!film&&says(s)) note=`<p class="cap">${quote(s)}</p>`;
+  else if(typed) note=`<p class="dust small">${tr("A quick preview. The words are drawn into the film when it is rendered.")}</p>`;
   else if(quick&&media===ROUGH) note=`<p class="dust small">A quick preview. Titles and captions are drawn when the film is ${edit?"finished":"rendered"}.</p>`;
   const view=$("#view"), was=$(".board"); if(was) boardTop=was.scrollTop; $(".film").classList.toggle("boarded",cards&&phase!=="story"); view.style.setProperty("--ar",F.size[0]/F.size[1]); glow(view,s?thumb(s):F.scenes.map(thumb).find(Boolean)); if(rolling&&(!film||viewer!==media)) still(); viewer=media;
   put($("#vtabs"),edit?"":boardBar());
-  wearLook(view,!film||quick); put($("#screen"),media); put($("#cap"),note); paintTrim(s,s&&!film&&!cards&&s.state!=="new"&&!(next(s)&&!old)&&t);
-  if(quick) show(); else if(film&&!rolling){const v=finished(); if(v&&!v.seeking&&Math.abs(v.currentTime-T)>.05) v.currentTime=T;}
+  wearLook(view,!film||quick,film?undefined:toneOf(s)); put($("#screen"),media); put($("#cap"),note); paintTrim(s,s&&!film&&!cards&&s.state!=="new"&&!(next(s)&&!old)&&t);
+  if(typed){toWords(); follow();} if(quick) show(); else if(film&&!rolling){const v=finished(); if(v&&!v.seeking&&Math.abs(v.currentTime-T)>.05) v.currentTime=T;}
   put($("#shown"),one); if(cards){paintBoard(); if(!was&&boardTop) $(".board").scrollTop=boardTop;}
   seeZone();
 }
@@ -323,39 +332,43 @@ const slim=matchMedia("(max-width:700px)"), onSheet=()=>slim.matches&&!!scene()&
 let sheetMore=false;                 // the rest of the sheet is open
 slim.addEventListener("change",()=>{if(page==="film"&&F){paint(); paintFields();}});
 function paintInfo(){ // the selected scene's takes and actions
-  const s=scene(), run=busy()?" disabled":"", x=heldTone(), sheet=onSheet(); $("#side").classList.toggle("ofscene",sheet); if(!sheet) put($("#more"),""); if(x) return put($("#info"),toneInfo(x)); const b=heldBlock(); if(b) return put($("#info"),blockInfo(b)); if(!s) return put($("#info"),`<div class="shead"><h2>${F.mode==="edit"?"Project":phase==="story"?tr("Story"):"Film"}</h2></div><div class="rail" role="group" aria-label="Film settings">${PANELS.filter(([v])=>F.mode==="edit"?v!=="story":ofStory(v)===(phase==="story")).sort(([a],[b])=>(b==="story")-(a==="story")).map(([v,pic,n])=>`<button data-act="panel" data-v="${v}" data-k="p${v}" aria-pressed="${panel===v}">${icon(pic)}${n}</button>`).join("")}</div>`);
+  const s=scene(), run=busy()?" disabled":"", x=heldTone(), sheet=onSheet(); $("#side").classList.toggle("ofscene",sheet); if(!sheet) put($("#more"),""); if(x) return put($("#info"),toneInfo(x)); const b=heldBlock(); if(b) return put($("#info"),blockInfo(b)); if(!s) return put($("#info"),`<div class="shead"><h2>${F.mode==="edit"?"Project":phase==="story"?tr("Story"):"Film"}</h2></div><div class="rail" role="group" aria-label="Film settings">${PANELS.filter(([v])=>F.mode==="edit"?v!=="story":ofStory(v)===(phase==="story")).sort(([a],[b])=>(b==="story")-(a==="story")).map(([v,pic,n])=>`<button data-act="panel" data-v="${v}" data-k="p${v}" aria-pressed="${panel===v}">${icon(pic)}${n}</button>`).join("")}</div>${phase==="story"?"":filmChecked()}`);
   const tool=(act,pic,name,hint,more="")=>`<button class="tool" data-act="${act}" data-k="${act}"${run} title="${hint}"${more}>${icon(pic)}${name}</button>`;
   const edit=F.mode==="edit", i=F.scenes.indexOf(s), t=current(s), chained=i&&s.continues, q=t?.qc, done=s.state!=="new", pic=next(s), seen=pic&&!old, after=F.scenes[i+1]?.continues&&F.scenes[i+1].take!==null&&F.scenes[i+1];
   let h=sheet?"":`<div class="shead"><h2>${clipName(i)}</h2>
     <button class="quiet icon" data-act="left" data-k="left" title="Move earlier" aria-label="Move earlier"${i&&!run?"":" disabled"}>${icon("left")}</button><button class="quiet icon" data-act="right" data-k="right" title="Move later" aria-label="Move later"${i<F.scenes.length-1&&!run?"":" disabled"}>${icon("right")}</button>
     <button class="quiet icon" data-act="moveto" data-k="moveto" title="Move to…" aria-label="Move to…"${F.scenes.length>1&&!run?"":" disabled"}>${icon("join")}</button>
     <button class="quiet icon" data-act="copy" data-k="copy" title="Duplicate" aria-label="Duplicate"${run}>${icon("copy")}</button><button class="quiet icon" data-act="drop" data-k="drop" title="Delete" aria-label="Delete"${run}>${icon("trash")}</button>${onBoard()?`<button class="quiet icon" data-act="pick" data-id="" data-k="unpick" title="Settings of the whole film (Esc)" aria-label="Settings of the whole film">${icon("x")}</button>`:""}</div>`;
-  if(s.takes.length>(edit?1:0)) h+=`<div class="takes" role="group" aria-label="Takes">`+s.takes.map((x,n)=>`<button class="take" data-act="take" data-n="${n}" data-k="t${n}" aria-pressed="${n===s.take&&!seen}"${run} title="${x.size+""===F.size+""?esc(x.changed||"Use this take in the film"):"Rendered in another format"}"><img src="${url(x.thumb)}" alt=""><span>${x.changed?"Changed":x.better?"Improved":x.source?"Yours":`Take ${n+1} ${score(x.qc)}`}</span></button>`).join("")
+  if(s.takes.length>(edit?1:0)) h+=`<div class="takes" role="group" aria-label="Takes">`+s.takes.map((x,n)=>`<button class="take" data-act="take" data-n="${n}" data-k="t${n}" aria-pressed="${n===s.take&&!seen}"${run} title="${x.source||x.size+""===F.size+""?esc(x.changed||"Use this take in the film"):"Rendered in another format"}"><img src="${url(x.thumb)}" alt=""><span>${x.mended?tr("Corrected"):x.changed?"Changed":x.better?"Improved":x.pace?tr("New time"):x.source?"Yours":`Take ${n+1} ${score(x.qc)}`}</span></button>`).join("")
     +(pic?`<button class="take" data-act="next" data-k="next" aria-pressed="${seen}" title="The picture for the next take"><img src="${url(pic)}" alt=""><span>Next</span></button>`:"")+`</div>`;
-  if(s.state==="stale"&&!s.photo) h+=`<div class="note warn">You changed this scene after take ${s.take+1}. Updating the film renders it again.<br><button data-act="keep" data-k="keep"${run}>Keep this take</button></div>`;
+  if(s.refit) h+=`<p class="note small">${tr("This video is fitted to the new format when the film is finished. Its length and your cuts stay.")}</p>`;
+  else if(s.state==="stale"&&!s.photo) h+=`<div class="note warn">You changed this scene after take ${s.take+1}. Updating the film renders it again.<br><button data-act="keep" data-k="keep"${run}>Keep this take</button></div>`;
   if(done&&t?.small&&!pic) h+=`<div class="note warn">The lips do not move in this take: the speaker is too small in the picture. For moving lips choose a closer shot, such as Medium or Close-up.</div>`;
-  if(s.broken) h+=`<div class="note bad">${ends(t)[0]?`The start of this take is left out, so it does not go on from scene ${i}`:`Scene ${i} has changed`}, so there is a jump where this scene starts.<br><button data-act="rest" data-k="rest"${run}>${F.scenes[i+1]?.continues?"Redo from here to the end of the shot":"Redo this scene"}</button>${F.scenes[i-1].meets?`<button data-act="meet" data-k="meet"${run} title="A new take of scene ${i} that ends on the first picture of this one, which stays">Redo scene ${i} to end here</button>`:""}</div>`;
+  if(s.broken) h+=`<div class="note bad">${ends(t)[0]?`The start of this take is left out, so it does not go on from scene ${i}`:`Scene ${i} has changed`}, so there is a jump where this scene starts.<br><button data-act="rest" data-k="rest"${run}>${F.scenes[i+1]?.continues?"Make it again from here to the end of the shot":"Make this scene again"}</button>${F.scenes[i-1].meets?`<button data-act="meet" data-k="meet"${run} title="A new take of scene ${i} that ends on the first picture of this one, which stays">Make scene ${i} again to end here</button>`:""}</div>`;
   const none=/^none\b/i.test(q?.issues), stray=done&&!pic&&s.strays;
   if(stray) h+=strayed(s,run);
   if(done&&q&&(q.match<70||(q.issues&&!none))&&!(stray&&none&&(q.picture??100)>=70)) h+=`<div class="note ${q.match<F.settings.qc_threshold?"bad":""}"><b>${q.match}% match.</b> ${esc(/^none\b/i.test(q.issues)?q.depicts:q.issues||q.depicts)}</div>`;
   if(s.strangers?.length) h+=`<div class="note">${esc(s.strangers.join(" and "))} may look like somebody else in this picture. A new picture often helps, or a photo with the face large and in even light.</div>`;
   if(done&&!pic) for(const x of differs(s)) h+=`<div class="note warn"><b>${esc(cap(x.name))} looks different here</b> than in the other scenes: ${esc(x.clash)}.<br><button data-act="fine" data-k="fine"${run}>It is fine like this</button><button data-act="looks" data-k="looks">Compare the scenes</button></div>`;
+  h+=lineNotes(s)+endsNote(s);
   if(todo(s).length) h+=`<ul class="notes">${todo(s).map(n=>noteRow(n,true)).join("")}</ul>`;
   const main=(act,name,on,hint="")=>`<button class="wide${on?" primary":""}" data-act="${act}" data-k="${act}"${run} title="${hint}">${icon(done&&!pic?"redo":"motion")}${name}</button>`;
   const ai=edit&&(s.photo||t?.source); const told=(h.match(/class="note/g)||[]).length; h+=captionButton(s,run)+betterPanel(s,run); if(tidyAble(s)) h+=`<button class="wide" data-act="tidy" data-k="tidy"${run||(thinking?" disabled":"")} title="Slate Studio listens and shows what it found; nothing is cut before you say so">${icon("cut")}Take out breaths and pauses</button>`;
+  if(swaps(s)) h+=swapButton();
   if(ai) h+=`<button class="wide fold" data-act="aitools" data-k="aitools" aria-expanded="${aiOpen}">${icon("spark")}Change it with AI</button>`;
-  const make=ai&&!aiOpen||s.photo?"":pic?main("animate","Render with this picture",true):done?main("retake",t.source&&!t.changed?"Make an AI version":"New take",s.state==="stale"||(q&&q.match<F.settings.qc_threshold),chained?s.meets?"New movement between the scene before and the scene after":"New movement from the last frame of the previous scene":s.own?"New movement from your picture":"A new picture and new movement")
+  const make=ai&&!aiOpen||s.photo?"":pic?main("animate","Render with this picture",true):done?main("retake",t.source&&!t.changed?"Make an AI version":"New take",s.state==="stale"&&!s.refit||(q&&q.match<F.settings.qc_threshold),chained?s.meets?"New movement between the scene before and the scene after":"New movement from the last frame of the previous scene":s.own?"New movement from your picture":"A new picture and new movement")
     :main("animate",t?.source?"Make an AI version":"Render this scene");
   if(sheet) h+=`<div class="do">${tool("left","left","Move earlier","",i?"":" disabled")}${tool("right","right","Move later","",i<F.scenes.length-1?"":" disabled")}${tool("moveto","join","Move to…","",F.scenes.length>1?"":" disabled")}${tool("copy","copy","Duplicate","")}${tool("drop","trash","Delete","")}</div>`;
   if(!ai||aiOpen) h+=`<div class="do">`+(sheet?"":make)
     +(!pic&&done&&!chained&&!s.own&&!s.photo&&!t.source?tool("animate","motion","New motion","Keep the first picture, only the movement changes"):"")
-    +tool("image","picture",s.image||done?"New picture":"Draw picture","Only draw a new first picture; quick")+tool("upload","upload","Use my file","Start from your own picture, or use your own video",` data-use="picture"`)
-    +(s.own&&!(t?.source&&s.image===t.image)?tool("disown","x","Remove mine","Remove your picture from this scene"):"")
+    +tool("image","picture",s.image||done?"New picture":"Draw picture","Only draw a new first picture; quick")+(swaps(s)?"":tool("upload","upload","Use your file","Start from your own picture, or use your own video",` data-use="picture"`))
+    +(s.own&&!(t?.source&&s.image===t.image)?tool("disown","x","Remove yours","Remove your picture from this scene"):"")
     +(thumb(s)&&!chained&&!t?.source&&can("references")?tool("retouch","pen","Change picture","Say what should be different; the rest stays"):"")
     +(s.image&&!chained&&!t?.source&&can("references")?tool("paintscene","brush","Paint over a part","Only what you paint over is drawn anew"):"")
     +(done&&!pic&&!s.photo?tool("change","look","Change video","Another look, light or person; the movement stays"):"")
-    +(done&&!pic&&after&&!s.broken?tool("rest","join","Redo the shot from here","This scene and those that go on from it, one after the other"):"")
-    +tool("rewrite","spark","Ask the writer","Say what should be different in this scene; the writer changes the words")+tool("between","plus","Add scene after","The writer adds a scene that fits between this one and the next")+`</div>`;
+    +(!pic&&mendable(s)?tool("mend","person",tr("Correct a moment"),tr("Move an arm, a leg or somebody by hand; only those seconds are made again")):"")
+    +(done&&!pic&&after&&!s.broken?tool("rest","join","Make the shot again from here","This scene and those that go on from it, one after the other"):"")
+    +tool("rewrite","spark","Ask the writer","Say what should be different in this scene; the writer changes the words")+tool("between","plus","Add scene after","The writer adds a scene that fits between this one and the next")+(F.series&&!s.part?tool("recall","star",tr("Recall later"),tr("A later episode offers this scene for “Previously”"),` aria-pressed="${!!s.recall}"`):"")+`</div>`;
   const ending=!after||!done?"":s.meets?`Scene ${i+2} goes on from this one: a new take ends on its first picture, so that the two still fit.`:after.state!=="ok"||s.photo||t.source?"":`Scene ${i+2} goes on from this one. A new take ${s.talks?"in which the lips move cannot end on its first picture":s.follow?"that follows your video cannot end on its first picture":"ends the way you chose"}, so scene ${i+2} has to be made again after it.`;
   if(chained||ending) h+=`<p class="note small">${[chained?`One shot with scene ${i}: it starts from that scene's last frame. A picture of its own turns it into a cut.`:"",ending].filter(Boolean).join("<br>")}</p>`;
   h+=`<div class="seg" role="group" aria-label="Scene settings">${sidesOf(s).map(([v,n])=>`<button data-act="side" data-v="${v}" data-k="s${v}" aria-pressed="${sideOf(s)===v}">${n}</button>`).join("")}</div>`;
@@ -377,21 +390,21 @@ async function settle(){while(saving||pending) await (saving||flush());}
 function flush(){
   const f=F; pending=false; clearTimeout(saveTimer);
   // files are named only when removed: a tab left open must not remove a newer one
-  const sent={rev:f.rev,title:f.title,style:f.style,synopsis:f.synopsis,settings:f.settings,tune:f.tune,
-    cast:f.cast.map(c=>({id:c.id,kind:c.kind,name:c.name,look:c.look,manner:c.manner,voice:c.voice,speed:c.speed,own:c.unown?false:c.back?.own,sample:c.unsaid?false:c.back?.sample})),
-    scenes:f.scenes.map(s=>({...words(s),id:s.id,like:s.like,seconds:+s.seconds||5,continues:s.continues,take:s.take,keep:s.keep,fine:s.fine,filmed:s.filmed,fits:s.fits,own:s.drop?false:s.back?.own,end_own:s.unend?false:s.back?.end_own,follow:s.unlead?false:s.back?.follow,recording:s.recording===false?false:s.back?.recording,mute:s.mute,speech:s.speech,closer:s.closer||0,trims:trims(s),noise:s.noise,spoken:s.spoken})),
+  const sent={rev:f.rev,title:f.title,style:f.style,levels:f.levels,synopsis:f.synopsis,settings:f.settings,threads:f.threads,tune:f.tune,
+    cast:f.cast.map(c=>({id:c.id,kind:c.kind,name:c.name,look:c.look,double:c.double,manner:c.manner,voice:c.voice,speed:c.speed,marks:structuredClone(c.marks),own:c.unown?false:c.back?.own,sample:c.unsaid?false:c.back?.sample})),
+    scenes:f.scenes.map(s=>({...words(s),id:s.id,like:s.like,seconds:+s.seconds||5,continues:s.continues,take:s.take,keep:s.keep,fine:s.fine,filmed:s.filmed,fits:s.fits,own:s.drop?false:s.back?.own,end_own:s.unend?false:s.back?.end_own,follow:s.unlead?false:s.back?.follow,sketch:s.unsketch?false:s.back?.sketch,recording:s.recording===false?false:s.back?.recording,mute:s.mute,speech:s.speech,recall:s.recall,closer:s.closer||0,trims:trims(s),noise:s.noise,spoken:s.spoken})),
     sounds:f.sounds.map(({id,like,at,from,len,vol,talk,fade,fade_in,fade_out})=>({id,like,at,from,len,vol,talk,fade,fade_in:fade_in??null,fade_out:fade_out??null}))};
   for(const k of ["song","narrator","logo"]) if(f[k]===false) sent[k]=false; else if(f.back?.[k]) sent[k]=f.back[k];
   if(f.again) sent.narrator=f.again;  // undone
   const once=[f,...f.cast,...f.scenes].map(o=>{const was={}; for(const k of ONCE) if(k in o){was[k]=o[k]; delete o[k];} return [o,was];});
   return saving=api("/film/"+f.fid,sent).then(v=>{ unkept=false;
     if(f.again===sent.narrator) delete f.again;
-    for(const k of ["rev","file","built","status","size","change_time","estimate","guessed","error","failed","job","song","narrator","narrator_file","teller","logo","subtitles","tunes","references","exports","music","post","cover","review","same"]) if(f[k]!==false||sent[k]===false||!["song","narrator","logo"].includes(k)) f[k]=v[k];  // taken out since then: that is still to be sent
-    v.cast.forEach(n=>{const c=f.cast.find(x=>x.id===n.id); if(c) for(const k of ["image","own","sample","base"]) c[k]=n[k];});
+    for(const k of ["rev","file","built","status","size","change_time","estimate","guessed","error","failed","job","had","moved","song","narrator","narrator_file","teller","logo","subtitles","tunes","references","exports","music","post","cover","review","same"]) if(f[k]!==false||sent[k]===false||!["song","narrator","logo"].includes(k)) f[k]=v[k];  // taken out since then: that is still to be sent
+    v.cast.forEach(n=>{const c=f.cast.find(x=>x.id===n.id); if(!c) return; for(const k of ["image","own","sample","base","double"]) c[k]=n[k]; if(JSON.stringify(c.marks)===JSON.stringify(sent.cast.find(x=>x.id===n.id)?.marks)) c.marks=n.marks;});  // a step whose scene is gone begins in the next one now
     v.scenes.forEach((n,i)=>{const s=f.scenes.find(x=>x.id===n.id); if(!s) return; delete s.like;
       if(s.take===sent.scenes[i].take) s.take=n.take;
       const cut=trims(s), moved=cut+""!==sent.scenes[i].trims+"";  // trimmed again since then
-      for(const k of ["takes","stale","state","broken","meets","lost","image","own","end","end_own","follow","line","effect","air","talks","still","recording","whole","acted","films","written","strays"]) if(k!=="recording"||s[k]!==false||sent.scenes[i][k]===false) s[k]=n[k];
+      for(const k of ["takes","stale","state","broken","meets","lost","image","own","end","end_own","follow","sketch","line","effect","air","talks","still","recording","whole","acted","films","written","strays"]) if(k!=="recording"||s[k]!==false||sent.scenes[i][k]===false) s[k]=n[k];
       if(moved) setTrims(s,cut);
       if(sent.scenes[i].filmed){s.motion=n.motion; s.reworded=n.reworded; if(F===f) paintFields();}});  // the storyboard says now what the take does
     if(!pending&&!grab?.on) f.sounds=v.sounds;
@@ -399,7 +412,7 @@ function flush(){
   },async e=>{
     const later=!e.status||e.status>=500; if(later||e.status===409) for(const [o,was] of once) Object.assign(o,{...was,...o});
     unkept=later; if(later) pending=true;  // no answer, or the server fell over it: keep it and send it again, on reconnect, with the next change or before the page is left
-    else if(e.status===409&&F===f&&await catchUp(true).catch(()=>false)&&!busy()) Object.assign(e,{act:"undo",label:"Use mine instead"});
+    else if(e.status===409&&F===f&&await catchUp(true).catch(()=>false)&&!busy()) Object.assign(e,{act:"undo",label:"Use yours instead"});
     throw e;}).finally(()=>{saving=null; if(F===f) showKept();});
 }
 // The same film is open in another window or on a phone, and was changed there: show the newest. What was here is one step of undo.
@@ -417,7 +430,7 @@ for(const [on,when] of [[window,"focus"],[document,"visibilitychange"]]) on.addE
 });
 // ---- undo: a removed scene stays on the server with its takes, so sending an older list brings it back ----
 let past=[], future=[];
-const asnow=()=>JSON.stringify({title:F.title,synopsis:F.synopsis,scenes:F.scenes,sounds:F.sounds,settings:F.settings,cast:F.cast,style:F.style,narrator:F.narrator,narrator_file:F.narrator_file,song:F.song,logo:F.logo,tunes:F.tunes});
+const asnow=()=>JSON.stringify({title:F.title,synopsis:F.synopsis,scenes:F.scenes,threads:F.threads,sounds:F.sounds,settings:F.settings,cast:F.cast,style:F.style,levels:F.levels,narrator:F.narrator,narrator_file:F.narrator_file,song:F.song,logo:F.logo,tunes:F.tunes});
 const stepped=was=>{past.push(was); past=past.slice(-60); future=[]; if($("#toast [data-act=undo]")) $("#toast").hidden=true;}, snap=()=>stepped(asnow()), forget=()=>{past=[]; future=[];};
 const turned=v=>{if(v.was) stepped(JSON.stringify({at:v.was}));};  // the server changed the film here (a file, a brand, a new take) and knows how it was
 const undo=()=>step(past,future), redo=()=>step(future,past);
@@ -432,7 +445,7 @@ async function leap(from,to){
 // Files of the user's own that are in a film, a person or a scene: [what the server calls it, its name now, how to say that it is taken out]
 const FILES={film:[["song",f=>f.song,f=>{f.song=false;}],["logo",f=>f.logo?.image,f=>{f.logo=false;}]],
   cast:[["own",c=>c.own&&!c.unown&&c.image,c=>{c.unown=true;}],["sample",c=>c.sample?.wav,c=>{c.unsaid=true;}]],
-  scenes:[["own",s=>s.own&&!s.drop&&s.image,s=>{s.drop=true;}],["end_own",s=>s.end_own&&s.end,s=>{s.unend=true;}],["follow",s=>s.follow?.clip,s=>{s.unlead=true;}],["recording",s=>s.recording&&s.line?.wav,s=>{s.recording=false;}]]};
+  scenes:[["own",s=>s.own&&!s.drop&&s.image,s=>{s.drop=true;}],["end_own",s=>s.end_own&&s.end,s=>{s.unend=true;}],["follow",s=>s.follow?.clip,s=>{s.unlead=true;}],["sketch",s=>s.sketch?.image,s=>{s.unsketch=true;}],["recording",s=>s.recording&&s.line?.wav,s=>{s.recording=false;}]]};
 function fetchBack(kind,now,was){now.back={}; for(const [k,name,out] of FILES[kind]){const f=name(now); if(f) now.back[k]=f; else if(was&&name(was)) out(now);}}  // undo and redo: files have to come and go as well
 let typedLast="", typedTime=0;
 function typedStep(d){ // words typed without a long pause, or one drag of a slider, are one step to undo; to be called before F changes
@@ -446,16 +459,16 @@ function step(from,to){
   if(spoke!==F.narrator_file){if(F.narrator_file) F.again=F.narrator_file; else F.narrator=false;}
   $("#title").value=F.title; if(!scene()) sel=null; also.clear(); rewritten.clear(); $("#toast").hidden=true; paint(); paintFields(); dirty();
 }
-function change(fn){snap(); const was=anchors(); fn(); carryTones(was); ahead=true; paint(); paintFields(); dirty();}
+function change(fn,swapped=[]){snap(); const was=anchors(); fn(); reanchor(was,swapped); carryTones(was); ahead=true; paint(); paintFields(); dirty();}
 
 // ---- rendering ----
 let stopping=false, goal="";
-const DONE={write:"The storyboard is ready.",image:"The picture is ready.",stills:"The pictures are ready.",sheet:tr("Everything is there to look at."),approved:tr("What was fine is animated."),cast:"The pictures of the cast are ready.",end:"The last picture is ready.",retouch:"The picture is changed.",change:"The video is changed. The take from before is still there.",voice:"This is how it sounds.",sound:"This is how it sounds.",score:"The new music is ready. Listen to it under Versions.",unbetter:"Your own clip is back.",hear:"The captions are written. Correct a word with “Correct the captions” on a clip; they are drawn when the film is finished.",improve:"The clip is ready. Play it to see and hear the difference; Undo brings back what was.",speed:"The clip has its new speed.",fit:"The clip sits differently in the frame now.",export:"Your files are ready.",alike:"The scenes that look different are marked. Update the film to make them again."};
+const DONE={follow:tr("The lines are translated again. Read them, then update the film."),write:"The storyboard is ready.",image:"The picture is ready.",stills:"The pictures are ready.",sheet:tr("Everything is there to look at."),approved:tr("What was fine is animated."),cast:"The pictures of the cast are ready.",end:"The last picture is ready.",retouch:"The picture is changed.",change:"The video is changed. The take from before is still there.",mend:tr("The moment is corrected. The take from before is still there."),voice:"This is how it sounds.",sound:"This is how it sounds.",score:"The new music is ready. Listen to it under Versions.",unbetter:"Your own clip is back.",hear:"The captions are written. Correct a word with “Correct the captions” on a clip; they are drawn when the film is finished.",improve:"The clip is ready. Play it to see and hear the difference; Undo brings back what was.",speed:"The clip has its new speed.",pace:tr("The scene runs as you set it."),fit:"The clip sits differently in the frame now.",export:"Your files are ready.",alike:"The scenes that look different are marked. Update the film to make them again."};
 const odd=()=>F.scenes.map((s,i)=>differs(s).length?i+1:0).filter(Boolean);  // the numbers of the scenes in which something looks different
 const compared=()=>odd().length?`Something looks different in ${inScenes(odd())}.`:F.same?.things.length?"Everyone and everything looks the same.":"Nobody and nothing is seen clearly in two scenes.";
-async function render(what,id="",text="",who=[]){
-  const recut=what==="speed"||what==="fit";
-  try{const v=await filmOrder("Starting…",fid=>api(`/film/${fid}/render`,{what,scene:id,text,who})); if(!v) return; turned(v); rewritten.clear(); stopping=false; goal=what; old=false; F=v; if(what==="film"||what==="approved"){still(); sel=null; also.clear(); checkOn=false; board=F.mode!=="edit"; watching=!board; phase="shoot"; app.scrollTop=0;} else if(sel&&!recut) watching=false; ahead||=recut; paint(); paintFields(); poll();}
+async function render(what,id="",text="",who=[],moment=null){
+  const recut=what==="speed"||what==="fit"||what==="place"||what==="pace";
+  try{const v=await filmOrder("Starting…",fid=>api(`/film/${fid}/render`,{what,scene:id,text,who,...(moment?{moment}:{})})); if(!v) return; turned(v); rewritten.clear(); stopping=false; goal=what; old=false; F=v; if(what==="film"||what==="approved"){still(); sel=null; also.clear(); checkOn=false; board=F.mode!=="edit"; watching=!board; phase="shoot"; app.scrollTop=0;} else if(sel&&!recut) watching=false; ahead||=recut; paint(); paintFields(); poll();}
   catch(e){if(e.status===507) Object.assign(e,{act:"clearfilm",label:"Free up space"}); oops(e);}
 }
 function poll(){
@@ -497,7 +510,7 @@ function paintEngines(){
 
 // ================= events =================
 const together=(...parts)=>parts.reduce((all,p)=>{for(const k in p){if(k in all) throw new Error(`Two buttons are called ${k}`); all[k]=p[k];} return all;},{});
-const acts=together(finishActs,craftActs,brushActs,panelActs,mentionActs,getsActs,homeActs,worksActs,keptActs,quickActs,logoActs,posterActs,brandActs,solidActs,dubActs,flowActs,libraryActs,lookActs,intakeActs,voiceActs,trimActs,toneActs,channelActs,timelineActs,boardActs,sheetActs,nightActs,insertActs,stretchActs,tidyActs,betterActs,captionActs,writerActs,presetActs,namesActs,pictureActs,castActs,scriptActs,exportActs,reviewActs,postActs,fileActs,parcelActs,stageActs,tellActs,trashActs,paintActs,{
+const acts=together(finishActs,swapActs,frameActs,seeActs,afActs,levelActs,styleActs,craftActs,brushActs,panelActs,mentionActs,getsActs,homeActs,worksActs,keptActs,quickActs,logoActs,posterActs,brandActs,solidActs,dubActs,flowActs,libraryActs,lookActs,ageActs,intakeActs,voiceActs,trimActs,toneActs,channelActs,timelineActs,boardActs,courseActs,sheetActs,nightActs,insertActs,stretchActs,endsActs,timeActs,tidyActs,betterActs,captionActs,writerActs,presetActs,fontActs,namesActs,pictureActs,castActs,scriptActs,exportActs,reviewActs,postActs,fileActs,parcelActs,stageActs,mendActs,stayActs,tellActs,trashActs,onwardActs,paintActs,sketchActs,{
   skip:intoPage, tryagain:()=>route(), example:b=>{DRAFT.synopsis=b.textContent.trim(); paintBrief(); $("#synopsis").focus();}, 
   penstop:b=>{b.disabled=true; if(pen) api("/cancel/"+pen,{}).catch(oops);},
   blank:()=>DRAFT.mode==="edit"?startEdit([]):newFilm(true),
@@ -508,7 +521,7 @@ const acts=together(finishActs,craftActs,brushActs,panelActs,mentionActs,getsAct
   briefmore:()=>{briefMore=!briefMore; $("#extras").hidden=!briefMore; $("[data-act=briefmore]").setAttribute("aria-expanded",briefMore);},
   stop:async()=>{stopping=true; paint(); try{if(!await stopJob(F.fid)){stopping=false; paint();}}catch(e){stopping=false; paint(); oops(e);}},
   link:b=>{const find=()=>F.scenes.find(s=>s.id===b.dataset.id), s=find(); if(joint(s)) chooser("enter",s.enter,v=>change(()=>{find().enter=v;})); else change(()=>{s.continues=!s.continues;});},
-  take:b=>{const n=+b.dataset.n; old=true; watching=false; n===scene().take?paint():change(()=>{scene().take=n;});}, next:()=>{old=watching=false; paint();}, keep:()=>change(()=>{scene().keep=true;}), fine:()=>change(()=>{scene().fine=true;}), filmed:()=>change(()=>{scene().filmed=true;}), looks:()=>{acts.panel({dataset:{v:"cast"}}); $("#looks")?.scrollIntoView({block:"start"});}, disown:()=>change(()=>{scene().drop=true;}),
+  take:b=>{const n=+b.dataset.n; old=true; watching=false; n===scene().take?paint():pickTake(n);}, next:()=>{old=watching=false; paint();}, keep:()=>change(()=>{scene().keep=true;}), fine:()=>change(()=>{scene().fine=true;}), filmed:()=>change(()=>{scene().filmed=true;}), looks:()=>{acts.panel({dataset:{v:"cast"}}); $("#looks")?.scrollIntoView({block:"start"});}, disown:()=>change(()=>{scene().drop=true;}),
   hush:async()=>{try{await api("/film/"+F.fid,{error:null}); F.error=F.interrupted=null; paint();}catch(e){oops(e);}},
   goon:()=>{const [at,b]=F.interrupted.again; return at==="render"?render(b.what,b.scene,b.text,b.who):at==="improve/apply"?betterDo(b.scene,b.kinds,b.strength):startExport(at,b);},
   undo:()=>undo(), aitools:()=>{aiOpen=!aiOpen; paintInfo();}, scenemore:()=>{sheetMore=!sheetMore; paintInfo(); $("#fields").hidden=!sheetMore;},
@@ -528,12 +541,12 @@ const acts=together(finishActs,craftActs,brushActs,panelActs,mentionActs,getsAct
 });
 const newId=()=>[...crypto.getRandomValues(new Uint8Array(3))].map(b=>b.toString(16).padStart(2,"0")).join("");
 // everything the user says about a scene; its files and takes are the server's
-const WORDS={wears:{},reworded:{},off:[],visual:"",action:"",motion:"static",narration:"",how:"",replies:[],music_mood:"",sound:"",shot:"",angle:"",lens:"",light:"",enter:"",enter_sec:.6,blocking:"",ending:"",speaker:"",lips:false,photo:false,cast:[],stage:[],stage_end:[],vol:100,fit:"",text:"",text_at:"bottom",text_size:"medium",imgmodel:"",vidmodel:""};
+const WORDS={level:"",style:"",turn:{},placed:{},crops:{},wears:{},reworded:{},off:[],unmarked:[],tension:0,tension_own:false,visual:"",action:"",motion:"static",narration:"",how:"",replies:[],music_mood:"",sound:"",shot:"",angle:"",lens:"",light:"",enter:"",enter_sec:.6,blocking:"",ending:"",speaker:"",lips:false,photo:false,cast:[],stage:[],stage_end:[],moments:[],aim:[0,0,1],vol:100,fit:"",text:"",text_at:"bottom",text_size:"medium",imgmodel:"",vidmodel:""};
 const words=s=>Object.fromEntries(Object.keys(WORDS).map(k=>[k,structuredClone(s[k])]));
-const blankScene=f=>({...words(WORDS),seconds:5,continues:false,...f,id:newId(),takes:[],take:null,stale:false,state:"new",broken:false,meets:false,image:null,own:false,end:null,end_own:false,follow:null,line:null,effect:null});
+const blankScene=f=>({...words(WORDS),seconds:5,continues:false,...f,id:newId(),takes:[],take:null,stale:false,state:"new",broken:false,meets:false,image:null,own:false,end:null,end_own:false,follow:null,sketch:null,line:null,effect:null});
 
 document.addEventListener("click",e=>{const b=e.target.closest("[data-act]"); if(b&&!b.disabled&&document.readyState!=="loading") acts[b.dataset.act](b,e);});  // before that some acts are not there yet
-document.addEventListener("submit",e=>{if(e.target.method==="dialog") return; e.preventDefault(); ({sheetform:sheetChange,getsform:()=>reword($("#getsform").dataset.gets,$("#getsword").value),brief:()=>newFilm(false),quick:quickGo,keepvoice:keepVoice,dubform:dubGo,flowadd:flowAdd,flowform:flowGo,find:()=>find(),keys:saveKeys,unlock:saveKeys,places:savePlaces,filmsto:moveFilms,copiesto:()=>copiesTo($("#copiesto [name=folder]").value.trim()),entry:saveEntry,intake:takeIn,pageform:usePage,siteform:useSite,helpform:askSlate,namesform:keepNames})[e.target.id](e.target);});
+document.addEventListener("submit",e=>{if(e.target.method==="dialog") return; e.preventDefault(); ({sheetform:sheetChange,getsform:()=>reword($("#getsform").dataset.gets,$("#getsword").value),brief:()=>newFilm(false),quick:quickGo,another:anotherGo,ownsize:sizeAdd,keepvoice:keepVoice,dubform:dubGo,flowadd:flowAdd,flowform:flowGo,find:()=>find(),keys:saveKeys,unlock:saveKeys,places:savePlaces,filmsto:moveFilms,copiesto:()=>copiesTo($("#copiesto [name=folder]").value.trim()),entry:saveEntry,intake:takeIn,pageform:usePage,siteform:useSite,helpform:askSlate,namesform:keepNames})[e.target.id](e.target);});
 document.addEventListener("input",e=>{
   if(e.target.dataset.trim) return trimmed(+e.target.dataset.trim,+e.target.value);
   const el=e.target, d=el.dataset, v=el.type==="checkbox"?el.checked:el.type==="number"||el.type==="range"||el.type==="radio"||d.d==="fps"?+el.value:el.value;
@@ -541,16 +554,19 @@ document.addEventListener("input",e=>{
   if(el.name==="how") return formManners(el.form);
   if(d.f||d.c) document.querySelectorAll(`[data-with="${d.f||d.c}"]`).forEach(b=>b.disabled=!String(v).trim());  // buttons that need these words
   if(el.type==="range") el.previousElementSibling.textContent=v+d.unit;
-  if(d.g||d.c||d.a||d.f||d.s||d.y) typedStep(d);
+  if(d.g||d.c||d.a||d.f||d.s||d.y||d.level||d.turn) typedStep(d);
   if(d.d){if(d.d in DRAFT){DRAFT[d.d]=v; scriptRead(); if(d.d==="scenes") $("#roughly").textContent=roughly(); if(d.d==="brand"){const s=$("[data-d=voice]"); s.innerHTML=voices(s.value);}} else DRAFT.settings[d.d]=v;}
   else if(d.q) Q[d.q]=v;
   else if(d.g){F[d.g]=v; dirty();}
+  else if(d.level) levelTyped(d,v);
+  else if(d.turn) styleTyped(d.turn,v,el);
   else if(d.l) typedEntry(d.l,v);
   else if(d.o) logoTyped(d.o,v,el);
   else if(d.b) posterTyped(d.b,v,el);
   else if(d.r) brandTyped(d.r,v,el);
   else if(d.y) toneTyped(d.y,v,el);
   else if(d.t) stageTyped(d.t,v);
+  else if(d.mend) mendTimed(d.mend,+v);
   else if(d.v&&page==="voicestudio") voiceTyped(d.v,v,el);
   else if(d.c){const c=F.cast.find(c=>c.id===member); if(d.c==="name") readNames(); c[d.c]=v; dirty(); if(d.c==="name"){$(".member.open .row b").textContent=nameless(c); paintStrip();}}
   else if(d.a){const s=scene(); s.replies[+d.n][d.a]=v; if(d.a==="speaker"&&v&&!s.cast.includes(v)) s.cast.push(v); hearable(s); paintStrip(); paintView(); dirty();}
@@ -579,44 +595,44 @@ for(const [name,on] of [["pointerover",true],["pointerout",false]]) document.add
 });
 // ---- the user's own files: from a file dialog, or dropped on the viewer or the timeline ----
 const PHOTO=filesOf("image"), FILM=filesOf("video"), HEARD=filesOf("sound")+","+FILM;
-const ACCEPT={image:PHOTO,end:PHOTO,follow:FILM,cast:PHOTO,picture:PHOTO+","+FILM,clips:PHOTO+","+HEARD,recording:HEARD,sound:HEARD,logo:PHOTO,music:HEARD,voice:HEARD};
+const ACCEPT={image:PHOTO,end:PHOTO,follow:FILM,cast:PHOTO,picture:PHOTO+","+FILM,clips:PHOTO+","+HEARD,recording:HEARD,sound:HEARD,logo:PHOTO,music:HEARD,voice:HEARD,swap:PHOTO+","+FILM,swaptone:HEARD};
 document.addEventListener("error",e=>{if(e.target.matches?.('img[src^="blob:"],dialog.offer :is(video,audio),.pic video')) e.target.outerHTML=icon({VIDEO:"motion",AUDIO:"sound"}[e.target.tagName]||"picture");},true);  // a chosen file that only the server can open, as HEIC in most browsers
 let use="", whose="";                // what the chosen file is for, and the cast member it belongs to
 function choose(u,id=""){use=u; whose=id; const f=$("#file"); f.accept=ACCEPT[u]; f.multiple=u==="clips"||u==="sound"||u==="picture"&&!sel; f.click();}
-async function upload(files,use,id="",at=-1){ // files: or {of, frame, name}, a picture of a scene that is there. at: a place in the film; there every file becomes a scene of its own. A sound: the second where it begins, the next one behind it
+async function upload(files,use,id="",at=-1,more=[]){ // files: or {of, frame, name}, a picture of a scene that is there. at: a place in the film; there every file becomes a scene of its own. A sound: the second where it begins, the next one behind it. id: whose it is, or in whose place it goes; more: further ones that it replaces (swap.js)
   if(!files.length||busy()) return;
   if(use==="voice"&&!await ask("Is this your voice?","Slate Studio copies the voice in this recording. Use your own voice, or one whose speaker agreed to it.","Yes, use it")) return;
-  const fid=F.fid, to=use==="cast"||use==="voice"?id:at<0&&sel&&["picture","recording","end","follow"].includes(use)?sel:"", had=new Set(F.scenes.filter(s=>s.image).map(s=>s.id)), stood=anchors(), there=new Set(F.scenes.map(s=>s.id)); let v=null, n=0, was="";
+  const fid=F.fid, to=["cast","voice","picture","sound"].includes(use)&&id?id:at<0&&sel&&["picture","recording","end","follow"].includes(use)?sel:"", had=new Set(F.scenes.filter(s=>s.image).map(s=>s.id)), stood=anchors(), there=new Set(F.scenes.map(s=>s.id)); let swapped=[], v=null, n=0, was="";
   try{
-    await settle(); sending.set(fid,files[0].of?"Freezing the picture…":"Adding your file…"); if(F.fid===fid){still(); paint(); paintFields();}
+    await settle(); if(!files[0].of&&(use==="picture"||use==="sound")) swapped=beforeSwap([to,...more]); sending.set(fid,files[0].of?"Freezing the picture…":"Adding your file…"); if(F.fid===fid){still(); paint(); paintFields();}
     for(const f of files){if(files.length>1){sending.set(fid,`Adding file ${n+1} of ${files.length}…`); paint();}
-      const fd=new FormData(); if(f.of){fd.set("of",f.of); fd.set("frame",f.frame);} else fd.set("file",f); fd.set("use",use); if(to) fd.set("scene",to); if(at>=0) fd.set("at",use==="sound"?at:at+n); v=await api(`/film/${fid}/upload`,fd); was||=v.was; n++; if(use==="sound") at+=v.sounds.at(-1).sec;}
+      const fd=new FormData(); if(f.of){fd.set("of",f.of); fd.set("frame",f.frame);} else fd.set("file",f); fd.set("use",use); if(to) fd.set("scene",to); if(more.length) fd.set("also",more.join(",")); if(at>=0) fd.set("at",use==="sound"?at:at+n); v=await api(`/film/${fid}/upload`,fd); was||=v.was; n++; if(use==="sound"&&at>=0) at+=v.sounds.at(-1).sec;}
   }catch(e){oops(e);}
   sending.delete(fid); if(page!=="film"||F.fid!==fid) return;
   if(v){
-    F=v; turned({was}); old=false; drawn++; const cut=cutIn(there); if(carryTones(stood)||cut) dirty();  // all the files together are one step
+    F=v; turned({was}); old=false; drawn++; const cut=cutIn(there); reanchor(stood,swapped); if(carryTones(stood)||cut) dirty();  // all the files together are one step
     const first=F.scenes.findIndex(s=>s.image&&!had.has(s.id));  // new, or empty before
-    if(use==="sound") ahead=true; else if(at>=0){T=starts()[first<0?0:first]; if(F.mode==="edit"&&first>=0){sel=F.scenes[first].id; also.clear();}}
-    if(F.mode==="edit"&&F.title==="Untitled"){F.title=files[0].name.replace(/\.\w+$/,"").slice(0,60); $("#title").value=F.title; dirty();}
+    if(use==="sound"||swapped.length) ahead=true; else if(at>=0){T=starts()[first<0?0:first]; if(F.mode==="edit"&&first>=0){sel=F.scenes[first].id; also.clear();}}
+    if(F.mode==="edit"&&F.title==="Untitled"&&!swapped.length){F.title=files[0].name.replace(/\.\w+$/,"").slice(0,60); $("#title").value=F.title; dirty();}
   }
-  paint(); paintFields(); poll(); if(at>=0) follow(true);
+  paint(); paintFields(); poll(); if(at>=0) follow(true); if(v&&swapped.length) toldSwap(swapped);
 }
 function dropped(files,e){ // a sound becomes the scene's narration or the film's music; pictures and videos go to the scene, or make scenes
   if(F.mode==="edit") return addClips(files); if(e&&onBoard()) pick(e.target.closest?.(".card")?.dataset.id);  // on the board the scene is the card under them, not the one that was chosen before
   if(isSound(files[0])) return upload([files[0]],sel?"recording":"music");
   upload(sel?[files[0]]:files.filter(f=>!isSound(f)),"picture");
 }
-$("#file").onchange=e=>{const files=[...e.target.files]; e.target.value=""; use==="clips"?addClips(files):use==="sound"?layTones(files):upload(files,use,whose);};
+$("#file").onchange=e=>{const files=[...e.target.files]; e.target.value=""; use==="clips"?addClips(files):use==="sound"?layTones(files):use==="swap"||use==="swaptone"?swapIn(files,whose):upload(files,use,whose);};
 const undrop=()=>{document.querySelectorAll(".drop").forEach(x=>x.classList.remove("drop")); if(page==="film") mark(-1);};
 document.addEventListener("dragover",e=>{
   if(e.target.matches?.("input[type=file]")||!e.dataTransfer.types.includes("Files")) return;  // the field takes the file itself
   e.preventDefault(); undrop();  // a file dropped beside the viewer must not replace the page
-  if(page==="film"&&e.target.closest?.("#strip")){const to=e.target.closest(".score,.tones"); if(busy()) return; if(!to) mark(slot(e.clientX)); else{to.classList.add("drop"); const t=place2(e); if(t>=0) mark(0,t);}} else e.target.closest?.(".card,#screen,.droparea")?.classList.add("drop");
+  if(page==="film"&&swapUnder(e)){swapUnder(e).classList.add("drop"); e.dataTransfer.dropEffect="copy";} else if(page==="film"&&e.target.closest?.("#strip")){const to=e.target.closest(".score,.tones"); if(busy()) return; if(!to) mark(slot(e.clientX)); else{to.classList.add("drop"); const t=place2(e); if(t>=0) mark(0,t);}} else e.target.closest?.(".card,#screen,.droparea")?.classList.add("drop");
 });
 document.addEventListener("dragleave",e=>{if(!e.relatedTarget) undrop();});
 function arrive(files,e){ // files that were dropped, or pasted: then without e
-  const saved=files.find(isFilm), backup=files.find(isBackup); if(saved) return openFilm(saved); if(backup) return bringBack(backup);
-  if(page==="film"){if(e?.target.closest?.("#strip")) addClips(files,slot(e.clientX),place2(e)); else if(!e||e.target.closest?.("#screen")) dropped(files,e);}
+  const saved=files.find(isFilm), backup=files.find(isBackup); if(saved) return openFilm(saved); if(backup) return bringBack(backup); if(files.length&&files.every(isFont)) return addFonts(files);
+  if(page==="film"){const under=e&&swapUnder(e); if(under) swapIn(files,under.dataset.id); else if(e?.target.closest?.("#strip")) addClips(files,slot(e.clientX),place2(e)); else if(!e||e.target.closest?.("#screen")) dropped(files,e);}
   else if(page==="films"){if(writing) return; DRAFT.mode==="edit"?startEdit(files):isScript(files[0])?scriptTake(files[0]):addPics(files.filter(f=>!isSound(f)));} else if(page==="flows") flowTake(files[0]); else if(["home","work","quick"].includes(page)) offer(files); else if(page==="library") intake(files);
 }
 document.addEventListener("drop",e=>{

@@ -1,26 +1,26 @@
 """Slate Studio — export: a finished film for a video editor (clips, sound tracks, subtitles and a timeline in one zip), or in the
 shape a platform wants. Nothing is rendered again: both are made from the takes that are in the film, with the film's own timing."""
-import math, re, shutil, tempfile, uuid, zipfile
+import functools, math, re, shutil, tempfile, uuid, zipfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
-import faces, film, finish, origin, review, titles
+import asfile, faces, film, finish, levels, origin, review, titles
 import pipeline as P
 from config import *
 
 LOOKS_AT = (.1,.5,.9)  # where in a clip faces are looked for
 
-def make(j, ctx, to, look):
-    """to: "editor", "review" and any of PLATFORMS, made one after the other; look: fill the frame, or fit into it. A film keeps the last export of each until it changes.
-    What is finished stays when a later one fails or is stopped."""
-    for n,k in enumerate(to,1): j["part"]=f"{names(k)} ({n} of {len(to)})" if len(to)>1 else ""; version(j,ctx,k,look)
-def names(to): return {"editor":"Video editor","review":"Review"}.get(to) or PLATFORMS[to]["name"]
-def version(j, ctx, to, look):
-    P.check_stop()
+def make(j, ctx, to):
+    """to: for each its kind ("editor", "review", one of PLATFORMS or of asfile.KINDS), its look (fill the frame, or fit into it) and, for a GIF, its part: [second, seconds]. Made one after the other. A film keeps the last export of each until it changes,
+    and then remembers which it had (film.had). What is finished stays when a later one fails or is stopped."""
+    for n,(k,look,*part) in enumerate(to,1): j["part"]=f"{names(k)} ({n} of {len(to)})" if len(to)>1 else ""; version(j,ctx,k,look,*part)
+def names(to): return {"editor":"Video editor","review":"Review",**asfile.KINDS}.get(to) or PLATFORMS[to]["name"]
+def version(j, ctx, to, look, part=None):
+    P.check_stop(); at=film.crops(ctx,to,look)
     with tempfile.TemporaryDirectory(prefix="slate_",ignore_cleanup_errors=True) as tmp:
-        made=for_editor(j,ctx,Path(tmp)) if to=="editor" else review.page(j,ctx,Path(tmp)) if to=="review" else for_platform(j,ctx,Path(tmp),PLATFORMS[to],look)
-        if made.suffix==".mp4": origin.put(made,*film.marked(ctx))
+        made=asfile.make(j,ctx,Path(tmp),to,part) if to in asfile.KINDS else for_editor(j,ctx,Path(tmp)) if to=="editor" else review.page(j,ctx,Path(tmp)) if to=="review" else for_platform(j,ctx,Path(tmp),PLATFORMS[to],look)
+        if made.suffix not in (".zip",".html"): origin.put(made,*film.marked(ctx,*("voice","music","effects") if to in asfile.SOUND else ()))
         dst=OUTDIR/f"{ctx['fid']}_export{uuid.uuid4().hex[:8]}{made.suffix}"; shutil.move(made,dst)
-    old=ctx["exports"]; ctx["exports"]=[x for x in old if x["film"]==ctx["file"] and x["to"]!=to]+[{"to":to,"look":look,"file":dst.name,"film":ctx["file"]}]; film.save(ctx)
+    old=ctx["exports"]; ctx["exports"]=[x for x in old if x["film"]==ctx["file"] and x["to"]!=to]+[{"to":to,"look":look,"file":dst.name,"film":ctx["file"],**({"at":at} if at else {}),**({"part":part} if part else {}),**({"size":dst.stat().st_size} if to in asfile.KINDS else {})}]; ctx["had"]=[x for x in ctx.get("had",[]) if x["to"]!=to]; film.save(ctx)
     for x in old:
         if x not in ctx["exports"]: film.discard(x["file"])
 
@@ -59,13 +59,13 @@ def for_editor(j, ctx, tmp):
     sound=[Path(x) for x in (voice,music,sfx) if x]; files+=sound
     scenes=[(f"scene-{i+1:02}.mp4",a,f,n,w,t.get("fps",32)) for i,(t,a,f,n,w) in enumerate(zip(takes,at,first,lens,whole))]
     for i,(c,gain) in enumerate(zip(clips,gains)):  # editors do not read the colours that Slate matched, or the look, from the timeline, so they are in the pictures
-        look=finish.graph(st["finish"],*P.ff_size(c)); tint=f"{P.tint(gain)},fps={takes[i].get('fps',32)}" if set(gain)!={1} else "null"  # fps: setpts forgets it, and the look counts with it
+        look=finish.graph(levels.look(ctx,ctx["scenes"][i]),*P.ff_size(c)); tint=f"{P.tint(gain)},fps={takes[i].get('fps',32)}" if set(gain)!={1} else "null"  # fps: setpts forgets it, and the look counts with it
         if look or tint!="null": P.check_stop(); clips[i]=tmp/f"even{i}.mp4"; P.ff("-i",c,"-filter_complex",f"[0:v]{tint}[i];{look or '[i]null[o]'}","-map","[o]","-r",takes[i].get("fps",32),"-an","-c:v","libx264","-preset","fast","-crf","12",clips[i])
     timeline(tmp/"film.xml",ctx["title"],fps,(w,h),total,[scenes,pieces],[x.name for x in sound]); files.append(tmp/"film.xml")
     if ctx.get("said"): (tmp/"subtitles.srt").write_text(titles.srt(ctx["said"]),encoding="utf-8"); files.append(tmp/"subtitles.srt")
     more=film.subtitles(ctx); more=more if len(more)>1 else {}
     for lang,said in more.items(): f=tmp/f"subtitles.{lang}.srt"; f.write_text(titles.srt(said),encoding="utf-8"); files.append(f)
-    (tmp/"read me.txt").write_text(README.format(title=ctx["title"],look=f"\nThe look of the film ({finish.LOOKS[st['finish']]['title']}) is in the clips. For clips without it, choose None under Finish, update the film and export again." if finish.graph(st["finish"],2,2) else "",more=", and in each language in a file of its own" if more else "",sound=", ".join(x.stem for x in sound) or "none"),encoding="utf-8"); files.append(tmp/"read me.txt")
+    (tmp/"read me.txt").write_text(README.format(title=ctx["title"],look=f"\nThe look of the film ({', '.join(finish.LOOKS[k]['title'] for k in looks)}) is in the clips. For clips without it, choose None under Finish, update the film and export again." if (looks:=[k for k in dict.fromkeys(levels.look(ctx,s) for s in ctx["scenes"]) if finish.graph(k,2,2)]) else "",more=", and in each language in a file of its own" if more else "",sound=", ".join(x.stem for x in sound) or "none"),encoding="utf-8"); files.append(tmp/"read me.txt")
     j["step"]="Packing"
     with zipfile.ZipFile(tmp/"export.zip","w") as z:  # stored: video does not get smaller
         for (name,*_),c,s in zip(scenes,clips,ctx["scenes"]): P.check_stop(); z.write(origin.put(c,*film.marked(ctx,s["id"]),out=tmp/name),name); (tmp/name).unlink()
@@ -109,15 +109,19 @@ def timeline(out, title, fps, size, total, video, sound):
     ET.indent(root); Path(out).write_bytes(b'<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE xmeml>\n'+ET.tostring(root,encoding="unicode").encode("utf-8"))
 
 # ---------------- for a platform ----------------
-def window(clips, W, H, tmp):
+@functools.lru_cache(5000)
+def found(clip, at, how=""):
+    """The picture of a clip at this second: (its width, its height, the boxes of the faces in it)."""
+    with tempfile.TemporaryDirectory(prefix="slate_",ignore_cleanup_errors=True) as tmp: im=faces.read(P.frame_at(clip,at,Path(tmp)/"look.png",how))
+    return im.shape[1],im.shape[0],[box for _,box in faces.find(im)]
+def window(clips, W, H, how="", check=lambda:P.check_stop()):
     """clips: (file, first second, seconds). Where the part of the picture sits that fills a W x H frame: 0-1 across and down. It shows as much of the faces as it can.
     shortcut: it stands still for a whole shot; follow the face when people walk out of it."""
     if not faces.ready(): return .5,.5
     boxes=[]; part=(1,1)  # both in parts of the picture
     for c,a,sec in clips:
         for t in LOOKS_AT:
-            P.check_stop(); im=faces.read(P.frame_at(c,a+t*sec,tmp/"look.png")); h,w=im.shape[:2]; k=max(W/w,H/h); part=(W/w/k,H/h/k)
-            boxes+=[(x/w,y/h,a/w,b/h) for _,(x,y,a,b) in faces.find(im)]
+            check(); w,h,there=found(c,a+t*sec,how); k=max(W/w,H/h); part=(W/w/k,H/h/k); boxes+=[(x/w,y/h,b/w,d/h) for x,y,b,d in there]
     size=[a*b for _,_,a,b in boxes]; whole=sum(size)
     def best(side):
         room=1-part[side]
@@ -127,6 +131,14 @@ def window(clips, W, H, tmp):
         return max((n/50 for n in range(51)),key=lambda p:(round(shown(p),3),-abs(p*room+part[side]/2-middle)))
     return best(0),best(1)
 
+def placed(ctx, sid, p, own=True, check=lambda:P.check_stop()):
+    """The place of a shot in the frame of p, one of PLATFORMS: where the user put it, else (or without own) where its faces are. sid: the scene that begins it. One shot, one place: a scene that continues it must not jump."""
+    scenes=ctx["scenes"]; i=next((i for i,s in enumerate(scenes) if s["id"]==sid),None)
+    if i is None: raise KeyError(sid)
+    if own and (at:=scenes[i].get("crops",{}).get(p["shape"])): return tuple(at)
+    n=next((n for n in range(i+1,len(scenes)) if not scenes[n]["continues"]),len(scenes)); takes=[film.take(ctx,s) for s in scenes[i:n]]
+    if None in takes: raise KeyError(sid)
+    return window([(OUTDIR/t["clip"],film.ends(t)[0],film.length(t)) for t in takes],p["w"],p["h"],check=check)
 def for_platform(j, ctx, tmp, p, look):
     """The film's clips in the new frame, joined as in the film, with the film's sound; the text is drawn for the new frame."""
     st=ctx["settings"]; W,H=p["w"],p["h"]; scenes=ctx["scenes"]; takes=[film.take(ctx,s) for s in scenes]; clips=[OUTDIR/t["clip"] for t in takes]; new=[]; at=(.5,.5)
@@ -135,14 +147,15 @@ def for_platform(j, ctx, tmp, p, look):
         if look=="fit":
             vf=P.framed(W,H,True)
         else:
-            if not (i and scenes[i]["continues"]):  # one shot, one place: a continued scene must not jump
-                n=next((n for n in range(i+1,len(scenes)) if not scenes[n]["continues"]),len(scenes))
-                shot=[(x,film.ends(t)[0],film.length(t)) for x,t in zip(clips[i:n],takes[i:n])]
-                at=window(shot,W,H,tmp)
+            if not (i and scenes[i]["continues"]): at=placed(ctx,scenes[i]["id"],p)
             vf=f"scale={W}:{H}:force_original_aspect_ratio=increase:flags=lanczos,crop={W}:{H}:(iw-ow)*{at[0]}:(ih-oh)*{at[1]},setsar=1"
         new.append(tmp/f"{i}.mp4"); P.ff("-i",c,"-filter_complex",f"[0:v]{vf}[o]","-map","[o]",*finish.encode(False,16),new[-1])
     P.check_stop(); gains=film.even(j,ctx,takes); j["step"]="Joining the scenes"; text=titles.key(st,film.logo(ctx),film.written(ctx)); joined=film.join(ctx,takes,new,gains,tmp/"joined.mp4",last=not text); full=tmp/"full.mp4"
     P.ff("-i",joined,"-i",OUTDIR/ctx["file"],"-map","0:v","-map","1:a?","-c","copy",full)
     if not text: return full
-    P.check_stop(); j["step"]="Adding the text"; pic=film.logo(ctx); lang=st["captions"] and st["captions_lang"] or film.spoken_words(ctx)[0]
-    return titles.finish(full,tmp/"text.mp4",0,st,lang,ctx.get("said") or [],pic and OUTDIR/pic,st["fps"],st["fade"],ctx.get("words") or [])
+    P.check_stop(); j["step"]="Adding the text"; *what,words=lettering(ctx); return titles.finish(full,tmp/"text.mp4",0,*what,st["fps"],st["fade"],words)
+def lettering(ctx): st,pic=ctx["settings"],film.logo(ctx); return film.lettered(ctx),st["captions"] and st["captions_lang"] or film.spoken_words(ctx)[0],ctx.get("said") or [],pic and OUTDIR/pic,ctx.get("words") or []
+def letters(ctx, p, at):
+    """The words, captions and logo of a version at this second of the film, as a PNG to lay over its picture; b"" when it has none."""
+    if not titles.key(ctx["settings"],film.logo(ctx),film.written(ctx)): return b""
+    k=720/min(p["w"],p["h"]); dur=P.ff_dur(OUTDIR/ctx["file"]); return titles.letters(round(p["w"]*k/2)*2,round(p["h"]*k/2)*2,max(0,min(at,dur-.05)),dur,*lettering(ctx))

@@ -6,29 +6,13 @@ from pathlib import Path
 from config import *
 from families import FAMILIES, HF_BASES, OF_BASE
 import models, remote, stills
+from suits import recognise, recognise_lora
 
 N = lambda kind,**inputs: {"class_type":kind,"inputs":inputs}
 
 NEGATIVE = "low quality, blurry, distorted, extra fingers, bad anatomy, text, watermark"  # for the models that listen to one (cfg above 1)
 
 # ---------------- what is in a file ----------------
-def recognise(tensors):
-    """{tensor name: shape} of a model -> (its family or None, does it bring its own text encoders and VAE)."""
-    s={k.removeprefix("model.diffusion_model."):v for k,v in tensors.items()}
-    has=lambda *p: any(k.startswith(p) for k in tensors)
-    whole=has("text_encoders.","conditioner.","cond_stage_model.") and has("vae.","first_stage_model."); fits=lambda k,n: k in s and (n is None or (*s[k],0,0)[1]==n)
-    return next((n for n,f in FAMILIES.items() if (whole or "text" in f) and all(fits(*x) for x in f["file"].items())),None),whole
-
-def recognise_lora(tensors):
-    """The family an add-on was made for, or None: then it is for video, or for a model Slate cannot draw with."""
-    s={k.replace(".","_"):v for k,v in tensors.items()}
-    top=lambda rx: max((int(m[1]) for k in s if (m:=re.search(rx,k))),default=-1)
-    single,double=top(r"single_(?:transformer_)?blocks_(\d+)_"),top(r"double_blocks_(\d+)_")
-    if single>=0: double=max(double,top(r"(?<!single_)transformer_blocks_(\d+)_"))
-    # shortcut: told by the number of blocks, so an add-on that touches only the first blocks of Flux.1 looks like one for klein, unless Civitai knows it (all_loras asks there first)
-    if single>=0 or double>=0: return next((n for n,f in FAMILIES.items() if "blocks" in f and double<f["blocks"][0] and single<f["blocks"][1]),None)
-    return next((n for n,f in FAMILIES.items() for rx,wide in f.get("lora",()) if any(re.search(rx,k) and (wide is None or wide in v) for k,v in s.items())),None)
-
 @lru_cache(4096)
 def _look(path, size, at, lora):  # size and at: a changed file is looked at again
     try: t=models.header(path)[0]
@@ -87,13 +71,13 @@ def best(names):
 
 def titles():
     """{name: how people know that model}; its file name when two models would be called the same."""
-    own={Path(p).stem:s["name"] for s in models.MODEL_SETS for _,p,folder,_ in s["files"] if folder in models.MAIN}
+    own={Path(p).stem:s["name"] for s in reversed(models.MODEL_SETS) for _,p,folder,_ in s["files"] if folder in models.MAIN}
     out={n:own.get(n.rsplit("/",1)[-1]) or models.known(n).get("name") or n for n in usable()}; all_=list(out.values())
     return {n:t if all_.count(t)==1 else n for n,t in out.items()}
 
 def told(all_, folders=models.MAIN):
     """{name: {family, base, image}} for those of all_models() or all_loras(): what people see of them, and by which the page tells what goes together."""
-    own={Path(p).stem:"set:"+s["id"] for s in models.MODEL_SETS for _,p,folder,_ in s["files"] if folder in models.MAIN}; sets=models.stored("models.json"); out={}
+    own={Path(p).stem:"set:"+s["id"] for s in reversed(models.MODEL_SETS) for _,p,folder,_ in s["files"] if folder in models.MAIN}; sets=models.stored("models.json"); out={}
     for n,m in all_.items():
         i=models.known(n,folders) or sets.get(own.get(n.rsplit("/",1)[-1]),{}); base=i.get("base")
         out[n]={"family":m["family"],"base":base if OF_BASE.get(base)==m["family"] else usual(m["family"]),"image":(i.get("images") or [""])[0]}

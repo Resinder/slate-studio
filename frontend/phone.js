@@ -21,7 +21,7 @@ async function lookPhones(){
 function paintPhones(){
   const {on,ready,phones,codes,fixed}=linked, c=codes.find(c=>c.address===network)||codes[0], n=c?.drawn[0], kinds={virtual:"for a virtual machine",vpn:"a VPN"};
   const scan=!on?"":!ready?`<p class="dust" role="status">Slate Studio starts again. Then the code is here.</p>`:!c?`<p class="dust">This computer is in no network at the moment.</p>`
-    :`<h3>Connect a device</h3>${check(`data-act="phoneown" data-k="phoneown"`,linked.own,"The next one is my own device","It may delete films, library entries and models too. Others cannot, until you allow it below.")}
+    :`<h3>Connect a device</h3>${check(`data-act="phoneown" data-k="phoneown"`,linked.own,"The next one is your own device","It may delete films, library entries and models too. Others cannot, until you allow it below.")}
       <div class="scan"><svg viewBox="0 0 ${n} ${n}" role="img" aria-label="QR code that connects a device" shape-rendering="crispEdges"><path fill="#fff" d="M0 0h${n}v${n}H0z"/><path d="${esc(c.drawn[1])}"/></svg>
       <div><p><b>Phone or tablet:</b> scan the code with its camera.</p>
       <p><b>Computer:</b> open this address in its browser and type the code.</p>

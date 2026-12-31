@@ -1,6 +1,6 @@
 """Slate Studio — HTTP: everything that was made: the files, the list, deleting and bringing back."""
 import json, os, re, shutil, struct, uuid
-import brands, copies, dub, film, flow, library, made, origin, presets, projects, series, stars, trash
+import brands, copies, dub, film, flow, library, made, origin, presets, projects, series, stars, trash, typefaces
 import pipeline as P
 from config import OUTDIR, mtime, read_note
 from fastapi import APIRouter, Body, File, HTTPException, Query, UploadFile
@@ -128,7 +128,7 @@ def deleted(): return {"items":trash.items()}
 @router.post("/deleted/{id}/restore")
 def restore(id:str):
     if not re.fullmatch("[0-9a-f]{12}",id) or not trash.at(id).is_dir(): raise HTTPException(404,"This is not there any more.")
-    back={"library":library.restore,"brand":brands.restore,"preset":presets.restore,"workflow":flow.restore}.get(trash.kind(id))
+    back={"library":library.restore,"brand":brands.restore,"preset":presets.restore,"workflow":flow.restore,"font":typefaces.restore}.get(trash.kind(id))
     with film.lock, dub.lock:
         if not (from_library(back,id) if back else trash.back(id)): raise HTTPException(409,"It was not restored: a file of it is open in another program.")
     return {"ok":True}

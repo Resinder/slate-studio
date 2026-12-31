@@ -4,6 +4,7 @@ The short version is in the [README](../README.md). How to do each of these is i
 
 - **Films and ads** — from an idea, from your own pictures and videos, from a product's web page (or one ad for each of several products), or from a finished script (a screenplay
   or a table with picture and sound, as text, PDF, Word or Final Draft file) whose words stay exactly as they are.
+  You see its scenes before anything is written, and join or split them there.
   A script that is too long for one film is divided into several.
 - **Video** — any requested duration, split into safe chunks and chained for continuity, at 24, 25, 30 or 60 fps.
 - **Image** — single still, choice of model, with your own people and products in it. Paint over a part of any picture, also of a scene, a poster or the library, and only that is drawn anew or taken out. Any picture loses its background with
@@ -13,15 +14,21 @@ The short version is in the [README](../README.md). How to do each of these is i
 - **Position and pose** — put up to four people and things on a stage: where they stand, how they sit, kneel, run or point, and where they
   look, at the beginning and the end of a scene. The camera of the scene looks at the same stage, so angle and pose always agree.
   Drag an arm or a leg where you want it, take the pose from a photo, or the whole movement from a video of yourself.
+- **Correct a moment** — stop a finished video, drag an arm, a leg or a person to where it belongs, and only those seconds are made again.
+- **Your sketch** — draw with a few strokes how a scene's picture is composed, or lay a photo or a comic panel under it: only its lines stay.
+  The people are then put on the stage as you drew them.
+- **Key moments** — say what happens at which second of a scene: who stands where, who strikes whom, and whether it lands, is blocked or missed.
+  Play it with mannequins first. Change one moment, and only that part of the clip is made again.
 - **Speech** — describe a voice, listen, keep it. Characters speak with their own voice, and their lips follow the words.
-- **Logos** — a mark from your words, your sketch or a logo you have, and a name in 14 letterings. Both are real shapes: change
+- **Logos** — a mark from your words, your sketch or a logo you have, and a name in 14 fonts or your own. Both are real shapes: change
   words, layout and colours and see it at once, then take SVG and PNG for light and dark grounds. A film takes it as its logo.
 - **Posters and social pictures** — say what it is for: words, picture and layout come as one design in six sizes, from a square post
-  to A4 for print. Change words, colours, lettering and the place of the picture and see every size at once; take PNG and PDF.
+  to A4 for print, in more of them, and in one of your own in pixels or mm, for a print shop with bleed and cut marks. Change words, colours, font and the place of the picture and see every size at once, or put one size right by itself; take PNG and PDF.
   A post to swipe through has up to ten pictures, with one thought on each.
+  “Another like this” makes the next one in the same design, with new words and a new picture; a brand offers its last one first.
 - **3D** — an object from words or a photo, to turn around in the browser and to download as GLB for Blender, game engines and web pages. The side in the
   photo keeps its print. Any view goes on into a picture, a video or a poster, and one click makes a turntable video (TRELLIS.2).
-- **Music** — genre, tempo, key, time and lyrics (ACE-Step 1.5), standalone or as the score of a film.
+- **Music** — genre, tempo, key, time and lyrics (ACE-Step 1.5, or [ACE Music](https://acemusic.ai) V1 Flash for who chooses it), standalone or as the score of a film.
 - **Film and ad** — a synopsis or brief becomes a storyboard you can edit, then one narrated film with music. Tell the
   writer what should be different ("make it night", "funnier") and it changes one scene, adds one, or changes the script. Every
   scene is checked against its description, and weak ones are redone. See every picture and hear every line on one page before
@@ -32,12 +39,13 @@ The short version is in the [README](../README.md). How to do each of these is i
 - **Edit** — your own videos, photos and music on a timeline, as in the editing programs you know: drop files, drag clips, slide one over the next to blend them, pull their edges, split,
   copy, undo, and play it at once. No model is needed. A photo stands still or the camera glides over it, and an AI scene can stand beside your clips.
   Lay sounds under them at any second, write words on a clip, make it faster or slower, and set how loud it is.
+  Inside a clip, and inside a scene that was generated, time can change: slow motion as a hit lands, a held moment, then on at full speed.
   Films and ads have the same timeline.
 - **Text** — captions in several styles and languages that follow every spoken word, also on your own videos (also as an SRT file), clear of the buttons of TikTok, Reels and Shorts, an opening title, your logo and an end card.
 - **Change a video** — say what should be different ("make it winter", "in watercolour"), or put one of your people or products in
   it. The movement and the camera stay (Bernini-R). For a scene's take and for any video you upload.
 - **1080p and 4K** — enlarge the film, and have skin, hair and cloth drawn again in finer detail (SeedVR2).
-- **Export** — the film in the shape of TikTok, Reels, Shorts, Instagram, a square or YouTube, several at once, with faces kept in view; or a
+- **Export** — the film in the shape of TikTok, Reels, Shorts, Instagram, a square or YouTube, several at once, with faces kept in view; small enough to send, only the sound, a GIF or at the level of television; or a
   zip for DaVinci Resolve and Premiere Pro with the clips, the sound tracks, the subtitles and a timeline. Subtitles come as files in as many languages as you choose, and a copy of a film can speak another language. The writer adds title, text
   and tags for the post, and any moment of the film becomes its cover picture. A scene of it becomes the poster. A long film gives 6, 15, 30 and 60 second versions of itself.
   Everything together goes to a client as one zip.
@@ -64,7 +72,7 @@ The short version is in the [README](../README.md). How to do each of these is i
   With Drama 3 they really sob, gasp, cough, shout and laugh. Built with Fish Audio.
 - **Dubbing** — a video, a podcast or a radio spot in another language. Slate Studio writes down who says what, translates it, and says it in the voices of the same
   people; the music and sounds behind the voices stay. Every line can be corrected and said again. Only with voices you may use.
-- **Brands** — a logo, colours, lettering, a line, a voice and a kind of music in one place; films, ads and posters wear them. The colours come from your logo, and the name and logo from your website if you like. An SVG works wherever a picture does.
+- **Brands** — up to four logos, eight colours, two fonts, a line, a voice and a kind of music in one place; films, ads and posters wear them. The colours come from your logo, and the name and logo from your website if you like. An SVG works wherever a picture does.
 - **Your own ComfyUI workflows** — export one from ComfyUI and Slate Studio makes a simple form of it, with the models under the names you know. What it makes goes on into films, posters and the other rooms.
 - **Leave it alone** — the computer does not go to sleep by itself while something is made or downloaded; afterwards it may again. The screen can go dark.
 - **On other devices** — scan or type a code from the Setup page, and everything opens on a phone, a tablet or another computer in your network: write, order, watch, download. You choose which device may delete. Off until you switch it on.

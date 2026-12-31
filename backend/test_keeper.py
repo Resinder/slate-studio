@@ -35,7 +35,7 @@ def test_keeper():
     v=run(v,"voice",v["scenes"][0]["id"]); assert items()[0]["sample"]["wav"]==wav  # the same voice, said again
     v=edit(v,cast=[{**x,"manner":"an old woman, hoarse"} if x["id"]==c["id"] else x for x in v["cast"]]); v=run(v,"voice",v["scenes"][0]["id"]); assert items()[0]["sample"]["wav"]!=wav  # another voice
     # undo takes back what was drawn, not that she is kept
-    r=api("POST",f"/film/{v['fid']}/render",{"what":"cast","scene":c["id"]}); before=raw(e); wait(v["fid"]); assert len(items())==1 and raw(e)!=before
+    before=raw(e); r=api("POST",f"/film/{v['fid']}/render",{"what":"cast","scene":c["id"]}); wait(v["fid"]); assert len(items())==1 and raw(e)!=before
     api("POST",f"/film/{v['fid']}/back",{"to":r["was"]}); assert who(v,"Işık")["saved"]==e["id"] and asked(v)["items"]==[],asked(v); v=run(v,"stills"); assert len(items())==1 and raw(e)==before
 
     # another picture updates the entry while only this film has it. Its looks stay, and say that they are from an earlier picture
@@ -67,6 +67,20 @@ def test_keeper():
     l=new({"name":"Lale","look":"a girl"},{"name":"Liman","kind":"place","look":"a harbour"}); l=run(l,"cast"); [la],[li]=named("Lale"),named("Liman"); assert la["from"] and li["from"]
     done=lambda r: next(s for _ in range(600) if (s:=api("GET",f"/status/{r['job_id']}"))["status"]!="running" or time.sleep(.05)); done(api("POST",f"/library/{la['id']}/looks",{"words":"a red coat"})); done(api("POST",f"/library/{li['id']}/ambience",{"words":"gulls"}))
     [la],[li]=named("Lale"),named("Liman"); assert la["looks"] and la["from"] is None and li["sample"] and li["from"] is None,(la,li); before=raw(la); l=run(l,"cast",l["cast"][0]["id"]); assert raw(la)==before and len(asked(l)["changed"])==1
+    # somebody who got a look by hand before they first spoke: the voice that is made up for them goes there all the same, and the next film of the series speaks with it
+    SERIES="Kıyı"; k=new({"name":"Kaya","look":"a man"}); k=run(k,"cast"); [ka]=named("Kaya"); done(api("POST",f"/library/{ka['id']}/looks",{"words":"at home"})); [ka]=named("Kaya"); assert ka["from"] is None and not ka["sample"]; before=raw(ka)
+    api("POST","/projects",{"ids":[k["fid"]],"name":SERIES}); api("POST","/series",{"name":SERIES}); says=lambda v,name,line,s=0: run(edit(v,scenes=[{**x,"narration":line,"speaker":who(v,name)["id"],"cast":[who(v,name)["id"]]} if i==s else x for i,x in enumerate(v["scenes"])]),"voice",v["scenes"][s]["id"])
+    k=says(k,"Kaya","Here I am."); [ka]=named("Kaya"); voice_of=lambda e: (library.folder(e["id"])/library.get(e["id"])["sample"]["wav"]).read_bytes(); assert voice_of(ka)==(OUT/k["scenes"][0]["line"]["wav"]).read_bytes() and ka["from"] is None and ka["looks"] and raw(ka)==before and asked(k)["changed"]==[],(ka,asked(k))
+    k2=api("POST","/film",{"synopsis":"x","settings":SMALL,"blank":True,"cast":[ka["id"]],"series":SERIES}); k2=edit(k2,scenes=k2["scenes"] or [{"id":"new"}]); LIKE.clear(); k2=says(k2,"Kaya","Again."); assert LIKE and {(OUT/n).read_bytes() for n in LIKE}=={voice_of(ka)} and asked(k2)["changed"]==[],LIKE
+    # an entry that has a voice is not changed by itself: the film says that they speak with another one here. The answer goes for this voice only
+    heard=voice_of(ka); hoarse=lambda v,m: edit(v,cast=[{**c,"manner":m} for c in v["cast"]]); k=says(hoarse(k,"hoarse"),"Kaya","Here I am."); [x]=asked(k)["changed"]; assert voice_of(ka)==heard and x=={"id":who(k,"Kaya")["id"],"voice":named("Kaya")[0]["sample"]["wav"],"here":k["scenes"][0]["line"]["wav"]},x
+    answer(k,"Kaya","aside"); assert asked(k)["changed"]==[] and voice_of(ka)==heard; k=says(hoarse(k,"high"),"Kaya","Here I am."); assert asked(k)["changed"]; answer(k,"Kaya","voice"); assert asked(k)["changed"]==[] and voice_of(ka)==(OUT/k["scenes"][0]["line"]["wav"]).read_bytes()!=heard
+    assert [x["what"] for x in asked(k2)["items"]]==[["voice"]] and asked(k2)["changed"]==[]; answer(k,"Kaya","voice",400)
+    # the user's own recording in the library stays; one that they take out stays out
+    rec=media("own.wav","-f","lavfi","-i","sine=f=300:d=4"); u=run(new({"name":"Uma","look":"a woman"}),"cast"); [um]=named("Uma"); send("/library",rec,_field="recording",_name="own.wav",id=um["id"],name="Uma",kind="person"); heard=voice_of(um); u=says(u,"Uma","Hello."); assert voice_of(um)==heard and asked(u)["changed"][0]["here"]==u["scenes"][0]["line"]["wav"]
+    answer(u,"Uma","voice"); assert voice_of(um)!=heard; form(id=um["id"],name="Uma",kind="person",without="voice"); u=says(u,"Uma","Hello again.",1); assert not named("Uma")[0]["sample"] and asked(u)["changed"]==[]
+    gone=library.file(ka["id"],library.get(ka["id"])["sample"]["wav"]); wav=gone.read_bytes(); gone.unlink(); k=says(hoarse(k,"low"),"Kaya","Here I am."); assert asked(k)["changed"]; gone.write_bytes(wav)  # a lost file breaks nothing
+    form(id=ka["id"],name="Kaya",kind="person",without="voice"); k2=says(k2,"Kaya","Once more."); assert not named("Kaya")[0]["sample"]  # nor does a film bring back its copy
     # nothing new: no other film is read for it
     seen=[]; real,keeper.elsewhere=keeper.elsewhere,lambda *a: seen.append(1) or real(*a); o=run(new({"name":"Oğuz","look":"a man"}),"cast"); o=run(o,"stills"); assert not seen; run(o,"cast",o["cast"][0]["id"]); assert seen; keeper.elsewhere=real
     z=new({"name":"Bo","look":"a boy"}); z=run(z,"cast"); assert named("Bo")[0]["from"]; api("POST",f"/film/{z['fid']}/keep",{"member":z["cast"][0]["id"]}); [bo]=named("Bo"); assert bo["from"] is None; before=raw(bo)

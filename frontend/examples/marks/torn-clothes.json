@@ -1,0 +1,13 @@
+{
+ "name": "Torn clothes",
+ "names": {
+  "tr": "Yırtık giysi"
+ },
+ "kind": "person",
+ "stays": false,
+ "steps": [
+  "a small tear in the left sleeve",
+  "the left sleeve torn open to the elbow",
+  "the clothes torn and hanging in strips at the left shoulder"
+ ]
+}

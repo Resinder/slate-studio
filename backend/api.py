@@ -3,7 +3,7 @@ decides who gets in. The work is done by the functions of web/, the same that th
 import asyncio, ipaddress, json, math, os, re, shutil, socket, threading, time, urllib.request, uuid
 from typing import Annotated, Literal
 from urllib.parse import urlsplit
-import animate, brands, draw, dub, enhance, export, film, finish, keeper, library, logo, night, phones, poster, reviewer, rig, setup, titles
+import animate, brands, draw, dub, enhance, export, film, finish, keeper, library, logo, night, phones, poster, reviewer, rig, setup, typefaces
 import models as M
 import pipeline as P
 from config import *
@@ -109,7 +109,7 @@ class Clip(BaseModel):
     change:float=Field(0.5,description="How far a redrawn picture or remixed song may go, 0 to 1."); restyle:bool=Field(False,description="Change the video in start as the prompt says.")
     cutout:bool=Field(False,description="A picture without its background, as a PNG with a clear ground. With start and no prompt, that picture is cut out as it is.")
     voicetext:str=Field("",description="What is said in a video."); lips:bool=Field(False,description="The person in the picture says voicetext, with moving lips."); voice:str=""; instruct:str=Field("",description="A voice in words, when no voice is chosen."); how:str=""; speed:float=1; effect:str=""; seed:int=0
-    sfx:bool=Field(False,description="A video with sounds that fit it."); music:bool=Field(False,description="A video with music."); musicstyle:str=Field("",description="The music in words, when prompt does not say it."); tempo:int=0; key:str=""; beat:str="4"; lyrics:str=Field("",description="The words of a song. Without them the music is instrumental."); lyrics_lang:str="en"
+    sfx:bool=Field(False,description="A video with sounds that fit it."); music:bool=Field(False,description="A video with music."); musicstyle:str=Field("",description="The music in words, when prompt does not say it."); musicbrief:str=Field("",max_length=1000,description="The exact English description for the music model. Without it Slate Studio writes one from the words."); tempo:int=0; key:str=""; beat:str="4"; lyrics:str=Field("",description="The words of a song. Without them the music is instrumental."); lyrics_lang:str="en"; musicend:Literal["end","loop","part"]=Field("end",description="Music: end comes to its end, loop is whole bars to play round and round, part is a piece of a longer one that dies away on a bar line. The length is about seconds.")
     callback:str=""
 
 class Logo(BaseModel):
@@ -128,6 +128,7 @@ class Poster(BaseModel):
     kind:Literal["poster"]
     prompt:str=Field("",description="What it is for. The writer makes the words of it, unless you give your own.")
     head:str=Field("",max_length=160); text:str=Field("",max_length=400); call:str=Field("",max_length=40,description="The button."); small:str=Field("",max_length=160)
+    qr:str=Field("",max_length=poster.QR,description="Web address or other text that a QR code on the poster leads to.")
     picture:str=Field("",description="What the picture shows, in words. Without it the writer thinks of one."); style:str=Field("photo",description="One of poster_styles in /options."); font:str=Field("Heavy",description="One of lettering in /options.")
     start:str=Field("",description="Id of your own picture."); keep:bool=Field(True,description="false: do not use your picture as it is, but put what it shows into a new one."); logo:str=Field("",description="Id of a picture of your logo.")
     brand:str=Field("",description="Id of one of the brands in /options: its logo, colours, lettering and line. It comes before font. The writer knows what it says about itself.")
@@ -215,7 +216,7 @@ class Workflow(BaseModel):
 
 def choose(**values):
     """Refuse a word that is not in the vocabulary: the pages only offer what there is, so the pages' endpoints go on without it."""
-    known={"fmt":FORMATS,"finish":finish.LOOKS,"upscale":("None",*film.LARGE),"look":LOOKS,"shot":SHOTS,"angle":ANGLES,"lens":LENSES,"light":LIGHTS,"motion":MOTION_EN,"lang":LANG_NAMES,"lyrics_lang":LANG_NAMES,"font":titles.LETTERING,"mark":logo.MARKS,"style":poster.STYLES}
+    known={"fmt":FORMATS,"finish":finish.LOOKS,"upscale":("None",*film.LARGE),"look":LOOKS,"shot":SHOTS,"angle":ANGLES,"lens":LENSES,"light":LIGHTS,"motion":MOTION_EN,"lang":LANG_NAMES,"lyrics_lang":LANG_NAMES,"font":[*typefaces.LETTERING,*(x["id"] for f in typefaces.listed() for x in f["faces"])],"mark":logo.MARKS,"style":poster.STYLES}
     if values.get("imgmodel","auto")!="auto": known["imgmodel"]=draw.usable()+[x["id"] for x in rig.named() if x["as"]=="picture"]
     if values.get("vidmodel","auto")!="auto": known["vidmodel"]=animate.usable()+[x["id"] for x in rig.named() if x["as"]=="video"]
     if values.get("lora"): known["lora"]=[l["id"] for l in rig.loras()]
@@ -287,7 +288,7 @@ def film_job(fid, c, write):
         ctx=write(j); P.check_stop(); film.begin(ctx,"film",None,["render",{"what":"film","scene":"","text":"","who":[]}])
         with keeper.after(fid):  # around the versions too: they save the film as this job has it
             with night.kept(j,fid): film.render(j,ctx)
-            if to:=list(dict.fromkeys(c.platforms)): film.begin(ctx,"export",None,["export",{"to":to,"look":c.frame}]); export.make(j,ctx,to,c.frame)
+            if to:=list(dict.fromkeys(c.platforms)): film.begin(ctx,"export",None,["export",{"to":to,"look":c.frame}]); export.make(j,ctx,[(k,c.frame) for k in to])
     def failed(msg):
         with film.lock:
             if ctx:=film.load(fid): ctx["error"]=msg; film.save(ctx)
@@ -308,7 +309,7 @@ def make_film(c):
         finally: reviewer.unload()
     return film_job(fid,c,write)
 
-def make_versions(c): shapes(c); film_export(c.start,c.platforms,c.frame); return c.start
+def make_versions(c): shapes(c); film_export(c.start,c.platforms,c.frame,False,None); return c.start
 
 def make_translation(c):
     choose(lang=c.to); shapes(c); idle(c.start); ctx=get_film(c.start); renders(ctx)
@@ -341,7 +342,7 @@ def make_tidy(c):
 
 def make_dub(c):
     """Listen, translate and speak in one go. The page (#/make/dub) opens the same video, to correct a line and mix it again."""
-    dub_words(to=c.to,lang=c.lang); f=upload(c.start); d=new_dub(f,c.title and c.title+".x",c.to,c.lang,c.people,shutil.copy); did=d["id"]
+    dub_words(c.to,c.lang); f=upload(c.start); d=new_dub(f,c.title and c.title+".x",c.to,c.lang,c.people,shutil.copy); did=d["id"]
     def work(j): dub.analyse(j,did); return dub.make(j,did)
     return dub_job(did,work,kind="dub")["job_id"]
 
@@ -375,7 +376,7 @@ def show(jid, base):
     if kind=="logo" and files and (line:=f.with_suffix(".svg")).is_file(): files.append(line)
     if kind=="workflow" and files: files=[g for n in about(f).get("made") or [f.name] if (g:=OUTDIR/n).is_file()]
     if kind=="object" and files and (view:=f.with_suffix(".view.png")).is_file(): files.append(view)
-    if kind=="poster" and files: n=len(read_poster(jid)["poster"]["pages"]); files=[f.with_name(x) for x in (*(f"{jid}.{k}.png" for k in poster.SIZES),*(f"{jid}.{k}.{i}.png" for i in range(2,n+2) for k in poster.SWIPED),*[f"{jid}.portrait.pdf"]*(n>0),f"{jid}.print.pdf")]  # laid out when they are fetched
+    if kind=="poster" and files: d=read_poster(jid)["poster"]; n=len(d["pages"]); to=d["sizes"]; files=[f.with_name(x) for x in (*(f"{jid}.{k}.png" for k in to),*(f"{jid}.{k}.{i}.png" for i in range(2,n+2) for k in to if poster.swiped(k)),*(f"{jid}.{k}.pdf" for k in to if poster.sized(k)[1] or n and poster.has_pdf(k)))]  # laid out when they are fetched
     return {"id":jid,"kind":kind,"status":state,"step":": ".join(filter(None,(j.get("part"),j["step"]))) if state in ("queued","running") else None,"error":error,
             "files":[{"url":f"{base}{ROOT}/files/{f.name}","type":TYPES.get(f.suffix) or KINDS.get(f.suffix[1:],"image"),"name":f.name,**({"platform":shaped[f.name]} if f.name in shaped else {})} for f in files]}
 def base_of(request): return str(request.base_url).rstrip("/")
@@ -395,7 +396,7 @@ def files_get(name:str):
     if m:=re.fullmatch(r"([0-9a-f]{12})\.(?!view\.)(\w+)(?:\.(\d+))?\.(png|pdf)",name):
         got=poster_file(m[1],m[2],m[4],page=m[3] or ""); got.headers["Content-Disposition"]=f'attachment; filename="{name}"'; return got
     if re.fullmatch("[0-9a-f]{12}",name): f=(m:=result(name)) and m.name
-    else: f=re.fullmatch(r"[0-9a-f]{12}(_(film|export)[0-9a-f]{8}|\.view)?\.(\w+)",name) and name.rsplit(".")[-1] in (*KINDS,"svg","zip") and name  # results only: not what a film is made of, and not its manifest
+    else: f=re.fullmatch(r"[0-9a-f]{12}(_(film|export)[0-9a-f]{8}|\.view)?\.(\w+)",name) and name.rsplit(".")[-1] in (*KINDS,"gif","svg","zip") and name  # results only: not what a film is made of, and not its manifest
     f=f and inside(OUTDIR,f)
     if not f: raise HTTPException(404,"There is no such file.")
     return FileResponse(f,filename=f.name)

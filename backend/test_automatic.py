@@ -19,7 +19,7 @@ P.first_frame=lambda words,model,*a: CALLED.append(TITLES[model]) or png("f").na
 def stop(name): CALLED.append(name); raise Seen
 P.talk=lambda *a,**k: stop("LTX-2"); P.follow=lambda *a,**k: stop("SCAIL-2")
 P.render_one_scene=lambda *a,**k: stop("LTX-2" if a[10]==animate.QUICK else animate.auto())
-film.narrations=lambda j,ctx,scenes: [("a.wav",1) for _ in scenes]; film.stills=lambda *a,**k: None; P.to_input=lambda *a: "a.png"
+film.narrations=lambda j,ctx,scenes: [("a.wav",1) for _ in scenes]; film.stills=lambda *a,**k: None; film.landing=lambda *a: None; P.to_input=lambda *a: "a.png"
 
 ADA={**film.new_member(kind="person",name="Ada",look="a woman in a coat"),"id":"aaaaaa","image":"ada.png"}; (config.OUTDIR/"ada.png").write_bytes(b"x")
 def scene(sid="bbbbbb", **k): own={x:k.pop(x) for x in ("imgmodel","vidmodel") if x in k}; return {**film.new_scene(sid),**planner.normalize_scene({"visual":"Ada on a pier",**k}),"image":"ada.png",**own}
@@ -41,7 +41,8 @@ f,s=right(ctx(scene(cast=["aaaaaa"]),cast=[ADA]),"FLUX.2 klein","Wan 2.2"); asse
 right(ctx(scene(cast=["aaaaaa"]),cast=[ADA],consistent=False),"Z-Image Turbo","Wan 2.2")
 f,s=right(ctx(scene(cast=["aaaaaa"]),cast=[ADA],lora="ink"),"Old one","Wan 2.2"); assert s["imgmodel"]["why"]=="addon"
 right(ctx(scene(cast=["aaaaaa"],speaker="aaaaaa",narration="Hello there.",lips=True),cast=[ADA]),"FLUX.2 klein","LTX-2")
-right(ctx(scene(motion="aerial",shot="wide")),"Z-Image Turbo","LTX-2")
+right(ctx(scene(motion="aerial",shot="wide")),"Z-Image Turbo","Wan 2.2")  # it gets a last picture
+HAVE.discard("references"); right(ctx(scene(motion="aerial",shot="wide")),"Z-Image Turbo","LTX-2"); HAVE.add("references")
 
 # scenes that differ are counted; one with a model of its own is not in the film's answer, and says what Automatic would be
 talk=lambda sid: scene(sid,cast=["aaaaaa"],speaker="aaaaaa",narration="Hello.",lips=True)

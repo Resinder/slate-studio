@@ -18,7 +18,7 @@ def sets():
         was=HW[k]; HW[k]=v*2**30; assert quality.short_of()==lacks and ("fmt" in quality.settings("best",{}))==(not lacks); HW[k]=was
 
 def time_():
-    x=kinds(); assert 0<x["quick"]["seconds"]<x["good"]["seconds"]<x["best"]["seconds"] and x[""]["seconds"]==x["quick"]["seconds"] and all(y["guessed"] for y in x.values()),x
+    t.HAVE.add("video"); x=kinds(); assert 0<x["quick"]["seconds"]<x["good"]["seconds"]<x["best"]["seconds"] and x[""]["seconds"]==x["quick"]["seconds"] and all(y["guessed"] for y in x.values()),x
     assert kinds(seconds=[5]*8)["good"]["seconds"]>2*x["good"]["seconds"] and kinds(seconds=[])["good"]["seconds"] is None and kinds({"music":False})[""]["seconds"]<x[""]["seconds"]
     times.learn("wan",832*480,1); y=kinds(); assert not y["quick"]["guessed"] and y["good"]["guessed"] and y["quick"]["seconds"]<x["quick"]["seconds"],y  # fine detail was not measured yet
     times.learn("detail",1920*1080,.1); z=kinds(); assert not z["good"]["guessed"] and z["best"]["guessed"] and z["good"]["seconds"]<y["good"]["seconds"],z  # nor HD

@@ -18,7 +18,7 @@ async function castDialog(){
   const list=ownFirst(inTurn(kept.filter(e=>e.kind!=="voice"),ORDERS,"kept")), d=$("#dialog"); sifts.cast=""; d.className="choices"; d.onclose=()=>{d.innerHTML=""; if(page==="films"){paintBrief(); $("[data-act=castpick]")?.focus();}};
   d.innerHTML=`<div class="shead"><h2>Who and what is it about?</h2>${siftBox("cast",list.length,"your library",".grid>.tile")}<form method="dialog"><button${touchy} class="${list.length?"primary":"icon quiet"}"${list.length?">Done":` aria-label="Close">${icon("x")}`}</button></form></div>`
     +(list.length?`<div class="grid kept">${list.map(e=>`<div class="tile"><button type="button" class="open" data-act="casttoggle" data-id="${e.id}" aria-pressed="${DRAFT.cast.includes(e.id)}">${keptPic(e)}<h3>${esc(e.name)}</h3><p class="dust small">${keptLine(e)}</p></button></div>`).join("")}</div>`
-      :`<div class="empty">${icon("person")}<h2>Your library is empty</h2><p>Add people, places and products once, then use them in every film.</p><a class="btn" href="#/library">Open the library</a></div>`);
+      :`<div class="empty">${icon("person")}<h2>Nothing in your library yet</h2><p>Add people, places and products once, then use them in every film.</p><a class="btn" href="#/library">Open the library</a></div>`);
   d.showModal();
 }
 // Several addresses are read one after the other; while the user looks at one page, the next one is already being read.

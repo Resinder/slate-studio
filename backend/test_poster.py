@@ -34,6 +34,22 @@ def test_logo_on_ground():
     try: poster.cleared(np.zeros((50,50,4),np.uint8)); assert 0
     except RuntimeError as e: assert "empty" in str(e)
 
+def read(img): return cv2.QRCodeDetector().detectAndDecode(img)[0]
+def test_qr():
+    """A QR code is read back from the finished picture: in every size, every layout, for a short address and the longest text."""
+    pic,cut=cup(),cup(True); sizes=[*poster.SIZES,"1500x500px","85x55mm"]
+    for text in ("https://example.com/menu","https://example.com/"+"a-long-way/"*25):
+        for style in poster.STYLES:
+            d=poster.bound({**WORDS,"style":style,"qr":text,"sizes":poster.FIRST})
+            for size in sizes if style in ("photo","words") and len(text)<30 else ("square","link","1500x500px","85x55mm"):  # every size once; the rest where the room is least, a print takes seconds
+                got=read(poster.draw(d,size,pic,cut)); assert got==text[:300],(style,size,len(text),got[:40])
+    assert read(poster.draw(poster.bound({"qr":"Merhaba dünya"}),"square"))=="Merhaba dünya"
+    for unit in ("Şöyle güçlü bir çiğköfte ığdır ","😀"):  # 300 letters, but far more bytes
+        try: poster.bound({"qr":(unit*300)[:300]}); assert 0,unit
+        except ValueError as e: assert str(e)=="This is too long for a QR code."
+        text=(unit*300)[:320//len(unit.encode())*len(unit)].strip(); assert len(poster.cells(text))==poster.CELLS and read(poster.draw(poster.bound({"qr":text}),"square"))==text,unit
+    assert poster.bound({})["qr"]=="" and (poster.draw(poster.bound(WORDS),"square")==poster.draw(poster.bound({**WORDS,"qr":"  "}),"square")).all(),"without one a poster is as before"
+
 def test_design():
     pic,cut=cup(),cup(True); sets=poster.palettes(cut); assert len(sets)==5 and all(poster.contrast(p["ink"],p["ground"])>=4.4 for p in sets)
     sign=np.zeros((80,80,4),np.uint8); sign[:]=(30,160,20,255); h=lambda c: int(np.argmax(poster.bgr(c))); assert h(poster.palettes(cut,sign)[0]["accent"])==1 and h(poster.palettes(cut)[0]["accent"])==2,"the colour of the logo leads"
@@ -43,18 +59,52 @@ def test_design():
             w,h_=poster.SIZES[size][1:3]; a=poster.draw(d,size,pic,cut,.25); assert a.shape==(round(h_*.25),round(w*.25),3),(style,size,a.shape)
             b=poster.draw(empty,size,pic,cut,.25); assert np.abs(a.astype(int)-b).max()>60,(style,size)
     d=poster.bound({**WORDS,**sets[0]}); left,right=(poster.draw({**d,"at":[x,.5],"zoom":2,"mark":None},"wide",pic,cut,.2) for x in (.3,.7)); assert np.abs(left.astype(int)-right).mean()>3
-    b=poster.pdf("print",[poster.jpg(d,poster.draw({**d,"mark":None},"print",pic,cut,.1))]*2); at_=int(b.split(b"startxref\n")[1].split()[0]); places=re.findall(rb"(\d{10}) 00000 n",b[at_:]); assert b.startswith(b"%PDF") and b.count(b"/Type/Page/")==2 and len(places)==8 and all(b[int(p):].startswith(b"%d 0 obj"%i) for i,p in enumerate(places,1))
+    b=poster.pdf("print",[poster.jpg(d,"print",poster.draw({**d,"mark":None},"print",pic,cut,.1))]*2); at_=int(b.split(b"startxref\n")[1].split()[0]); places=re.findall(rb"(\d{10}) 00000 n",b[at_:]); assert b.startswith(b"%PDF") and b.count(b"/Type/Page/")==2 and len(places)==8 and all(b[int(p):].startswith(b"%d 0 obj"%i) for i,p in enumerate(places,1))
     for bad in ({"style":"round"},{"font":"Comic"},{"side":"left"},{"ink":"red"},{"zoom":"big"},{"at":[1]},{"head":"Жук","font":"Fashion"}):
         try: poster.bound({**d,**bad})
         except ValueError: continue
         raise AssertionError(bad)
     # a post to swipe through: a further picture has words and a place of its own, and shares the rest
     one={"p":"aaaaaa","head":" Neden  1","font":"Comic","ground":"red"}; m=poster.bound({**d,"pages":[one,{"p":"bbbbbb","style":"cut","zoom":9,"at":[2,.5]}]}); a,b=m["pages"]
-    assert a=={"p":"aaaaaa","head":"Neden 1","text":"","call":"","small":"","style":"words","side":"","at":None,"zoom":1} and (b["style"],b["zoom"],b["at"])==("cut",3,[1,.5]) and poster.page(m,1)["ground"]==d["ground"] and poster.page(m,0) is m and poster.bound(m)==m,m
+    assert a=={"p":"aaaaaa","head":"Neden 1","text":"","call":"","small":"","style":"words","side":"","at":None,"zoom":1,"alone":{}} and (b["style"],b["zoom"],b["at"])==("cut",3,[1,.5]) and poster.page(m,1)["ground"]==d["ground"] and poster.page(m,0) is m and poster.bound(m)==m,m
     for bad in ([one,one],[{"head":"x"}],["x"],[{**one,"p":"../../"}],[{**one,"style":"round"}],[{"p":f"{i:06}"} for i in range(poster.PAGES)]):
         try: poster.bound({**d,"pages":bad})
         except ValueError: continue
         raise AssertionError(bad)
+
+def test_alone():
+    """One size laid out by itself: the others stay, words and colours are shared, and what a poster of before lacks is empty."""
+    own={"style":"split","side":"start","at":[.2,.3],"zoom":2}; d={**poster.bound({**WORDS,"zoom":1.5,"alone":{"story":own,"a3":own}}),"mark":None}; was={**d,"alone":{}}; see=lambda d,k: poster.draw(d,k,cup(),cup(True),.2)
+    assert d["alone"]=={"story":own} and poster.bound(d)=={k:v for k,v in d.items() if k!="mark"} and poster.bound({})["alone"]=={},"only the chosen sizes have one"
+    assert poster.bound({"zoom":1.5,"side":"end","alone":{"story":{"zoom":9}}})["alone"]=={"story":{"style":"photo","side":"end","at":None,"zoom":3}},"what it does not say is as in the others"
+    assert np.array_equal(see(d,"story"),see({**was,**own},"story")) and not np.array_equal(see(d,"story"),see(was,"story")) and np.array_equal(see(d,"square"),see(was,"square"))
+    for a,b in (({**d,"head":"Neu"},{**was,**own,"head":"Neu"}),({**d,"ground":"#aa2200"},{**was,**own,"ground":"#aa2200"})): assert np.array_equal(see(a,"story"),see(b,"story")),"words and colours are shared"
+    m=poster.bound({**d,"pages":[{"p":"aaaaaa","style":"photo"},{"p":"bbbbbb","alone":{"story":own,"a3":own}}]}); assert [p["alone"] for p in m["pages"]]==[{},{"story":own}] and poster.at_size(poster.page(m,1),"story")["zoom"]==1,"each picture of a post for itself"
+    for bad in (None,[1],{"story":1},{"story":{"style":"round"}},{"story":{"at":[1]}},{"story":{"zoom":"big"}}):
+        try: poster.bound({**d,"alone":bad})
+        except (ValueError,TypeError): continue
+        raise AssertionError(bad)
+
+def test_sizes():
+    """More sizes, sizes of one's own and their bounds, and the PDF for a print shop."""
+    b=lambda *k: poster.bound({"sizes":list(k)})["sizes"]; own=lambda k: (lambda s,mm: (s[1],s[2],mm))(*poster.sized(k)); assert poster.bound({})["sizes"]==[*poster.FIRST] and poster.bound({})["bleed"] is False,"a poster of before has the six"
+    assert b("a3","210x100mm","a3","1000x500px")==["a3","210x100mm","1000x500px"] and own("210x100mm")==(2480,1181,(210,100)) and own("1000x500px")==(1000,500,None) and own("print")==(2480,3508,(210,297)) and own("a3")==(3508,4961,(297,420))
+    for k in [*poster.SIZES,"3000x3000mm","3000x1000mm"]: (_,w,h,*_),mm=poster.sized(k); assert w*h<=poster.MOST*1.001 and max(w,h)<=3*min(w,h)+2 and (not mm or abs(w/h-mm[0]/mm[1])<.01),(k,w,h)
+    for bad in ("round","100x100px","9000x9000px","8000x7000px","1000x200px","20x20mm","9999x9999mm","0100x500px","1000x500","1000x500px\n","1000x500cm","٣٠٠x٣٠٠px","99999999x99999999mm","../../x",5,None,["a3"]):
+        try: b(bad)
+        except ValueError: continue
+        raise AssertionError(bad)
+    for bad in ([],"a3",{"a3":1},None,5,[f"{300+i}x300px" for i in range(poster.OWN["sizes"]+1)]):
+        try: poster.bound({"sizes":bad})
+        except ValueError: continue
+        raise AssertionError(bad)
+    # 3 mm more on each side, in which the edge goes on; the marks stand on the paper around it, and what is left after the cut is the poster itself
+    d={**poster.bound({**WORDS,"sizes":["card","square"],"bleed":True}),"mark":None}; img=poster.draw(d,"card",cup()); h,w=img.shape[:2]; more=poster.bled("card",img); k=round(3*w/85); assert more.shape==(h+2*k,w+2*k,3) and (more[k:-k,k:-k]==img).all() and (more[k-1]==more[k]).all()
+    box=lambda p,k: [round(float(x)*25.4/72,1) for x in re.search(rb"/%s\[([^]]+)"%k,p)[1].split()]; files=dict(poster.files([(d,cup(),None)])); p=files["Business card.pdf"]; assert sorted(files)==["Business card 1004x650.png","Business card.pdf","Square post 1080x1080.png"],files.keys()
+    assert box(p,b"MediaBox")==[0,0,105,75] and box(p,b"BleedBox")==[7,7,98,68] and box(p,b"TrimBox")==[10,10,95,65] and p.count(b" l S")==8 and b"/Width %d/Height %d"%(w+2*k,h+2*k) in p and cv2.imdecode(np.frombuffer(p[p.index(b"\xff\xd8"):],np.uint8),1).shape==more.shape
+    p=dict(poster.files([({**d,"bleed":False},cup(),None)]))["Business card.pdf"]; assert box(p,b"MediaBox")==[0,0,85,55] and b"TrimBox" not in p and b" l S" not in p
+    # a post to swipe through: the first picture in all sizes, the others where one swipes and in the PDFs
+    post=poster.bound({**WORDS,"sizes":["portrait","400x300px","card"],"pages":[{"p":"aaaaaa","head":"x"}]}); names=[n for n,_ in poster.files([({**poster.page(post,n),"mark":None},None,None) for n in (0,1)])]; assert names==["Portrait post 1080x1350/01.png","Portrait post 1080x1350/02.png","Portrait post.pdf","Own size 400x300/01.png","Own size 400x300/02.png","Business card 1004x650.png","Business card.pdf"],names
 
 def test_many_lines():
     k,rows,w,h=poster.fitted("\n".join("abcdef"),"Modern",300,300,40,3); assert len(rows)==6 and w<=301 and h<=301,(len(rows),w,h)
@@ -66,7 +116,7 @@ def test_order():
     P.cutout=cutout; planner.poster=lambda brief,lang,pages: asked.append(brief) or {**WORDS,"picture":"a red cup","pages":[{"head":f"Neden {i}","text":"","call":""} for i in range(1,pages)]}
     threading.Thread(target=lambda: uvicorn.run(server.app,host="127.0.0.1",port=PORT,log_level="error"),daemon=True).start()
     for _ in range(50):
-        try: assert len(api("GET","/options")["poster_sizes"])==6; break
+        try: assert len(api("GET","/options")["poster_sizes"])==len(poster.SIZES); break
         except OSError: time.sleep(.2)
     def order(fail=None,file=None,sign=None,**f): return many("/poster",{k:v for k,v in (("file",file),("logo",sign)) if v},fail,**f)
     order(400); order(400,topic="x",style="round"); order(400,head="Жук",font="Fashion"); order(400,topic="x",file=b"nothing"); order(400,topic="x",sign=b"nothing"); assert not list(OUT.glob("*_*")),"nothing of a refused order stays"
@@ -85,12 +135,28 @@ def test_order():
     for bad in ({"style":"round"},{"zoom":"big"},{"at":5},{"head":"Жук","font":"Fashion"},{"ground":None}): api("POST","/poster/"+id,bad,400)
     assert fetch(f"/outputs/{id}.png")==after
 
+    # one size by itself: kept, in its file and in the zip, there after another picture is drawn and taken back
+    f=lambda k: fetch(f"/poster/{id}/{k}.png"); story,square=f("story"),f("square"); w=api("POST","/poster/"+id,{"alone":{"story":{"style":"split","side":"end","at":[.2,.3],"zoom":2},"wide":{"style":"words"}}})
+    mine=f("story"); assert w["alone"]["story"]["zoom"]==2 and w["zoom"]==1.4 and mine!=story and f("square")==square and zipfile.ZipFile(io.BytesIO(fetch(f"/poster/{id}.zip"))).read("Story 1080x1920.png")==mine,w["alone"]
+    done(many(f"/poster/{id}/picture",{"file":cv(cup()[...,::-1])})); v=api("GET","/poster/"+id)["alone"]; assert v=={"story":{"style":"split","side":"end","at":None,"zoom":1},"wide":{**w["alone"]["wide"],"at":None,"zoom":1}} and v["wide"]["style"]=="words",v
+    assert api("POST",f"/poster/{id}/back",{})["alone"]==w["alone"] and f("story")==mine; api("POST","/poster/"+id,{"alone":{"story":5}},400)
+    b,j=done(many(f"/poster/{id}/another",{},write="false")); assert api("GET","/poster/"+b)["alone"]==w["alone"]; api("DELETE","/item/"+b)
+    n=json.loads((OUT/f"{id}.json").read_text("utf-8")); del n["poster"]["alone"]; n["poster"]["pages"]=[{"p":"aaaaaa",**{k:poster.DEFAULTS[k] for k in poster.LEAF if k!="alone"}}]; (OUT/f"{id}.json").write_text(json.dumps(n),"utf-8")
+    v=api("GET","/poster/"+id); assert v["alone"]=={}==v["pages"][0]["alone"] and f("story")==story,"a poster of before"; api("POST","/poster/"+id,{"pages":[]})
+
     # its files
     look=lambda b: cv2.imdecode(np.frombuffer(b,np.uint8),-1).shape; assert look(fetch(f"/poster/{id}/story.png"))==(1920,1080,3) and look(fetch(f"/poster/{id}/wide.jpg?w=480"))==(270,480,3) and fetch(f"/poster/{id}/print.pdf")[:5]==b"%PDF-"
     z=zipfile.ZipFile(io.BytesIO(fetch(f"/poster/{id}.zip"))); assert len(z.namelist())==7 and not z.testzip(), z.namelist()
     kept=fetch(f"/outputs/{id}.png"); a=f"/poster/{id}/wide.jpg?w=240"; assert fetch(a)!=fetch(a+"&draft=%7B%22ground%22%3A%22%23ff0000%22%7D") and fetch(f"/outputs/{id}.png")==kept,"a draft is shown and not kept"
     for bad in ("5","%7B%22zoom%22%3A%22big%22%7D","no"): fetch(a+"&draft="+bad,400)
     for no in (f"/poster/{id}/round.png",f"/poster/{id}/story.pdf",f"/poster/{id}/story.gif","/poster/"+"0"*12,"/poster/x.zip"): fetch(no,404)
+
+    # other sizes: kept with the poster, and only they are in the zip and among the files of the job
+    w=api("POST","/poster/"+id,{"sizes":["card","600x300px"],"bleed":True}); assert (w["sizes"],w["bleed"])==(["card","600x300px"],True) and look(fetch(f"/poster/{id}/600x300px.png"))==(300,600,3) and look(fetch(f"/poster/{id}/a3.jpg?w=300"))==(424,300,3) and b"/TrimBox" in fetch(f"/poster/{id}/card.pdf")
+    assert sorted(zipfile.ZipFile(io.BytesIO(fetch(f"/poster/{id}.zip"))).namelist())==["Business card 1004x650.png","Business card.pdf","Own size 600x300.png"] and [f["name"] for f in api("GET",f"/api/v1/jobs/{id}")["files"]]==[f"{id}.card.png",f"{id}.600x300px.png",f"{id}.card.pdf"] and look(fetch(f"/api/v1/files/{id}.600x300px.png"))==(300,600,3)
+    for bad in ([],["20000x20000px"],["100x3000mm"],"card",[1]): api("POST","/poster/"+id,{"sizes":bad},400)
+    for no in ("20000x20000px.png","600x300px.pdf","100x3000mm.jpg?w=300"): fetch(f"/poster/{id}/{no}",404)
+    assert api("GET","/poster/"+id)["sizes"]==["card","600x300px"]; api("POST","/poster/"+id,{"sizes":[*poster.FIRST],"bleed":False})
 
     # a logo, another picture, the user's own one
     sign=np.full((80,220,3),255,np.uint8); sign[20:60,20:200]=(30,160,20)
@@ -160,13 +226,45 @@ def test_film_poster():
     assert given==[f["scenes"][0]["takes"][0]["image"]],given  # the picture the clip was made from: it is larger than the clip
     # it goes along when everything of the film is put into one zip
     pack=lambda q,code=200: fetch(f"/film/{f['fid']}/package{q}",code); p=json.loads(pack("")); assert p["posters"]==[{"id":id,"title":v["head"],"pictures":1}],p
-    n=zipfile.ZipFile(io.BytesIO(pack(".zip?posters="+id))).namelist(); assert len(n)==len(poster.SIZES)+1 and all(x.startswith("Posters/") and x.count("/")==2 for x in n),n
+    n=zipfile.ZipFile(io.BytesIO(pack(".zip?posters="+id))).namelist(); assert len(n)==len(poster.FIRST)+1 and all(x.startswith("Posters/") and x.count("/")==2 for x in n),n
     pack(".zip?posters=000000000000",400)
     id,j=done(api("POST",to,{"scene":one,"anew":True})); assert j["status"]=="done" and CALLS.count("klein")==1 and ASKED[-1][1]==1 and f["scenes"][0]["visual"] in ASKED[-1][0],(j,ASKED[-1])
     HAVE.discard("references"); api("POST",to,{"scene":one,"anew":True},400); HAVE.add("references")
     def fails(ctx,s): raise RuntimeError("no writer")
     writer.poster=fails; id,j=done(api("POST",to,{"scene":one})); assert j["status"]=="error" and not list(OUT.glob(id+"*")),j
 
+def test_another():
+    """After test_order: its server and its picture models. Another one in the same design: what the design is stays, words and picture are new."""
+    told=[]; real=planner.poster
+    def writes(brief, lang, pages=1, has=None): told.append((brief,pages,has)); only=lambda x,n: {k:v if not has or k in has[n] or not n and k=="picture" else "" for k,v in x.items()}; return {**only({"head":"Yeni hafta","text":"Taze çekirdek.","call":"Gel","small":"","picture":"a blue pot"},0),"pages":[only({"head":f"Sebep {i}","text":"Bir söz" if i>1 else "","call":"","picture":f"a spoon {i}"},i) for i in range(1,pages)]}
+    HAVE.update(("references","cutout")); same=("font","upper","ground","ink","accent","logo","style","side","zoom"); look=lambda v: {k:v[k] for k in same}; another=lambda id,fail=None,file=None,**f: many(f"/poster/{id}/another",{"file":file} if file else {},fail,**f)
+    a,_=done(many("/poster",{"file":cv(cup()),"logo":cv(cup())},head="Sale",text="Now",small="Kadıköy")); projects.put([a],"Kahve"); old=api("POST","/poster/"+a,{"ground":"#123456","font":"Classic","upper":True,"side":"end","zoom":1.6,"at":[.1,.2]}); files=lambda id: {f.name[12:]:f.read_bytes() for f in OUT.glob(id+"*")}; was=files(a)
+
+    # the writer: only for the fields the design has, and a new picture that is placed by itself
+    planner.poster=writes; b,j=done(another(a,topic="the week of filter coffee",small="Moda")); assert j["status"]=="done",j
+    v=api("GET","/poster/"+b); assert b!=a and look(v)==look(old) and (v["head"],v["text"],v["call"],v["small"],v["at"])==("Yeni hafta","Taze çekirdek.","","Moda",None) and v["has"]==["picture","cut","logo"],v
+    assert "filter coffee" in told[-1][0] and "Moda" in told[-1][0] and told[-1][1:]==(1,[["head","text","small"]]) and "a blue pot" in ASKED[-1][0],(told[-1],ASKED[-1])
+    assert files(a)==was and not list(OUT.glob(b+"_*")) and projects.all_()[b]=="Kahve" and next(x for x in api("GET","/gallery")["items"] if x["id"]==b)["asked"]["topic"]=="the week of filter coffee"
+
+    # brought: used as it is. Cut out, the place of the subject belongs to the design
+    api("POST","/poster/"+a,{"style":"cut","at":[.7,.6]}); n=len(ASKED); blue=cup()[...,::-1].copy(); b,j=done(another(a,topic="x",file=cv(blue))); v=api("GET","/poster/"+b); assert j["status"]=="done" and len(ASKED)==n and v["at"]==[.7,.6] and files(b)[".picture.png"]!=files(a)[".picture.png"],(j,v)
+    # without the writer: empty fields; with nothing said about a picture the one of now stays, where it sat
+    n=len(told); b,j=done(another(a,write="false",small="Moda")); v=api("GET","/poster/"+b); assert j["status"]=="done" and len(told)==n and [v[k] for k in poster.TEXTS]==["","","","Moda"] and look(v)==look(api("GET","/poster/"+a)) and v["at"]==[.7,.6] and files(b)[".picture.png"]==files(a)[".picture.png"],v
+    b,j=done(another(b,topic="tea")); assert told[-1][2] is None and api("GET","/poster/"+b)["call"]=="Gel","a design without words gets all of them"
+
+    # a post: as many pictures, each with its own fields; one that had a picture of its own gets a new one
+    planner.poster=real; s,_=done(many("/poster",{},head="Üç neden",pages=4)); v=api("GET","/poster/"+s); done(many(f"/poster/{s}/picture",{},picture="a door",page=v["pages"][0]["p"]))
+    v=api("GET","/poster/"+s); v["pages"][1].update(head="",text=""); v["pages"][2].update(text="Bir söz",side="end"); v=api("POST","/poster/"+s,{"pages":v["pages"]}); planner.poster=writes; b,j=done(another(s,topic="spring")); assert j["status"]=="done",j
+    w=api("GET","/poster/"+b); assert told[-1][1:]==(3,[["head"],["head","picture"],["head","text"]]) and [p["head"] for p in w["pages"]]==["Sebep 1","","Sebep 2"] and [(p["p"],p["style"],p["side"]) for p in w["pages"]]==[(p["p"],p["style"],p["side"]) for p in v["pages"]],(told[-1],w)
+    own=w["pages"][0]["p"]; assert w["pages"][0]["pic"]==f"{b}.{own}.picture.png" and w["pages"][1]["pic"]==f"{b}.picture.png" and "a spoon 1" in ASKED[-1][0] and not w["pages"][0]["back"],(w,ASKED[-1])
+    c,_=done(another(s,write="false")); assert files(c)[f".{own}.picture.png"]==files(s)[f".{own}.picture.png"],"kept with the first one"
+
+    # words only: nothing is drawn. What is refused or fails leaves nothing
+    t,_=done(many("/poster",{},head="Sale",style="words")); n=len(ASKED); b,j=done(another(t,topic="x")); assert j["status"]=="done" and len(ASKED)==n and api("GET","/poster/"+b)["has"]==[],j
+    have=set(OUT.iterdir()); another(a,400); another(a,400,topic=" "); another("0"*12,404,topic="x"); another(a,400,topic="x",file=b"no"); HAVE.discard("cutout"); another(a,400,topic="x"); HAVE.add("cutout"); assert set(OUT.iterdir())==have,set(OUT.iterdir())-have
+    def fails(*x): raise RuntimeError("The writer did not answer.")
+    planner.poster=fails; b,j=done(another(a,topic="x")); assert j["status"]=="error" and set(OUT.iterdir())==have; planner.poster=real
+
 if __name__=="__main__":
-    for t in (test_logo_on_ground,test_design,test_many_lines,test_order,test_film_poster): t(); print("ok:",t.__name__,flush=True)
+    for t in (test_logo_on_ground,test_qr,test_design,test_alone,test_sizes,test_many_lines,test_order,test_another,test_film_poster): t(); print("ok:",t.__name__,flush=True)
     P.STOP.set(); shutil.rmtree(TMP,ignore_errors=True); os._exit(0)

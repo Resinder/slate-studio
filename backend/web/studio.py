@@ -3,7 +3,7 @@ import os, uuid, threading, time
 import api, copies, dub, engines, film, filmfile, fresh, help, pens, phones, place, report, setup, trash
 import models as M
 import pipeline as P
-from config import FRONTEND, HERE, OUTDIR, broken
+from config import FRONTEND, HERE, LANG_NAMES, OUTDIR, broken
 from fastapi import APIRouter, Body, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
 from web.common import about, ask_site
@@ -99,7 +99,12 @@ def quit():
     if SERVER: threading.Timer(.5,setattr,(SERVER,"should_exit",True)).start()  # after this answer
     return {"ok":True}
 @router.get("/setup/version")
-def setup_version(): return ask_site(fresh.news)
+def setup_version(): return ask_site(fresh.look)
+@router.post("/setup/updates")
+def setup_updates(way:str=Body(...,embed=True)):
+    """What happens with a new version of Slate: tell, auto (installed at the next start) or off."""
+    if way not in fresh.WAYS: raise HTTPException(400,"Choose tell, auto or off.")
+    setup.save(updates="" if way=="tell" else way); return news()
 @router.post("/setup/version")
 def setup_update():
     """Update Slate itself. A job like any other, so nothing renders in the meantime; then Slate starts again."""
@@ -114,8 +119,8 @@ def setup_version_back():
     return start_job(uuid.uuid4().hex[:12],work)
 @router.get("/news")
 def news():
-    """What is new in this version, as long as nobody has read it, and in all of them; back: what the last update replaced."""
-    b=fresh.before(); return {"version":fresh.NUMBER,"new":fresh.unseen(),"all":fresh.STORY,"back":b and {"number":b["number"],"at":b["at"]}}
+    """What is new in this version, as long as nobody has read it, and in all of them; back: what the last update replaced; updates: what happens with a new one, empty when this copy cannot update itself."""
+    b=fresh.before(); return {"updates":fresh.way() if RUNS and not os.environ.get("SLATE_IMAGE") else "","version":fresh.NUMBER,"new":fresh.unseen(),"all":fresh.STORY,"back":b and {"number":b["number"],"at":b["at"]}}
 @router.post("/news")
 def news_seen(): fresh.seen(); return news()
 @router.get("/setup/api")
@@ -178,8 +183,8 @@ def outdated():
 
 def named(id, j):
     """What a page says about a job: its kind (none for a small task), what it does, the mode of a film, a title."""
-    f=film.load(id); note=f or dub.load(id); kind="film" if f else "dub" if note else j.get("kind")
-    return {"id":id,"kind":kind,"what":j.get("what"),"mode":(note or {}).get("mode"),"title":j.get("title") or (note or (about(m) if (m:=api.made(id)) else {})).get("title","")}
+    f=film.load(id); note=f or dub.load(id); kind="film" if f else "dub" if note else j.get("kind"); told=f"{note['title']} ({LANG_NAMES[note['to']]})" if kind=="dub" else ""
+    return {"id":id,"kind":kind,"what":j.get("what"),"mode":(note or {}).get("mode"),"title":told or j.get("title") or (note or (about(m) if (m:=api.made(id)) else {})).get("title","")}
 
 def at_work():
     """The jobs that run or wait, the running one first."""
@@ -202,7 +207,7 @@ def health():
     w=setup.writer()
     voice=next((s[v] for v in engines.VOICES if s[v]["state"] in ("ready","starting","failed")),s["voice"])
     return {"engine":s["comfy"],"voice":voice,"writer":{"name":"Ollama","state":"ready" if w["running"] else "stopped","error":"" if w["has"] or not w["running"] else f"Its model {w['model']} is not on this computer yet."},
-            "needs":setup.needs(),"restarting":restart.on,"runs":RUNS,"outdated":outdated(),"jobs":at_work(),"ended":lately(),"away":place.gone(),"uncopied":copies.overdue(),"broken":broken(),"free":setup.disk(OUTDIR)}
+            "needs":setup.needs(),"restarting":restart.on,"runs":RUNS,"outdated":outdated(),"comes":fresh.found(RUNS),"jobs":at_work(),"ended":lately(),"away":place.gone(),"uncopied":copies.overdue(),"broken":broken(),"free":setup.disk(OUTDIR)}
 
 @router.get("/disk")
 def disk():
