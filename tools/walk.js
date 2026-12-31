@@ -284,6 +284,12 @@ async function walk(name){
     await page.evaluate(()=>acts.words({dataset:{id:F.scenes[0].id}})); await goes(link,()=>sel===F.scenes[0].id&&side==="sound");
     await open("work"); await open("film/"+id); assert(await page.evaluate(()=>!sel&&!member&&panel!=="cast"&&panel!=="voice"),"a film opened from elsewhere starts as ever");
   });
+  await does("keeps a button under the finger when a notice comes",async()=>{
+    await open("make/film"); await page.waitForFunction(()=>H); const button=page.locator("main [data-act=presets]"); if(look.hasTouch) return;  // a tap is too short for it
+    await page.evaluate(()=>{H.free=1e10; banner();}); await button.hover(); const at=await button.boundingBox(); await page.mouse.down();  // hover waits until the page has come to rest
+    await page.evaluate(()=>{H.free=1; banner();}); assert.deepEqual(await button.boundingBox(),at,"the button moved away"); await page.mouse.up(); await page.locator("dialog[open]").waitFor(); await until("the notice comes",()=>page.evaluate(()=>/almost full/.test(document.querySelector("#banner").textContent)&&!document.querySelector("#banner").hidden));
+    await page.keyboard.press("Escape"); await page.evaluate(()=>health());
+  });
   await does("opens a page once, also when Slate Studio is slow to answer",async()=>{
     await open("work"); const id=await page.evaluate(async()=>(await api("/film",{blank:true,mode:"film"})).fid), health=()=>page.waitForResponse(r=>new URL(r.url()).pathname==="/health"); let times=0, known;
     const slow=async r=>{await known; await pause(500); await r.continue();};  // the choices come after the state of the engines, which asks for them too
