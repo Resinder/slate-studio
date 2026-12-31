@@ -395,6 +395,9 @@ def take(ctx, s):
     """The take that is in the film, or None when the scene still has to be rendered (in this format)."""
     t=s["takes"][s["take"]] if s["take"] is not None else None
     return t if t and t["size"]==frame_size(ctx) and (OUTDIR/t["clip"]).is_file() else None
+def clip_of(ctx, s):
+    """What a scene shows and how long it lasts: its take, and a video of the user's own also in the format it had before. That one is fitted when the film is finished (see render); until then it is as long, cut and heard as ever."""
+    return take(ctx,s) or (t if own_take(s) and (OUTDIR/(t:=s["takes"][s["take"]])["clip"]).is_file() else None)
 def trim(t, ends):
     """Leave out seconds at the start and at the end of a take, in whole frames; None: show all of it. The clip itself stays as it is."""
     a,b=map(float,ends or (0,0)); fps=t.get("fps",32); t.pop("trim",None)
@@ -480,15 +483,15 @@ def heard(s): return s["sound"] or s["visual"]
 AIR = .5  # how loud the sound of a place is beside the effects
 def air(ctx, s):
     """The sound of the place that this scene shows, or None. A video that brings its own sound has that of its place in it."""
-    if clip_sound(take(ctx,s),s): return None
+    if clip_sound(clip_of(ctx,s),s): return None
     return next((x for i in s["cast"] for c in ctx["cast"] if c["id"]==i and c["kind"]=="place" and (x:=c["sample"] or {}).get("air") and (OUTDIR/x["wav"]).is_file()),None)
 def sounds(ctx, s):
     """Does the scene need sound effects? Not when the user's video brings its own sound, or when nobody says what is heard. Where the place has a sound, none are guessed from the picture."""
-    return bool(s["sound"] if air(ctx,s) else heard(s)) and not clip_sound(take(ctx,s),s)
+    return bool(s["sound"] if air(ctx,s) else heard(s)) and not clip_sound(clip_of(ctx,s),s)
 def effect(ctx, s):
     """The sound effects made for this scene, if they still fit: made from the same words, and long enough."""
-    x=s.get("sfx") or {}; x={**x,**{k:y[k] for y in (take(ctx,s) or {}).get("effects",[]) if y["of"]==x.get("wav") for k in ("wav","sec")}}  # in a scene where time changes, the version that was made for it
-    return x if x.get("of")==heard(s) and x["sec"]>=(take(ctx,s) or {"sec":s["seconds"]})["sec"] and (OUTDIR/x["wav"]).is_file() else None
+    x=s.get("sfx") or {}; x={**x,**{k:y[k] for y in (clip_of(ctx,s) or {}).get("effects",[]) if y["of"]==x.get("wav") for k in ("wav","sec")}}  # in a scene where time changes, the version that was made for it
+    return x if x.get("of")==heard(s) and x["sec"]>=(clip_of(ctx,s) or {"sec":s["seconds"]})["sec"] and (OUTDIR/x["wav"]).is_file() else None
 VERSIONS = 8  # of one sound that are kept, with the one in the film
 def noises(s):
     """Every version of the scene's sound effects, the oldest first; one of them is in the film (s["sfx"])."""
@@ -500,7 +503,7 @@ def long_enough(ctx, have):
     """{number of a scene: the versions of its effects that last as long as they are heard}. have: recordings()"""
     need={}; long=[b-a for a,b in spans(ctx).values()]
     for i,x in enumerate(have):
-        if x: need[x[2]]=max(need.get(x[2],0),x[1]+long[i],(take(ctx,ctx["scenes"][x[2]]) or {"sec":0})["sec"])
+        if x: need[x[2]]=max(need.get(x[2],0),x[1]+long[i],(clip_of(ctx,ctx["scenes"][x[2]]) or {"sec":0})["sec"])
     fits=lambda s,sec: [{"wav":x["wav"],"sec":x["sec"]} for x in noises(s) if x.get("of")==heard(s) and x["sec"]>=sec and (OUTDIR/x["wav"]).is_file()]
     return {n:fits(ctx["scenes"][n],sec) for n,sec in need.items()}
 JUMP = .02    # seconds: how long one recording crosses over to a later place of itself
@@ -509,7 +512,7 @@ CROSS = .8    # seconds in which the effects of a scene that goes on take the pl
 LONGEST = 60  # seconds: no more scenes share one recording
 def goes_on(ctx, i):
     """The place is the same as in the scene before, so its sound goes on: the shot continues, or both are parts of one clip that was split."""
-    s=ctx["scenes"][i]; t=take(ctx,s); p=take(ctx,ctx["scenes"][i-1]) if i else None
+    s=ctx["scenes"][i]; t=clip_of(ctx,s); p=clip_of(ctx,ctx["scenes"][i-1]) if i else None
     return bool(i and (s["continues"] and not own_take(s) or p and t and p["clip"]==t["clip"] and abs(p["sec"]-ends(p)[1]-ends(t)[0])<SOFT))
 def shares_sound(ctx, i):
     """Scene i goes on, and the same is heard in it as in the one before: one recording is enough for both."""
@@ -520,7 +523,7 @@ def recordings(ctx):
     for i,s in enumerate(ctx["scenes"]):
         x,at,n=out[-1] if i and out[-1] and shares_sound(ctx,i) else (None,0,0)
         if x and x["sec"]>=(at:=at+long[i-1])+long[i]: out.append((x,at,n))
-        else: x=sounds(ctx,s) and effect(ctx,s); out.append((x,ends(take(ctx,s) or {})[0],i) if x else None)
+        else: x=sounds(ctx,s) and effect(ctx,s); out.append((x,ends(clip_of(ctx,s) or {})[0],i) if x else None)
     return out
 def logo(ctx): return (ctx.get("logo") or {}).get("image")
 STORYTELLER = "warm, experienced storyteller, natural and unhurried"
@@ -983,10 +986,10 @@ def view(ctx, job=None, brief=False):
     if not brief:
         with models.once(): auto,autos=automatic(ctx)
     for i,s in enumerate(ctx["scenes"]):
-        t=take(ctx,s); n=s.get("narr"); x=have[i]
+        t=clip_of(ctx,s); n=s.get("narr"); x=have[i]; refit=bool(t) and not take(ctx,s) and not s["stale"]
         scenes.append({**{k:v for k,v in s.items() if k not in ("narr","sfx","noises","voices","endkey","likeness","before")}, "recording":(recording(s) or {}).get("own"),
             "line":n and {"wav":n["wav"],"sec":n["sec"],"fresh":bool(recording(s)) or n["key"]==narr_key(ctx,s),"parts":[{"at":p["at"],"sec":p["sec"],"wav":p["wav"]} for p in n.get("parts",[])],"versions":[] if brief else line_versions(ctx,s),**doubts(ctx,s)}, "on":goes_on(ctx,i), "effect":{"wav":x[0]["wav"],"at":x[1],"sec":x[0]["sec"],"fresh":True,"from":ctx["scenes"][x[2]]["id"],"versions":kept_.get(x[2],[])} if x else {"wav":s["sfx"]["wav"],"fresh":False} if (s.get("sfx") or {}).get("of") else None, "air":(x:=air(ctx,s)) and {k:x[k] for k in ("wav","sec","name")}, "talks":bool(mouth(ctx,s)) and not own_take(s), "still":not glides(s) and s["motion"] not in ("static","handheld"), "strangers":strangers(ctx,s), "strays":strays(ctx,s), "lands":bool(lands(ctx,s)),
-            "state":"new" if not t else "stale" if s["stale"] or outdated(ctx,s) else "ok",
+            "state":"new" if not t else "stale" if s["stale"] or refit or outdated(ctx,s) else "ok", "refit":refit,
             "broken":jumps(ctx,i), "meets":meets(ctx,i), "lost":lost(ctx,i), "whole":whole(ctx,s), "written":bool(captions.entry(ctx,s)), "films":None if brief else filmed(ctx,s),"auto":None if brief else autos[i]})
     states=[s["state"] for s in scenes]; f=ctx.get("file"); f=f if f and (OUTDIR/f).is_file() else None
     kept=beside(ctx["fid"])
@@ -1055,7 +1058,7 @@ def still(ctx, sid, at, out):
     """The picture that a scene's take shows at this second, as the file out. Returns what the photo of it takes over from the scene; attach() sets it. A video of the user's own gives it at its own size."""
     s=next((s for s in ctx["scenes"] if s["id"]==sid),None)
     if not s: raise KeyError(sid)
-    if not (t:=take(ctx,s)): raise ValueError("Render this scene first.")
+    if not (t:=clip_of(ctx,s)): raise ValueError("Render this scene first.")
     plain=even_time(t); fps=t.get("fps",32); at=(int(max(0,min(at,t["sec"]-1/fps))*fps+.01)-.5)/fps  # ffmpeg takes the first picture after it
     for src,sec in ([(t["source"],(pace.back(t["pace"],plain["sec"],at) if t.get("pace") else at)*t.get("speed",1))] if original(t) else [])+[(t["clip"],at)]:
         P.ff("-ss",f"{max(0,sec):.5f}","-i",OUTDIR/src,"-map","0:v:0","-vf",P.even(OUTDIR/src)+(P.sdr(OUTDIR/src) or "null"),"-frames:v","1",out)
@@ -1097,7 +1100,7 @@ def recut(j, ctx, s, what, value):
 
 def may_pace(ctx, s, points):
     """The points for repace(), in their bounds. ValueError, in words for the user, when time cannot run differently in this scene."""
-    t=even_time(take(ctx,s))
+    t=even_time(clip_of(ctx,s))
     if not t: raise ValueError("Render this scene first.")
     points=pace.checked(points,t["sec"])
     if points and t.get("lead"): raise ValueError("The lips follow the voice in this scene, so time runs evenly in it.")
@@ -1106,7 +1109,7 @@ def may_pace(ctx, s, points):
 def repace(j, ctx, s, points, sync=True):
     """Another take in which time runs as the points say (pace.py), also of a video that a model made; without points the take as it was. It keeps that one beside it (`plain`), and every change starts from there.
     sync: the sound of the clip and the scene's effects slow down with the picture. Voice, music and the sound of the place never do."""
-    points=may_pace(ctx,s,points); old=even_time(take(ctx,s)); a,b=ends(old); j["scene"]=s["id"]
+    points=may_pace(ctx,s,points); old=even_time(clip_of(ctx,s)); a,b=ends(old); j["scene"]=s["id"]
     n=next((n for n,x in enumerate(s["takes"]) if (OUTDIR/x["clip"]).is_file() and (x.get("pace") or [])==points and even_time(x)["clip"]==old["clip"] and (not points or x["sync"]==sync)),None)
     if n is None:
         P.check_stop(); j["step"]="Changing the time"; new=old
@@ -1174,7 +1177,7 @@ def need(ctx, again=()):
     st=ctx["settings"]; w,h=frame_size(ctx); W,H=P.larger(w,h,n) if (n:=lines(ctx)) else (w,h); short=LARGE.get(st["upscale"],0); area=max(w*h,short*short*max(w,h)/min(w,h)); size=long=0
     twice=2 if st["qc_check"] and st["autofix"] else 1  # a weak scene is made again
     for s in ctx["scenes"]:
-        t=take(ctx,s); new=to_render(ctx,s) or s["id"] in again; sec=s["seconds"] if new or not t else t["sec"]; long+=sec
+        t=clip_of(ctx,s); new=to_render(ctx,s) or s["id"] in again; sec=s["seconds"] if new or not t else t["sec"]; long+=sec
         if new and not own_take(s): size+=sec*w*h*DENSE["take"]*twice
         if n and (new or not t or not large(ctx,t).is_file()): size+=sec*W*H*DENSE["large"]
     long+=titles.card_sec(st); size+=long*(2*W*H*DENSE["step"]+area*DENSE["film"])
@@ -1240,7 +1243,7 @@ def together(ctx, s, parts):
     return {"key":narr_key(ctx,s),"wav":wav.name,"sec":P.ff_dur(wav),"parts":laid,**({"again":True} if any(p.get("again") for p in parts) else {})}
 def room(ctx, s):
     """Seconds that may be said in the scene without another take."""
-    t=take(ctx,s); return max(s["narr"]["sec"],t["sec"]-(t.get("lead") or 0)) if t else float("inf")
+    t=clip_of(ctx,s); return max(s["narr"]["sec"],t["sec"]-(t.get("lead") or 0)) if t else float("inf")
 def line_versions(ctx, s):
     """The versions of each line that can go into the film as it is, in the order in which they are said."""
     if recording(s) or not current(ctx,s): return []
@@ -1959,7 +1962,7 @@ def work(j, ctx, what="film", sid=None, text="", who=(), moment=None):
     scenes=ctx["scenes"]
     if what in ("cast","retouch","end","voice","sound","score","speed","fit","pace","same","alike","hear"):
         j["eta"]=time.time()+15; s=next((s for s in scenes if s["id"]==sid),None); j["scene"]=s and sid
-        if what=="score": compose(j,ctx,sum(length(take(ctx,x) or {"sec":x["seconds"]}) for x in scenes)+1+titles.card_sec(ctx["settings"]))
+        if what=="score": compose(j,ctx,sum(length(clip_of(ctx,x) or {"sec":x["seconds"]}) for x in scenes)+1+titles.card_sec(ctx["settings"]))
         elif what=="voice": narrations(j,ctx,[s],again=[int(text)] if text else range(len(turns(s))) if current(ctx,s) else ())
         elif what=="same": j["eta"]=time.time()+10+2*len(scenes); same(j,ctx,asked=True)
         elif what=="alike": one_look(j,ctx,text,sid)
@@ -2018,7 +2021,7 @@ def keeping(ctx, s, had, work):
 
 def effects(j, ctx, again=None):
     """Sound effects for the scenes that have none, or another version of those in the scene again. Scenes that share a recording get one that is long enough for all."""
-    scenes=ctx["scenes"]; full=[(take(ctx,s) or {"sec":s["seconds"]})["sec"] for s in scenes]; have=recordings(ctx)
+    scenes=ctx["scenes"]; full=[(clip_of(ctx,s) or {"sec":s["seconds"]})["sec"] for s in scenes]; have=recordings(ctx)
     if again:
         i=scenes.index(again)
         if have[i]: i=have[i][2]
@@ -2120,7 +2123,7 @@ def least(ctx, i, said):
 def spans(ctx):
     """{scene id: (its first second in the film, the second after it)}"""
     out={}; at=0
-    for i,s in enumerate(ctx["scenes"]): t=take(ctx,s); sec=(length(t) if t else s["seconds"])-(1/ctx["settings"]["fps"] if i else 0); out[s["id"]]=(at,at+sec); at+=sec
+    for i,s in enumerate(ctx["scenes"]): t=clip_of(ctx,s); sec=(length(t) if t else s["seconds"])-(1/ctx["settings"]["fps"] if i else 0); out[s["id"]]=(at,at+sec); at+=sec
     return out
 def carry(ctx, was):
     """The sounds the user laid under the film go with the scenes they are heard in. was: spans() from before."""

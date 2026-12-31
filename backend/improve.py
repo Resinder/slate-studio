@@ -209,7 +209,7 @@ def first(t):
 @functools.lru_cache(64)
 def _measure(source, sound, frame): return json.dumps((listen(OUTDIR/sound) if sound else [])+look(OUTDIR/source,frame))  # a file never changes under its name
 def mine(ctx, sid):
-    s=next(s for s in ctx["scenes"] if s["id"]==sid); t=film.take(ctx,s)
+    s=next(s for s in ctx["scenes"] if s["id"]==sid); t=film.clip_of(ctx,s)
     if not t or not t.get("source") or not film.original(t): raise ValueError("Choose a video of your own.")
     return s,t
 def measure(ctx, sid):
@@ -220,7 +220,7 @@ def apply(j, ctx, sid, kinds, strength=.7):
     def tell(s): P.check_stop(); j["step"]=s
     _,t=mine(ctx,sid); o=first(t); tell("Measuring"); strength=round(min(1,max(.1,float(strength))),2)
     found={x["kind"]:x["settings"] for x in measure(ctx,sid)["findings"] if x["kind"] in kinds and x["settings"].get("can",True)}; name=f"{ctx['fid']}_{uuid.uuid4().hex[:6]}"; better={"of":o,"kinds":[k for k in (*SOUND,*PICTURE) if k in found],"strength":strength}
-    pieces=[(s,x) for s in ctx["scenes"] if (x:=film.take(ctx,s)) and x.get("source") and first(x)==o]
+    pieces=[(s,x) for s in ctx["scenes"] if (x:=film.clip_of(ctx,s)) and x.get("source") and first(x)==o]
     same=next((x for s in ctx["scenes"] for x in s["takes"] if found and x.get("better")==better and (OUTDIR/x["source"]).is_file()),None)
     source,sound=(same["source"],same.get("sound0") or same.get("sound")) if same else (o["source"],o["sound"])
     if not same:

@@ -65,6 +65,23 @@ def test_edit():
     assert len(v["scenes"])==4 and v["scenes"][1]["own"] and not v["scenes"][1]["photo"], v
     send(f"/film/{v['fid']}/upload",picture("green.png","green"),404,scene="ffffff",at=1)
 
+def test_format():
+    """Another format of a film of the user's own videos: they are fitted when the film is finished. Until then they keep their length and what was cut, and nothing asks for a video model."""
+    v=api("POST","/film",{"blank":True,"mode":"edit","settings":{"fmt":"Custom","cw":256,"ch":144,"upscale":"None"}}); at=f"/film/{v['fid']}/upload"
+    v=send(at,video("own.mp4",4,"640x360","-f","lavfi","-i","sine=frequency=500:duration=4"),at=0); v=send(at,video("fast.mp4",8,"640x360"),at=1); v=run(v,"speed",v["scenes"][1]["id"],"2")
+    a,b=v["scenes"]; v=edit(v,scenes=[{**words(a),"trims":[[.5,2]]},{**words(a),"id":"aaaaaa","like":a["id"],"trims":[[2,0]]},{**words(b),"trims":[x.get("trim") for x in b["takes"][:-1]]+[[1,0]]}])
+    v=run(v); assert v["status"]=="done" and states(v)==["ok"]*3, v; was=P.ff_dur(OUT/v["file"]); assert abs(was-6.5)<.2, was
+    spans=lambda v: [round(y-x,2) for x,y in film.spans(film.load(v["fid"])).values()]; long=spans(v); trims=lambda v: [s["takes"][s["take"]].get("trim") for s in v["scenes"]]; cut=trims(v)
+    v=edit(v,settings={"cw":144,"ch":256}); assert states(v)==["stale"]*3 and all(s["refit"] for s in v["scenes"]) and v["status"]=="changed" and (spans(v),trims(v))==(long,cut), (v["status"],states(v),spans(v),long)
+    ctx=film.load(v["fid"]); s=ctx["scenes"][0]; film.clip_of(ctx,s); import captions; assert captions.can_hear(ctx,s) and not film.take(ctx,s) and v["estimate"]<20, v["estimate"]
+    v=edit(v,scenes=[{**words(v["scenes"][0]),"trims":[[1,2]]},*map(words,v["scenes"][1:])]); assert spans(v)[0]==round(long[0]-.5,2), "it can be cut before it is fitted"
+    from web import films as rooms; had=rooms.can_animate
+    def no(model): raise rooms.HTTPException(400,"no video model")
+    rooms.can_animate=no
+    try: v=run(v); x=send(f"/film/{api('POST','/film',{'blank':True,'mode':'edit','settings':{'fmt':'Custom','cw':256,'ch':144,'upscale':'None'}})['fid']}/upload",picture("still.png","green"),at=0); x=run(x); assert x["status"]=="done" and x["scenes"][0]["photo"], "a photo needs no video model either"
+    finally: rooms.can_animate=had
+    assert v["status"]=="done" and states(v)==["ok"]*3 and not any(s["refit"] for s in v["scenes"]) and P.ff_size(OUT/v["file"])==(144,256) and abs(P.ff_dur(OUT/v["file"])-was+.5)<.1, (P.ff_dur(OUT/v["file"]),was)
+    v=edit(v,settings={"cw":256,"ch":144}); assert states(v)==["stale"]*3; v=run(v,"pace",v["scenes"][0]["id"],json.dumps({"points":[[0,2,0]]})); v=run(v); assert v["status"]=="done" and P.ff_size(OUT/v["file"])==(256,144), v
 def test_studio():
     """Speed, volume, words and frame of a clip, and sounds laid anywhere under the film."""
     v=api("POST","/film",{"blank":True,"mode":"edit","settings":{"fmt":"Custom","cw":256,"ch":144,"upscale":"None"}}); at=f"/film/{v['fid']}/upload"; todo=f"/film/{v['fid']}/render"; CALLS.clear()
@@ -129,5 +146,5 @@ def test_studio():
     v=edit(v,scenes=[a,{**b,"enter":"","enter_sec":2}]); v=run(v); assert loud(v["file"],2.1,3.9)<-40; v=edit(v,scenes=[a,b]); assert v["status"]=="done", "the length of no transition changes nothing"
 
 if __name__=="__main__":
-    try: test_edit(); test_studio(); print("edit self-check OK")
+    try: test_edit(); test_format(); test_studio(); print("edit self-check OK")
     finally: shutil.rmtree(TMP,ignore_errors=True)

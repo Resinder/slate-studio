@@ -114,11 +114,12 @@ function textPanel(){
 }
 const filmPanels={
   look:()=>{const st=F.settings, format=`<span class="lab">Format</span>${shapes(st.fmt,true)}<div class="field"></div>`
-    +(st.fmt==="Custom"?`<div class="pair">${field("Width",`<input type="number" data-s="cw" min="256" max="1920" step="16" value="${st.cw}">`)}${field("Height",`<input type="number" data-s="ch" min="256" max="1920" step="16" value="${st.ch}">`)}</div>`:"");
+    +(st.fmt==="Custom"?`<div class="pair">${field("Width",`<input type="number" data-s="cw" min="256" max="1920" step="16" value="${st.cw}">`)}${field("Height",`<input type="number" data-s="ch" min="256" max="1920" step="16" value="${st.ch}">`)}</div>`:"")
+    +(F.scenes.some(s=>current(s)?.source)?`<p class="note small">${tr("Your own videos are only fitted to another format, which is quick. Their length and your cuts stay.")}</p>`:"");
     return (F.mode==="edit"?format+`<h3>For scenes made with AI</h3>`:"")+choice("look",lookOf(F.style)).replace("Automatic",F.style?"Your own words":"Choose a look")
     +field("The look in words, used in every scene",`<textarea data-g="style" maxlength="4000" placeholder="Medium, light, colours. English works best.">${esc(F.style)}</textarea>`)
     +(F.mode==="edit"?"":format)
-    +(F.scenes.some(s=>s.takes.length)?`<p class="note small">Another format or look means rendering the scenes again. Your takes are kept if you switch back.</p>`:"")
+    +(F.scenes.some(s=>s.takes.length&&!current(s)?.source)?`<p class="note small">Another format or look means rendering the scenes again. Your takes are kept if you switch back.</p>`:"")
     +levelsPart()+`<h3>What draws the pictures</h3>`+brush("imgmodel",`data-s="imgmodel"`,st.imgmodel)
     +brush("lora",`data-s="lora"`,st.lora||"",st.imgmodel)+`${st.lora?field("Its strength",`<select data-s="lora_weight">${STRENGTH.map(([v,n])=>opt(v,n,st.lora_weight??.8)).join("")}</select>`):`<p class="dust small">An add-on gives every picture one style.</p>`}`
     +(st.lora&&F.scenes.some(s=>s.image)?`<p class="note small">Used for pictures drawn from now on.</p>`:"")

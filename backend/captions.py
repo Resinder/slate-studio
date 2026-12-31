@@ -62,8 +62,8 @@ def source(t):
     return t and (((t.get("better") or {}).get("of") or {}).get("sound") or t.get("sound0") or t.get("sound"))
 def entry(ctx, s):
     """What was heard in the video that this scene shows, or None."""
-    t=film.take(ctx,s); return next((x for x in ctx.get("heard") or [] if x["wav"]==source(t)),None) if film.clip_sound(t,s) else None
-def can_hear(ctx, s): t=film.take(ctx,s); return bool(t and t.get("source") and film.clip_sound(t,s))
+    t=film.clip_of(ctx,s); return next((x for x in ctx.get("heard") or [] if x["wav"]==source(t)),None) if film.clip_sound(t,s) else None
+def can_hear(ctx, s): t=film.clip_of(ctx,s); return bool(t and t.get("source") and film.clip_sound(t,s))
 def onto(t, x):
     """When this second of the sound, as it came, is heard in the take."""
     x/=t.get("speed",1); return film.pace.there(t["pace"],t["plain"]["sec"],x) if t.get("pace") and t["sync"] else x
@@ -72,7 +72,7 @@ def into(t, x):
     return (film.pace.back(t["pace"],t["plain"]["sec"],x) if t.get("pace") and t["sync"] else x)*t.get("speed",1)
 def seen(ctx, s):
     """(entry, the numbers of its words that this clip shows)"""
-    x=entry(ctx,s); t=film.take(ctx,s)
+    x=entry(ctx,s); t=film.clip_of(ctx,s)
     if not x: return None,[]
     a,b=film.ends(t); lo,hi=into(t,a),into(t,t["sec"]-b); return x,[n for n,(_,p,q) in enumerate(x["words"]) if lo<=(p+q)/2<hi]
 def joined(words, lang): return ("" if lang in dub.LETTERS else " ").join(words)
@@ -88,7 +88,7 @@ def hear(j, ctx, sid, lang):
     """Write down what is said in this clip, or in every video that nobody listened to yet, and show it as captions."""
     found=False; done=set()
     for s in ctx["scenes"]:
-        if not can_hear(ctx,s) or (s["id"]!=sid if sid else entry(ctx,s)) or (wav:=source(film.take(ctx,s))) in done: continue
+        if not can_hear(ctx,s) or (s["id"]!=sid if sid else entry(ctx,s)) or (wav:=source(film.clip_of(ctx,s))) in done: continue
         done.add(wav); P.check_stop(); j["step"]="Writing down what is said"; j["scene"]=s["id"]
         got,words=heard_in(enhance.read(OUTDIR/wav),ctx["fid"],lang,lambda k: j.__setitem__("step",f"Writing down what is said, {min(99,int(k*100))}%"))
         found=found or bool(words)
