@@ -34,7 +34,7 @@ def files(ctx):
 def renamed(x, old, new):
     if isinstance(x,str): return x.replace(old,new)
     if isinstance(x,list): return [renamed(y,old,new) for y in x]
-    return {k:renamed(v,old,new) for k,v in x.items()} if isinstance(x,dict) else x
+    return {k.replace(old,new):renamed(v,old,new) for k,v in x.items()} if isinstance(x,dict) else x  # the keys too: "shape" of a scene is kept per file
 def clear(fid):
     for f in OUTDIR.glob(f"{fid}*"): film.discard(f.name)
 
@@ -87,7 +87,7 @@ def checked(x, key="", take=False):
     if key in WORDS and not (take and key=="sound"): return
     if isinstance(x,dict):
         for k,v in x.items():
-            if not re.fullmatch(r"\w{1,40}",k): raise ValueError(k)
+            if not re.fullmatch(rf"(?a:[\w-]{{1,80}}\.({ENDS}))" if key=="shape" else r"\w{1,40}",k): raise ValueError(k)
             checked(v,k,take or key=="takes")
     elif isinstance(x,list):
         for y in x: checked(y,key,take or key=="takes")
@@ -132,6 +132,7 @@ def unpack(src):
         ctx=film.complete({k:v for k,v in renamed(ctx,old,new).items() if k not in LEFT})
         for s in ctx["scenes"]:
             for t in s["takes"]: mended(t,new)
+            if not all(type(x) in (int,float) and 0<x<1e3 for x in (s.get("shape") or {}).values()): raise ValueError("shape")  # width/height of the photos of the user's own
             if x:=s["sketch"]:
                 if not re.fullmatch(own(new),x["image"]): raise ValueError("sketch")
                 s["sketch"]={"image":x["image"],**layout.checked(x,{c["id"] for c in ctx["cast"]})}

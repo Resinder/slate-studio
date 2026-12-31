@@ -99,6 +99,12 @@ def test_filmfile():
     finally: del jobs.JOBS[new]
     # an empty storyboard and a file of an older film without some fields
     v=api("POST","/film",{"synopsis":"x","settings":{"fmt":"Custom","cw":64,"ch":64}}); y=send("/film/open",again(fetch(f"/film/{v['fid']}/file"),lambda d:[d["film"]["scenes"][0].pop(k) for k in ("replies","fit")])); assert y["status"]=="draft" and len(y["scenes"])==3, y
+    # a photo of the user's own keeps its shape under the new name of its file, and with it how it lies in the frame
+    v=api("POST","/film",{"blank":True,"mode":"edit","settings":{"fmt":"Custom","cw":64,"ch":112}}); v=send(f"/film/{v['fid']}/upload",photo,use="picture",scene=v["scenes"][0]["id"]); at=lambda v: (c:=film.load(v["fid"]),c["scenes"][0])
+    c,s=at(v); assert film.whole(c,s) and s["shape"]=={s["image"]:1.5},s; data=fetch(f"/film/{v['fid']}/file")
+    for y in (send("/film/open",data),api("POST",f"/film/{v['fid']}/copy")): c,s=at(y); assert film.whole(c,s) and s["shape"]=={s["image"]:1.5} and s["image"].startswith(y["fid"]),s
+    before=sorted(f.name for f in OUT.iterdir())
+    for x in ({"../x.png":1.5},{"<b>.png":1.5},{"x.html":1.5},{"x.png":"1.5"},{"x.png":0},{"x.png":True},{"x.png":10**400},[1.5],"x"): send("/film/open",again(data,lambda d: d["film"]["scenes"][0].update(shape=x)),400); assert sorted(f.name for f in OUT.iterdir())==before,x
 def problem(fn):
     try: fn()
     except filmfile.Problem as e: return str(e)
