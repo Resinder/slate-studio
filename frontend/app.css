@@ -643,6 +643,9 @@ dialog li{margin:8px 0} dialog ul{list-style:none;padding:0;margin:0 0 16px}
   #side.ofscene{position:fixed;z-index:5;inset:auto 0 0;max-height:62dvh;margin:0;padding:12px 16px calc(12px + env(safe-area-inset-bottom));border:1px solid var(--line2);border-width:1px 0 0;border-radius:var(--R) var(--R) 0 0;box-shadow:0 -14px 40px #000a;scrollbar-gutter:auto;animation:rise .2s}
   .ofscene .shead{gap:12px;margin-bottom:10px} .ofscene .shead :is(img,.nopic){flex:none;height:64px;width:auto;max-width:112px;aspect-ratio:var(--ar,1.6);object-fit:cover;border-radius:10px;background:var(--s2)} .ofscene .nopic{display:grid;place-items:center;color:var(--dust)} .ofscene .shead small{display:block;font-size:13px;font-weight:400;font-stretch:100%} .ofscene .shead .icon{width:44px;min-height:44px}
   .ofscene #first textarea{min-height:84px;max-height:30dvh} .ofscene .do{margin-bottom:12px} .ofscene .do .tool{min-height:44px}
+  /* the sheet covers the viewer: while words are put on the picture, the picture stands above the sheet */
+  .film:not(.boarded):has(#fields:not([hidden]) [data-f=text]) #view{z-index:5} .film:not(.boarded):has(#fields:not([hidden]) [data-f=text]) #screen{position:fixed;inset:0 0 auto;height:calc(38dvh + var(--R));padding:env(safe-area-inset-top) 0 var(--R);background:#000;border-radius:0}
+  .film:not(.boarded):has(#fields:not([hidden]) [data-f=text]) .rough{width:min(100%,(38dvh - env(safe-area-inset-top))*var(--ar))} .film:not(.boarded):has(#fields:not([hidden]) [data-f=text]) #screen>:is(video,img){height:100%;max-height:100%}
   main:has(.ofscene){scroll-padding-bottom:calc(62dvh + 12px)} .film:has(.ofscene){padding-bottom:calc(62dvh + 12px)} body:has(.ofscene) #toast{inset:112px auto auto 50%}
 }
 @media (max-width:600px){

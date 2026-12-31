@@ -298,7 +298,7 @@ const speaker=s=>{const c=F.cast.find(c=>c.id===s.speaker); return c?`<b>${esc(n
 const quote=s=>s.recording?speaker(s)+"Your recording: "+esc(s.recording):linesOf(s).map(x=>speaker(x)+"“"+esc(x.narration)+"”").join(" ");
 function paintView(){
   $(".film").classList.toggle("storied",stepNow()==="story"&&F.mode!=="edit"); $(".film").classList.toggle("sheeted",checkOn); if(checkOn){$(".film").classList.remove("boarded"); glow($("#view"),F.scenes.map(thumb).find(Boolean)); viewer=SHEET; $("#view").style.setProperty("--ar",F.size[0]/F.size[1]); put($("#vtabs"),boardBar()); put($("#screen"),SHEET); put($("#cap"),""); put($("#shown"),""); return paintSheet();}
-  const s=scene(), t=s&&current(s), film=onFilm(), cards=onBoard(), quick=film&&rough(), edit=F.mode==="edit"; let media, note="", one="";
+  const s=scene(), t=s&&current(s), typed=wording(), film=onFilm()||typed, cards=onBoard(), quick=typed||film&&rough(), edit=F.mode==="edit"; let media, note="", one="";
   const blank=html=>`<div class="blank">${html}</div>`;
   if(film) media=!quick?`<video src="${url(F.file)}" controls playsinline aria-label="The whole film"></video>`:edit&&F.scenes.every(bare)?blank(`${noMouse?"<p>Your videos, photos and music</p>":`<p>Drop your videos, photos and music here.</p><p class="small">Or straight on the timeline, where they should go.</p>`}${busy()?"":`<button data-act="addfiles" data-k="firstfiles">${icon("upload")}Choose files</button>`}`):ROUGH;
   else if(!s) media=BOARD;
@@ -308,11 +308,12 @@ function paintView(){
   else media=blank(`<p>${esc(s.visual)||"This scene has no description yet."}</p>`+(s.continues&&F.scenes[0]!==s?`<p class="small">Starts where the previous scene ends.</p>`:busy()||noMouse?"":`<p class="small">Drop your own picture or video here to start from it.</p>`));
   if(cards){if(s&&!onSheet()&&/^<(img|video)/.test(media)) one=media; media=BOARD;}  // the board stays, and the scene is in the panel
   else if(s&&!film&&says(s)) note=`<p class="cap">${quote(s)}</p>`;
+  else if(typed) note=`<p class="dust small">${tr("A quick preview. The words are drawn into the film when it is rendered.")}</p>`;
   else if(quick&&media===ROUGH) note=`<p class="dust small">A quick preview. Titles and captions are drawn when the film is ${edit?"finished":"rendered"}.</p>`;
   const view=$("#view"), was=$(".board"); if(was) boardTop=was.scrollTop; $(".film").classList.toggle("boarded",cards&&phase!=="story"); view.style.setProperty("--ar",F.size[0]/F.size[1]); glow(view,s?thumb(s):F.scenes.map(thumb).find(Boolean)); if(rolling&&(!film||viewer!==media)) still(); viewer=media;
   put($("#vtabs"),edit?"":boardBar());
   wearLook(view,!film||quick,film?undefined:toneOf(s)); put($("#screen"),media); put($("#cap"),note); paintTrim(s,s&&!film&&!cards&&s.state!=="new"&&!(next(s)&&!old)&&t);
-  if(quick) show(); else if(film&&!rolling){const v=finished(); if(v&&!v.seeking&&Math.abs(v.currentTime-T)>.05) v.currentTime=T;}
+  if(typed){toWords(); follow();} if(quick) show(); else if(film&&!rolling){const v=finished(); if(v&&!v.seeking&&Math.abs(v.currentTime-T)>.05) v.currentTime=T;}
   put($("#shown"),one); if(cards){paintBoard(); if(!was&&boardTop) $(".board").scrollTop=boardTop;}
   seeZone();
 }

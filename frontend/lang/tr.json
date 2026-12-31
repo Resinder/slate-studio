@@ -1170,5 +1170,6 @@
 "Open its page": "Sayfasını aç",
 "Terms to accept once": "Bir kez kabul edilecek koşulları var",
 "You changed something here. Use the buttons to keep it or to close.": "Burada bir şey değiştirdin. Saklamak ya da kapatmak için düğmeleri kullan.",
-"As it happened: {name}": "Olanlara göre: {name}"
+"As it happened: {name}": "Olanlara göre: {name}",
+"A quick preview. The words are drawn into the film when it is rendered.": "Hızlı bir önizleme. Yazılar filme, film işlenirken çizilir."
 }
