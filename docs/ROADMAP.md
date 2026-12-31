@@ -141,6 +141,7 @@ Feature design docs live beside this file in `docs/`.
 - Your own clip or photo turned, mirrored, and placed in the frame (#360)
 - The versions of a film made again with one click after a change (#361)
 - Export: see every shape before it is made, and move the picture in the frame (#362)
+- Export: small enough to send, sound only, a GIF, and the loudness of television (#363)
 
 ## Under way
 - 1080p with detail and sound effects by default where the computer can (#304)
@@ -152,7 +153,6 @@ The reasons behind this order are in [needs-analysis.md](needs-analysis.md).
 **P1 — clear and easy to use (next)**
 - #347 Models page: which files your own workflows can use, and sound, upscalers and VAEs sorted by what they do;
   a newer version compared with the one you have, and updated with one button
-- Export: small enough to send, sound only, a GIF, and the loudness of television
 - Several words on a picture, each with its own time, place and colour
 - The rest of the interface in Turkish
 
