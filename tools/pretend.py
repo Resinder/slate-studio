@@ -29,6 +29,7 @@ def stands(im, mid, far):  # somebody stands in the middle of every picture
 posed.look=stands; posed.people=lambda im: [stands(im,None,None)[3]]; mend.strips=lambda im: [(0,im)]
 night.LONG=0; awake.unused=lambda: None; nights.start(); copies.EVERY=3; copies.start()  # nothing takes long here, and a film for the night does not wait until nobody uses this computer
 setup.get=setup.shortcut=fresh.get=fresh.back=no
+fresh.news=lambda: {"date":"","new":[],"note":"","source":fresh.SOURCE}  # nobody asks GitHub
 def counts(d, place=None):  # a download only counts up: the real one gets dozens of gigabytes
     for n in range(1,21):
         if models.paused(d): return False

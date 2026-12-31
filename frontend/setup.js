@@ -23,14 +23,18 @@ async function loadSetup(all){
   setupTimer=setTimeout(loadSetup,5000);  // the user installs Ollama in the meantime
 }
 // ---- what is new in this version (docs/news.md): on the first page and here until it is read; here also of every version, and the way back ----
-let N=null;                          // {version, new, all, back}
+let N=null;                          // {version, new, all, back, updates}
 async function loadNews(){try{N=await api("/news");}catch{return;} paintNews();}
-const newsList=x=>`<ul lang="en">${x.text.map(t=>`<li>${esc(t)}</li>`).join("")}</ul>`;
+const newsList=(x,first=99)=>{const ul=list=>`<ul lang="en">${list.map(t=>`<li>${esc(t)}</li>`).join("")}</ul>`, more=x.text.length-first;
+  return more>1?ul(x.text.slice(0,first))+`<details><summary>${tr("{n} more",{n:more})}</summary>${ul(x.text.slice(first))}</details>`:ul(x.text);};
 function paintNews(){
-  put($("#news"),N.new.length?`<section class="newer" aria-labelledby="newsname"><h2 id="newsname">${tr("New in Slate Studio {version}",{version:N.version})}</h2><button type="button" data-act="newsread">${tr("Got it")}</button><div class="told">${N.new.map(x=>(N.new.length>1?`<h3>${x.version}</h3>`:"")+newsList(x)).join("")}</div></section>`:"");
+  put($("#news"),N.new.length?`<section class="newer" aria-labelledby="newsname"><h2 id="newsname">${tr("New in Slate Studio {version}",{version:N.version})}</h2><button type="button" data-act="newsread">${tr("Got it")}</button><div class="told">${N.new.map(x=>(N.new.length>1?`<h3>${x.version}</h3>`:"")+newsList(x,4)).join("")}</div></section>`:"");
   if(page==="setup") put($("#versions"),(N.all.length?`<details><summary>${tr("What is new in each version")}</summary>${N.all.map(x=>`<h3>${x.version}</h3>${newsList(x)}`).join("")}</details>`:"")
-    +(N.back?`<p class="dust small">${N.back.number&&N.back.number!==N.version?tr("Before the update of {date} you had version {version}.",{date:dayMade(N.back.at*1000),version:N.back.number}):tr("The last update was on {date}.",{date:dayMade(N.back.at*1000)})} <button type="button" class="quiet" data-act="goback">${tr("Go back to the version before")}</button></p>`:""));
+    +(N.back?`<p class="dust small">${N.back.number&&N.back.number!==N.version?tr("Before the update of {date} you had version {version}.",{date:dayMade(N.back.at*1000),version:N.back.number}):tr("The last update was on {date}.",{date:dayMade(N.back.at*1000)})} <button type="button" class="quiet" data-act="goback">${tr("Go back to the version before")}</button></p>`:"")
+    +(N.updates?`<label class="small langpick">${tr("New versions of Slate Studio")} <select id="updates" data-k="updates">${opt("tell",tr("Tell me"),N.updates)}${opt("auto",tr("Install them when Slate Studio starts"),N.updates)}${opt("off",tr("Look only when I open this page"),N.updates)}</select></label>`:""));
 }
+document.addEventListener("change",async e=>{if(e.target.id!=="updates") return;
+  try{N=await api("/setup/updates",{way:e.target.value}); toast({tell:tr("Slate Studio looks once a day and tells you."),auto:tr("Slate Studio looks once a day, and installs a new version when you start it the next time."),off:tr("Slate Studio looks for a new version only when you open this page.")}[N.updates]);}catch(x){oops(x);} paintNews(); health();});
 const dayMade=at=>new Date(at).toLocaleDateString(SPEAKS.lang==="en"?"en-GB":SPEAKS.lang,{day:"numeric",month:"long",year:"numeric"});
 async function loadVersion(){ // asks GitHub, only when this page is opened
   await loadNews(); let v; try{v=await api("/setup/version");}catch(e){v={note:e.message,new:[]};} if(page!=="setup") return;
@@ -106,7 +110,7 @@ Object.assign(acts,together(acts,{
   getall:async()=>{const list=toGet(); adding=true; paintSetup();
     for(const [to,body] of list) try{got(await api(to,body));}catch(e){oops(e);}
     adding=false; paintSetup(); $("#loads")?.scrollIntoView({block:"center"}); if(document.activeElement===document.body) app.focus({preventScroll:true});},
-  renew:async b=>{if(!await ask("Update Slate Studio?","It gets the new version and starts again. You cannot render for a few minutes.","Update")) return; b.disabled=true;
+  renew:async b=>{if(!await ask("Update Slate Studio?","It gets the new version and starts again. You cannot render for a few minutes.","Update")) return; b.disabled=true; quietNow(NEWLATER);
     try{const j=await api("/setup/version",{}); toast("The update has started."); await jobDone(j);}catch(e){oops(e); b.disabled=false;} health();},
   newsread:async()=>{try{N=await api("/news",{}); paintNews(); app.focus({preventScroll:true});}catch(e){oops(e);}},
   goback:async b=>{if(!await ask(tr("Go back to the version before?"),tr("Slate Studio starts again as it was before the last update. Your films, files and settings stay. You can update again at any time."),tr("Go back"),tr("Cancel"),"primary")) return; b.disabled=true;
