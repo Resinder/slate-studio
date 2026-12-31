@@ -4,6 +4,7 @@ const EX={to:[],look:"fill",cuts:["6","15"],subs:[],open:""};  // the last choic
 const fullLength=()=>planned()+(F.settings.card?+F.settings.card_sec:0), cutLengths=()=>F.scenes.length>1?["6","15","30","60"].filter(n=>n<fullLength()*.85):[];
 const alike=p=>Math.abs(p.w/p.h*F.size[1]/F.size[0]-1)<.03;  // the film has this shape already
 const newSubs=()=>EX.subs.filter(k=>!F.subtitles.includes(k));  // chosen, and not there yet
+const versionName=k=>O.platforms[k]?.name||(k==="review"?tr("For review"):tr("For a video editor"));
 // Most people want the film or a version for a platform. The rest is a line each, and one of them is open at a time.
 const fold=(k,name,about,html)=>`<details name="export" data-fold="${k}"${EX.open===k?" open":""}><summary><h3>${name}</h3><span class="dust small">${about}</span></summary>${html}</details>`;
 document.addEventListener("toggle",e=>{const k=e.target.dataset?.fold; if(k) EX.open=e.target.open?k:EX.open===k?"":EX.open;},true);
@@ -20,6 +21,7 @@ function paintExport(){
     <section><div><h3>The film</h3><p class="dust">One video file, as you see it here.</p></div>${get(F.file,F.title+".mp4","Download",!F.exports.length)}</section>`
     +F.exports.map(x=>{const p=O.platforms[x.to]; return x.to==="review"?`<section class="made"><div><h3>For review, version ${F.review.sent.at(-1).no}</h3><p class="dust">One page with the film. The answer goes under Notes.</p></div>${reviewLink(x,true)}</section>`:p?`<section class="made"><div><h3>${esc(p.name)}</h3><p class="dust">${p.w}×${p.h}${alike(p)?"":x.look==="fit"?", whole picture":", frame filled"}</p></div>${get(x.file,`${F.title} (${p.name}).mp4`,"Download",true)}</section>`
       :`<section class="made"><div><h3>For a video editor</h3><p class="dust">Clips, sound tracks and a timeline</p></div>${get(x.file,F.title+" (editor).zip","Download zip",true)}</section>`;}).join("")
+    +(F.had.length?`<section class="had"><div><h3>${tr("Versions from before your change")}</h3><p class="dust">${esc(F.had.map(x=>versionName(x.to)).join(", "))}</p></div><div class="btnrow"><button type="button" class="quiet" data-act="forgethad"${busy()?" disabled":""}>${tr("Forget them")}</button><button type="button"${old?"":' class="primary"'} data-act="exporthad"${off}>${icon("redo")}${tr("Make them again")}</button></div></section>`:"")
     +(old?`<p class="note warn">The film does not have your last changes yet. Update it to make a new export.</p>`:"")
     +`<h3>For platforms</h3><p class="dust">Choose one or several.</p><div class="shapes" role="group" aria-label="Platforms">${Object.entries(O.platforms).map(([k,{name,w,h}])=>{const u=20/Math.max(w,h); return `<button type="button" ${pressed("to",k)} title="${w}×${h}"><i style="width:${w*u}px;height:${h*u}px"></i>${esc(name)}</button>`;}).join("")}</div>`
     +(picked.every(alike)?"":`<div class="seg" role="group" aria-label="How the picture fits">${[["fill","Fill the frame"],["fit","Whole picture"]].map(([v,n])=>`<button type="button" ${pressed("look",v)}>${n}</button>`).join("")}</div>
@@ -43,5 +45,6 @@ async function startExport(what,body){
 }
 const exportActs={
   exports:exportDialog, export:b=>startExport("export",{to:b.dataset.v==="platform"?EX.to:[b.dataset.v],look:EX.look}), moresubs:()=>startExport("subtitles",{langs:newSubs()}),
+  exporthad:()=>startExport("export",{again:true}), forgethad:async()=>{try{F.had=(await api(`/film/${F.fid}/had`,null,"DELETE")).had; paintExport(); $("#dialog [data-act=exporting]").focus();}catch(e){oops(e);}},
   exporting:b=>{const {f,v}=b.dataset; EX[f]=f==="look"?v:EX[f].includes(v)?EX[f].filter(x=>x!==v):[...EX[f],v]; paintExport(); $(`#dialog [data-f="${f}"][data-v="${v}"]`).focus();},
 };

@@ -59,7 +59,7 @@ def test_editor():
 
     # a transition, fades and an end card: they are on the second track, and the timeline is still the film
     old=OUT/v["exports"][0]["file"]; v=edit(v,scenes=[{**s,"enter":["","","dissolve"][i],"enter_sec":1} for i,s in enumerate(v["scenes"])],settings={"fade":True})
-    api("POST",f"/film/{fid}/export",{"to":"editor"},fail=400); v=run(v); assert v["exports"]==[] and v["status"]=="done" and not old.exists()
+    api("POST",f"/film/{fid}/export",{"to":"editor"},fail=400); v=run(v); assert v["exports"]==[] and v["had"]==[{"to":"editor","look":"fill"}] and v["status"]=="done" and not old.exists()
     v=make(v,"editor"); assert played(v)[1]==["fade-in","scene-03-dissolve","fade-out"]
     v=run(edit(v,settings={"card":True,"card_sec":2,"card_text":"The end","music":False,"sfx":False,"upscale":"1080p"})); v=make(v,"editor")
     d,above=played(v); assert above==["fade-in","scene-03-dissolve","end-card"] and not (d/"music.wav").exists() and not (d/"effects.wav").exists() and P.ff_size(d/"end-card.mp4")==(320,192), above
@@ -81,6 +81,17 @@ def test_platform(v):
         return was(j,ctx,tmp,p,look)
     export.for_platform=breaks; api("POST",f"/film/{v['fid']}/export",{"to":["shorts","reels","tiktok"]}); v=wait(v["fid"],ok=False); export.for_platform=was
     assert "no space" in v["error"] and v["exports"][-1]["to"]=="shorts" and "tiktok" in [x["to"] for x in v["exports"]] and parts==["Shorts (1 of 3)","Reels (2 of 3)"] and files()=={x["file"] for x in v["exports"]}, (v,parts)
+    # after a change it knows which versions it had, each with its look, and makes all of them again. One that fails is still remembered, and so is what an earlier change left
+    again=lambda **kw: api("POST",f"/film/{v['fid']}/export",{"again":True},**kw); again(fail=400); had=[{k:x[k] for k in ("to","look")} for x in v["exports"]]; assert len({x["look"] for x in had})==2 and v["had"]==[]
+    before=files(); v=run(edit(v,settings={"vol_music":37})); assert v["had"]==had and v["exports"]==[] and not files()&before
+    v=make(v,"feed","fit"); v=run(edit(v,settings={"vol_music":38})); had=[x for x in had if x["to"]!="feed"]+[{"to":"feed","look":"fit"}]; assert v["had"]==had,v["had"]
+    names=[config.PLATFORMS[x["to"]]["name"] for x in had if x["to"]!="editor"]; stop=names[-1]
+    def fails(j,ctx,tmp,p,look):
+        if p["name"]==stop: raise RuntimeError("no space")
+        return was(j,ctx,tmp,p,look)
+    export.for_platform=fails; again(); v=wait(v["fid"],ok=False); export.for_platform=was; assert v["had"]==had[-1:] and [{k:x[k] for k in ("to","look")} for x in v["exports"]]==had[:-1],(v["had"],v["exports"])
+    again(); v=wait(v["fid"]); assert v["had"]==[] and [{k:x[k] for k in ("to","look")} for x in v["exports"]]==had and files()=={x["file"] for x in v["exports"]}
+    v=run(edit(v,settings={"vol_music":39})); assert v["had"]==had and api("DELETE",f"/film/{v['fid']}/had")["had"]==[] and api("GET",f"/film/{v['fid']}")["had"]==[]; again(fail=400); v=make(v,"editor")
     # a film from before that kept one
     ctx=film.load(v["fid"]); ctx["export"]=ctx.pop("exports")[0]; film.save(ctx); assert [x["to"] for x in api("GET",f"/film/{v['fid']}")["exports"]]==["editor"]
     v=make(run(edit(v,settings={"card":False,"fade":False})),"tiktok"); plain=TMP/"plain.mp4"; shutil.copy(OUT/v["exports"][-1]["file"],plain); at=film.load(v["fid"])["said"][0][0]+.3
