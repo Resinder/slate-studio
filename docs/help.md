@@ -57,9 +57,9 @@ Your own videos, photos and music on a timeline. No model is needed.
 <!-- words: undo redo scene take character cast consistent same geri al sahne çekim karakter oyuncu kadro aynı görün tutarlı açılış yeniden çiz kendiliğinden kaydet -->
 The storyboard and the timeline of a film or an ad. Changes are saved by themselves; Ctrl+Z takes them back.
 
-1. **Four steps.** Story holds the words and the cast, Storyboard the pictures, Shoot shows how far the scenes are, Edit is the timeline. Each says how far it is, and you can go to any of them at any time. <!-- #steps -->
+1. **Four steps.** Story holds the words and the cast, Storyboard the pictures, Shoot shows how far the scenes are, Edit is the timeline. Each says how far it is, and you can go to any at any time. <!-- #steps -->
 2. **Choose a scene.** Click its card, or its clip on the timeline. Drag it to move it; on the timeline, pull its edges to trim it. On a phone it opens in a sheet, with the rest under More. <!-- .board,#strip -->
-3. **Change it.** With a scene chosen, its picture, movement, sound and text are here. Without one, these are the settings of the whole film: look, voice, music, text and finish. <!-- #side -->
+3. **Change it.** With a scene chosen, its picture, movement, sound and text are here. You see its text while you type it. Without one: look, voice, music, text and finish of the whole film. <!-- #side -->
 4. **Press the yellow button.** It always names what comes next, and how long that takes: “Draw the pictures”, then “All fine, shoot”, and “Export” at the end. “Render film”, beside it, makes everything at once. <!-- #acts -->
 
 A changed scene is marked “Edited”, and “Update film” renders only what changed. You can stop at any time: what is finished is kept, and “Continue” goes on from there.
@@ -70,7 +70,7 @@ Every render of a scene is kept as a take, and you choose which one is in the fi
 
 Under Voice, “Use your own voice” sounds most natural. Or say how the film is told, and Slate Studio makes a narrator for it. “Who tells the film” gives the narration to somebody of the cast, in the voice of their own lines. How a character sounds, for example “male, elderly, deep and hoarse”, stands under Cast: change the words, and their lines get another voice.
 
-“Try other openings”, in the step Story, suggests three other first scenes. Each one you choose becomes a film of its own beside this one, and only its first scene is made new. Show them to different people, and keep the one they stay for.
+“Try other openings”, in the step Story, suggests three other first scenes. Each you choose becomes a film of its own beside this one, and only its first scene is made new. Show them to different people, and keep the one they stay for.
 
 The cast holds people, places and things that come back. Slate Studio draws each one once and builds the scenes from that picture, so they stay the same; the time of day and the weather are those of the scene. This needs the model FLUX.2 klein.
 

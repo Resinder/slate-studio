@@ -180,6 +180,13 @@ async function walk(name){
   await does("makes the film",async()=>{
     await fetch(U+`film/${fid}/render`,{method:"POST",headers:{"Content-Type":"application/json"},body:'{"what":"film"}'}); await until("the film",async()=>(await get("film/"+fid)).file,90);
   });
+  await does("shows the words on a scene while they are typed",async()=>{
+    await open("film/"+fid); await page.evaluate(()=>{board=false; sheetMore=true; pick(F.scenes[1].id);}); await page.locator("#screen>video").waitFor(); await press("#side [data-act=side][data-v=text]"); assert(await page.locator("#screen>video").isVisible(),"without words the take stays");
+    const box=page.locator("#fields [data-f=text]"), seen=page.locator("#screen .put"), inside=()=>seen.evaluate(p=>{const a=p.getBoundingClientRect(), b=p.parentNode.getBoundingClientRect(); return a.height>4&&a.top>=b.top&&a.bottom<=b.bottom+1&&!!document.elementFromPoint(a.left+a.width/2,a.top+a.height/2)?.closest(".rough");});  // on a phone, not under the sheet
+    await box.fill("Istanbul, 1987"); await until("the words are on the picture",async()=>await seen.innerText()==="Istanbul, 1987"&&await inside()); assert(await page.locator("#screen .rough>.on").isVisible(),"no picture under the words"); assert.equal(await page.evaluate(()=>clipAt(T)),1);
+    await press("[data-act=textat][data-v=roll]"); await until("words that roll up are seen too",inside); await press("#side [data-act=side][data-v=picture]"); await page.locator("#screen>video").waitFor();
+    await press("#side [data-act=side][data-v=text]"); await press("[data-act=textat][data-v=bottom]"); await box.fill(""); await page.locator("#screen>video").waitFor(); await until("saved",()=>page.evaluate(()=>!pending&&!saving));
+  });
   await does("corrects one moment of a finished clip by hand",async()=>{
     await open("film/"+fid); await page.evaluate(()=>{pick(F.scenes[0].id); sheetMore=true; paintInfo();}); await press("[data-act=mend]"); const hand=page.locator("#mendgrips [data-id=rwri]"); await hand.waitFor(); assert(await page.locator("#mendgo").isDisabled());
     const had=(await get("film/"+fid)).scenes[0].takes.length, was=await hand.boundingBox(); await hand.focus(); await page.keyboard.press("ArrowUp"); await until("the hand went up",async()=>!await page.locator("#mendgo").isDisabled()&&(await hand.boundingBox()).y<was.y);

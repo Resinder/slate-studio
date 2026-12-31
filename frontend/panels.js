@@ -266,7 +266,7 @@ const panelActs={
   textat:b=>b.dataset.v!=="roll"&&scene().text.length>300?toast(tr("Only words that roll up can be longer than 300 letters.")):change(()=>scene().text_at=b.dataset.v), textsize:b=>change(()=>scene().text_size=b.dataset.v),
   change:async()=>{const id=sel, wish=await changeDialog(); if(wish) render("change",id,...wish);}, putin:b=>b.setAttribute("aria-pressed",b.getAttribute("aria-pressed")!=="true"),
   wish:b=>{const t=$("#dialog textarea"); t.value=b.dataset.v; t.focus();},
-  side:b=>{side=b.dataset.v; paintInfo(); paintFields();}, member:b=>{member=member===b.dataset.id?null:b.dataset.id; paintFields(); document.querySelector(`[data-k="m${b.dataset.id}"]`)?.focus();},
+  side:b=>{side=b.dataset.v; paintInfo(); paintFields(); paintView();}, member:b=>{member=member===b.dataset.id?null:b.dataset.id; paintFields(); document.querySelector(`[data-k="m${b.dataset.id}"]`)?.focus();},
   cast:b=>{change(()=>{const c={id:newId(),kind:b.dataset.v,name:"",look:"",image:null,own:false,double:"",manner:"",voice:"",sample:null,speed:1}; F.cast.push(c); member=c.id;}); $("#fields [data-c=name]").focus();},
   double:b=>{const o=someone(b); change(()=>{const c={id:newId(),kind:"person",name:tr("Shadow of {name}",{name:nameless(o)}).slice(0,60),look:"a living shadow: one solid black silhouette with a crisp outline, no face, no colours, no details inside",image:null,own:false,double:o.id,manner:"",voice:"",sample:null,speed:o.speed}; F.cast.splice(F.cast.indexOf(o)+1,0,c); member=c.id;}); $("#fields [data-c=look]").focus();},
   kindof:b=>change(()=>F.cast.find(c=>c.id===member).kind=b.dataset.v),
