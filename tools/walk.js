@@ -299,6 +299,18 @@ async function walk(name){
     await page.evaluate(()=>acts.words({dataset:{id:F.scenes[0].id}})); await goes(link,()=>sel===F.scenes[0].id&&side==="sound");
     await open("work"); await open("film/"+id); assert(await page.evaluate(()=>!sel&&!member&&panel!=="cast"&&panel!=="voice"),"a film opened from elsewhere starts as ever");
   });
+  await does("keeps a button under the finger when a notice comes",async()=>{
+    await open("make/film"); await page.waitForFunction(()=>H); const button=page.locator("main [data-act=presets]"); if(look.hasTouch) return;  // a tap is too short for it
+    await page.evaluate(()=>{H.free=1e10; banner();}); await button.hover(); const at=await button.boundingBox(); await page.mouse.down();  // hover waits until the page has come to rest
+    await page.evaluate(()=>{H.free=1; banner();}); assert.deepEqual(await button.boundingBox(),at,"the button moved away"); await page.mouse.up(); await page.locator("dialog[open]").waitFor(); await until("the notice comes",()=>page.evaluate(()=>/almost full/.test(document.querySelector("#banner").textContent)&&!document.querySelector("#banner").hidden));
+    await page.keyboard.press("Escape"); await page.evaluate(()=>health());
+  });
+  await does("opens a page once, also when Slate Studio is slow to answer",async()=>{
+    await open("work"); const id=await page.evaluate(async()=>(await api("/film",{blank:true,mode:"film"})).fid), health=()=>page.waitForResponse(r=>new URL(r.url()).pathname==="/health"); let times=0, known;
+    const slow=async r=>{await known; await pause(500); await r.continue();};  // the choices come after the state of the engines, which asks for them too
+    const count=r=>{if(r.method()==="GET"&&new URL(r.url()).pathname==="/film/"+id) times++;}; await page.route("**/options",slow); page.on("request",count);
+    try{await page.goto("about:blank"); known=health(); await open("film/"+id); await pause(1500);}finally{page.off("request",count); await page.unroute("**/options",slow);} assert.equal(times,1,"the film was opened "+times+" times");
+  });
   await does("paints over a part of a picture and has only that drawn anew",async()=>{
     await open("make/picture"); await press("[data-act=paintmade]"); await page.locator("#painting canvas[data-ready]").waitFor(); const box=await page.locator("#painting canvas").boundingBox(), x=box.x+box.width*.4, y=box.y+box.height*.5, was=page.url();
     if(look.hasTouch) await page.touchscreen.tap(x,y); else{await page.mouse.move(x,y); await page.mouse.down(); await page.mouse.move(x+40,y+10,{steps:4}); await page.mouse.up();}
