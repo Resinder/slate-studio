@@ -460,6 +460,8 @@ The graphics card does one job at a time. You can order several things: they run
 
 A film takes much longer than a picture. A shorter film, a smaller format and fewer pictures per second make it faster. The open film shows how long the rest takes. Slate Studio learns that from your own renders and remembers it. Until it has animated something on your graphics card, it says “not measured on this computer yet”: the time is then that of another card and can be far off. Enlarging the film to 1080p or 4K comes at the end.
 
+When you start a film, Quality shows how long each choice takes on your computer. “Quick look” is small and has no sound effects: good for trying a story. “Good” is 1080p, with fine detail and sound effects when their models are there. “Best” also animates in HD; it needs 32 GB of memory and a graphics card with 16 GB. With a preset, its own settings count until you choose another quality. You can change each setting later, under Finish.
+
 ## The engines and their lights
 <!-- engines -->
 <!-- words: light lights stop close quit exit shut gpu ışık kapat durdur motor çıkış ekran kartı -->
@@ -500,6 +502,8 @@ Slate Studio looks at every scene and makes a weak one again; under Finish you c
 It also listens to every line it speaks. Is it silent, cut off or noisy, does it sound like another person, does the voice fit sex and age? With the Dubbing models installed it also compares the words with yours. A weak line is said again by itself. What stays weak is named on the scene and on its block in the timeline, with a button that says it again. Lines from films made before this are not judged.
 
 When the film is put together, Slate Studio looks at it once more: is it as long as planned, is a part black, does the sound end early or distort? The panel of the film says what was looked at and how much was made again; what was not looked at is not counted. Your own videos and photos are left alone.
+
+Music or effects that cover a line are made quieter under it. If that is not enough, the scene says so. The scene also says when lips and voice are clearly apart. A style add-on is tried once with your picture model, with and without it; when both pictures look alike, the panel of the film and Look say so.
 
 ## Position, pose and movement of people
 <!-- stage #/make/film -->

@@ -145,10 +145,8 @@ Feature design docs live beside this file in `docs/`.
 
 **1 January 2027**
 - Somebody with many pictures opens at the pictures, not below them (#365)
-
-## Under way
-- 1080p with detail and sound effects by default where the computer can (#304)
-- Checks for covered words, lips against the voice, and add-ons without effect (#307)
+- One choice for the quality of a new film, with its time on this computer: 1080p, fine detail and sound effects where the computer can (#304)
+- The check of a film finds words that something covers, lips that are late, and an add-on that does nothing (#307)
 
 ## Prioritized backlog
 The reasons behind this order are in [needs-analysis.md](needs-analysis.md).
@@ -158,6 +156,7 @@ The reasons behind this order are in [needs-analysis.md](needs-analysis.md).
   a newer version compared with the one you have, and updated with one button
 - #366 All sides of a person or a place with one click, a scene that takes the side its camera sees, your own photo as a side, and a 3D model kept with them
 - #367 A new look says only what was said
+- The check of lips and of style add-ons tried on real takes and real add-ons: until now only on made-up ones (#307)
 - #368 Smaller graphics cards: measured, and Setup says before the download what works
 - Several words on a picture, each with its own time, place and colour
 - The rest of the interface in Turkish

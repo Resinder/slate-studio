@@ -19,6 +19,14 @@ DARK = "pix_th=0.06:pic_th=0.998"  # black for blackdetect: its own 98 % of the 
 ICE  = 2     # seconds in which not one pixel moves
 LATE = .3    # seconds a film may differ from its plan
 ENDS = 1.1   # seconds the sound may end before the picture: music that is reused may be one second short, see film.mix()
+COVER = 0    # dB that a voice has to be over everything else, between 300 and 4000 Hz, where words are understood
+CLEAR = 6    # dB that each of the others is brought under a voice it covered
+MOST  = 12   # dB: lower than that and people would miss the music or the effect; then it is said
+WORD  = .4   # seconds of a line that have to be covered, about a word
+OFF_LIPS = .3 # seconds between lips and voice. People notice a voice that is .13 late or .05 early (ITU-R BT.1359); this is what the measurement is sure of
+SURE  = .5   # how alike the movement of a mouth and its voice have to be, before anything is said about them
+ALONE = .15  # and by how much less they are alike at any other moment
+STYLE = .35  # from here on two pictures have another look, see style(). Tried on pictures of a real film: other details .1 to .3, drawn over by nine filters mostly .5 to 7; not yet on a real add-on
 WEIGHT = {"silent":100,"other":50,"fit":9,"voice":8,"cut":7,"words":5,"more":5,"noise":4,"rest":2}
 
 def _db(a): a=a[:len(a)//480*480].reshape(-1,480); return 10*np.log10((a**2).mean(1)+1e-9)  # hundredths of a second
@@ -88,3 +96,46 @@ def whole(film, plan, free=()):
         if sec-int(re.findall(r"Number of samples: (\d+)",said)[-1])/48000>ENDS: out.append({"what":"ends"})
         if float(re.findall(r"Peak level dB: (\S+)",said)[-1])>=0: out.append({"what":"clip"})
     return out
+
+def _power(a, rate=16000):
+    """The strength of a sound every hundredth of a second, evened out over about a syllable."""
+    n=rate//100; a=a[:len(a)//n*n].reshape(-1,n); return np.convolve((a**2).mean(1),np.ones(30)/30,"same")+1e-10 if len(a)>=30 else np.zeros(0)
+def covered(heard, lines, mend=True):
+    """Which lines cannot be understood because something else is as loud. heard: {voice, music, sfx: the sound as it is in the mix, see P.master_mix}. lines: [(scene, number of the line, from, to)] in seconds of the film.
+    -> {looked, lowered: how many, covered: [{scene, n, by: music|sfx}] that stay so}, {music|sfx: [(from, to, dB)] to turn it down}. mend: turn down what covers a line."""
+    p={k:_power(a) for k,a in heard.items()}; voice=p.pop("voice"); low={k:[] for k in p}; out={"looked":0,"lowered":0,"covered":[]}
+    for scene,n,a,b in lines:
+        at=slice(max(0,round(a*100)),max(0,round(b*100))); v=voice[at]; q={k:x[at] for k,x in p.items()}
+        if len(v)<20 or any(len(x)!=len(v) for x in q.values()) or (top:=np.percentile(v,90))<1e-6: continue  # too short, or a voice that is turned off
+        out["looked"]+=1; on=v>top*10**-1.2; least=min(WORD*100,on.sum()/2); hidden=lambda rest: on&(v<rest*10**(COVER/10))
+        hid=hidden(sum(q.values()))
+        if hid.sum()<least: continue
+        by=max(q,key=lambda k: q[k][hid].sum()); need={k:min(MOST,float(np.percentile(10*np.log10(x/v)[hid],90))+CLEAR) for k,x in q.items()} if mend else {}
+        need={k:round(d,1) for k,d in need.items() if d>=1}
+        for k,d in need.items(): low[k].append((a,b,d))
+        if hidden(sum(x*10**(-need.get(k,0)/10) for k,x in q.items())).sum()<least: out["lowered"]+=1
+        else: out["covered"].append({"scene":scene,"n":n,"by":by})
+    return out,low
+
+def lips(moves, rate, a, lead):
+    """Seconds by which the lips are later than the voice (below 0: earlier), or None when they do not match clearly, and at one place only. moves: how much the mouth moves, rate times a second (faces.mouth). a: the voice, which begins lead seconds into the clip.
+    A mouth moves where the voice changes, not where it is loud: compared with that, 53 real voices and pretend mouths gave no false alarm; compared with the loudness, up to one of three was wrong."""
+    n=len(moves); step=48000//rate; a=a[:len(a)//step*step].reshape(-1,step); most=round(rate*.8); near=round(rate*.2)
+    if n<rate or len(a)<rate: return None
+    even=lambda x: np.convolve(np.pad(x,1,"edge"),np.ones(3)/3,"valid"); loud=np.sqrt((a**2).mean(1)); voice=np.zeros(n); at=round(lead*rate); part=loud[:max(0,n-at)]; voice[at:at+len(part)]=part
+    v=even(np.abs(np.diff(np.minimum(voice/(np.percentile(loud,95)+1e-9),1.2)**.6,prepend=0))); m=even(np.minimum(moves,np.percentile(moves,95)))
+    def like(k):
+        x,y=(m[k:],v[:n-k]) if k>=0 else (m[:k],v[-k:]); return float(np.corrcoef(x,y)[0,1]) if x.std()>1e-9 and y.std()>1e-9 else 0.
+    all_={k:like(k) for k in range(-most,most+1)}; best=max(all_,key=all_.get)
+    return round(best/rate,2) if all_[best]>=SURE and all_[best]-max(x for k,x in all_.items() if abs(k-best)>near)>=ALONE else None
+
+def look(im):
+    """What makes the look of a picture (as OpenCV reads it), whatever it shows: its colours, its light, how much drawing there is in it from fine to coarse, and how hard its edges are."""
+    import cv2
+    k=512/max(im.shape[:2]); lab=cv2.cvtColor(cv2.resize(im,None,fx=k,fy=k,interpolation=cv2.INTER_AREA).astype(np.float32)/255,cv2.COLOR_BGR2LAB); g=x=lab[...,0]; ab=lab[...,1:]; fine=[]
+    for _ in range(3): small=cv2.pyrDown(x); fine.append(np.log2(np.abs(x-cv2.pyrUp(small,dstsize=x.shape[::-1])).mean()+.05)); x=small
+    d=np.diff(cv2.cvtColor(im,cv2.COLOR_BGR2GRAY).astype(np.float32),axis=1)**2
+    return np.r_[ab.mean((0,1)),ab.std((0,1))]/6,np.array([g.mean()/12,g.std()/8]),np.array(fine),np.array([.3*np.log2((d**2).mean()/(d.mean()**2+1e-6)+1e-6)])
+def style(a, b):
+    """How different two pictures look, by what differs most; from STYLE on it is seen."""
+    return round(max(float(np.linalg.norm(x-y)) for x,y in zip(look(a),look(b))),2)
