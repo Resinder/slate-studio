@@ -151,8 +151,8 @@ def grain(y, after=None):
     def rough(n): h,w=(k//24 for k in n.shape); return np.abs(n[:h*24,:w*24]).reshape(h,24,w,24).mean((1,3))*math.sqrt(math.pi/2)
     lone=lambda y: rough(y[:-2,:-2]+y[:-2,2:]+y[2:,:-2]+y[2:,2:]-2*(y[:-2,1:-1]+y[2:,1:-1]+y[1:-1,:-2]+y[1:-1,2:])+4*y[1:-1,1:-1])/6
     b=lone(y) if after is None else np.minimum(lone(y),lone(after-y)/math.sqrt(2)); h,w=b.shape; light=y[1:-1,1:-1][:h*24,:w*24].reshape(h,24,w,24).mean((1,3)); b=b[(light>20)&(light<235)]; return float(np.percentile(b,20)) if len(b)>8 else 0.0
-def look(f, frame=None):
-    """What is wrong with a picture: [finding]. frame: (width, height) of the film it is in."""
+def look(f, frame=None, turn=0):
+    """What is wrong with a picture: [finding]. frame: (width, height) of the film it is in. turn: by how many quarter turns it lies in it."""
     w,h=P.ff_size(f); sec=P.ff_dur(f); pre=P.even(f)+(P.sdr(f)+"," if P.sdr(f) else ""); W=WIDE if w>=h else round(WIDE*w/h/2)*2; H=round(W*h/w/2)*2; seen=[]; jumps=[]; dots=[]; out=[]
     for k in range(n:=max(1,min(SPOTS,int(sec*2)))):
         P.check_stop(); t=sec*(k+.3)/n; x=pictures(f,t,RUN,pre+f"scale={W}:{H}:flags=area")
@@ -175,6 +175,7 @@ def look(f, frame=None):
         for x in out:
             if x["kind"] in ("dark","cast","flat"): x["sure"]=min(x["sure"],.6)
     if min(w,h)<700: out.append(finding("detail",(1000-min(w,h))/800,f"It has only {min(w,h)} lines"+("" if models.has("detail") else ". New detail needs the model SeedVR2"),.5 if models.has("detail") else .3,can=models.has("detail"),minutes=round(P.DETAIL_RATE*30*sec*math.prod(P.larger(w,h))/6e7,1)))
+    if turn%2: w,h=h,w
     if frame and frame[1]>frame[0] and w/h>1.3*frame[0]/frame[1]: out.append(finding("upright",.6,"The film is upright and this clip is wide: it can fill the frame, with the faces in it",.6))
     return out
 @functools.cache
@@ -207,16 +208,16 @@ def first(t):
     """The user's own file and sound behind a take, also behind an improved one."""
     return (t.get("better") or {}).get("of") or {"source":t["source"],"sound":t.get("sound0") or t.get("sound")}
 @functools.lru_cache(64)
-def _measure(source, sound, frame): return json.dumps((listen(OUTDIR/sound) if sound else [])+look(OUTDIR/source,frame))  # a file never changes under its name
+def _measure(source, sound, frame, turn=0): return json.dumps((listen(OUTDIR/sound) if sound else [])+look(OUTDIR/source,frame,turn))  # a file never changes under its name
 def mine(ctx, sid):
     s=next(s for s in ctx["scenes"] if s["id"]==sid); t=film.clip_of(ctx,s)
     if not t or not t.get("source") or not film.original(t): raise ValueError("Choose a video of your own.")
     return s,t
 def measure(ctx, sid):
     """What can be better about a clip, always of the user's own file: {findings, on: what is mended now, strength}."""
-    _,t=mine(ctx,sid); o=first(t); b=t.get("better") or {}; return {"findings":json.loads(_measure(o["source"],o["sound"],tuple(film.frame_size(ctx)))),"on":b.get("kinds",[]),"strength":b.get("strength",.7)}
+    _,t=mine(ctx,sid); o=first(t); b=t.get("better") or {}; return {"findings":json.loads(_measure(o["source"],o["sound"],tuple(film.frame_size(ctx)),t.get("turn",0)%2)),"on":b.get("kinds",[]),"strength":b.get("strength",.7)}
 def apply(j, ctx, sid, kinds, strength=.7):
-    """Mend these kinds of what measure found, in every piece of the same recording in the film; none: the user's own file is shown again. What is trimmed, the speed and the format stay."""
+    """Mend these kinds of what measure found, in every piece of the same recording in the film; none: the user's own file is shown again. What is trimmed, the speed, the format and how the user laid it in the frame stay; "upright" goes over that while it is on."""
     def tell(s): P.check_stop(); j["step"]=s
     _,t=mine(ctx,sid); o=first(t); tell("Measuring"); strength=round(min(1,max(.1,float(strength))),2)
     found={x["kind"]:x["settings"] for x in measure(ctx,sid)["findings"] if x["kind"] in kinds and x["settings"].get("can",True)}; name=f"{ctx['fid']}_{uuid.uuid4().hex[:6]}"; better={"of":o,"kinds":[k for k in (*SOUND,*PICTURE) if k in found],"strength":strength}
@@ -226,15 +227,18 @@ def apply(j, ctx, sid, kinds, strength=.7):
     if not same:
         if o["sound"] and {*SOUND}&{*found}: sound=clean(OUTDIR/o["sound"],OUTDIR/f"{name}_better.wav",found,strength,tell).name
         if {*PICTURE}-{"upright"}&{*found}: source=redraw(OUTDIR/o["source"],OUTDIR/f"{name}_better_source",found,strength,tell,ctx["settings"]["fps"]).name
-    aim=None
-    if "upright" in found: import export; tell("Looking for faces"); aim=[round(x,3) for x in export.window([(OUTDIR/source,0,P.ff_dur(OUTDIR/source))],*film.frame_size(ctx),OUTDIR)]
-    done={}; made=lambda y: [y.get("source"),y.get("better"),y.get("speed",1),y.get("fit",""),y["size"],y.get("fps",32),y.get("pace"),y.get("sync")]
+    aims={}
+    def aim(turn=0, mirror=False):
+        """Where the faces are, in the picture as the user turned it."""
+        if (turn,mirror) not in aims: import export; tell("Looking for faces"); aims[turn,mirror]=[round(x,3) for x in export.window([(OUTDIR/source,0,P.ff_dur(OUTDIR/source))],*film.frame_size(ctx),OUTDIR,P.laid(turn,mirror))]
+        return aims[turn,mirror]
+    done={}
     for s,x in pieces:
-        fit="fill" if aim else (x.get("fit","") if not (x.get("better") or {}).get("fit") else x["better"]["fit"][0]); key=(x.get("speed",1),fit,str(x.get("pace")),x.get("sync")); new={**x,"source":source,"fit":fit}
-        for k in ("better","aim","said","small"): new.pop(k,None)
-        if found: new["better"]={**better,**({"fit":[(x.get("better") or {}).get("fit",[x.get("fit","")])[0]]} if aim else {})}
-        if aim: new["aim"]=aim
-        at=next((n for n,y in enumerate(s["takes"]) if made(y)==made(new) and y["size"]==film.frame_size(ctx) and (OUTDIR/y["clip"]).is_file()),None)
+        his=film.by_user(x); new={k:v for k,v in x.items() if k not in ("better","said","small",*film.LAID)}|{"source":source,**his}
+        if found: new["better"]={**better}
+        if "upright" in found: new["better"].update({"fit":[his["fit"]],**({"aim":his["aim"]} if "aim" in his else {})}); new.update(fit="fill",aim=aim(*(his[k] for k in ("turn","mirror") if k in his)))
+        key=json.dumps([new.get(k) for k in ("speed","fit","pace","sync",*film.LAID)])
+        at=next((n for n,y in enumerate(s["takes"]) if film.made_of(y)==film.made_of(new) and y["size"]==film.frame_size(ctx) and (OUTDIR/y["clip"]).is_file()),None)
         if at is not None:  # made before, or the user's own: used again
             if s["takes"][at] is not x: film.renamed(ctx,film.even_time(x)["clip"],film.even_time(s["takes"][at])["clip"]); film.trim(s["takes"][at],film.ends(x))
             s["take"]=at; s["stale"]=False; continue

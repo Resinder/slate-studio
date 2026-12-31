@@ -42,7 +42,9 @@ function mixed(name,p){ // how a transition looks at p (0-1): the new picture, t
     "smooth":[`mask-image:linear-gradient(to left,#000 ${q*1.4-40}%,transparent ${q*1.4}%)`],"wipe":[`clip-path:inset(0 0 0 ${100-q}%)`],"slide":[`translate:${100-q}%`,`translate:${-q}%`],"push up":[`translate:0 ${100-q}%`,`translate:0 ${-q}%`],
     "circle":[`mask-image:radial-gradient(circle,#000 ${3*q-150}%,transparent ${3*q-50}%)`],"zoom":[`opacity:${1-ease(2-2*p)}`,`scale:${1/Math.max(.05,ease(1-2*p))}`]}[name]||[`opacity:${p}`];
 }
-const nearer=s=>s?.closer?`;transform-origin:50% 40%;transform:scale(${1+s.closer/100})`:"";  // as concat_clips does it
+const wholePhoto=s=>s.photo&&(s.fit?s.fit==="whole":s.whole);
+const seenAt=s=>{const t=plays(s); return t?t.blur||t.better&&"fit" in t.better?null:t.aim:wholePhoto(s)?null:photoLies(s).aim;};  // the part that the user chose
+const nearer=s=>s?.closer?`;transform-origin:${(seenAt(s)||[.5,.4]).map(x=>x*100+"%").join(" ")};transform:scale(${1+s.closer/100})`:"";  // as concat_clips does it
 function cue(v,at){ // the video stands at this time, or goes on from there
   const off=Math.abs(v.currentTime-at);
   if(rolling){if(v.playbackRate!==haste) v.playbackRate=haste; if(v.paused&&!v.ended) v.play().catch(()=>{}); if(off>.3&&!v.seeking) v.currentTime=at;}
@@ -55,7 +57,7 @@ function show(t=T){
   const drawn=(s,i,o,not)=>{ // the element with the picture of clip i, o seconds after its start; without o it only waits there
     const k=plays(s); if(!k&&!s.image) return null; const key=s.id+(k?k.clip:s.image), el=free(k?vids:photos,key,not), fresh=el.dataset.key!==key; el.dataset.key=key;
     if(k){if(fresh){el.src=url(k.clip); el.currentTime=first(k,i);} if(o!==undefined) cue(el,Math.min(first(k,i)+o+(rolling?0:.2/(k.fps||32)),k.sec-.02)); return el;}
-    const [back,img]=el.firstChild.children; if(fresh) img.src=back.src=url(s.image); back.hidden=!(s.photo&&(s.fit?s.fit==="whole":s.whole)); el.firstChild.style.transform=s.photo?moved(s,Math.min(1,(o||0)/span(s,i))):"none"; return el;
+    const [back,img]=el.firstChild.children; if(fresh) img.src=back.src=url(s.image); back.hidden=!wholePhoto(s); img.style.cssText=lieStyle(s,!back.hidden); back.style.cssText=lieStyle(s,true); el.firstChild.style.transform=s.photo?moved(s,Math.min(1,(o||0)/span(s,i))):"none"; return el;
   };
   const on=drawn(s,i,o), took=on?mixOf(s,i):0, was=o<took?drawn(F.scenes[i-1],i-1,span(F.scenes[i-1],i-1)+o,on):null, look=was?mixed(s.enter,o/took):[];
   if(!was&&F.scenes[i+1]) drawn(F.scenes[i+1],i+1,undefined,on);  // the next one waits at its first picture

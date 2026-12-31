@@ -35,7 +35,7 @@ def test_keeper():
     v=run(v,"voice",v["scenes"][0]["id"]); assert items()[0]["sample"]["wav"]==wav  # the same voice, said again
     v=edit(v,cast=[{**x,"manner":"an old woman, hoarse"} if x["id"]==c["id"] else x for x in v["cast"]]); v=run(v,"voice",v["scenes"][0]["id"]); assert items()[0]["sample"]["wav"]!=wav  # another voice
     # undo takes back what was drawn, not that she is kept
-    r=api("POST",f"/film/{v['fid']}/render",{"what":"cast","scene":c["id"]}); before=raw(e); wait(v["fid"]); assert len(items())==1 and raw(e)!=before
+    before=raw(e); r=api("POST",f"/film/{v['fid']}/render",{"what":"cast","scene":c["id"]}); wait(v["fid"]); assert len(items())==1 and raw(e)!=before
     api("POST",f"/film/{v['fid']}/back",{"to":r["was"]}); assert who(v,"Işık")["saved"]==e["id"] and asked(v)["items"]==[],asked(v); v=run(v,"stills"); assert len(items())==1 and raw(e)==before
 
     # another picture updates the entry while only this film has it. Its looks stay, and say that they are from an earlier picture
