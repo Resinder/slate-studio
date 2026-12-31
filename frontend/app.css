@@ -184,7 +184,7 @@ main:has(.film){overflow:hidden auto}  /* a low window scrolls, instead of leavi
 #vtabs{display:flex;flex-wrap:wrap;justify-content:center;gap:8px} #vtabs:empty{display:none} #vtabs>button{background:#000a} #vtabs .seg{background:#000a}
 .screen{flex:1;min-height:0;width:100%;display:grid;place-items:center;border-radius:12px}
 .screen>video,.screen>img{max-width:100%;max-height:100%;width:100%;height:100%;object-fit:contain;min-height:0;min-width:0;display:block}
-.screen.drop{outline:2px dashed var(--yellow);outline-offset:-4px}
+.shot.drop,.tone.drop{outline:2px dashed var(--yellow);outline-offset:-4px} .screen.drop{outline:2px dashed var(--yellow);outline-offset:-4px}
 .blank{aspect-ratio:var(--ar);width:min(100%,max(300px,100cqh*var(--ar)));max-height:100cqh;border:1px dashed var(--line2);border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:10px 20px;text-align:center;color:var(--dust)}
 .blank p{flex:none;max-width:46ch;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
 .cap{max-width:64ch;text-align:center;font-size:17px;line-height:1.4;text-wrap:balance;color:var(--chalk);flex:none;padding-bottom:2px}
@@ -339,7 +339,7 @@ dialog.time{max-width:600px;padding-bottom:0} .time form{display:grid;grid-templ
 /* what an app covers of an upright film, and the words that were heard, see captions.js */
 .zoned{position:relative} .zone{position:absolute;z-index:3;pointer-events:none;overflow:hidden} .zone i{position:absolute;background:repeating-linear-gradient(135deg,#ff5a5a66 0 6px,#ff5a5a2e 6px 12px)} .zone i:nth-of-type(1){inset:0 0 auto;height:var(--t)} .zone i:nth-of-type(2){inset:var(--t) 0 var(--b) auto;width:var(--r)} .zone i:nth-of-type(3){inset:auto 0 0;height:var(--b)} .zone i:nth-of-type(4){inset:var(--t) auto var(--b) 0;width:var(--l)}
 .zone b{position:absolute;top:4px;left:4px;padding:1px 8px;border-radius:6px;background:#000c;color:#fff;font-size:12px}
-.heard ul{max-height:52vh;padding:4px 4px 6px} .heard textarea{flex:1;min-width:0;min-height:44px;margin:4px 0;resize:vertical} .heard .end{flex-wrap:wrap} button[data-act=captions]{width:100%;margin-bottom:8px}
+.heard ul{max-height:52vh;padding:4px 4px 6px} .heard textarea{flex:1;min-width:0;min-height:44px;margin:4px 0;resize:vertical} .heard .end{flex-wrap:wrap} button:is([data-act=captions],[data-act=swapfile]){width:100%;margin-bottom:8px}
 /* the look of the whole film, see finish.js */
 .screen>:is(video,img),.rough :is(video,.photo){filter:var(--look,none)} .rough::after{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:radial-gradient(circle farthest-corner,var(--corners,transparent,transparent))}
 .finishes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:10px} .finishes button{display:block;height:auto;min-height:44px;padding:4px 4px 8px;text-align:center;font-size:13px;line-height:1.25;white-space:normal} .finishes .pic{display:block;aspect-ratio:16/10;margin-bottom:6px;border-radius:6px;overflow:hidden;background:linear-gradient(100deg,#101418,#5b6f86 35%,#c98d5e 65%,#fff2dc)} .finishes img{width:100%;height:100%;object-fit:cover;display:block} .finishes button[aria-pressed=true]{border-color:var(--yellow);background:color-mix(in srgb,var(--yellow) 12%,var(--s1))}

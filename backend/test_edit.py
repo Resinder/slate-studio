@@ -145,6 +145,57 @@ def test_studio():
     v=run(v); assert abs(P.ff_dur(OUT/v["file"])-4)<.1 and loud(v["file"],2.6,2.9)>-40>loud(v["file"],3.3,3.9) and not CALLS, P.ff_dur(OUT/v["file"])
     v=edit(v,scenes=[a,{**b,"enter":"","enter_sec":2}]); v=run(v); assert loud(v["file"],2.1,3.9)<-40; v=edit(v,scenes=[a,b]); assert v["status"]=="done", "the length of no transition changes nothing"
 
+def test_in_place():
+    """Another file where one of the user's own is shown: everything that lies on the clip stays, and the one before is a take."""
+    CALLS.clear(); v=api("POST","/film",{"blank":True,"mode":"edit","settings":{"fmt":"Custom","cw":256,"ch":144,"upscale":"None"}}); at=f"/film/{v['fid']}/upload"
+    plain=lambda name,colour,sec,tone=0: media(name,"-f","lavfi","-i",f"color={colour}:s=256x144:r=30:d={sec}",*(["-f","lavfi","-i",f"sine=frequency={tone}:duration={sec}"] if tone else []),"-pix_fmt","yuv420p")
+    shown=lambda s: s["takes"][s["take"]]; plays=lambda s: round(shown(s)["sec"]-sum(shown(s).get("trim") or [0,0]),1)
+    v=send(at,plain("first.mp4","red",4)); v=send(at,plain("last.mp4","white",1)); a,b=map(words,v["scenes"])
+    a.update(trims=[[1,1]],text="Now open",vol=60); v=run(edit(v,scenes=[a,{**b,"enter":"dissolve"}])); a,b=v["scenes"]; assert plays(a)==2 and v["status"]=="done"
+    said=lambda s: {k:s[k] for k in ("id","text","vol","enter","enter_sec","narration","fit")}
+
+    # long enough: the same second of it, the same length; too short for that: its end; shorter than the piece: all of it
+    for sec,trim,long in ((6,[1,3],2),(2.5,[.5,0],2),(1.5,[0,0],1.5)):
+        w=send(at,plain(f"new{sec}.mp4","blue",sec,500),scene=a["id"]); s=w["scenes"][0]
+        assert said(s)==said(a) and said(w["scenes"][1])==said(b) and len(w["scenes"])==2 and [round(x,1) for x in shown(s).get("trim") or [0,0]]==trim and plays(s)==long, (sec,s)
+        assert len(s["takes"])==2 and s["take"]==1 and not s["photo"] and states(w)==["ok","ok"] and w["status"]=="changed", s
+        w=run(w); assert pixel(w["file"],.5)[2]>200>60>pixel(w["file"],.5)[0] and loud(w["file"],.2,.9)>-40 and not CALLS, (sec,pixel(w["file"],.5))
+        w=edit(w,scenes=[{**words(s),"take":0},words(w["scenes"][1])]); s=w["scenes"][0]; assert plays(s)==2 and s["image"]==a["image"] and w["status"]=="changed", s  # the one before is still there, cut as it was
+        v=edit(w,scenes=[words(s),words(w["scenes"][1])]); film_=film.load(v["fid"])
+        with film.lock: film_["scenes"][0]["takes"]=film_["scenes"][0]["takes"][:1]; film.save(film_)
+        v=api("GET",f"/film/{v['fid']}")
+
+    # its speed and its frame stay, and how time runs in it when there is enough of it
+    v=run(v,"speed",a["id"],"2"); v=run(v,"fit",a["id"],"whole"); s=v["scenes"][0]; had=plays(s)
+    w=send(at,plain("fast.mp4","blue",9,500),scene=a["id"]); s=w["scenes"][0]; t=shown(s); assert (t["speed"],t["fit"],plays(s))==(2,"whole",had) and abs(t["sec"]-4.5)<.1 and abs(P.ff_dur(OUT/t["sound"])-4.5)<.1, t
+    x=json.dumps({"points":[[0,2,0]],"sync":True}); w=run(w,"pace",a["id"],x); s=w["scenes"][0]; had=plays(s)
+    w=send(at,plain("paced.mp4","lime",12,500),scene=a["id"]); s=w["scenes"][0]; t=shown(s); assert t["pace"] and t["speed"]==2 and plays(s)==had and abs(t["plain"]["sec"]-6)<.1 and P.ff_dur(OUT/t["sound"])<t["plain"]["sec"], t
+    w=run(w); assert pixel(w["file"],.3)[1]>150 and w["status"]=="done"
+    w=send(at,plain("brief.mp4","blue",3),scene=a["id"]); s=w["scenes"][0]; t=shown(s); assert not t.get("pace") and "plain" not in t and t["speed"]==2, t
+
+    # a photo in the place of a video, a video in the place of a photo, and back
+    v=run(v,"speed",a["id"],"1"); long=plays(v["scenes"][0]); v=send(at,picture("still.png","lime","256x144"),scene=a["id"]); s=v["scenes"][0]
+    assert s["photo"] and s["take"] is None and s["seconds"]==long and said(s)|{"fit":0}==said(a)|{"fit":0} and v["scenes"][1]["enter"]=="dissolve", s
+    v=run(v); s=v["scenes"][0]; assert pixel(v["file"],.5)[1]>200 and not CALLS and v["status"]=="done"; still=s["take"]
+    n=len(s["takes"]); v=send(at,plain("moves.mp4","blue",5),scene=a["id"]); s=v["scenes"][0]; assert not s["photo"] and len(s["takes"])==n+1 and plays(s)==long, s
+    v=edit(v,scenes=[{**words(s),"take":still},words(v["scenes"][1])]); s=v["scenes"][0]; f=film.load(v["fid"])["scenes"][0]; assert s["photo"] and f["image"]==s["takes"][still]["photo"] and states(v)[0]=="ok" and v["status"]=="done", (s,f["image"])
+    v=edit(v,scenes=[{**words(s),"take":0},words(v["scenes"][1])]); s=v["scenes"][0]; assert not s["photo"] and states(v)[0]=="ok", s
+
+    # the pieces of a split clip: only the one, or all that are asked for; another clip is never touched
+    v=run(edit(v,scenes=[{**words(v["scenes"][1]),"trims":[[0,.5]],"enter":""},{**words(v["scenes"][1]),"id":"cccccc","like":b["id"],"trims":[[.5,0]],"enter":""},words(v["scenes"][0])])); one,two,other=v["scenes"]
+    w=send(at,plain("grey.mp4","blue",1),scene=one["id"]); assert [len(s["takes"]) for s in w["scenes"]]==[len(one["takes"])+1,len(two["takes"]),len(other["takes"])]
+    w=send(at,plain("both.mp4","lime",1),scene=one["id"],also="cccccc,nobody"); x,y,z=w["scenes"]; assert shown(x)["clip"]==shown(y)["clip"] and [plays(x),plays(y)]==[.5,.5] and shown(z)==shown(other), (x,y)
+    w=run(w); assert pixel(w["file"],.2)[1]>200 and pixel(w["file"],.8)[1]>200
+
+    # a sound of the user's own: where it lies, how loud and how fast it is stays
+    hum=lambda name,sec,hz: media(name,"-f","lavfi","-i",f"sine=frequency={hz}:duration={sec}")
+    w=send(at,hum("hum.wav",4,300),use="sound",at=.25); [x]=w["sounds"]; w=edit(w,sounds=[{**x,"from":1,"len":1,"vol":50,"fade_in":.2}]); w=api("POST",f"/film/{w['fid']}/sound/{x['id']}",{"speed":2}); [x]=w["sounds"]
+    kept=lambda x: {k:x.get(k) for k in ("id","at","vol","fade_in","speed")}
+    w=send(at,hum("better.wav",6,600),use="sound",scene=x["id"],_name="better.wav"); [y]=w["sounds"]; assert kept(y)==kept(x) and y["name"]!=x["name"] and (y["from"],y["len"])==(x["from"],x["len"]) and abs(y["sec"]-4.8)<.1, (x,y)
+    w=run(w); assert w["status"]=="done" and not CALLS
+    w=send(at,hum("short.wav",.6,600),use="sound",scene=x["id"]); [y]=w["sounds"]; assert kept(y)==kept(x) and y["from"]==0 and abs(y["len"]-.48)<.05, y
+    send(at,hum("none.wav",1,600),404,use="sound",scene="ffffff"); send(at,plain("none.mp4","blue",1),404,scene="nobody"); assert not CALLS
+
 if __name__=="__main__":
-    try: test_edit(); test_format(); test_studio(); print("edit self-check OK")
+    try: test_edit(); test_format(); test_studio(); test_in_place(); print("edit self-check OK")
     finally: shutil.rmtree(TMP,ignore_errors=True)

@@ -20,7 +20,7 @@ const toneFields=x=>slide(`data-y="vol"`,"How loud",x.vol,0,200,5,"%")
   +check(`data-y="talk"`,x.talk,"Somebody speaks in it","The music goes down for them, as it does for the narrator.")
   +lengthFields(x)
   +field("Starts at second",`<input type="number" data-y="at" min="0" max="36000" step="any" value="${+x.at.toFixed(2)}">`)
-  +`<p class="note small">Drag it on the timeline to move it. Pull its end to the right and it goes on, longer than its file. S splits it at the play head.</p>`;
+  +`<p class="note small">Drag it on the timeline to move it. Pull its end to the right and it goes on, longer than its file. S splits it at the play head.</p>`+swapButton();
 function toneTyped(k,v,el){
   const x=heldTone(); if(!x||el.type==="number"&&(!el.value||!el.checkValidity())) return;
   if(k==="lasts"||k==="speed") return;  // stretch.js
