@@ -259,7 +259,7 @@ The page where a voice is made, compared, changed and kept. It opens from the li
 3. **Make 4 voices.** Each time you get four other people. Listen and choose one, or ask for more. <!-- [data-act=fourvoices] -->
 4. **Or copy a real voice.** Record 10 to 30 seconds, or choose a recording, and say whose voice it is. Use only your own, or one whose owner agreed. <!-- #ownvoice -->
 
-To change one thing, choose a voice, move a slider and press “Change”. The person stays, and you hear before and after. Another sex or accent is another person: make new voices for that. The pace is heard at once.
+To change one thing, choose a voice, move a slider and press “Change”. The person stays, and you hear before and after. On a phone both buttons stay at the bottom, and the voices come above the sliders. Another sex or accent is another person: make new voices for that. The pace is heard at once.
 
 “Keep this voice” puts it into your library: with the person it belongs to, or under a name of its own. Opened from a film, it is used there too. Other films keep their copy and offer the new one under Cast.
 
