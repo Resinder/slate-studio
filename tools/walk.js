@@ -24,8 +24,10 @@ async function walk(name){
 
   let fid="";
   await does("writes a storyboard",async()=>{
-    await open("make/film"); await page.locator("textarea:visible").first().fill("A robot finds a flower."); await page.getByText("Write storyboard").first().click();
-    await page.waitForURL(/film\/\w{12}/); fid=page.url().split("/").pop(); await until("three scenes",async()=>await page.locator(".card").count()===3);
+    await open("make/film"); await page.locator("textarea:visible").first().fill("A robot finds a flower.");
+    await until("how long each quality takes",()=>page.evaluate(()=>[...document.querySelectorAll("#quality small")].filter(x=>x.textContent).length>=2)); assert.equal(await page.locator("#quality input:checked").inputValue(),"good"); await press("#quality label:has([value=quick])");  // the walk makes this film many times: 1080p would take it minutes
+    await page.getByText("Write storyboard").first().click();
+    await page.waitForURL(/film\/\w{12}/); fid=page.url().split("/").pop(); await until("three scenes",async()=>await page.locator(".card").count()===3); assert.equal(await page.evaluate(()=>F.settings.upscale),"None");
   });
   await does("keeps the maker's notes of a series, typed one after the other, and shows what the series uses in the library",async()=>{
     const say=(to,b)=>fetch(U+to,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)}), S="Walk "+name, k=s=>page.locator(`[data-k=${s}]`), f=new FormData(); f.append("name",S+" Ada"); f.append("look","a woman");
