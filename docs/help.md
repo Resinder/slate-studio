@@ -136,7 +136,7 @@ The + adds a scene from one sentence, a file, a title or a black moment.
 
 Pull the end of a sound to make it longer than its file: music goes on in time, wind without a gap, and a voice speaks slower. Its line sets how loud it is, its two dots fade it; so do its settings. Sounds move with their clips, unless you turn that off beside “T” or under Tools.
 
-A right click on a clip or a sound opens its menu. “Another file in its place”, there and in the settings, puts a better version of a file where the old one was: place, length, words, transition, speed and loudness stay. If the new one is shorter, you see its end, or a shorter clip. The old video stays as a take. Drop files on the timeline at any time; over a clip with Alt held, the file takes its place. A photo stands still, or the camera glides over it. The model Bernini-R can change a finished clip.
+A right click on a clip or a sound opens its menu. “Another file in its place”, there and in the settings, puts a better version of a file where the old one was: place, length, words, transition, speed and loudness stay. If the new one is shorter, you see its end, or a shorter clip. The old video stays as a take. Drop files on the timeline at any time; over a clip with Alt held, the file takes its place. A photo stands still, or the camera glides over it. “Turn, mirror, choose the part” in its settings shows all of a photo or clip of yours: turn it, mirror it, and drag the bright part to what the film should show. The model Bernini-R can change a finished clip.
 
 ## Video
 <!-- video #/make/video -->
