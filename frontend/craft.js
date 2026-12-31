@@ -59,7 +59,63 @@ const took=(v,msg)=>{F=v; turned(v); paint(); paintFields(); toast(msg);};  // t
 const traits=v=>["gender","age","pitch","accent","style"].map(k=>v[k]).filter(Boolean), instruct=v=>[...traits(v),v.own?.trim()].filter(Boolean).join(", ");
 const plain=w=>cap(w.replace(/ (pitch|accent)$/,"").replace(/^(american|british|australian|canadian|indian|chinese|japanese|korean|portuguese|russian)$/,cap));
 
+// ---- one colour: every field for one is a button that opens the same panel, with the colours of the brands, the last ones used, a code to type and the browser's own picker ----
+// The value stands in a hidden field beside the button and tells the page of a change as any other field does. The panel lies outside the page, so that it stays while the page paints itself again.
+const hexOf=text=>{const m=String(text).trim().match(/^#?([0-9a-f]{3}|[0-9a-f]{6})$/i); return m?"#"+(m[1].length===3?m[1].replace(/./g,"$&$&"):m[1]).toLowerCase():"";};
+const parts=c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16));
+const shine=c=>parts(c).map(v=>v/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4).reduce((n,v,i)=>n+v*[.2126,.7152,.0722][i],0);
+const apart=(a,b)=>{const [x,y]=[shine(a),shine(b)].sort((m,n)=>m-n); return (y+.05)/(x+.05);};  // as poster.contrast on the server
+const cardInk=ground=>parts(ground).reduce((n,v,i)=>n+v*[.299,.587,.114][i],0)<140?"#ffffff":"#111111";  // the words of the end card, as titles.py chooses them
+const hard=(ground,ink)=>!ground||apart(ground,ink||cardInk(ground))>=4.5?"":`<p class="note warn">${ink?tr("The words are hard to read on this ground. Make one of the two lighter or darker."):tr("The words of the end card are hard to read on this colour. Make it lighter or darker.")}</p>`;
+const hardNote=(ks,...colours)=>`<div class="hard" data-of="${ks}">${hard(...colours.map(hexOf))}</div>`;  // ks: the fields it is about, the ground first
+const lately=(list,c)=>[c,...list.filter(x=>x!==c)].slice(0,8);
+let hues=[]; try{const l=JSON.parse(localStorage.getItem("slate.hues")); if(Array.isArray(l)) hues=l.map(hexOf).filter(Boolean).slice(0,8);}catch{}
+// label: HTML; k: its name on the page; attrs: of the field that holds the value; more: of the whole
+const hue=(label,k,attrs,value,more="")=>{const v=hexOf(value)||"#000000";
+  return `<div class="field hue"${more}><span class="lab">${label}</span><button type="button" popovertarget="hues" data-act="hue" data-k="${k}" aria-haspopup="dialog" aria-label="${label}: ${v}"><i style="background:${v}"></i></button><input type="hidden" ${attrs} value="${v}"></div>`;};
+let huesBox, hueKey="", hueWas="";     // the panel, held here because a dialog that is emptied takes it off the page; the field it is open for, and its colour before
+const hueButton=k=>document.querySelector(`[data-act=hue][data-k="${CSS.escape(k)}"]`), hueNow=k=>hueButton(k)?.parentNode.querySelector("input").value;
+const brandWorn=()=>page==="film"?F?.brand?.id:page==="brands"?kit?.id:$("#billlook")&&bill?library.find(x=>x.id===bill.id)?.brand:"";
+function keepHue(){ // among the last ones used
+  const v=hueNow(hueKey); if(!v||v===hueWas) return; hueWas=v; hues=lately(hues,v); try{localStorage.setItem("slate.hues",JSON.stringify(hues));}catch{}  // a browser may refuse
+}
+function openHues(b){
+  const box=huesBox??=$("#hues"); if(box.matches(":popover-open")){keepHue(); if(b.dataset.k!==hueKey) box.hidePopover();}  // open for another field: the browser would now close it, so that it opens it instead
+  const label=b.parentNode.querySelector(".lab").innerHTML, worn=brandWorn(), brands=brandList().map(x=>x.id===kit?.id?kit:x).sort((x,y)=>(y.id===worn)-(x.id===worn)); hueKey=b.dataset.k; hueWas=hueNow(hueKey);
+  const dab=(c,name)=>`<button type="button" data-act="huepick" data-v="${c}" title="${name}" aria-label="${name}"><i style="background:${c}"></i></button>`;
+  const row=(name,dabs)=>`<div class="dabs" role="group" aria-label="${name}"><span>${name}</span>${dabs}</div>`, named=[["ground",tr("Ground")],["ink",tr("Words")],["accent",tr("Accent")]];
+  box.setAttribute("aria-label",b.parentNode.querySelector(".lab").textContent);
+  box.innerHTML=`<div class="shead"><h2>${label}</h2><button type="button" class="icon quiet" popovertarget="hues" popovertargetaction="hide" aria-label="${tr("Close")}">${icon("x")}</button></div>
+    ${brands.length?`<div class="kits">${brands.map(x=>row(esc(x.name),named.map(([k,n])=>dab(hexOf(x[k]),`${n}, ${hexOf(x[k])}`)).join("")+(x.extra||[]).map((c,i)=>dab(hexOf(c),`${tr("Colour {n}",{n:i+4})}, ${hexOf(c)}`)).join(""))).join("")}</div>`:""}${hues.length?row(tr("Last used"),hues.map(c=>dab(c,c)).join("")):""}
+    <div class="pair">${field(tr("Colour code"),`<input type="text" data-hue="code" maxlength="7" autocomplete="off" spellcheck="false" placeholder="#2f7d4f">`)}${field(tr("Another colour"),`<input type="color" data-hue="own">`)}</div><div role="status"></div>`;
+  tellHues(); (box.querySelector("[aria-pressed=true]")||box.querySelector("[data-act=huepick]")||box.querySelector("button")).autofocus=true; dock(box,b);
+}
+function tellHues(from){ // everything that shows the colour, but not the field it is being chosen in
+  const v=hueNow(hueKey); if(!v) return;
+  huesBox.querySelectorAll("[data-act=huepick]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.v===v)); huesBox.querySelectorAll("[data-hue]").forEach(el=>{if(el!==from){el.value=v; el.removeAttribute("aria-invalid");}});
+  document.querySelectorAll(".hard").forEach(el=>{el.innerHTML=hard(...el.dataset.of.split(" ").map(hueNow));});
+  put(huesBox.querySelector("[role=status]"),[...document.querySelectorAll(".hard")].find(el=>el.dataset.of.split(" ").includes(hueKey))?.innerHTML||"");
+}
+function hueSet(v,from){
+  const b=hueButton(hueKey); if(!b||b.matches(":disabled")) return huesBox.hidePopover(); const el=b.parentNode.querySelector("input");
+  if(el.value!==v){
+    el.value=v; b.firstChild.style.background=v; b.setAttribute("aria-label",`${b.parentNode.querySelector(".lab").textContent}: ${v}`);
+    let e=b; while(e&&!e._html) e=e.parentElement; if(e) e._html="";  // it shows something else now than what was painted: put() must not take it for the same
+    el.dispatchEvent(new Event("input",{bubbles:true}));
+  }
+  tellHues(from);
+}
+document.addEventListener("input",e=>{const el=e.target; if(!el.dataset.hue) return; const v=hexOf(el.value); el.setAttribute("aria-invalid",!v); if(v&&el.value.trim().length>5) hueSet(v,el);});  // #2f7 may still become #2f7d4f
+document.addEventListener("change",e=>{if(e.target.dataset.hue==="code"){const v=hexOf(e.target.value); v?hueSet(v):tellHues();}});
+document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.dataset?.hue==="code"){e.preventDefault(); const v=hexOf(e.target.value); if(v){hueSet(v); huesBox.hidePopover();}}});
+document.addEventListener("toggle",e=>{
+  if(e.target.id!=="hues"||e.newState!=="closed") return; keepHue();
+  const a=document.activeElement; if(a===document.body||huesBox.contains(a)) hueButton(hueKey)?.focus({preventScroll:true});  // the page may have painted the button anew
+},true);
+window.addEventListener("hashchange",()=>huesBox?.matches(":popover-open")&&huesBox.hidePopover());
+
 const craftActs={
+  hue:openHues, huepick:b=>hueSet(b.dataset.v),
   choose:b=>{const k=b.dataset.v, again=()=>document.querySelector(`[data-k="c${k}"]`)?.focus(); chooser(k,b.dataset.now,v=>{
     if(page==="quick"){Q[k]=v; b.outerHTML=choice(k,v); askAuto();} else if(page==="films"){DRAFT.style=O.looks[v]||""; paintBrief();}
     else if(k==="look"){if(v) change(()=>F.style=O.looks[v]);} else change(()=>scene()[k]=v); again();});},

@@ -5,14 +5,15 @@ const GETS={open:false,key:"",out:null,error:"",edit:"",asked:0};
 const FREE=["style","shot","angle","light","lens"];  // left on Automatic, they are not mentioned
 const PARTED={style:["Look of the film"],shot:["Shot size","picture","[data-k=cshot]"],angle:["Camera angle","picture","[data-k=cangle]"],light:["Light","picture","[data-k=clight]"],lens:["Lens","picture","[data-k=clens]"],
   visual:["What we see","picture","[data-f=visual]"],where:["Position and pose","picture","#fields [data-act=stage],[data-f=blocking]"],camera:["Camera move","move","[data-k=cmotion]"],action:["What moves","move","[data-f=action]"],
-  moves:["Position and pose at the end","move","#fields [data-act=stage]"],ending:["How it ends","move","[data-f=ending]"],spoken:["Who speaks, and what","sound","[data-f=narration]"]};
+  moves:["Position and pose at the end","move","#fields [data-act=stage]"],ending:["How it ends","move","[data-f=ending]"],spoken:["Who speaks, and what","sound","[data-f=narration]"],
+  turn:[tr("On the way to the other style"),"picture","[data-turn=from]"],turning:[tr("Turning into the other style"),"picture","[data-turn=until]"]};
 const NOTHING={video:"Nothing: this is your own video.",own:"Nothing: this is your own picture.",before:"Nothing: the scene goes on from the last picture of the one before.",photo:"Nothing: the photo is moved without a model."};
 const getsPart=s=>joint(s)?"":`<details id="gets"${GETS.open?" open":""}><summary>What the model gets${Object.keys(s.reworded||{}).length?` <span class="dust small">partly in your words</span>`:""}</summary><div class="gets"></div></details>`;
 const partName=k=>PARTED[k]?.[0]||`How ${esc(nameless(F.cast.find(c=>"look_"+c.id===k)||{kind:"person"}))} looks`;
 function partRow(x){
   const k=x.part, name=partName(k), b=(act,ic,label)=>`<button type="button" class="quiet icon" data-act="${act}" data-v="${k}" data-k="${act}${k}" title="${label}" aria-label="${label}: ${name}"${busy()?" disabled":""}>${icon(ic)}</button>`;
   if(!x.slate) return "";
-  if(GETS.edit===k) return `<li class="open"><form id="getsform" data-gets="${k}"><label for="getsword">${name}</label><textarea id="getsword" maxlength="2000">${esc(x.text||x.slate)}</textarea><div class="btnrow"><button class="primary">Use my words</button><button type="button" data-act="getsshut">Cancel</button></div></form></li>`;
+  if(GETS.edit===k) return `<li class="open"><form id="getsform" data-gets="${k}"><label for="getsword">${name}</label><textarea id="getsword" maxlength="2000">${esc(x.text||x.slate)}</textarea><div class="btnrow"><button class="primary">Use your words</button><button type="button" data-act="getsshut">Cancel</button></div></form></li>`;
   return `<li${x.mine?` class="own"`:""}><button type="button" class="from" data-act="getsfrom" data-v="${k}">${name}</button><span class="tools">${b("getsedit","pen","Say it differently")}${x.mine?b("getsback","undo","Take it back"):b("getsout","x","Leave it out")}</span>
     <p>${x.text?esc(x.text):`<span class="dust">Left out</span>`}</p>${x.mine?`<p class="dust small"><b>${x.text?"Your words":"Left out by you"}.</b> ${x.moved?"What Slate Studio would say has changed since: ":"Slate Studio would say: "}${esc(x.slate)}</p>`:x.text!==x.slate?`<p class="dust small">In English, from: ${esc(x.slate)}</p>`:""}</li>`;
 }

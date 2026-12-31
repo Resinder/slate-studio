@@ -62,13 +62,19 @@ def source(t):
     return t and (((t.get("better") or {}).get("of") or {}).get("sound") or t.get("sound0") or t.get("sound"))
 def entry(ctx, s):
     """What was heard in the video that this scene shows, or None."""
-    t=film.take(ctx,s); return next((x for x in ctx.get("heard") or [] if x["wav"]==source(t)),None) if film.clip_sound(t,s) else None
-def can_hear(ctx, s): t=film.take(ctx,s); return bool(t and t.get("source") and film.clip_sound(t,s))
+    t=film.clip_of(ctx,s); return next((x for x in ctx.get("heard") or [] if x["wav"]==source(t)),None) if film.clip_sound(t,s) else None
+def can_hear(ctx, s): t=film.clip_of(ctx,s); return bool(t and t.get("source") and film.clip_sound(t,s))
+def onto(t, x):
+    """When this second of the sound, as it came, is heard in the take."""
+    x/=t.get("speed",1); return film.pace.there(t["pace"],t["plain"]["sec"],x) if t.get("pace") and t["sync"] else x
+def into(t, x):
+    """The other way."""
+    return (film.pace.back(t["pace"],t["plain"]["sec"],x) if t.get("pace") and t["sync"] else x)*t.get("speed",1)
 def seen(ctx, s):
     """(entry, the numbers of its words that this clip shows)"""
-    x=entry(ctx,s); t=film.take(ctx,s)
+    x=entry(ctx,s); t=film.clip_of(ctx,s)
     if not x: return None,[]
-    k=t.get("speed",1); a,b=film.ends(t); lo,hi=a*k,(t["sec"]-b)*k; return x,[n for n,(_,p,q) in enumerate(x["words"]) if lo<=(p+q)/2<hi]
+    a,b=film.ends(t); lo,hi=into(t,a),into(t,t["sec"]-b); return x,[n for n,(_,p,q) in enumerate(x["words"]) if lo<=(p+q)/2<hi]
 def joined(words, lang): return ("" if lang in dub.LETTERS else " ").join(words)
 def lines(ctx, s):
     """What is said in a clip, line by line: [{from, to: the numbers of its words, start, end: seconds of the sound, text}]"""
@@ -82,7 +88,7 @@ def hear(j, ctx, sid, lang):
     """Write down what is said in this clip, or in every video that nobody listened to yet, and show it as captions."""
     found=False; done=set()
     for s in ctx["scenes"]:
-        if not can_hear(ctx,s) or (s["id"]!=sid if sid else entry(ctx,s)) or (wav:=source(film.take(ctx,s))) in done: continue
+        if not can_hear(ctx,s) or (s["id"]!=sid if sid else entry(ctx,s)) or (wav:=source(film.clip_of(ctx,s))) in done: continue
         done.add(wav); P.check_stop(); j["step"]="Writing down what is said"; j["scene"]=s["id"]
         got,words=heard_in(enhance.read(OUTDIR/wav),ctx["fid"],lang,lambda k: j.__setitem__("step",f"Writing down what is said, {min(99,int(k*100))}%"))
         found=found or bool(words)
@@ -134,10 +140,10 @@ def said(j, ctx, takes, secs, voices, starts):
             p=at+max(0,b-skip); d=e-b-max(0,skip-b)  # the words come with the voice, not with the silence before it
             if begin or after: d=min(d,secs[i]-p)
             if text and d>0: rows.append((at0+p,d,text,None,st["lang"]))
-        x=entry(ctx,s); k=t.get("speed",1); off=at0-begin-(1/st["fps"] if i else 0)  # the join leaves out the first picture of a clip
+        x=entry(ctx,s); off=at0-begin-(1/st["fps"] if i else 0)  # the join leaves out the first picture of a clip
         for l in lines(ctx,s) if x else []:
             w=align(l["text"],x["words"][l["from"]:l["to"]],True)
-            if w: rows.append((max(0,l["start"]/k+off),(l["end"]-l["start"])/k,l["text"],[(max(0,p/k+off),max(0,q/k+off)) for p,q in w],x["lang"] or st["lang"]))
+            if w: rows.append((max(0,onto(t,l["start"])+off),onto(t,l["end"])-onto(t,l["start"]),l["text"],[(max(0,onto(t,p)+off),max(0,onto(t,q)+off)) for p,q in w],x["lang"] or st["lang"]))
         at0+=secs[i]
     rows=sorted((r for r in rows if r[1]>0),key=lambda r:r[0]); langs=[r[4] for r in rows]; lang=max(langs,key=langs.count) if langs else st["lang"]; shown=[r[2] for r in rows]
     if into and any(x!=into for x in langs):

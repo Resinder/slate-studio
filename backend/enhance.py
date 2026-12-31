@@ -123,7 +123,7 @@ CLOSER = 8     # per cent: every second piece is seen this much larger, so that 
 def cut(ctx, sid, gone, zoom=True, follow=True):
     """Take these seconds of a clip [(from, to)] out of the film: the clip becomes several, picture and sound together. zoom: hide the jumps in the picture. follow: the user's sounds move
     with what they lie under. Returns {cuts, seconds, left}: how many places went, how long they were, and how many had to stay, because less than half a second would have been left between two."""
-    i=next(i for i,s in enumerate(ctx["scenes"]) if s["id"]==sid); s=ctx["scenes"][i]; t=film.take(ctx,s)
+    i=next(i for i,s in enumerate(ctx["scenes"]) if s["id"]==sid); s=ctx["scenes"][i]; t=film.clip_of(ctx,s)
     if not t or not t.get("source"): raise ValueError("Only a video of your own can be cut like this.")
     fps=t.get("fps",32); a,b=(round(x*fps) for x in film.ends(t)); end=round(t["sec"]*fps)-b; least=math.ceil(film.KEEP*fps)+1; places=[]
     for x,y in sorted((max(a,round(float(x)*fps)),min(end,round(float(y)*fps))) for x,y in gone):
@@ -151,7 +151,7 @@ def cut(ctx, sid, gone, zoom=True, follow=True):
 
 def listen(ctx, sid, lang="", tell=lambda part:None):
     """What find() says about a clip of the film: {findings, language, words: were words heard, sound: the file that was listened to}."""
-    s=next(s for s in ctx["scenes"] if s["id"]==sid); t=film.take(ctx,s)
+    s=next(s for s in ctx["scenes"] if s["id"]==sid); t=film.clip_of(ctx,s)
     if not t or not t.get("source") or not t.get("sound"): raise ValueError("Choose a video of your own that has sound.")
     f=OUTDIR/t["sound"]; lang,heard=words(f,lang,tell); a,b=film.ends(t)
     return {"findings":find(read(f),heard,lang,t.get("fps",32),a,t["sec"]-b),"language":lang,"words":bool(heard),"sound":t["sound"]}

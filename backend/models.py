@@ -7,7 +7,7 @@ from pathlib import Path
 from urllib.parse import quote, unquote, urlencode
 import remote
 from awake import awake
-from suits import why, FITS, GB, WHOLE, day, fit, full_size, grade, load, paid, pick, rank, stem, base_of, unused
+from suits import why, ALIKE, FITS, GB, ODD, WHOLE, animates, base_of, day, fit, full_size, grade, load, paid, pick, rank, recognise, recognise_lora, settled, stem, unused
 from config import *
 
 CIVITAI, HUGGING = "https://civitai.com", "https://huggingface.co"
@@ -63,6 +63,9 @@ def plain(text, limit=600):
     t=re.sub(r"[ \t]+"," ",html.unescape(re.sub(r"<[^>]+>","",t))); t=re.sub(r"\s*\n\s*","\n",t).strip()
     return t if len(t)<=limit else t[:limit].rsplit(" ",1)[0]+"…"
 
+SHY = re.compile(r"babe|nice ?girl|sexy|waifu|sfw",re.I)  # in a name: fine to search for, not to suggest unasked
+PEOPLE = re.compile(r"celebrit|look-?_? ?alike|likeness|real (person|people)|actress|(?<![a-z])(actors?|influencers?)(?![a-z])",re.I)  # somebody's face: likewise
+MANY = 12  # a page with more different add-ons is a collection, often of faces: nothing to suggest
 ADULT = re.compile(r"nsfw|nude|porn|hentai|\bsex|erotic|💋|🔞",re.I)
 def pictures(v):
     """What a version shows of itself. Of a video its first picture: models.js knows by "anim=false" that there is more, and plays it."""
@@ -85,6 +88,7 @@ def civitai_versions(m):
         for f in v.get("files",[]):
             size=round(f.get("sizeKB",0)*1024); kind=f.get("type"); g=grade(f["name"],(f.get("metadata") or {}).get("fp"),size,"" if lora else base)
             if not usable(f["name"]) or kind not in (*MODEL_FILES,"VAE") or size<1024000 or g=="nf4" or base in WHOLE and kind in MODEL_FILES[2:]: continue  # smaller ones are placeholders
+            if base in WHOLE and not lora and kind!="VAE" and g=="full" and size<0.92*full_size(base): continue  # its text encoder was taken out
             part="VAE" if kind=="VAE" else "LoRA" if not lora and (re.search(r"(?<![a-z])lora(?![a-z])",f["name"],re.I) or size<0.12*full_size(base)) else ""  # some makers file an add-on under models
             files.append({"name":f["name"],"size":size,"part":part,"grade":g,"fit":fit(load(f["name"],size,base),hw),
                 "whole":bool(re.search(r"(?<![a-z])aio(?![a-z])|all-?in-?one",f["name"],re.I) or g=="full" and 0<1.4*full_size(base)<size)})  # whole: it brings its own text encoder and VAE
@@ -95,6 +99,7 @@ def civitai_versions(m):
             if two:=mate(versions,v["id"],f["name"],v["base"]): f["mate"]={"name":two[1]["name"],"size":two[1]["size"]}
     return versions
 def shy(m): return m.get("nsfw") or ADULT.search(m["name"]+" "+" ".join(m.get("tags") or []))
+def private(*names): return any(rx.search(n) for rx in (ADULT,SHY,PEOPLE) for n in names)
 own = lambda: []  # web/store.py: the base models that the user has a model for
 def civitai_card(m, have=(), asked=(), want=None):
     """A search result, or None when it is not for this app (adult, or no usable file). pick: the version that suits this user, and picked: why it is not the first one; want: the id of the one that was asked for."""
@@ -102,8 +107,11 @@ def civitai_card(m, have=(), asked=(), want=None):
     n=next((n for n,v in enumerate(versions) if want and str(v["id"])==want),None); n,said=(n,"") if n is not None else pick(versions,hardware(),m["type"]=="LORA",have,asked)
     v=versions[n]; f=v["files"][0]; card={**civitai_info(m,v["of"]),"versions":versions,"pick":n,"picked":said,"fit":f["fit"],"size":f["size"]+(f.get("mate") or {}).get("size",0)}
     card["images"]=v["images"] or next((v["images"] for v in versions if v["images"]),[])
-    for v in versions: del v["of"]
-    return card
+    for v in versions:
+        del v["of"]; f=v["files"][0]; odd=ODD.search(f"{m['name']} / {v['name']} / {f['name']}")
+        v["works"]=not odd and v["base"] in BASES if m["type"] in ("LORA","Checkpoint") and v["base"]!=ANIMATES else m["type"]=="Checkpoint" and bool(f.get("mate"))
+        if not v["works"]: v["unused"]=unused("lora" if m["type"]=="LORA" else "video" if v["base"] in VIDEO_BASES else "picture",v["base"],f"{m['name']} {v['name']} {f['name']}")
+    card|={k:versions[n][k] for k in ("works","unused") if k in versions[n]}; return card
 
 FREE = {"apache-2.0","mit","bsd-3-clause","bsd-2-clause","cc0-1.0","cc-by-4.0","cc-by-sa-4.0","openrail","openrail++","creativeml-openrail-m","unlicense"}
 def hugging_card(m, readme=""):
@@ -171,44 +179,46 @@ def by_address(m):
             kind=c and ("lora" if c["type"]=="LORA" else "video" if c["base"] in VIDEO_BASES else "picture")
         else:
             c=hugging_info(m[3]); adult=ADULT.search(c["id"]); kind="lora" if c["type"]=="LORA" else "video" if VIDEO.search(c["id"]) else "picture"
-            left=unread([(x["path"],"Model") for x in tree(c["id"])]); c=None if adult or not (found:=hugging_models(c["id"],kind))["size"] else {**c,"fit":found["fit"],"size":found["size"],"works":found["works"]}
+            left=unread([(x["path"],"Model") for x in tree(c["id"])]); c=None if adult or not (found:=hugging_models(c["id"],kind,c["base"]))["size"] else {**c,**{k:found[k] for k in ("fit","size","works","base")}}
     except urllib.error.HTTPError as e:
         if e.code not in (401,404) or e.code==401 and m[1]: raise  # Hugging Face says 401 for what does not exist
         raise Problem("There is no model at this address, or it is private.")
     if not c: raise Problem("Its site marks this model as one for adults, so Slate Studio does not offer it. You can download the file there and copy it into your model folder." if adult else f"This model only comes as {' and '.join(left)}, a kind of file that Slate Studio cannot use. Look for another copy of it." if left else "This model has no single .safetensors file that Slate Studio can use.")
     return c,kind
-def search(site, q="", kind="picture", base="", cursor="", order="popular"):
-    """One page of results: {"items":[card], "next":cursor, "left":how many have no file that Slate can use}. What fits this computer comes first, and that in the order of the site. The address of a model's page gives that model.
-    Only for Civitai: base may be a list."""
+def search(site, q="", kind="picture", base="", cursor="", order="popular", unasked=False):
+    """One page of what Slate can use: {"items":[card], "next":cursor, "left":how many it cannot use, "lost":how many the site told nothing about just now}. What fits this computer comes first, and that in the order of the site.
+    The address of a model's page gives that model, also when Slate cannot use it: then unused says why. Only for Civitai: base may be a list. unasked: to suggest, so nothing that is only for who looks for it."""
     if site not in SITES: raise Problem("Unknown site.")
     if order not in ORDERS: raise Problem("Unknown order.")
     by,period,by_hugging=ORDERS[order]
-    ctype,tag=KINDS.get(kind,KINDS["picture"]); left=0
+    ctype,tag=KINDS.get(kind,KINDS["picture"]); left=lost=0; page=None
     if site=="huggingface" and re.fullmatch(r"[\w.-]+/[\w.-]+",q): q="https://huggingface.co/"+q  # its name there, "maker/model", is an address too
     if page:=PAGE.fullmatch(q): c,kind=by_address(page); items=[c]; after=""; site=c["site"]
     elif site=="civitai":
-        p={"limit":30,"types":ctype,"nsfw":"false","sort":by,"period":"AllTime" if q else period}  # with words, Civitai finds next to nothing in a month
+        p={"limit":30,"types":ctype,"nsfw":"false","sort":by,"period":"AllTime" if q or kind=="video" else period}  # with words, and of the few video models, Civitai finds next to nothing in a month
         if q: p["query"]=q
-        if base or kind=="video": p["baseModels"]=base or VIDEO_BASES
+        p["baseModels"]=base or ([ANIMATES] if kind=="video" else list(BASES))
         if cursor: p["cursor"]=cursor
         d,_=fetch_json(f"{CIVITAI}/api/v1/models?"+urlencode(p,doseq=True))
-        have=own(); found=[m for m in d["items"] if not shy(m)]; items=[c for m in found if (c:=civitai_card(m,have,[base] if isinstance(base,str) and base else base))]; left=len(found)-len(items); after=(d.get("metadata") or {}).get("nextCursor")
+        have=own(); found=[m for m in d["items"] if not shy(m) and not (unasked and (m.get("poi") or private(m["name"],*(x["name"] for v in m.get("modelVersions",[]) for x in (v,*v.get("files",[]))))))]; items=[c for m in found if (c:=civitai_card(m,have,[base] if isinstance(base,str) and base else base))]; left=len(found)-len(items); after=(d.get("metadata") or {}).get("nextCursor")
     else:
         p={"limit":20 if kind=="lora" else 40,"full":"true","cardData":"true","sort":by_hugging,"filter":"lora" if kind=="lora" else "diffusion-single-file"}
+        if kind=="video" and not q: base=base or ANIMATES
         if q or base: p["search"]=(q+" "+re.sub(r"^Wan Video (\S+) (\w+)-",r"Wan\1 \2 ",base)).strip()  # Civitai's "Wan Video 2.2 I2V-A14B" is called "Wan2.2-I2V-A14B" here
         if q and tag: del p["filter"]; p["pipeline_tag"]=tag
+        if kind=="lora" and not q: p["pipeline_tag"]="text-to-image"  # most add-ons there are for language models
         if cursor: p["cursor"]=cursor
         d,head=fetch_json(f"{HUGGING}/api/models?"+urlencode(p)); m=re.search(r"[?&]cursor=([^&>]+)",head.get("Link") or ""); after=m and unquote(m[1])
-        d=[m for m in d if not {"not-for-all-audiences","mlx"} & set(m.get("tags",[])) and not ADULT.search(m["id"])
+        d=[m for m in d if not {"not-for-all-audiences","mlx"} & set(m.get("tags",[])) and not ADULT.search(m["id"]) and not (unasked and private(m["id"],*m.get("tags",[]),*(s["rfilename"] for s in m.get("siblings",[]))))
            and (kind=="lora" or "lora" not in m.get("tags",[]) and bool(VIDEO.search(m["id"]))==(kind=="video"))]; left=len(d); d=[m for m in d if any(usable(s["rfilename"]) for s in m.get("siblings",[]))]; left-=len(d)
-        with ThreadPoolExecutor(16) as ex: sizes=ex.map(lambda m:suited(m["id"],kind),d); items=[{**hugging_card(m,text),**f} for m,text,f in zip(d,ex.map(lambda m:hugging_readme(m["id"]),d),sizes)]; left+=len(items); items=[c for c in items if not c.pop("none",False)]; left-=len(items)
+        with ThreadPoolExecutor(16) as ex: found=list(zip(d,ex.map(lambda m:suited(m["id"],kind,hugging_card(m)["base"]),d))); lost=sum(f["lost"] for _,f in found); good=[(m,f) for m,f in found if f["works"]]; left+=len(found)-lost-len(good); items=[{**hugging_card(m,text),**f} for (m,f),text in zip(good,ex.map(lambda x:hugging_readme(x[0]["id"]),good))]
+        if unasked: items=[c for c in items if c["files"]<=MANY and not PEOPLE.search(c["about"])]
     for c in items:
         c["kind"]=kind
-        c["works"]=c.get("works",False) if site=="huggingface" else c["type"]=="Checkpoint" and (c["base"] in BASES or c["base"]==ANIMATES and any(f.get("mate") for f in c["versions"][c["pick"]]["files"]))
-        odd=not c["works"] if kind=="video" or site=="civitai" and c["type"]=="Checkpoint" else bool(c["base"]) and c["base"] not in BASES
-        if odd: c["unused"]=unused(kind,c["base"],c["name"])
-    items.sort(key=lambda c:(FITS.index(c["fit"]) if c["fit"] else 0,site=="civitai" and kind=="picture" and not c["works"],bool(c.get("paid"))))  # what Slate cannot draw with comes after what it can, and what costs money last
-    return {"items":items,"next":str(after or ""),"left":left}
+        if not c["works"] and "unused" not in c: c["unused"]=unused(kind,c["base"],c["name"])
+    if not page: left+=len(items); items=[c for c in items if c["works"]]; left-=len(items)
+    items.sort(key=lambda c:(FITS.index(c["fit"]) if c["fit"] else 0,bool(c.get("paid"))))  # what costs money comes last
+    return {"items":items,"next":str(after or ""),"left":left,"lost":lost}
 
 def tree(repo):
     if not re.fullmatch(r"[\w.-]+/[\w.-]+",repo): raise Problem("Unknown repository.")
@@ -222,24 +232,63 @@ def hugging_files(repo, wanted=usable, files=None):
     return files
 
 PIECE = re.compile(r"(?<![a-z])(text_?enc|clip|vae|ae(sd|f1)?(?![a-z])|tae|audio|vision)",re.I)
-def hugging_models(repo, kind="lora"):
+def head(url):
+    """{tensor name: shape} of a safetensors file on a site, of which only the beginning is fetched; raises ValueError for anything else."""
+    def part(a, b):
+        with ask(url,{"Range":f"bytes={a}-{b-1}"},timeout=15) as r: return r.read(b) if r.status==206 else r.read(b)[a:]  # some give the whole file from the start
+    got=part(0,1<<17); n=int.from_bytes(got[:8],"little")
+    if not 2<=n<=20_000_000: raise ValueError("not a safetensors file")
+    if len(got)<8+n: got+=part(len(got),8+n)
+    if len(got)<8+n: raise OSError("the connection closed early")
+    return {k:v["shape"] for k,v in json.loads(got[8:8+n]).items() if k!="__metadata__"}
+@lru_cache(4096)
+def _inside(repo, path, sha, kind):  # sha: a changed file is looked at again
+    try: t=head(f"{HUGGING}/{repo}/resolve/main/{quote(path)}")
+    except (ValueError,TypeError,AttributeError,KeyError): return ""
+    return (ANIMATES if animates(t) else "") if kind=="video" else (recognise_lora(t) if kind=="lora" else recognise(t)[0]) or ""
+def inside(repo, f, kind):
+    """What a file on Hugging Face is by its own tensors: a family, or for video the base model; "" when it is nothing that Slate can use, None when the file is only for people who accepted its terms."""
+    try: return _inside(repo,f["name"],f["sha"],kind)
+    except urllib.error.HTTPError as e:
+        if e.code in (401,403): return None
+        if e.code in (404,410): return ""  # gone since the list was made
+        raise
+def hugging_models(repo, kind="lora", said="", every=True):
     """The files of a repository, the one that suits this computer best first, and size and fit of that one. Text encoders and VAEs are parts, as are add-ons where a whole model is asked for.
-    many: they are different models, not copies of one, so only their names say which to take. works: for video, there is a pair that starts from a picture."""
+    many: they are different models, not copies of one, so only their names say which to take. works: Slate can use the first one, as the file itself tells; one that is closed is taken for what its page says (said: the base model).
+    every: all files are looked into and those that are of no use here left out (others: how many); else only until one works."""
     all_=tree(repo); lora=kind=="lora"; base=next((b for rx,b in HF_BASES if re.search(rx,repo,re.I)),""); files=[]
     for f in hugging_files(repo,files=all_):
         g=grade(f["name"],size=f["size"],base="" if lora else base)
         if g=="nf4" or f.get("mate") and half(f["name"],repo)[0]=="low": continue  # comes with the other half
-        part="LoRA" if not lora and "lora" in f["name"].lower() else "part" if PIECE.search(f["name"]) or not lora and f["size"]<max(5e8,0.12*full_size(base)) else ""; files.append({**f,"grade":g,"part":part})
+        part="special" if ODD.search(f"{repo.split('/')[-1]}/{f['name']}") else "LoRA" if not lora and "lora" in f["name"].lower() else "part" if PIECE.search(f["name"]) or not lora and f["size"]<max(5e8,0.12*full_size(base)) else ""; files.append({**f,"grade":g,"part":part})
     rank(files,hardware(),lora); moves=lambda f: bool(f.get("mate") and re.search(r"i2v|image.?to.?video",f"{repo} {f['name']}",re.I))
     if kind=="video": files.sort(key=lambda f:(bool(f["part"]),not moves(f)))
-    models=[f for f in files if not f["part"]]; f=models[0] if models else None; works=bool(f and moves(f)); models=[x for x in models if moves(x)] if works and kind=="video" else models
+    models=[f for f in files if not f["part"]]; good=[]; dead=[]
+    def tell(f):
+        if kind=="video" and not moves(f): return ""
+        name=f"{repo} {f['name']}"; is_="" if ALIKE.search(name) else inside(repo,f,kind)
+        if is_ is None: return ANIMATES if kind=="video" else said if said in BASES else base
+        return is_ if kind=="video" or not is_ else settled(is_,said or base,name)
+    look=models[:LOOK if every else TRIES]
+    with ThreadPoolExecutor(8 if every else 1) as ex: told=ex.map(tell,look) if every else map(tell,look)
+    for f,b in zip(look,told):
+        if not b: dead.append(f); continue
+        good.append(f); f["base"]=b
+        if kind=="picture": f["fit"]=fit(load(f["name"],f["size"],b),hardware())  # now that the kind is known
+        if not every: break
+    works=bool(good)
+    if works: files=[f for f in files if f not in dead]; files.sort(key=lambda f:0 if f in good else 1); models=good
+    f=next(iter(models),None) or next((f for f in files if f["part"]=="special"),None)
     if f and not lora: f["why"]=why([f,*(x for x in models if x is not f)],hardware())
     return {"files":files,"works":works,"many":len({stem(f["name"].rsplit("/",1)[-1]) for f in models})>1,"left":unread([(x["path"],"Model") for x in all_]),
-        "fit":f and f["fit"],"size":f["size"]+(f.get("mate") or {}).get("size",0) if f else 0}
-def suited(repo, kind):
-    try: found=hugging_models(repo,kind)
-    except (OSError,ValueError,KeyError,Problem): return {"fit":None,"size":0,"works":True}
-    return {"fit":found["fit"],"size":found["size"],"works":found["works"],"none":not found["size"]}
+        "others":len(dead) if works else 0,"base":f["base"] if works else "" if lora and dead and said in BASES else said,"fit":f and f["fit"],"size":f["size"]+(f.get("mate") or {}).get("size",0) if f else 0}
+LOOK, TRIES = 48, 4  # files of a page that are looked into: when it is opened, and in a search
+def suited(repo, kind, said=""):
+    """What a search shows of a repository. files: how many different models it holds; lost: the site did not answer, so nothing is known and nothing is claimed."""
+    try: found=hugging_models(repo,kind,said,False)
+    except (OSError,ValueError,KeyError,Problem): return {"fit":None,"size":0,"works":False,"lost":True}
+    return {**{k:found[k] for k in ("fit","size","works","base")},"files":len({stem(f["name"].rsplit("/",1)[-1]) for f in found["files"] if not f["part"]}),"lost":False}
 
 # ---------------- this computer ----------------
 def cards():
@@ -450,10 +499,25 @@ GET = {}      # how to get something that is not a model: "how" of the download 
 hold = False  # Slate is about to start again: the rest of the list waits for that
 leaving = False  # it ends now: a job that began in these seconds would be lost
 def downloads():
-    """needs: the site that gives the file only with an API key, while there is none. shut: the maker sells it, so trying again does not help. page: where the site shows the model."""
+    """needs: the site that gives the file only with an API key, while there is none. shut: the maker sells it, so trying again does not help. no: what Hugging Face wants first (NO). page: where the site shows the model."""
     with lock: all_=[dict(d) for d in DOWNLOADS.values()]
     has=has_keys(); needs=lambda d,s: s if d["status"]=="error" and "API key" in d["error"] and s and not has[s] else ""
-    return {"items":[{**{k:d[k] for k in ("id","name","file","size","done","status","error","step","how")},"needs":needs(d,site_of(d["url"])),"page":(d["info"] or {}).get("url",""),"shut":d.get("shut",False)} for d in all_],"restarting":hold}
+    return {"items":[{**{k:d[k] for k in ("id","name","file","size","done","status","error","step","how")},"needs":needs(d,site_of(d["url"])),"page":(d["info"] or {}).get("url","") or ("/".join(d["url"].split("/")[:5]) if site_of(d["url"])=="huggingface" else ""),"shut":d.get("shut",False),"no":d.get("no","")} for d in all_],"restarting":hold}
+NO = {"key":"Hugging Face does not accept your API key any more. Put in a new one.",
+    "terms":"The maker asks you to accept the terms of this model once, on its page. Then try again.",
+    "waits":"You have asked for this model, and its maker has not said yes yet. Try again later.",
+    "token":"Your API key may not open models with terms. Make one of the kind “Read” and put it in.",
+    "":"Hugging Face does not give this file with your key. Its page says why."}
+def hugging_no(e):
+    """What Hugging Face wants before it gives a file although there is a key, as its refusal tells: a name in NO."""
+    if e.code==401: return "key"  # with a key it knows, it answers 403
+    said=str(e.headers.get("X-Error-Message") or "").lower()
+    return "waits" if "awaiting" in said else "token" if "fine-grained" in said else "terms" if e.headers.get("X-Error-Code")=="GatedRepo" else ""
+def door(repo):
+    """What stands before the files of a repository, asked before a download: "" nothing, "none" an account, or what hugging_no tells."""
+    try: ask(f"{HUGGING}/api/models/{repo}/auth-check",timeout=10).close(); return ""
+    except urllib.error.HTTPError as e: return "" if e.code not in (401,403) else hugging_no(e) if has_keys()["huggingface"] else "none"
+    except OSError: return ""  # nothing is known, so nothing is claimed
 def closed(d, answer=None):
     """Why a site does not give a file: its maker sells it, it wants a key, or the key there is does not open it. answer: the refusal itself, which holds the reason."""
     site=site_of(d["url"]) or "huggingface"; name=NAMES[site]; until=(d["info"] or {}).get("paid",""); said={}
@@ -463,7 +527,9 @@ def closed(d, answer=None):
     if until:
         d["shut"]=True; free=day(until)
         return Problem(f"The maker gives this file only to people who paid for it on Civitai. "+(f"It will be free from {free}." if free else "See if another version of the model is free, or buy it on its page and try again."))
-    if has_keys()[site]: return Problem(f"{name} does not give this file with your key. Open the model's page: it may be paid, or ask you to accept terms first.")
+    if has_keys()[site]:
+        if site!="huggingface": return Problem(f"{name} does not give this file with your key. Its page says why.")
+        d["no"]=hugging_no(answer) if answer else ""; return Problem(NO[d["no"]])
     return Problem(f"{name} gives this file only to people with an account{'' if site=='civitai' else ' who accepted its terms'}. Add your {name} API key, then try again.")
 
 def add(name, url, size, sha, folder, info, file, how=""):

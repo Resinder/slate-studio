@@ -1,0 +1,12 @@
+{
+ "name": "Nosebleed",
+ "names": {
+  "tr": "Burun kanaması"
+ },
+ "kind": "person",
+ "stays": false,
+ "steps": [
+  "blood running from the nose to the upper lip",
+  "dried blood smeared under the nose and over one cheek"
+ ]
+}

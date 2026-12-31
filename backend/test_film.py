@@ -4,7 +4,7 @@ from pathlib import Path
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import config, scratch
 TMP=scratch.folder(); config.DATA=TMP/"data"; config.OUTDIR=TMP/"out"; config.COMFY_IN=TMP/"in"; config.COMFY_OUT=TMP/"back"; config.OUTDIR.mkdir(); config.COMFY_IN.mkdir()  # before the imports below copy them
-import cv2, numpy as np, engines, faces, film, library, made, models, pipeline as P, planner, posed, projects, reviewer, server, stills, trash, uvicorn
+import cv2, numpy as np, engines, faces, film, library, made, models, pipeline as P, planner, posed, projects, reviewer, server, stage, stills, trash, uvicorn, writer
 from web import quick as web_quick
 with socket.socket() as free: free.bind(("127.0.0.1",0)); PORT=free.getsockname()[1]  # several copies may be tested at once
 OUT=config.OUTDIR; CALLS=[]; SCORES=[]; LIKE=[]; MUSIC=[]; ASKED=[]; HAVE=set(); HOLD=threading.Event(); HOLD.set()
@@ -32,9 +32,11 @@ def fake_engines():
         else: P.ff("-f","lavfi","-i",f"sine=frequency={300+next(n)}:duration={sec}",f)
         return f
     def change(src,words,out,fps,refs=(),status=None): CALLS.append("change"); made.note("change",7); ASKED.append((words,[Path(r).name for r in refs])); P.ff("-i",src,"-vf","negate",out); return out
-    def follow(start,lead,words,sec,w,h,out,fps):
+    def follow(start,lead,words,sec,w,h,out,fps,masks=None,kept=None,seed=None):
         CALLS.append(("follow",Path(lead).name)); made.note("follow",7); ASKED.append((words,sec)); P.ff("-loop","1","-i",config.COMFY_IN/start,"-vf",f"scale={w}:{h},setsar=1","-r",fps,"-t",sec,"-pix_fmt","yuv420p",out); return Path(out)
-    P.follow=follow; P.change=change; P.release=lambda engine: None; reviewer.unload=lambda: None  # the real engines may be running
+    def people(src):  # in the middle, of a picture or a clip
+        f=TMP/f"people{next(n)}{'.mp4' if Path(src).suffix=='.mp4' else '.png'}"; P.ff("-i",src,"-vf","drawbox=0:0:iw:ih:black:fill,drawbox=iw/3:ih/4:iw/3:ih:white:fill",*["-frames:v","1"]*(f.suffix==".png"),f); return f
+    P.people=people; P.follow=follow; P.change=change; P.release=lambda engine: None; reviewer.unload=lambda: None  # the real engines may be running
     models.has=lambda sid: sid in HAVE or sid=="effects"; P.klein=klein; P.talk=talk
     film.proof.picture=lambda *a: []  # these clips are one picture, standing still
     P.detail=lambda src,out,fps,status=None: CALLS.append("large") or made.note("detail",7) or P.upscale_video(src,out,P.LARGE) or out; P.first_frame=image; P.comfy_i2v=clip; P.image_models=lambda lora="":["m"]
@@ -44,7 +46,7 @@ def fake_engines():
         return f
     P.g_voice=say; P.g_lines=lambda *a,**k: None  # each line alone; test_voice.py has several in one breath
     P.g_music=lambda tags,sec,song=None,change=None,**more: ASKED.append((tags,more)) or MUSIC.append((song and round(P.ff_dur(song)),change)) or tone("music",sec); P.g_sfx=lambda words,sec: ASKED.append((words,sec)) or tone("sfx",sec+1)
-    planner.voice_for=lambda *a: ""; planner.seen_in_english=lambda texts,names,more=False: {}; planner.unload=lambda: None; film.props.look=lambda *a,**k: ""; reviewer.verify_scene=lambda *a: {"match":SCORES.pop(0) if SCORES else 90,"depicts":"x","issues":"none"}; reviewer.notes=lambda pic,more=False: []; reviewer.compare=lambda scenes,cast=(),more=False: []; reviewer.missing=lambda *a: []; reviewer.happens=lambda *a: ""
+    writer.stays=lambda ctx: {"marks":{},"unmarked":{}}; planner.music=lambda *a: None; planner.voice_for=lambda *a: ""; planner.seen_in_english=lambda texts,names,more=False: {}; planner.unload=lambda: None; film.props.look=lambda *a,**k: ""; reviewer.arrived=lambda *a,**k: ""; reviewer.verify_scene=lambda *a: {"match":SCORES.pop(0) if SCORES else 90,"depicts":"x","issues":"none"}; reviewer.notes=lambda pic,more=False: []; reviewer.compare=lambda scenes,cast=(),more=False: []; reviewer.missing=lambda *a: []; reviewer.happens=reviewer.letters=lambda *a: ""
     plan={"title":"Robot","style":"ink","scenes":[{"visual":"a robot","seconds":2,"narration":"Hello there."},
         {"visual":"it walks","seconds":2,"narration":"","continues":True},{"visual":"a flower","seconds":2,"narration":""}]}
     planner.plan_film=lambda *a,**k: planner.normalize_plan(plan)
@@ -61,7 +63,7 @@ def wait(fid, ok=True):
         time.sleep(0.1)
     raise AssertionError("render hangs")
 def send(path, data, fail=None, **fields):
-    refs=fields.pop("refs",[]); called=fields.pop("_name","mine"); field=fields.pop("_field","file"); form="".join(f'--B\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{x}\r\n' for k,x in fields.items())+('' if data is None else f'--B\r\nContent-Disposition: form-data; name="{field}"; filename="{called}"\r\n\r\n')
+    refs=fields.pop("refs",[]); called=fields.pop("_name","mine"); field=fields.pop("_field","file"); form="".join(f'--B\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{x}\r\n' for k,xs in fields.items() for x in (xs if isinstance(xs,list) else [xs]))+('' if data is None else f'--B\r\nContent-Disposition: form-data; name="{field}"; filename="{called}"\r\n\r\n')
     more=b"".join(b'--B\r\nContent-Disposition: form-data; name="refs"; filename="r"\r\n\r\n'+x+b"\r\n" for x in refs)
     r=urllib.request.Request(f"http://127.0.0.1:{PORT}{path}",data=form.encode()+(b"" if data is None else data+b"\r\n")+more+b"--B--\r\n",headers={"Content-Type":"multipart/form-data; boundary=B"})
     try: d=json.loads(urllib.request.urlopen(r,timeout=30).read())
@@ -290,7 +292,8 @@ def test_uploads():
         return r and (j["error"] or j["result"])
     CALLS.clear(); out=quick(video,kind="video"); assert not CALLS and 2.9<P.ff_dur(OUT/out)<3.1 and loud(out,0,3)>-30, (out,CALLS)
     out=quick(photo,kind="video",seconds=1); assert "image" not in CALLS and len(clips())==1 and out.endswith(".mp4"), (out,CALLS)
-    MUSIC.clear(); quick(rec,kind="music",musicseconds=8,change=0.3); assert MUSIC==[(8,0.3)], MUSIC
+    MUSIC.clear(); quick(rec,kind="music",musicseconds=8,change=0.3); assert MUSIC==[(10,0.3)], MUSIC  # two seconds more of the song, for its end
+    n=quick(None,kind="music",musicseconds=8,musicend="loop"); assert ASKED[-1][1]["ends"]=="loop" and [x["sec"] for x in api("GET","/gallery")["items"] if x["file"].endswith(n)]==[8.0],ASKED[-1]; quick(None,400,kind="music",musicend="never")
     sent=[]; P.picture=lambda *a,src=None,change=1: sent.append((src.read_bytes()[:4],change)) or TMP/"own.jpg"
     assert quick(photo,kind="image",change=0.7).endswith(".jpg") and sent==[(b"\x89PNG",0.7)], sent
     quick(video,400,kind="image"); quick(b"nothing",400,kind="video"); quick(photo,400,kind="music"); assert not list(OUT.glob("*_upload")), list(OUT.glob("*_upload"))
@@ -400,7 +403,7 @@ def test_direction():
     assert CALLS.count("klein")==4 and "image" not in CALLS and [c[0] for c in CALLS if len(c)==2]==["talk","clip"] and v["status"]=="done" and "24 fps" in probe(v["file"]), (CALLS,v)
     said=[x for x in ASKED if isinstance(x[1],dict)]; assert said[0][1]=={"instruct":film.STORYTELLER,"steady":False} and said[1:3]==[("What is this?",{"instruct":"female, elderly"}),("Nobody knew.",{"steady":False,"words":said[0][0]})], said  # the narrator is copied from the first recording, whose words go along
     drawn=[x for x in ASKED if isinstance(x[1],list) and x[1]]; assert drawn[0][1]==[mara["image"],attic["image"]] and drawn[0][0].startswith("Mara is the person from image 1. The place is the one from image 2. ") and drawn[1][1]==[attic["image"]], drawn
-    assert a["line"]["fresh"] and a["takes"][0]["lead"]==P.LEAD and [x[0] for x in ASKED if '"What is this?"' in x[0]]==['an old woman in a red coat. This person speaks, the lips clearly forming the words: "What is this?"'], (a,ASKED)
+    assert a["line"]["fresh"] and a["takes"][0]["lead"]==P.LEAD and [x[0] for x in ASKED if "This person speaks" in x[0]]==["an old woman in a red coat. This person speaks, the lips clearly forming every word"], (a,ASKED)
 
     # the lips follow the words: another line makes that take out of date, but not the narrator's; "keep" accepts it
     s=v["scenes"]; s[0]["narration"]="Look at this!"; s[1]["narration"]="Nobody."; v=edit(v,scenes=s); assert states(v)==["stale","ok"] and not v["scenes"][0]["line"]["fresh"], v
@@ -451,6 +454,11 @@ def test_direction():
     v=send(f"/film/{fid}/upload",pic,use="end",scene=b["id"]); assert v["scenes"][1]["end_own"] and states(v)==["ok","stale"]
     v=run(v); mine=v["scenes"][1]["end"]; gone,v=swap(v,"scenes",1,"end_own",mine); assert gone["state"]=="stale" and not gone["end"] and v["scenes"][1]["end"]==mine and v["scenes"][1]["end_own"] and states(v)==["ok"]*2, v
     s=v["scenes"]; s[1]["end_own"]=False; s[1]["ending"]=""; v=edit(v,scenes=s); assert v["scenes"][1]["end"] is None; v=run(v); assert v["status"]=="done"
+    # a camera move that needs one gets a last picture by itself; it goes with the move, and an own video model does without
+    s=v["scenes"]; s[1]["motion"]="zoom out"; v=edit(v,scenes=s); assert v["scenes"][1]["lands"] and not v["scenes"][0]["lands"]; v=run(v); one=v["scenes"][1]
+    assert v["status"]=="done" and one["end"] and one["takes"][-1]["ending"][2]==one["end"] and CALLS.count("klein")==1 and any(str(x[1]).startswith("film_") for x in ASKED if "pull-back" in x[0]), (CALLS,ASKED)
+    v=run(v,"end",b["id"]); assert v["scenes"][1]["end"]!=one["end"] and CALLS==["klein"]; v=run(v); assert "klein" not in CALLS and v["status"]=="done"
+    s=v["scenes"]; s[1]["motion"]="static"; v=edit(v,scenes=s); assert not v["scenes"][1]["end"] and not v["scenes"][1]["lands"]; v=run(v); assert v["status"]=="done" and "klein" not in CALLS
 
     # a stage: the picture model gets the mannequins first, then who they are; the end pose gets its own picture; nothing of it stays on the disk
     s=v["scenes"]; s[1]["stage"]=[{"id":"a","who":mara["id"],"pose":"sit","gaze":"camera"}]; s[1]["blocking"]="Mara stands"; v=edit(v,scenes=s); assert mara["id"] in v["scenes"][1]["cast"] and states(v)==["ok","stale"] and not v["scenes"][1]["image"], v
@@ -485,7 +493,15 @@ def test_direction():
     # versions of the music
     had=len(v["tunes"]); first=v["tunes"][-1]["wav"]; v=run(v,"score"); assert len(v["tunes"])==had+1 and v["tunes"][-1]["used"] and CALLS==["music"] and v["status"]=="changed", v
     v=edit(v,tune=first); assert v["tunes"][-2]["used"]; v=run(v); assert not CALLS and v["status"]=="done", CALLS; api("POST",f"/film/{fid}",{"tune":"x"},fail=400)
-    v=run(edit(v,settings={"tempo":90,"key":config.KEYS[0],"lyrics":"la la"})); assert CALLS==["music"] and ASKED[0][1]=={"tempo":90,"key":config.KEYS[0],"lyrics":"la la","language":"tr"} and len(v["tunes"])==had+2, ASKED
+    v=run(edit(v,settings={"tempo":90,"key":config.KEYS[0],"lyrics":"la la"})); assert CALLS==["music"] and ASKED[0][1]=={"tempo":90,"key":config.KEYS[0],"beat":"4","course":"","lyrics":"la la","language":"tr"} and len(v["tunes"])==had+2, ASKED
+    # nobody could listen to the song; with ears it is composed until its words are heard, and the share stays on the tune
+    assert v["tunes"][-1]["sung"] is None; sung=film.sung; was=sung.dub.hears,sung.words; takes=["","la la la"]; sung.dub.hears=lambda: True; sung.words=lambda f,lang,alone: takes.pop(0)
+    try: w=run(edit(v,settings={"lyrics":"la la la la"}))
+    finally: sung.dub.hears,sung.words=was
+    assert CALLS==["music"]*2 and not takes and w["tunes"][-1]["sung"]==.75 and w["tunes"][-2]["sung"] is None and film.load(fid)["score"]["sung"]==.75,(CALLS,takes,w["tunes"]); v=edit(w,tune=v["tunes"][-1]["wav"],settings={"lyrics":"la la"})
+    # what the composer is told is kept, and the user's own words are used as they are
+    told=v["tunes"][-1]["told"]; assert ASKED[0][0]==told["caption"] and told["by"]=="rule" and (told["tempo"],told["key"])==(90,config.KEYS[0]) and "of" not in told,told
+    v=run(edit(v,settings={"musicbrief":" Solo harp, dry "})); assert CALLS==["music"] and ASKED[0][0]=="Solo harp, dry" and v["tunes"][-1]["told"]["by"]=="user"; v=run(edit(v,settings={"musicbrief":""})); assert v["tunes"][-1]["told"]["by"]=="rule"
     # without the models: words only, no lip sync, and the finished film stays finished
     # with the face check: a close-up of the face as another reference, except in wide shots, and a word about who came out wrong
     HAVE.add("faces"); up=TMP/"up.png"; shutil.copy(OUT/v["cast"][0]["image"],up); real=(faces.cv2,faces.close_up,faces.likest); faces.cv2=True; faces.close_up=lambda pic: up
@@ -495,8 +511,8 @@ def test_direction():
         assert len(ASKED[0][1])==refs and ("Image 3 shows the face of Mara up close. " in ASKED[0][0])==(shot=="medium") and a["strangers"]==["Mara"] and "likeness" not in a, (ASKED,a)
     faces.cv2,faces.close_up,faces.likest=real; HAVE.discard("faces"); v=run(edit(v,scenes=draft))
     # a speaker too small for lip sync gets a clip like any other, and the film goes on
-    CALLS.clear(); s=v["scenes"]; s[0]["narration"]="TINY"; v=run(edit(v,scenes=s)); t=v["scenes"][0]["takes"][-1]; assert t["small"] and not t["lead"] and v["status"]=="done" and v["scenes"][0]["state"]=="ok" and ("talk" not in [c[0] for c in CALLS]), v
-    s=v["scenes"]; s[0]["narration"]="What is this?"; v=run(edit(v,scenes=s)); assert not v["scenes"][0]["takes"][-1]["small"]
+    CALLS.clear(); s=v["scenes"]; s[0].update(narration="So small",how="TINY"); v=run(edit(v,scenes=s)); t=v["scenes"][0]["takes"][-1]; assert t["small"] and not t["lead"] and v["status"]=="done" and v["scenes"][0]["state"]=="ok" and ("talk" not in [c[0] for c in CALLS]), v
+    s=v["scenes"]; s[0].update(narration="What is this?",how=""); v=run(edit(v,scenes=s)); assert not v["scenes"][0]["takes"][-1]["small"]
     # enlarged with fine detail: every clip once, also when the film changes afterwards
     v=edit(v,settings={"upscale":"1080p","detail":True}); more=v["estimate"]; assert v["status"]=="changed" and more>20, v; api("POST",f"/film/{fid}/render",{"what":"film"},400); HAVE.add("detail")
     CALLS.clear(); v=run(v); assert CALLS.count("large")==len(v["scenes"]) and min(P.ff_size(OUT/v["file"]))==1080 and v["status"]=="done", CALLS
@@ -510,8 +526,32 @@ def test_direction():
     v=run(v,"change",b["id"],who=[mara["id"]]); assert ASKED[0]==(f"Replace the main person with image 1. Image 1 shows a person: {mara['look']}",[mara["image"]]), ASKED
     v=run(v,"change",b["id"],f"put {mara['name']} on the stairs",[mara["id"]]); assert ASKED[0][0].startswith("put image 1 on the stairs. Image 1 shows"), ASKED
     look=v["style"]; assert states(edit(v,style="oil"))[1]=="ok"; v=edit(v,style=look)
+    # one moment corrected by hand: the page asks who is there and pulls a joint, and the job gets what came out
+    b=v["scenes"][1]; at={"at":.5,"from":.2,"to":.9,"people":[]}; ask={"scene":b["id"],"moment":at}; where=f"/film/{fid}/moment"; api("POST",where,ask,400); HAVE.add("follow"); api("POST",where,ask,400); HAVE.add("pose")
+    who=[{"id":"a","who":"","pose":"stand","gaze":"ahead","tall":1.75,"turn":0,"x":0,"z":0,"body":film.stage.posture({"pose":"stand"})}]; cam=film.stage.setting({"stage":who,"shot":"full"},64,64)[1]; film.mend.at_once=lambda *a: (who,cam)
+    got=api("POST",where,ask); assert [p["id"] for p in got["people"]]==["a"] and got["moment"]["people"]==[] and got["time"][0]>0<=got["time"][1] and got["moves"] is False,got; api("POST",where,{**ask,"scene":"nobody"},400); api("POST",where,{**ask,"moment":{}},400)
+    x,y,_=got["people"][0]["joints"]["rwri"]; pull={**ask,"id":"a","grip":"rwri","x":x-.05,"y":y-.2}; api("POST",where,{**pull,"grip":"tail"},400); api("POST",where,{**pull,"id":"b"},400); api("POST",where,{**pull,"y":None},400); done=api("POST",where,pull); J=done["people"][0]["joints"]["rwri"]; assert abs(J[0]-x+.05)<.01 and abs(J[1]-y+.2)<.01 and done["moment"]["people"][0]["limbs"],done
+    wish={"what":"mend","scene":b["id"],"moment":done["moment"]}; path=f"/film/{fid}/render"; api("POST",path,{**wish,"moment":at},400); api("POST",path,{**wish,"moment":None},400); LED=[]
+    def lead(t,clip,m,rate,size,all_,need,out,check): LED.append(m); files=[out.with_name(f"{out.name}_{k}.avi") for k in ("lead","masks")]; [f.touch() for f in files]; return (*files,0)
+    film.mend.film=lead; n=len(b["takes"]); CALLS.clear(); api("POST",path,wish); v=wait(fid); b=v["scenes"][1]; t=b["takes"][b["take"]]; assert len(b["takes"])==n+1 and LED==[done["moment"]] and t["mended"]==LED and v["status"]=="done" and [c[0] for c in CALLS if isinstance(c,tuple)]==["follow"],(v["error"],CALLS,LED)
     HAVE.clear(); v=api("GET",f"/film/{fid}"); assert not v["references"] and states(v)==["ok"]*2 and v["status"]=="done", v
     api("POST",f"/film/{fid}/render",{"what":"cast"},fail=400); assert api("DELETE",f"/item/{fid}")["ok"] and not list(OUT.glob(f"{fid}*"))
+
+def test_sketch():
+    """How the picture is composed, drawn by the user: the model gets the drawing before the cast, and only klein can follow it."""
+    sheet=np.full((90,160,3),255,np.uint8); cv2.rectangle(sheet,(20,20),(45,80),stage.COLOURS[0][1],-1); sheet=cv2.imencode(".png",sheet)[1].tobytes(); HAVE.clear(); HAVE.add("references")
+    v=api("POST","/film",{"blank":True,"settings":{"music":False,"narrate":False}}); v=edit(v,cast=[{"id":"abc123","kind":"person","name":"Kaya","look":"a boxer"}],scenes=[{"visual":"a ring","cast":[],"seconds":2}]); fid,one=v["fid"],v["scenes"][0]["id"]; first=lambda: (lambda c: (c,c["scenes"][0]))(film.load(fid)); send(f"/film/{fid}/upload",sheet,use="cast",scene="abc123")
+    send(f"/film/{fid}/upload",sheet,400,use="sketch"); send(f"/film/{fid}/upload",sheet,400,use="sketch",scene=one,said="{")
+    v=send(f"/film/{fid}/upload",sheet,use="sketch",scene=one,said=json.dumps({"who":["abc123","ffffff"],"found":[{"x":1}]})); s=v["scenes"][0]; assert s["sketch"]["who"]==["abc123","","",""] and s["sketch"]["found"]==[] and s["cast"]==["abc123"],s
+    # with people in it it never goes alone: they stand on the stage for this one picture, and the page says the same
+    told=film.tells(first()[0],0)["picture"]["before"]; assert film.will_draw(*first())["why"]=="sketch"; v=run(v,"stills"); words,refs=next(a for a in ASKED if isinstance(a[1],list)); assert told in words and "Replace the blue figure in image 1 with Kaya, the person from image 3" in words and "Image 2 is a rough drawing" in words and [r.rsplit("_",1)[-1] for r in refs[:2]]==["stage.png","sketch.png"] and refs[2]==v["cast"][0]["image"],(told,words,refs)
+    s=v["scenes"][0]; assert s["image"] and s["stage"]==[] and s["aim"]==[0,0,1] and not s["shot"] and not s["stale"] and not list(OUT.glob("*_sketch.png")) and not list(OUT.glob("*_stage.png")),s
+    v=edit(v,scenes=[{**v["scenes"][0],"stage":[{"id":"a","who":"abc123","pose":"stand"}]}]); v=run(v,"image",one); words,refs=next(a for a in ASKED if isinstance(a[1],list)); assert "Image 2 is a rough drawing" in words and refs[1].endswith("_sketch.png") and refs[2]==v["cast"][0]["image"],(words,refs)
+    # nobody in it, though the page gave Kaya a colour: only the place and the things, and Kaya is still told apart
+    bare=cv2.imencode(".png",np.full((90,160,3),255,np.uint8))[1].tobytes(); v=edit(v,scenes=[{**v["scenes"][0],"stage":[],"sketch":False}]); v=send(f"/film/{fid}/upload",bare,use="sketch",scene=one,said=json.dumps({"who":["abc123"]})); v=run(v,"image",one); words,refs=next(a for a in ASKED if isinstance(a[1],list)); assert "Image 1 is a rough drawing of the place" in words and "Kaya is the person from image 2" in words and "figure" not in words and len(refs)==2 and film.tells(first()[0],0)["picture"]["before"] in words,(words,refs)
+    file=v["scenes"][0]["sketch"]["image"]; v=edit(v,scenes=[{**v["scenes"][0],"sketch":False}]); assert v["scenes"][0]["sketch"] is None and film.drawing(first()[1]) is None
+    v=edit(v,scenes=[{**v["scenes"][0],"sketch":"../../x.png"}]); assert v["scenes"][0]["sketch"] is None; v=edit(v,scenes=[{**v["scenes"][0],"sketch":file}]); assert v["scenes"][0]["sketch"]["who"][0]=="abc123" and (OUT/file).is_file()
+    HAVE.clear(); assert film.drawing(first()[1]) is None
 
 def test_trim():
     """The start and the end of a take are left out without a render: length, voice, captions, sound and what continues it."""
@@ -919,4 +959,4 @@ def test_interrupted():
 
 if __name__ == "__main__":
     stills.MP=0  # the films here are 64 pixels wide, and large pictures for them only take time; test_stills() has them
-    test_film(); test_stills(); test_small(); test_later(); test_media(); test_photos(); test_between(); test_uploads(); test_back(); test_direction(); test_talk(); test_again(); test_versions(); test_called(); test_cut_title(); test_words_stay(); test_trim(); test_motion(); test_match(); test_same(); test_leftovers(); test_quick(); test_migrate(); test_disk_full(); test_interrupted(); test_fitting_voice(); shutil.rmtree(TMP,ignore_errors=True); print("film self-check OK")
+    test_film(); test_stills(); test_small(); test_later(); test_media(); test_photos(); test_between(); test_uploads(); test_back(); test_direction(); test_sketch(); test_talk(); test_again(); test_versions(); test_called(); test_cut_title(); test_words_stay(); test_trim(); test_motion(); test_match(); test_same(); test_leftovers(); test_quick(); test_migrate(); test_disk_full(); test_interrupted(); test_fitting_voice(); shutil.rmtree(TMP,ignore_errors=True); print("film self-check OK")

@@ -27,6 +27,10 @@ const rough=()=>!(F.built&&!ahead)||quieted();          // the finished film is 
 const onFilm=()=>watching||!sel&&!board;
 const finished=()=>onFilm()&&!rough()?$("#screen>video"):null;  // the rendered film, when that is what the viewer shows
 
+// Words are being put on the scene that is open: the viewer shows them on its picture, as they will be, instead of the take that has none
+const wording=()=>!!scene()?.text&&!onFilm()&&!board&&sideOf(scene())==="text";
+function toWords(){const s=scene(), i=F.scenes.indexOf(s), at=starts()[i]+mixOf(s,i)+.01; if(clipAt(T)!==i||T<at) T=at;}  // where the open scene is seen by itself, not still blended with the one before
+
 function moved(s,p){ // the camera move over a photo at p (0–1), as the render makes it
   const path=O.glides[s.motion]; if(!path) return "none";
   const k=s.motion==="crash zoom"?Math.max(0,Math.min(1,(p-.15)/.08)):p, [z,x,y]=path[0].map((a,n)=>a+(path[1][n]-a)*k);
@@ -38,7 +42,9 @@ function mixed(name,p){ // how a transition looks at p (0-1): the new picture, t
     "smooth":[`mask-image:linear-gradient(to left,#000 ${q*1.4-40}%,transparent ${q*1.4}%)`],"wipe":[`clip-path:inset(0 0 0 ${100-q}%)`],"slide":[`translate:${100-q}%`,`translate:${-q}%`],"push up":[`translate:0 ${100-q}%`,`translate:0 ${-q}%`],
     "circle":[`mask-image:radial-gradient(circle,#000 ${3*q-150}%,transparent ${3*q-50}%)`],"zoom":[`opacity:${1-ease(2-2*p)}`,`scale:${1/Math.max(.05,ease(1-2*p))}`]}[name]||[`opacity:${p}`];
 }
-const nearer=s=>s?.closer?`;transform-origin:50% 40%;transform:scale(${1+s.closer/100})`:"";  // as concat_clips does it
+const wholePhoto=s=>s.photo&&(s.fit?s.fit==="whole":s.whole);
+const seenAt=s=>{const t=plays(s); return t?t.blur||t.better&&"fit" in t.better?null:t.aim:wholePhoto(s)?null:photoLies(s).aim;};  // the part that the user chose
+const nearer=s=>s?.closer?`;transform-origin:${(seenAt(s)||[.5,.4]).map(x=>x*100+"%").join(" ")};transform:scale(${1+s.closer/100})`:"";  // as concat_clips does it
 function cue(v,at){ // the video stands at this time, or goes on from there
   const off=Math.abs(v.currentTime-at);
   if(rolling){if(v.playbackRate!==haste) v.playbackRate=haste; if(v.paused&&!v.ended) v.play().catch(()=>{}); if(off>.3&&!v.seeking) v.currentTime=at;}
@@ -51,22 +57,23 @@ function show(t=T){
   const drawn=(s,i,o,not)=>{ // the element with the picture of clip i, o seconds after its start; without o it only waits there
     const k=plays(s); if(!k&&!s.image) return null; const key=s.id+(k?k.clip:s.image), el=free(k?vids:photos,key,not), fresh=el.dataset.key!==key; el.dataset.key=key;
     if(k){if(fresh){el.src=url(k.clip); el.currentTime=first(k,i);} if(o!==undefined) cue(el,Math.min(first(k,i)+o+(rolling?0:.2/(k.fps||32)),k.sec-.02)); return el;}
-    const [back,img]=el.firstChild.children; if(fresh) img.src=back.src=url(s.image); back.hidden=!(s.photo&&(s.fit?s.fit==="whole":s.whole)); el.firstChild.style.transform=s.photo?moved(s,Math.min(1,(o||0)/span(s,i))):"none"; return el;
+    const [back,img]=el.firstChild.children; if(fresh) img.src=back.src=url(s.image); back.hidden=!wholePhoto(s); img.style.cssText=lieStyle(s,!back.hidden); back.style.cssText=lieStyle(s,true); el.firstChild.style.transform=s.photo?moved(s,Math.min(1,(o||0)/span(s,i))):"none"; return el;
   };
   const on=drawn(s,i,o), took=on?mixOf(s,i):0, was=o<took?drawn(F.scenes[i-1],i-1,span(F.scenes[i-1],i-1)+o,on):null, look=was?mixed(s.enter,o/took):[];
   if(!was&&F.scenes[i+1]) drawn(F.scenes[i+1],i+1,undefined,on);  // the next one waits at its first picture
-  for(const el of [...vids,...photos]){el.classList.toggle("on",el===on); el.classList.toggle("was",el===was); el.style.cssText=((el===on?look[0]:el===was?look[1]:"")||"")+nearer(el===on?s:el===was?F.scenes[i-1]:null); if(el!==on&&el!==was&&el.pause&&!el.paused) el.pause();}
-  box.style.background=look[2]||""; txt.hidden=!!on; if(!txt.hidden) txt.textContent=s.visual||(F.mode==="edit"?"An empty clip":`Scene ${i+1} is not rendered yet.`);
+  for(const el of [...vids,...photos]){el.classList.toggle("on",el===on); el.classList.toggle("was",el===was); const of=el===on?s:el===was?F.scenes[i-1]:null; el.style.cssText=((el===on?look[0]:el===was?look[1]:"")||"")+nearer(of)+(of?`;--look:${worn(toneOf(of))||" "}`:""); if(el!==on&&el!==was&&el.pause&&!el.paused) el.pause();}
+  box.style.background=look[2]||""; box.style.setProperty("--corners",darkCorners(toneOf(s))); txt.hidden=!!on; if(!txt.hidden) txt.textContent=s.visual||(F.mode==="edit"?"An empty clip":`Scene ${i+1} is not rendered yet.`);
   const words=F.settings.narrate?heardAt(s,i,o):""; said.hidden=!words; if(words&&said.textContent!==words) said.textContent=words; said.classList.toggle("up",!!s.text&&s.text_at==="bottom");
   put.hidden=!s.text; if(s.text){ // as titles.py writes it: a font size there is the height of a line
-    const font=F.settings.lettering, high=O.text_sizes[font][s.text_size]*100; if(put.textContent!==s.text) put.textContent=s.text; put.dataset.at=s.text_at;
-    put.style.cssText=`font-family:"slate ${font}";line-height:${high}cqmin;font-size:${high/letterFace(font)}cqmin;opacity:${rolling?Math.max(0,Math.min(1,o/.3,(span(s,i)-o)/.3)):1}`;
+    const font=fontFamily(F.settings.lettering), high=(O.text_sizes[font]||O.text_sizes.Modern)[s.text_size]*(faceOf(font)?.scale??1)*100; if(put.textContent!==s.text) put.textContent=s.text; put.dataset.at=s.text_at;
+    const up=!rolling&&s.id===sel&&sideOf(s)==="text"&&o<=mixOf(s,i)+.02?.5:o/span(s,i);  // how far they have rolled: at the start they would still be under the picture
+    put.style.cssText=`font-family:"slate ${font}";line-height:${high}cqmin;font-size:${high/letterFace(font)}cqmin;opacity:${rolling&&s.text_at!=="roll"?Math.max(0,Math.min(1,o/.3,(span(s,i)-o)/.3)):1}`+(s.text_at==="roll"?`;transform:translateY(calc(${(1-up).toFixed(4)}*100cqh - ${up.toFixed(4)}*100%))`:"");
   }
 }
 const faces=new Map();
 function letterFace(name){ // the height of a line in this lettering, beside its font size; loads the font
-  let f=faces.get(name); if(!f){faces.set(name,f={high:1.2}); new FontFace("slate "+name,`url(/lettering/${encodeURIComponent(name)}.ttf)`).load().then(x=>{
-    document.fonts.add(x); const c=document.createElement("canvas").getContext("2d"); c.font=`100px "slate ${name}"`; const m=c.measureText("x"); f.high=(m.fontBoundingBoxAscent+m.fontBoundingBoxDescent)/100; if(page==="film") show(spot);}).catch(()=>{});}
+  let f=faces.get(name); const own=faceOf(name)?.high; if(!f){faces.set(name,f={high:own||1.2}); new FontFace("slate "+name,`url(/lettering/${encodeURIComponent(name)}.ttf)`).load().then(x=>{
+    document.fonts.add(x); const c=document.createElement("canvas").getContext("2d"); c.font=`100px "slate ${name}"`; const m=c.measureText("x"); if(!own) f.high=(m.fontBoundingBoxAscent+m.fontBoundingBoxDescent)/100; if(page==="film") show(spot);}).catch(()=>{});}
   return f.high;
 }
 const mute=()=>[...Object.values(deck),...laid.values()].forEach(a=>a.pause());

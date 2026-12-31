@@ -49,7 +49,7 @@ function coverDialog(src,title,fid){
 function billDialog(){
   const d=$("#dialog"); d.className="export offilm"; d.onclose=()=>{d.innerHTML="";};
   d.innerHTML=`<div class="shead"><h2 id="billscenes">Which scene goes on the poster?</h2><form method="dialog"><button class="icon quiet" aria-label="Close">${icon("x")}</button></form></div>
-    <p class="dust">The words come from your script, ${F.mode==="ad"?"the logo, lettering and brand":"the title, logo and lettering"} from this film. You can change everything on the poster afterwards.</p>
+    <p class="dust">The words come from your script, ${F.mode==="ad"?"the logo, font and brand":"the title, logo and font"} from this film. You can change everything on the poster afterwards.</p>
     ${can("references")?check(`name="anew"`,true,"Draw the scene again for the poster","Sharp enough for print, with room for the words. Faces and details can differ a little. Off: the picture the scene was made from."):needs("Drawing the scene again for the poster","FLUX.2 klein")}
     <div class="pagepics scenes" role="group" aria-labelledby="billscenes">${F.scenes.map((s,i)=>onBill(s)?`<button type="button" data-act="posterof" data-id="${s.id}" aria-label="Scene ${i+1}"><img src="${url(onBill(s))}" alt=""></button>`:"").join("")}</div>`;
   d.showModal();

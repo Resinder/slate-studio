@@ -82,6 +82,33 @@ def test_table():
     assert [(s["seen"],s["sound"],[(l["speaker"],l["narration"]) for l in s["lines"]]) for s in r]==[("A cup on a table","rain",[("","Cold?")]),("Steam","",[("Ada","Not any more.")])],r
     assert said("A cup\tCold?\nSteam\tNot any more.")==[[("","Cold?")],[("","Not any more.")]]
     for t in ("| Video | Audio |\n| A cup | |\n| Steam | VO: Hot. |","Video\tAudio\nA cup\t\nSteam\tVO: Hot."): assert seen(t)==["A cup","Steam"] and said(t)==[[],[("","Hot.")]],S.read(t)  # nothing is said at first
+    for w in ("Voice","Narrator","Anlatıcı","Voix off"): t=f"| Scene | Visual | {w} |\n|---|---|---|\n| 1 | A cup | Cold? |"; assert seen(t)==["A cup"] and said(t)==[[("","Cold?")]],S.read(t)  # the row of headings is no scene
+
+def test_directions():
+    """One picture for each bracket of its own and each paragraph of directions, though nobody speaks between them."""
+    assert seen("[A ring]\n[Kaya looks up]\nKaya: No.\n[The gong]\n[His face]")==["A ring","Kaya looks up","The gong","His face"]
+    assert seen("The ring is dark.\nA lamp swings.\n\nThe door opens.\n\nNarrator: Hello.")==["The ring is dark. A lamp swings.","The door opens."]
+    assert seen("INT. GYM - NIGHT\n\n[Kaya skips]\n[The shadow stands still]")==["INT. GYM - NIGHT. Kaya skips","The shadow stands still"]  # a heading alone is no picture yet
+    assert seen("INT. GYM - NIGHT\n\nKaya skips.\n\nThe shadow stands still.\n\nADA\nStop.")==["INT. GYM - NIGHT. Kaya skips. The shadow stands still."]  # a screenplay says itself where a scene begins
+    assert seen("Music: drums\n[A shoe]\nNarrator: Run [laughing] now.")==["A shoe"]
+    many="Narrator: Go.\n\n"+"\n\n".join(f"Picture {i} is seen." for i in range(90)); assert len(seen(many))<=S.SCENES_MAX  # still one film
+
+def test_cuts():
+    """The user's own cuts: scenes joined and split where they say, and every word stays."""
+    t="[A ring]\n[The gong]\nAda: One.\nBo: Two.\n\nNarrator: "+" ".join(f"Sentence {i} is here." for i in range(12)); r=S.read(t)["scenes"]
+    beats=[b for s in r for b in s["beats"]]; starts=[s["beats"][0]["at"] for s in r]
+    assert [b["at"] for b in beats]==list(range(len(beats))) and [(b["kind"],b["words"]) for b in beats[:4]]==[("see","A ring"),("see","The gong"),("say","One."),("say","Two.")] and beats[2]["speaker"]=="Ada",beats
+    assert S.read(t,starts)["scenes"]==r and [s["joins"] for s in r[:2]]==[False,True]
+    a,b=S.read(t,[0,3])["scenes"][:2]; assert a["seen"]=="A ring. The gong" and [l["narration"] for l in a["lines"]]==["One."] and b["lines"][0]["narration"]=="Two.",(a,b)
+    whole=lambda got: [l["narration"] for s in got for l in s["lines"]]
+    one=S.read(t,[])["scenes"]; assert " ".join(whole(one))==" ".join(whole(r)) and sum(S.words(x) for x in whole(one[:1]))<=S.TALK_MAX  # as much as one scene can hold
+    chat="\n".join(f"{'Ada' if i%2 else 'Bo'}: Word {i}." for i in range(20)); got=S.read(chat,[])["scenes"]; assert whole(got)==whole(S.read(chat)["scenes"]) and all(len(s["lines"])<=planner.REPLIES_MAX+1 for s in got)
+    assert not S.read(chat,[0,8,16])["scenes"][1]["joins"]  # the page offers no join that cannot be
+    a,=S.read("INT. HALL\n\nEXT. SEA",[0])["scenes"]; assert a["seen"]=="INT. HALL. EXT. SEA"
+    words="\n".join(f"[Picture {i}]" for i in range(S.SCENES_MAX))+"\nAda: One.\nBo: Two."; S.read(words)
+    try: S.read(words,range(S.SCENES_MAX+2)); raise AssertionError("too many")
+    except S.TooLong: raise AssertionError("it is not divided into films")
+    except S.Problem as e: assert "Join" in str(e)
 
 def test_document():
     def word(body):
@@ -186,5 +213,5 @@ def test_writer():
     finally: planner._llm_chat=real
 
 if __name__=="__main__":
-    for t in (test_screenplay,test_names,test_sentences,test_numbered,test_plain,test_table,test_document,test_pdf,test_final_draft,test_ad,test_parts,test_limits,test_writer): t(); print(t.__name__)
+    for t in (test_screenplay,test_names,test_sentences,test_numbered,test_plain,test_table,test_directions,test_cuts,test_document,test_pdf,test_final_draft,test_ad,test_parts,test_limits,test_writer): t(); print(t.__name__)
     print("ok: a finished script keeps its words")

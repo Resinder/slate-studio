@@ -83,6 +83,14 @@ def test_poster():
         got,left,text=ask(4,answer(3),"unused"); assert got["pages"]==[{"head":"A reason","text":"It is so.","call":""}]*3 and left and "4 pictures" in text and "other 3" in text,got
         assert len(ask(4,answer(2),answer(5))[0]["pages"])==3 and len(ask(4,"no",answer(2))[0]["pages"])==2 and ask(4,answer(0),answer(0))[0] is None
         assert ask(3,json.dumps({"head":"a","picture":"b","pages":"none"}),json.dumps({"head":"a","picture":"b","pages":["x",{},page]}))[0]["pages"]==[{"head":"A reason","text":"It is so.","call":""}]
+        # for a design that is there: only what it has room for, each picture by its place
+        asked=[]; said=json.dumps({"head":"no room","text":"Fresh today.","call":"no","small":"no","picture":"a cup","pages":[{"head":"One","text":"no","picture":"a spoon"},{"head":"no","call":"Come"}]}); planner._llm_chat=lambda m,**k: asked.append(m[1]["content"]) or said
+        got=planner.poster("a cup",pages=3,has=[["text"],["head","picture"],["call"]]); assert len(asked)==1 and got=={"head":"","text":"Fresh today.","call":"","small":"","picture":"a cup","pages":[{"head":"One","text":"","call":"","picture":"a spoon"},{"head":"","text":"","call":"Come","picture":""}]},got
+        assert "picture 1: text; picture 2: head, picture; picture 3: call" in asked[0],asked[0]
+        said=json.dumps({"head":"only a headline","picture":"a cup"}); taken=True
+        try: planner.poster("a cup",has=[["text"]])
+        except RuntimeError: taken=False
+        assert not taken,"an answer without the one field that is there"
     finally: planner._llm_chat=old
 
 def test_sorted_out():
@@ -93,6 +101,7 @@ def test_sorted_out():
     finally: planner._llm_chat=old
 def test_mood():
     assert [planner.normalize_scene({"music_mood":m})["music_mood"] for m in ("None","no music.","N/A",None," quiet, no music at first ")]==["","","","","quiet, no music at first"]
+    assert [planner.normalize_scene({"tension":t})["tension"] for t in ("high","7.5","6",7,99,0,-1,None,[5])]==[0,8,6,7,10,0,0,0,0]  # a writer may say it in words
 
 def test_ask():
     """Ollama is asked with a context size and gives the memory back; any other service gets the usual form."""

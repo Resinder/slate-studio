@@ -1,6 +1,15 @@
 "use strict";
 // A new film from a finished script: its words stay as they are, and the brief shows how it is divided into scenes while it is typed.
-let SC={text:"",got:null,error:""}, scriptTimer=0;  // what POST /script said about this text
+let SC={text:"",got:null,error:""}, scriptTimer=0, cutTurn=0;  // what POST /script said about this text; auto: the beats that begin a scene by themselves, hand: {beat: whether the user lets it begin one}, words: of each beat
+try{const {words,hand}=JSON.parse(sessionStorage.getItem("slate.cuts")); Object.assign(SC,{words,hand:new Map(hand)});}catch{}  // the page was loaded again: app.js keeps the text
+window.addEventListener("pagehide",()=>{try{sessionStorage.setItem("slate.cuts",JSON.stringify({words:SC.words||[],hand:[...SC.hand||[]]}));}catch{}});
+const cutsOf=sc=>[...sc.words.keys()].filter(at=>sc.hand.get(at)??sc.auto.includes(at));
+const ownCuts=()=>scriptOn()&&SC.text===DRAFT.synopsis&&SC.hand?.size?{cuts:cutsOf(SC)}:{};  // for the film
+function keptCuts(was,words){ // the text was changed: the user's cuts before and after that place stay
+  const old=was.words||[], hand=new Map(); let a=0, z=0; if(!was.hand?.size) return hand;
+  while(a<Math.min(old.length,words.length)&&old[a]===words[a]) a++; while(z<Math.min(old.length,words.length)-a&&old.at(-1-z)===words.at(-1-z)) z++;
+  for(const [at,on] of was.hand){const to=at<a?at:at>=old.length-z?at+words.length-old.length:old.length===words.length&&old.length-a-z===1?at:0; if(to>0) hand.set(to,on);} return hand;
+}
 const scriptOn=()=>DRAFT.exact&&!pics.length&&DRAFT.mode!=="edit";
 const SCRIPT_HINT="Narrator: Every morning begins the same way.\n[A woman opens the blinds]\nAda (yawning): Not today.\n\nScreenplays, tables with picture and sound, and plain text for a narrator work too, also from a PDF, Word or Final Draft file.";
 let LONG=null; try{LONG=JSON.parse(localStorage.getItem("slate.script"));}catch{}  // a script for several films: {title, parts: [{text, seen, scenes, seconds, made}]}, kept until each is written
@@ -20,14 +29,26 @@ function longNext(){ // below an empty brief
 }
 const and=list=>new Intl.ListFormat("en").format(list);
 function scriptCuts(){
-  const {got,error}=SC, open=$("#cuts details:not(.divided)")?.open; if(!DRAFT.synopsis.trim()) return ""; if(error) return `<p class="note warn">${esc(error)}</p>`; if(!got) return "";
+  const {got,error}=SC, open=$("#cuts details:not(.divided)")?.open??true, off=writing?" disabled":""; if(!DRAFT.synopsis.trim()) return ""; if(error) return `<p class="note warn">${esc(error)}</p>`; if(!got) return "";
   if(got.parts) return LONG?longParts():""; const parts=longAt(DRAFT.synopsis)<0?"":longParts();
   const n=got.scenes.length, who=[...new Set(got.scenes.flatMap(s=>s.lines.map(l=>l.speaker)))], names=who.filter(Boolean), all=[...names.slice(0,4),...(names.length>4?[`${names.length-4} more`]:[]),...(who.includes("")?["a narrator"]:[])], talk=all.length?and(all)+(who.length>1?" speak":" speaks"):"nobody speaks";
-  return parts+`<details${open?" open":""}><summary>${n} scene${n===1?"":"s"}, about ${clock(got.scenes.reduce((t,s)=>t+(s.seconds||4),0))}: ${esc(talk)}</summary><ol>${got.scenes.map(s=>`<li>${s.seen?`<p class="dust">${esc(s.seen)}</p>`:""}${s.lines.map(l=>`<p><b>${esc(l.speaker||"Narrator")}</b>${l.how||l.off&&l.speaker?` <span class="dust">(${esc([l.how,l.off&&l.speaker?"not seen":""].filter(Boolean).join(", "))})</span>`:""} ${esc(l.narration)}</p>`).join("")}${[["text","On the picture"],["sound","Sound"],["music","Music"]].filter(([k])=>s[k]).map(([k,name])=>`<p class="dust">${name}: ${esc(s[k])}</p>`).join("")}</li>`).join("")}</ol></details>`;
+  return parts+`<details${open?" open":""}><summary>${n} scene${n===1?"":"s"}, about ${clock(got.scenes.reduce((t,s)=>t+(s.seconds||4),0))}: ${esc(talk)}</summary><ol>${got.scenes.map((s,n)=>`<li>${s.joins?cutButton(s.beats[0].at,false,n,off):""}${s.beats.map((b,i)=>(i?cutButton(b.at,true,n,off):"")+beatLine(b)).join("")}</li>`).join("")}</ol></details>`;
 }
+const cutButton=(at,on,n,off)=>`<button type="button" class="quiet cutter" data-act="scriptcut" data-at="${at}" data-on="${on?1:""}" data-k="cut${at}"${off}>${icon(on?"split":"join")}${on?tr("Split here"):tr("Join with scene {n}",{n})}</button>`;
+const beatLine=b=>b.kind==="say"?`<p><b>${esc(b.speaker||"Narrator")}</b>${b.how||b.off&&b.speaker?` <span class="dust">(${esc([b.how,b.off&&b.speaker?"not seen":""].filter(Boolean).join(", "))})</span>`:""} ${esc(b.words)}</p>`
+  :`<p class="dust">${{text:"On the picture: ",sound:"Sound: ",music:"Music: "}[b.kind]||""}${esc(b.words)}</p>`;
+function paintCuts(){const at=$("#cuts ol:not(.divided ol)")?.scrollTop; put($("#cuts"),scriptCuts()); const list=$("#cuts ol:not(.divided ol)"); if(list&&at) list.scrollTop=at;}
 function scriptRead(){ // after a pause in typing
   clearTimeout(scriptTimer); if(!scriptOn()) return; if(!DRAFT.synopsis.trim()) return put($("#cuts"),""); if(SC.text===DRAFT.synopsis) return;
-  scriptTimer=setTimeout(async()=>{const text=DRAFT.synopsis, now={text,got:null,error:""}; try{now.got=await api("/script",{text});}catch(e){now.error=e.message;} if(DRAFT.synopsis===text){SC=now; if(now.got?.parts){const {title,parts}=now.got; keepLong({title,parts:parts.map(p=>({...p,made:LONG?.parts.some(o=>o.made&&o.text===p.text)}))});} put($("#cuts"),scriptCuts());}},SC.text?400:0);
+  scriptTimer=setTimeout(readScript,SC.text?400:0);
+}
+async function readScript(){
+  const text=DRAFT.synopsis, was=SC, now={text,got:null,error:"",auto:[],words:[],hand:new Map()};
+  try{
+    now.got=await api("/script",{text}); now.auto=now.got.scenes.map(s=>s.beats[0].at); now.words=now.got.scenes.flatMap(s=>s.beats.map(b=>b.words)); now.hand=keptCuts(was,now.words);
+    if(now.hand.size) try{now.got=await api("/script",{text,cuts:cutsOf(now)});}catch{now.hand.clear();}  // with them it has too many scenes now
+  }catch(e){now.error=e.message;}
+  if(DRAFT.synopsis===text){SC=now; if(now.got?.parts){const {title,parts}=now.got; keepLong({title,parts:parts.map(p=>({...p,made:LONG?.parts.some(o=>o.made&&o.text===p.text)}))});} paintCuts();}
 }
 async function scriptTake(file){
   if(!file||writing) return; const fd=new FormData(); fd.set("file",file);
@@ -35,6 +56,9 @@ async function scriptTake(file){
 }
 const isScript=f=>/\.(txt|md|fountain|fdx|pdf|docx?|rtf)$/i.test(f.name);  // .doc and .rtf cannot be read: the server says what to do
 const scriptActs={
+  scriptcut:async b=>{const sc=SC, at=+b.dataset.at, on=!!b.dataset.on, had=new Map(sc.hand), mine=++cutTurn; if(sc.text!==DRAFT.synopsis) return;  // it is being read again
+    if(sc.auto.includes(at)===on) sc.hand.delete(at); else sc.hand.set(at,on);
+    try{const got=await api("/script",{text:sc.text,cuts:cutsOf(sc)}); if(SC===sc&&mine===cutTurn){sc.got=got; paintCuts();}}catch(e){if(mine===cutTurn) sc.hand=had; oops(e);}},
   scriptpart:b=>{const at=longAt(DRAFT.synopsis); if(at>=0){LONG.parts[at].text=DRAFT.synopsis; keepLong(LONG);}  // what was changed in it stays
     clearPics(); DRAFT.exact=true; DRAFT.synopsis=LONG.parts[b.dataset.n].text; paintBrief(); $("#synopsis").focus(); $("#synopsis").setSelectionRange(0,0); $("#synopsis").scrollTop=0;},
   droplong:async()=>{if(!await ask("Forget the other parts?","This part stays here, and so do the films that are written already. To divide the script again, open it again.","Forget them","Keep them")) return; keepLong(null); paintBrief(); $("#synopsis").focus();},

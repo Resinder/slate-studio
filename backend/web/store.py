@@ -1,6 +1,7 @@
 """Slate Studio — HTTP: what there is to choose from, and models from Civitai and Hugging Face."""
 from pathlib import Path
-import animate, brands, choice, draw, dub, families, film, finds, finish, library, logo, looks, planner, poster, rig, room, setup, stage, titles
+from typing import Annotated
+import animate, brands, choice, draw, dub, families, film, finds, finish, library, logo, looks, marks, moments, planner, poster, rig, room, setup, stage, titles, typefaces
 import models as M
 import pipeline as P
 from config import *
@@ -14,14 +15,14 @@ router=APIRouter()
 def options():
     return {"cameras":list(MOTION_EN),"shots":list(SHOTS),"angles":list(ANGLES),"lenses":list(LENSES),"lights":list(LIGHTS),"looks":LOOKS,"finishes":finish.shown(),"transitions":list(TRANSITIONS),"glides":TALK_MOVES,
             "poses":[{"name":k,"group":p["group"],"about":p["words"],"tags":p["tags"],"thing":p.get("thing"),"tall":p.get("tall",1.75)} for k,p in stage.POSES.items()],
-            "actions":[{"name":k,"about":p["words"],"from":p["from"],"to":p["to"],"path":p.get("path",[0,0,0])} for k,p in stage.ACTIONS.items()],"gazes":stage.GAZES,"most_on_stage":stage.MOST,
-            "fps":[{"fps":k,"about":v} for k,v in FPS_ABOUT.items()],"voice_design":VOICE_DESIGN,"voice_text":SAMPLE,"voice_effects":list(VOICE_EFFECTS),"voice_how":{k:list(v) for k,v in VOICE_HOW.items()},"keys":KEYS,"kinds":planner.KINDS,"facts":library.FACTS,"look_ideas":{k:list(v) for k,v in looks.IDEAS.items()},"formats":[{"name":k,"w":w,"h":h} for k,(w,h) in FORMATS.items()],
-            "upscales":["None",*film.LARGE],"captions":{k:v["about"] for k,v in titles.CAPTIONS.items()},"places":titles.PLACES,"corners":titles.CORNERS[1:],"lettering":list(titles.LETTERING),"text_sizes":{f:{k:v*x[1] for k,v in titles.TEXTS.items()} for f,x in titles.LETTERING.items()},"max_sounds":film.SOUNDS_MAX,"marks":list(logo.MARKS),"layouts":logo.LAYOUTS,"poster_sizes":[{"id":k,"name":v[0],"w":v[1],"h":v[2]} for k,v in poster.SIZES.items()],"poster_styles":poster.STYLES,"poster_sides":poster.SIDES,"langs":LANG_NAMES,"defaults":film.DEFAULTS,"max_pictures":MAX_PICTURES,"max_scenes":MAX_SCENES,"platforms":PLATFORMS,"good":families.GOOD}
+            "actions":[{"name":k,"about":p["words"],"from":p["from"],"to":p["to"],"path":p.get("path",[0,0,0])} for k,p in stage.ACTIONS.items()],"gazes":stage.GAZES,"most_on_stage":stage.MOST,"most_moments":moments.MOST,"blows":[{"name":n,"about":m["words"],"at":m["blows"][0]["at"]} for n,m in moments.BLOWS.items()],"targets":[a for a in moments.choreo.AIMS if a not in ("body","glove")],"dodges":[{"name":n,"stance":p["stance"]} for n,p in moments.DODGES.items()],
+            "fps":[{"fps":k,"about":v} for k,v in FPS_ABOUT.items()],"voice_design":VOICE_DESIGN,"voice_text":SAMPLE,"voice_effects":list(VOICE_EFFECTS),"voice_how":{k:list(v) for k,v in VOICE_HOW.items()},"keys":KEYS,"kinds":planner.KINDS,"facts":library.FACTS,"ages":library.AGES,"marks_ready":marks.READY,"look_ideas":{k:list(v) for k,v in looks.IDEAS.items()},"formats":[{"name":k,"w":w,"h":h} for k,(w,h) in FORMATS.items()],
+            "upscales":["None",*film.LARGE],"captions":{k:v["about"] for k,v in titles.CAPTIONS.items()},"places":titles.PLACES,"corners":titles.CORNERS[1:],"lettering":list(typefaces.LETTERING),"fonts":typefaces.listed(),"text_sizes":{f:{k:v*x[1] for k,v in titles.TEXTS.items()} for f,x in typefaces.LETTERING.items()},"max_sounds":film.SOUNDS_MAX,"marks":list(logo.MARKS),"layouts":logo.LAYOUTS,"poster_sizes":[{"id":k,"name":v[0],"w":v[1],"h":v[2],"mm":poster.MM.get(k)} for k,v in poster.SIZES.items()],"poster_own":poster.OWN,"poster_styles":poster.STYLES,"poster_sides":poster.SIDES,"langs":LANG_NAMES,"defaults":film.DEFAULTS,"max_pictures":MAX_PICTURES,"max_scenes":MAX_SCENES,"platforms":PLATFORMS,"good":families.GOOD}
 
 @router.get("/models")
 def models():
     names=draw.usable(); own=draw.best(names)
-    return {"image_models":names,"image_titles":draw.titles(),"image_about":draw.told({n:m for n,m in draw.all_models().items() if n in names}),"image_auto":own[0] if len(own)==1 else "","video_models":animate.usable(),"video_titles":animate.titles(),"video_about":animate.told(),"makes":{"music":P.composer(),"effects":M.titled("effects") if M.has("effects") else ""},"flows":rig.named(),"loras":rig.loras(),"voices":library.voices(),"brands":brands.listed(),"can":{k:M.has(k) for k in ("references","faces","lips","speech","steady","natural","music","effects","detail","dub","cutout","acting","pose","follow","solid","change")}|{"hears":dub.hears()}}
+    return {"image_models":names,"image_titles":draw.titles(),"image_about":draw.told({n:m for n,m in draw.all_models().items() if n in names}),"image_auto":own[0] if len(own)==1 else "","video_models":animate.usable(),"video_titles":animate.titles(),"video_about":animate.told(),"makes":{"music":P.composer(),"effects":M.titled("effects") if M.has("effects") else ""},"flows":rig.named(),"loras":rig.loras(),"voices":library.voices(),"brands":brands.listed(),"can":{k:M.has(k) for k in ("references","faces","lips","speech","steady","natural","music","effects","detail","dub","cutout","acting","pose","follow","solid","change")}|{"hears":dub.hears(),"between":P.smooths()}}
 
 def more_parts(path, half=False):
     """Download the text encoders, VAE and so on that a model (its path in MODELS) still needs; half: also the other half of a video model."""
@@ -61,11 +62,11 @@ def models_installed():
         i|={**{k:told[k] for k in ("name","by","about","base","words","images","ads","licence","url","site")},"kind":"video","works":True,"unused":None,"use":["vidmodel",n],"pair":n,"other":m["other"].rsplit("/",1)[-1],"fast":animate.fast(n,m),
             "halves":[{k:x[k] for k in ("path","file","size")} for x in both],"needs":[{"file":Path(f[1]).name,"size":f[3]} for f in animate.missing(n,m)],"size":sum(x["size"] for x in both),"fit":max((x["fit"] for x in both),key=M.FITS.index)}
         for x in both[1:]: r["items"].remove(x)
-    return {**r,"bases":bases(),"families":list(draw.OF_BASE),"parts":parts(),"own":finds.here(),"rows":room.rows(r)}
+    return {**r,"bases":bases(),"families":list(draw.OF_BASE),"parts":parts(),"own":finds.here(),"rows":room.rows(r),"deleted":room.deleted()}
 @router.get("/models/search")
 def models_search(site:str="civitai", q:str="", kind:str="picture", base:str="", cursor:str="", order:str="popular"): return ask_site(M.search,site,q.strip()[:200],kind,base,cursor,order)
 @router.get("/models/files")
-def models_files(repo:str, kind:str="lora"): return ask_site(M.hugging_models,repo,kind)
+def models_files(repo:str, kind:str="lora", base:str=""): return {**ask_site(M.hugging_models,repo,kind,base),"door":M.door(repo)}
 @router.get("/models/downloads")
 def models_downloads(): return M.downloads()
 @router.post("/models/download")
@@ -77,12 +78,16 @@ def models_download(site:str=Body(...), id:str|int=Body(...), file:str=Body(""))
 def models_stop(did:str): M.stop(did); return M.downloads()
 @router.post("/models/again/{did}")
 def models_again(did:str): M.again(did); return M.downloads()
+@router.post("/models/named")
+def models_named(files:list[str]=Body(...,embed=True)):
+    """Which films and presets name one of these files, before they are deleted."""
+    return room.named(files)
 @router.post("/models/delete")
-def models_delete(what:list[str]=Body(...,embed=True)):
-    """what: ids of the rows of /models/installed."""
+def models_delete(what:list[str]=Body(...,embed=True), page:Annotated[str,Body(pattern=r"^[a-z]{0,20}$")]=""):
+    """what: ids of the rows of /models/installed. page: where it was pressed, for the log."""
     no_job("Delete models")
     if not GPU.acquire(blocking=False): no_job("Delete models"); raise HTTPException(409,"Something is being made. Try again in a moment.")
-    try: ask_site(room.clear,what,models_installed())
+    try: ask_site(room.clear,what,models_installed(),page)
     finally: GPU.release()
     return models_installed()
 @router.post("/models/fast")

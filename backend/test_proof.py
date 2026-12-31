@@ -91,7 +91,7 @@ def test_whole():
     mute=d/"mute.mp4"; P.ff("-i",d/"fine.mp4","-an","-c","copy",mute); assert kinds(mute)==[]
 def test_takes():
     """A take that is black or stands still is made again and the best one stays, with and without a model that looks at pictures."""
-    was=film.new_take,film.look,film.happenings,film.reviewer.unload; made=[]; film.happenings=lambda *a: ""; film.reviewer.unload=lambda: None
+    was=film.new_take,film.look,film.happenings,film.reviewer.letters,film.reviewer.unload; made=[]; film.happenings=film.reviewer.letters=lambda *a: ""; film.reviewer.unload=lambda: None
     vf={"good":"null","black":"drawbox=t=fill:c=black:enable='between(t,1,2)'","ice":"trim=0:1,tpad=stop_mode=clone:stop_duration=3"}
     for k,v in vf.items(): P.ff("-f","lavfi","-i","testsrc2=s=160x90:r=25:d=4","-vf",v,"-pix_fmt","yuv420p",OUT/f"{k}.mp4")
     def run(first, *then, score=None, **settings):
@@ -107,7 +107,7 @@ def test_takes():
                 film.check({},ctx,0,fix=True); assert len(made)==2       # not again with every update of the film
         ctx,s,t=run("ice",autofix=False); assert len(made)==1 and t["flaws"]
         ctx,s,t=run("ice",qc_check=False); assert len(made)==1 and t["qc"] is None
-    finally: film.new_take,film.look,film.happenings,film.reviewer.unload=was
+    finally: film.new_take,film.look,film.happenings,film.reviewer.letters,film.reviewer.unload=was
 def test_examined():
     """The finished film's own faults, without what may be black: fades, the card and the user's own video."""
     vf="drawbox=t=fill:c=black:enable='between(t,2,3)'"; P.ff("-f","lavfi","-i","testsrc2=s=160x90:r=25:d=6","-vf",vf,"-pix_fmt","yuv420p",OUT/"six.mp4")

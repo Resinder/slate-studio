@@ -1,4 +1,4 @@
-"""Slate Studio — choice: for some work Slate knows two model sets. Everybody gets the first; the other one, with "instead" in MODEL_SETS (the id of the first), works only for who has it and
+"""Slate Studio — choice: for some work Slate knows more than one model set. Everybody gets the first; another one, with "instead" in MODEL_SETS (the id of the first), works only for who has it and
 switched it on, on the Models page. SLATE_INSTEAD (ids with commas, or 0 for none) says it for one start instead, and tools/compare_sets.py for each picture or piece of music, to compare the two."""
 import os
 from pathlib import Path
@@ -20,4 +20,5 @@ def switched(id, yes):
     if not s: raise models.Problem("There is nothing to choose for this model.")
     if SAID is not None: raise models.Problem("Slate Studio was started with SLATE_INSTEAD, which says what is used.")
     if yes and not models.has(id): raise models.Problem(f"{s['name']} is not here yet. Download it first.")
-    return [x for x in SETTINGS.get("instead") or [] if x!=id]+[id]*yes
+    same={x["id"] for x in MODEL_SETS if x.get("instead")==s["instead"]} if yes else {id}  # one at a time does the work
+    return [x for x in SETTINGS.get("instead") or [] if x not in same]+[id]*yes

@@ -3,7 +3,7 @@ import json, re, uuid, threading
 from functools import lru_cache
 from pathlib import Path
 from urllib.parse import quote
-import brands, film, logo, made, origin, planner, poster, projects, titles, writer
+import brands, film, logo, made, origin, planner, poster, projects, typefaces, writer
 import models as M
 import pipeline as P
 from config import LANG_NAMES, OUTDIR, swap
@@ -16,7 +16,7 @@ from web.jobs import running, start_job
 
 router=APIRouter()
 
-# A poster is a design in the note <id>.json, laid out anew in every size when it is asked for; <id>.png is its portrait. What it is made of lies beside it: <id>.picture.png, <id>.cut.png and <id>.logo.png.
+# A poster is a design in the note <id>.json, laid out anew in every size when it is asked for; <id>.png is its portrait. What it is made of lies beside it: <id>.picture.png, <id>.cut.png and <id>.logo.png, and <id>.logo_dark.png when its brand has another logo for a dark ground.
 # A further picture of a post has a key; what is drawn for it is <id>.<key>.picture.png and .cut.png, and until then it has the picture of the first one. shortcut: these stay when it is taken out, so that Undo finds them, and go with the poster.
 poster_lock=threading.Lock(); STUFF=("picture","cut","logo")
 @lru_cache(9)
@@ -27,23 +27,28 @@ def stuff(id, p=""):
 def shown_in(id, p):
     """(what origin.source says of the picture of a poster, the models), as the picture itself says it."""
     f=OUTDIR/f"{id}.{p}.picture.png"; f=f if p and f.is_file() else OUTDIR/f"{id}.picture.png"; return (origin.source(origin.who(f)),origin.by(f)) if f.is_file() else ("",[])
-def poster_of(id, d): pic,cut,sign=stuff(id,d.get("p","")); return {**d,"origin":shown_in(id,d.get("p","")) if d["style"]!="words" else ("",[]),"mark":poster.mark(sign) if d["logo"] and sign is not None else None},pic,cut
+def mark_of(id, sign):
+    """The logo of a poster for any ground, see poster.mark."""
+    if not (f:=OUTDIR/f"{id}.logo_dark.png").is_file(): return poster.mark(sign)
+    light,dark=poster.mark(sign),poster.mark(loaded(f,f.stat().st_mtime_ns)); return lambda ground: (dark if poster.on(ground)=="#ffffff" else light)(ground)
+def poster_of(id, d): pic,cut,sign=stuff(id,d.get("p","")); return {**d,"origin":shown_in(id,d.get("p","")),"mark":mark_of(id,sign) if d["logo"] and sign is not None else None},pic,cut
 def keep_poster(id, d, note):
-    d=poster.bound(d); full,pic,cut=poster_of(id,d); film.put(OUTDIR/f"{id}.png",poster.signed(full,logo.coded(poster.draw(full,"portrait",pic,cut))))
+    d=poster.bound(d); full,pic,cut=poster_of(id,d); film.put(OUTDIR/f"{id}.png",poster.signed(full,"portrait",logo.coded(poster.draw(full,"portrait",pic,cut))))
     film.put(OUTDIR/f"{id}.json",json.dumps({**note,"title":note["title"] if note.get("named") else (" ".join(d["head"].split()) or note["asked"].get("topic") or "Poster")[:200],"kind":"poster","poster":d}).encode()); return d
 def read_poster(id):
     note=note_of(id)
     if not note.get("poster"): raise HTTPException(404,"There is no such poster.")
-    note["poster"]={**poster.DEFAULTS,**note["poster"]}; return note
+    d=note["poster"]={**poster.DEFAULTS,**note["poster"]}; d["pages"]=[{"alone":{},**p} for p in d["pages"]]; return note  # what a poster of before lacks
 def show_poster(id):
     note=read_poster(id); d=note["poster"]; pic,cut,sign=stuff(id)
     def seen(p=""): got=stuff(id,p); a,b,c,e=poster.subject(got[1])[0] if got[1] is not None else (.25,.25,.75,.75); at=f"{id}.{p}.picture.png"; return {"back":p in note.get("before",{}),"has":[k for k,x in zip(STUFF,got) if x is not None],"pic":at if p and (OUTDIR/at).is_file() else f"{id}.picture.png","focus":[(a+c)/2,(b+e)/2]}
     return {"id":id,"v":(OUTDIR/f"{id}.png").stat().st_mtime,**d,**seen(),"pages":[{**p,**seen(p["p"])} for p in d["pages"]],"palettes":poster.palettes(cut if cut is not None else pic,sign)}
 def leaf_of(d, p): return next((x for x in d["pages"] if x["p"]==p),None) if p else d
-def placed_as(x): return {k:x[k] for k in ("at","zoom","style")}
+def placed_as(x): return {k:x[k] for k in ("at","zoom","style","alone")}
+def pictured(x): return x["style"]!="words" or any(a["style"]!="words" for a in x["alone"].values())  # in one of its sizes at least
 def keep_before(id, p):
     """The picture that is about to go is kept with its cut-out and where it sat: one for each picture of a post."""
-    if not (OUTDIR/f"{id}.picture.png").is_file(): return  # its first picture: there is none before
+    if not all((OUTDIR/f"{id}.{k}").is_file() for k in ("picture.png","json")): return  # its first picture, or a poster that is being made: there is none before
     at=f"{id}.{p}" if p else id
     with poster_lock:
         note=read_poster(id); x=leaf_of(note["poster"],p)
@@ -67,9 +72,10 @@ def poster_picture(j, id, words, src, keep, p=""):
     else: (OUTDIR/f"{at}.cut.png").unlink(missing_ok=True)
 def lettered(d, words):
     """The words in the chosen lettering, or in the first one that has all their letters."""
-    for f in dict.fromkeys((d["font"],*titles.LETTERING)):
-        try: return poster.bound({**d,**words,"font":f})
-        except ValueError as e: last=e
+    for f in dict.fromkeys((d["font"],*typefaces.LETTERING)):
+        for t in dict.fromkeys((d["textfont"],"")):
+            try: return poster.bound({**d,**words,"font":f,"textfont":t})
+            except ValueError as e: last=e
     raise last
 def laid_out(j, id, d, worn, asked, by):
     """by: what made it besides the models of this job: the words, and a picture that was there."""
@@ -79,10 +85,13 @@ def tidied(id):
     swept(id)
     if not (OUTDIR/f"{id}.json").is_file():  # stopped or failed: nothing that belongs to no poster stays
         for f in OUTDIR.glob(f"{id}.*"): f.unlink(missing_ok=True)
-def keep_sign(id, src): film.put(OUTDIR/f"{id}.logo.png",logo.coded(poster.cleared(cv2.imdecode(np.fromfile(src,np.uint8),cv2.IMREAD_UNCHANGED))))
+def keep_signs(id, signs):
+    """The logos of a brand, as brands.signs gives them."""
+    for k,p in signs.items(): film.put(OUTDIR/f"{id}.{k}.png",logo.coded(p)) if p is not None else (OUTDIR/f"{id}.{k}.png").unlink(missing_ok=True)
+def keep_sign(id, src): keep_signs(id,{"logo":poster.cleared(cv2.imdecode(np.fromfile(src,np.uint8),cv2.IMREAD_UNCHANGED)),"logo_dark":None})
 
 @router.post("/poster")
-def poster_new(topic:str=Form(""),head:str=Form(""),text:str=Form(""),call:str=Form(""),small:str=Form(""),picture:str=Form(""),style:str=Form("photo"),font:str=Form("Heavy"),keep:bool=Form(True),brand:str=Form(""),pages:int=Form(1),file:UploadFile=File(None),logo:UploadFile=File(None)):
+def poster_new(topic:str=Form(""),head:str=Form(""),text:str=Form(""),call:str=Form(""),small:str=Form(""),qr:str=Form(""),picture:str=Form(""),style:str=Form("photo"),font:str=Form("Heavy"),keep:bool=Form(True),brand:str=Form(""),pages:int=Form(1),file:UploadFile=File(None),logo:UploadFile=File(None)):
     """topic: what it is for; the writer makes the words and the picture of it, unless they are given: head, text, call, small are used as they are, picture says what it shows.
     file: the user's own picture, used as it is, or with keep off put into a new one. logo: a picture of a logo.
     brand: the id of a brand; its colours and lettering come before the others, its logo when there is none here. The writer knows what the brand says about itself.
@@ -91,8 +100,8 @@ def poster_new(topic:str=Form(""),head:str=Form(""),text:str=Form(""),call:str=F
     own={k:v for k,v in (("head",head),("text",text),("call",call),("small",small)) if v.strip()}; topic,picture=topic.strip()[:2000],picture.strip()[:1000]; mine=bool(file and file.filename)
     if not (topic or own): raise HTTPException(400,"Say what it is for, or write the words yourself.")
     if not 1<=pages<=poster.PAGES: raise HTTPException(400,f"A post has 1 to {poster.PAGES} pictures.")
-    worn=from_library(brands.get,brand) if brand else None; its=worn and brands.picture(worn)
-    try: d=poster.bound({**own,"style":style,"font":font})
+    worn=from_library(brands.get,brand) if brand else None; its=brands.signs(worn) if worn else {}
+    try: d=poster.bound({**own,"style":style,"font":font,"qr":qr})
     except ValueError as e: raise HTTPException(400,str(e))
     if style=="cut" and not M.has("cutout"): raise HTTPException(400,"Cutting out the subject needs the Cut-out models. You can download them on the Models page, or choose another style.")
     if mine and not keep and not M.has("references"): raise HTTPException(400,"Putting your picture into a new one needs FLUX.2 klein. You can download it on the Models page, or use your picture as it is.")
@@ -109,9 +118,49 @@ def poster_new(topic:str=Form(""),head:str=Form(""),text:str=Form(""),call:str=F
         P.check_stop()
         if style!="words" or mine: poster_picture(j,jid,picture or asked.get("picture") or topic,src,keep)
         if sign: keep_sign(jid,sign)
-        elif its is not None: film.put(OUTDIR/f"{jid}.logo.png",cv2.imencode(".png",its)[1].tobytes())
+        else: keep_signs(jid,its)
         return laid_out(j,jid,d,worn,asked,by)
     return start_job(jid,work,done=lambda: tidied(jid),kind="poster",title=film.called(head.strip() or topic))
+
+@router.post("/poster/{id}/another")
+def poster_another(id:str, topic:str=Form(""), picture:str=Form(""), small:str=Form(""), write:bool=Form(True), file:UploadFile=File(None)):
+    """Another poster or post in the same design, with new words and a new picture: layout, colours, lettering, sizes, logo and the number of pictures stay.
+    topic: what the new one is for; the writer writes for the fields that this one has. With write off they are empty. small: the small print, as it is; without it the writer writes it where this one has some.
+    picture: what it shows. file: the user's own picture, used as it is. When nothing says what to show (no words, no writer), the picture of this one stays."""
+    note=read_poster(id); d=note["poster"]; leaves=[d,*d["pages"]]; topic,picture=topic.strip()[:2000],picture.strip()[:1000]; mine=bool(file and file.filename); same=not (mine or write or picture or topic)
+    if running(id): raise HTTPException(409,"This poster is being worked on.")
+    if write and not topic: raise HTTPException(400,"Say what the new one is for.")
+    shows=[x for x in leaves if pictured(x)]; own={x["p"] for x in d["pages"] if x in shows and (OUTDIR/f"{id}.{x['p']}.picture.png").is_file()}
+    if not same and any(a["style"]=="cut" for x in shows for a in (x,*x["alone"].values())) and not M.has("cutout"): raise HTTPException(400,"Cutting out the subject needs the Cut-out models. You can download them on the Models page, or choose another style.")
+    if shows and not (same or mine or P.image_models("")): raise HTTPException(400,"No picture model is installed yet. Download one on the Models page, or use your own picture.")
+    try: worn=brands.get(note.get("brand") or note["asked"].get("brand",""))
+    except KeyError: worn=None  # none, or deleted since
+    wordy=[[k for k in poster.TEXTS if x[k].strip() and (k!="small" or x is d)] for x in leaves]; written=[x for x,w in zip(leaves,wordy) if x is d or w]
+    has=[[*w,*(["picture"] if x.get("p") in own else [])] for x,w in zip(leaves,wordy) if x is d or w] if any({*w}-{"small"} for w in wordy) else None  # a design without words has room for all
+    if not has: written=leaves
+    jid=uuid.uuid4().hex[:12]
+    try: src=picture_in(file,jid,"own") if mine else None
+    except HTTPException: swept(jid); raise
+    with poster_lock:  # now: the first one may change or go before it is this one's turn
+        for f in OUTDIR.glob(f"{id}.*.png"):
+            if not f.stem.endswith("_was") and (same or f.name in (f"{id}.logo.png",f"{id}.logo_dark.png")): film.put(OUTDIR/f.name.replace(id,jid),f.read_bytes())
+    asked={"style":d["style"],"font":d["font"],"pages":len(leaves),"keep":True,"topic":topic,"picture":picture,"files":mine,"brand":worn["id"] if worn else ""}; projects.follow(id,jid)
+    def work(j):
+        by=[e for e in note.get("credits",[made.lost("pictures")]) if e["job"]!="writer"] if same else made.given(src,"pictures") if mine else []; told={}
+        for x in leaves: x.update(dict.fromkeys(poster.TEXTS,"")); [a.update(at=None) for a in (x,*x["alone"].values()) if not same and a["style"]!="cut"]  # cut out, the place of the subject belongs to the design; else it was that of the old picture
+        d["small"]=small
+        if write:
+            j["step"]="Writing the words"; P.release("comfy"); words="\n".join(x for x in (topic,small.strip()) if x); ln=LANG_NAMES.get(planner.tongue(words) if worn and worn["about"] else "",planner.SAME); got=planner.poster(planner.for_brand(words,worn),ln,len(written),has); by.append(made.writer()); asked["picture"]=picture or got["picture"]
+            for x,new in zip(written,[got,*got["pages"]]): x.update({k:new[k] for k in poster.TEXTS if new.get(k) and not (x is d and k=="small" and small.strip())}); told[x.get("p")]=new.get("picture")
+            d["pages"]=[x for x in d["pages"] if x not in written or any(x[k] for k in poster.TEXTS)]  # one picture less is better than an empty one
+        P.check_stop(); new=lettered(d,{})
+        if not same:
+            alone={p for p in own if told.get(p)} if not mine else set()  # these get one of their own again, the others show the first one
+            if mine or any(x.get("p") not in alone for x in shows): poster_picture(j,jid,picture or asked["picture"] or topic,src,True)
+            for x in new["pages"]:
+                if x["p"] in alone: poster_picture(j,jid,told[x["p"]],None,False,x["p"])
+        j["step"]="Laying it out"; keep_poster(jid,new,{"asked":asked,"credits":made.got(made.here(),"",*by)}); return f"{jid}.png"
+    return start_job(jid,work,done=lambda: tidied(jid),kind="poster",title=film.called(topic or note["title"]))
 
 @router.post("/film/{fid}/poster")
 def poster_film(fid:str, scene:str=Body(...,embed=True), anew:bool=Body(False,embed=True)):
@@ -153,7 +202,9 @@ def poster_redraw(id:str, picture:str=Form(""), keep:bool=Form(True), page:str=F
         with poster_lock:
             n=read_poster(id); d=n["poster"]; n["asked"]|={"picture":picture.strip()[:1000]} if picture.strip() and not page else {}
             for x in [] if placed else d["pages"] if page else [d]:
-                if not page or x["p"]==page: x.update(at=None,zoom=1,style="photo" if x["style"]=="words" else x["style"])
+                if page and x["p"]!=page: continue
+                if x["style"]=="words": x["style"]="photo"
+                for a in (x,*x["alone"].values()): a.update(at=None,zoom=1)  # a size with words only by itself keeps them
             n["credits"]=made.got(made.here(),"",*n.get("credits",[made.lost("pictures")]),*(made.given(src,"pictures") if src else ()))  # shortcut: a poster names every model that ever worked on it, also of a picture that was replaced
             keep_poster(id,d,n)
         return f"{id}.png"
@@ -171,7 +222,7 @@ def poster_back(id:str, page:str=Body("",embed=True)):
             f,old,aside=(OUTDIR/f"{at}.{k}{n}.png" for n in ("","_was","_swap"))
             for a,b in ((f,aside),(old,f),(aside,old)):
                 if a.is_file(): swap(a,b)
-        note["before"][page]=placed_as(x); x.update(was); keep_poster(id,d,note)
+        note["before"][page]=placed_as(x); x.update({"alone":{},**was}); keep_poster(id,d,note)
     return show_poster(id)
 
 @router.post("/poster/{id}/logo")
@@ -188,8 +239,7 @@ def poster_logo(id:str, file:UploadFile=File(...)):
 def poster_brand(id:str, brand:str=Body(...,embed=True)):
     """Dress a poster in a brand: its colours, lettering and logo, and its line where the small print is empty."""
     with poster_lock:
-        note=read_poster(id); b=from_library(brands.get,brand); sign=brands.picture(b)
-        if sign is not None: film.put(OUTDIR/f"{id}.logo.png",logo.coded(sign))
+        note=read_poster(id); b=from_library(brands.get,brand); keep_signs(id,brands.signs(b))
         keep_poster(id,brands.on_poster(note["poster"],b),{**note,"brand":brand})
     return show_poster(id)
 
@@ -209,14 +259,16 @@ def poster_change(id:str, change:dict=Body(...)):
     return show_poster(id)
 @router.get("/poster/{id}/{size}.{ext}")
 def poster_file(id:str, size:str, ext:str, w:int=0, draft:str="", page:str=""):
-    """One size as png, as jpg, small with w (its width), or print and portrait as a PDF with every picture of the post. page: the key or the number (from 1) of a picture of the post, else the first.
+    """One size as png, as jpg, small with w (its width), or one in mm, or portrait, as a PDF with every picture of the post. size: a key of poster.SIZES, or one's own as 1000x500px or 210x100mm, also when it is not among the chosen ones. page: the key or the number (from 1) of a picture of the post, else the first.
     draft: a changed design of that picture as JSON, which is not kept."""
     d=read_poster(id)["poster"]; keys=["",*(p["p"] for p in d["pages"])]; n=keys.index(page) if page in keys else int(page)-1 if re.fullmatch("[1-9][0-9]?",page) else len(keys)
-    if size not in poster.SIZES or ext not in ("png","jpg","pdf") or ext=="pdf" and size not in poster.PAPER or not draft and n>=len(keys): raise HTTPException(404,"There is no such file.")
-    if ext=="pdf": return Response(poster.pdf(size,[poster.jpg(full,poster.draw(full,size,pic,cut)) for i in range(len(keys)) for full,pic,cut in [poster_of(id,poster.page(d,i))]]),media_type="application/pdf")
+    try: W=poster.sized(size)[0][1]
+    except ValueError: raise HTTPException(404,"There is no such size.")
+    if ext not in ("png","jpg","pdf") or ext=="pdf" and not poster.has_pdf(size) or not draft and n>=len(keys): raise HTTPException(404,"There is no such file.")
+    if ext=="pdf": return Response(poster.pdf(size,[poster.leaf(full,size,poster.draw(full,size,pic,cut)) for i in range(len(keys)) for full,pic,cut in [poster_of(id,poster.page(d,i))]],d["bleed"]),media_type="application/pdf")
     if draft:  # of a picture that may not be saved yet: then it has no key here
         try: d={**poster.bound({**d,"pages":[],**{k:v for k,v in json.loads(draft).items() if k in poster.DEFAULTS}}),"p":keys[n] if n<len(keys) else ""}
         except (ValueError,TypeError,AttributeError): raise HTTPException(400,"unknown choice")
     else: d=poster.page(d,n)
-    full,pic,cut=poster_of(id,d); img=poster.draw(full,size,pic,cut,scale=min(1,max(64,w)/poster.SIZES[size][1]) if w else 1)
-    return Response(poster.signed(full,logo.coded(img)) if ext=="png" else poster.jpg(full,img,90),media_type=f"image/{'png' if ext=='png' else 'jpeg'}",headers={"Cache-Control":"max-age=3600"} if w else {})
+    full,pic,cut=poster_of(id,d); img=poster.draw(full,size,pic,cut,scale=min(1,max(64,w)/W) if w else 1)
+    return Response(poster.signed(full,size,logo.coded(img)) if ext=="png" else poster.jpg(full,size,img,90),media_type=f"image/{'png' if ext=='png' else 'jpeg'}",headers={"Cache-Control":"max-age=3600"} if w else {})

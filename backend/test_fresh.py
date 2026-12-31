@@ -21,6 +21,7 @@ class Site(BaseHTTPRequestHandler):
     def do_GET(self):
         code,b=answers.get(self.path,(404,b"")); self.send_response(code); self.send_header("Content-Length",str(len(b))); self.end_headers(); self.wfile.write(b)
 web=ThreadingHTTPServer(("127.0.0.1",0),Site); threading.Thread(target=web.serve_forever,daemon=True).start(); URL=f"http://127.0.0.1:{web.server_port}"
+def refuse(e): raise e
 def refused(fn,*a):
     try: fn(*a)
     except M.Problem as e: return str(e)
@@ -85,6 +86,22 @@ def main():
     fresh.back(); assert fresh.version()==(old,"git") and (home/"backend/server.py").read_text()=="old" and mine() and fresh.before() is None
     os.environ["SLATE_IMAGE"]="1"; fresh.get.__globals__["note"](new,"0.9"); assert fresh.before() is None; del os.environ["SLATE_IMAGE"]; (config.DATA/"update.json").unlink()
 
+    # ---- looking without being asked: once a day, for this version, and never in the way ----
+    asked=[]; real=fresh.news,fresh.get; kept=lambda: M.stored(fresh.FOUND); S=fresh.SETTINGS; gives=lambda n,note="": lambda: asked.append(1) or {"date":"","new":["x"]*n,"note":note,"source":""}
+    fresh.news=gives(2); fresh.watch(); fresh.watch(); assert asked==[1] and kept()["of"]==old and fresh.found(old)["count"]==2 and fresh.found("d"*40) is fresh.found("") is None
+    M.store(fresh.FOUND,{**kept(),"at":1}); fresh.news=lambda: refuse(OSError("no internet")); fresh.watch(); assert kept()["at"]==1 and fresh.found(old)  # asked again in an hour
+    fresh.news=gives(3,"changes of its own"); fresh.watch(); assert len(asked)==2 and fresh.found(old) is None  # it could not be installed here
+    M.store(fresh.FOUND,{**kept(),"of":"d"*40}); fresh.news=gives(0); fresh.watch(); assert len(asked)==3 and fresh.found(old) is None  # updated since
+    S["updates"]="off"; M.store(fresh.FOUND,{"of":old,"at":1,"count":4}); fresh.watch(); assert len(asked)==3 and fresh.found(old) is None and not fresh.first(True)
+    # installed at the start: one try for each find, and the page opens after it
+    S.pop("updates"); assert fresh.found(old) and not fresh.first(True); S["updates"]="auto"; assert fresh.found(old) is None
+    fresh.get=lambda step: refuse(M.Problem("no internet")); assert not fresh.first(True) and fresh.found(old)["count"]==4; assert fresh.opened() and not fresh.opened()
+    fresh.get=lambda step: asked.append("got"); assert not fresh.first(True) and asked[-1]!="got"
+    fresh.news=gives(1); fresh.look(); assert fresh.first(False) and asked[-1]=="got" and not fresh.first(False) and not fresh.opened()
+    fresh.look(); os.environ["SLATE_IMAGE"]="1"; assert not fresh.first(True); del os.environ["SLATE_IMAGE"]
+    fresh.get=real[1]; (fresh.look(),compare(old,"ahead","new")); fresh.news=real[0]; fresh.look(); assert fresh.first(True) and fresh.version()==(new,"git") and fresh.opened() and not fresh.first(True); fresh.back()
+    S.pop("updates"); (config.DATA/fresh.FOUND).unlink()
+
     # ---- what is new: once, and only what came since ----
     assert fresh.STORY and all(x["text"] for x in fresh.STORY) and fresh.NUMBER==fresh.STORY[0]["version"], "docs/news.md"
     order=[[*map(int,x["version"].split("."))] for x in fresh.STORY]; assert order==sorted(order,reverse=True) and len({*map(tuple,order)})==len(order), "docs/news.md: the newest first"
@@ -106,6 +123,9 @@ def main():
         except OSError: time.sleep(.1)
     assert h["runs"]==studio.RUNS and not h["outdated"]
     studio.SINCE=0; assert api("GET","/health")["outdated"]; studio.SINCE=time.time()
+    M.store(fresh.FOUND,{"of":studio.RUNS,"at":5,"count":2}); assert not studio.RUNS or api("GET","/health")["comes"]=={"count":2,"at":5}
+    if studio.RUNS: assert api("GET","/news")["updates"]=="tell"
+    api("POST","/setup/updates",{"way":"never"},fail=400); api("POST","/setup/updates",{"way":"off"}); assert api("GET","/health")["comes"] is None and M.stored("settings.json")["updates"]=="off"; api("POST","/setup/updates",{"way":"tell"}); assert "updates" not in M.stored("settings.json")
     got=[]; starts=[]; fresh.get=lambda step: got.append(1); studio.restart=lambda: starts.append(1)
     j=api("POST","/setup/version")["job_id"]
     for _ in range(100):

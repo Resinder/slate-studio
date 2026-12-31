@@ -4,7 +4,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from test_film import *
 import io, zipfile
 import cv2, numpy as np
-import logo, titles
+import logo, typefaces
 from test_library import fetch
 
 def drawn(side=1024):
@@ -28,7 +28,7 @@ def test_mark():
     except RuntimeError as e: assert "one colour" in str(e)
 
 def test_letters():
-    for f in titles.LETTERING:
+    for f in typefaces.LETTERING:
         s=logo.letters("Iğdır Şöförü ÇĞÜİ",f); assert len(s)==15,(f,len(s))  # no letter lost, no box in its place
         assert .85<-logo.bounds([logo.moved(logo.letters("H",f)[0][0],1,0,0)])[1]<1.15, f
     l=logo.new(None,name="  Kuzey   Işığı "); assert l["name"]=="Kuzey Işığı" and l["layout"]=="words" and logo.svg(l).count("<path")==1

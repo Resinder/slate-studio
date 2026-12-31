@@ -9,7 +9,22 @@ let card=null;                       // what the dialog shows: {c, own (installe
 const gb=n=>n>=1e12?(n/1e12).toFixed(1)+" TB":n>=1e9?(n/1e9).toFixed(n<1e10?1:0)+" GB":Math.max(1,Math.round(n/1e6))+" MB";
 const FIT={fits:["good","Fits your card"],slow:["mid","Runs, but slowly"],large:["low","Needs a larger card"]};
 const FITNOTE={slow:"It is larger than your card's memory, so part of it works from the much slower system memory.",large:"It is larger than your card and system memory together can handle. You can download it, but it will probably not run here."};
-const tags=(c,fit=c.fit,got)=>`<div class="tags">${got?`<span class="good">On this computer</span>`:""}${FIT[fit]?`<span class="${FIT[fit][0]}">${FIT[fit][1]}</span>`:""}${c.paid?`<span class="mid">${c.paid==="always"?"Paid on Civitai":"Paid until "+freeFrom(c.paid)}</span>`:""}${c.ads===false?`<span class="mid">Not for ads</span>`:""}</div>`;
+const tags=(c,fit=c.fit,got)=>`<div class="tags">${got?`<span class="good">On this computer</span>`:""}${FIT[fit]?`<span class="${FIT[fit][0]}">${FIT[fit][1]}</span>`:""}${c.paid?`<span class="mid">${c.paid==="always"?"Paid on Civitai":"Paid until "+freeFrom(c.paid)}</span>`:""}${c.gated&&!got?`<span class="mid">${tr("Terms to accept once")}</span>`:""}${c.ads===false?`<span class="mid">Not for ads</span>`:""}</div>`;
+// what stands before a file on Hugging Face (NO in models.py; none: no account yet), and the way through
+const DOOR={none:tr("The maker gives this model only to people with a free Hugging Face account who accept its terms. Press Download, and Slate Studio shows how."),
+  terms:tr("The maker asks you to accept the terms of this model once, on its page. Slate Studio sees it when you come back here."),
+  waits:tr("You have asked for this model, and its maker has not said yes yet. That can take some days."),
+  token:tr("Your Hugging Face key may not open models with terms. Make one of the kind “Read” and put it in."),
+  key:tr("Hugging Face does not accept your key any more. Make a new one and put it in.")};
+const doorBtn=(no,page,look="")=>no==="token"||no==="key"?`<button type="button" class="${look}" data-act="addkey">${tr("Change the key")}</button> `
+  :(no==="terms"||no==="waits")&&page?`<a class="btn ${look}" href="${esc(page)}" target="_blank" rel="noopener noreferrer" data-act="accepting">${no==="terms"?tr("Read and accept the terms"):tr("Open its page")}</a> `:"";
+let accepting=false;                 // the page of such a model was opened from here: when this window is used again, it is tried again
+const modelFiles=c=>api("/models/files?"+new URLSearchParams({repo:c.id,kind:c.type==="LORA"?"lora":c.kind||"picture",base:c.base||""}));
+window.addEventListener("focus",async()=>{
+  if(!accepting) return; accepting=false; const me=card;
+  try{for(const d of loads.filter(d=>d.no==="terms"||d.no==="waits")) got(await api(`/models/again/${d.id}`,{}));}catch(e){oops(e);}
+  if(me?.door){const now=await modelFiles(me.c).catch(()=>null); if(now&&card===me){Object.assign(me,now); paintModel();}}
+});
 const TYPES={picture:"Picture model",lora:"Style add-on (LoRA)",video:"Video model",music:"Music model",part:"Part of a model"};
 const typeOf=c=>c.kind?TYPES[c.kind]:c.type==="LORA"?TYPES.lora:c.type==="text-to-image"||c.type==="Checkpoint"?/video/i.test(c.base)?TYPES.video:TYPES.picture:c.type==="image-to-video"?TYPES.video:cap((c.type||"").replaceAll("-"," "));
 const lacks=s=>s.missing||!s.program, PROGRAMS={speech:"speech fast",steady:"speech fast",acting:"speech fast",natural:"natural"};  // PROGRAMS: what brings the program of a set
@@ -65,7 +80,7 @@ function paintTab(){
   $("#mbody")._html=null; if(Z.tab==="mine") return paintMine();
   $("#mbody").innerHTML=`<form id="find" role="search"></form><div id="found"></div>`; paintFind(); paintRig(); if(Z.items||!Z.on) paintFound(); else find();
 }
-const KIND={picture:"picture",lora:"spark",video:"motion",video_1022:"motion",quick:"motion",music:"music",music_xl:"music",speech:"voice",steady:"voice",acting:"voice",natural:"voice",effects:"sound",dub:"globe",references:"person",faces:"person",lips:"lips",detail:"spark",change:"look",pose:"person",follow:"motion",cutout:"cut",solid:"object"};
+const KIND={picture:"picture",lora:"spark",video:"motion",video_1022:"motion",quick:"motion",music:"music",music_xl:"music",music_flash:"music",speech:"voice",steady:"voice",acting:"voice",natural:"voice",effects:"sound",dub:"globe",references:"person",faces:"person",lips:"lips",detail:"spark",change:"look",pose:"person",follow:"motion",cutout:"cut",solid:"object"};
 const pic=c=>`<div class="pic">${icon(KIND[c.kind]||(c.type==="LORA"?"spark":"picture"))}${c.images?.length?`<img src="${esc(c.images[0])}" alt="" loading="lazy" referrerpolicy="no-referrer">`:""}</div>`;  // the icon stays behind the picture, in case that does not load
 const clipOf=u=>u.includes("/anim=false,")?u.replace("/anim=false,","/transcode=true,"):"";  // the video that a picture from Civitai was taken from
 document.addEventListener("error",e=>{if(e.target.matches?.("#mbody .pic img,.shots img,.brush img,.racks img")) e.target.remove();},true);
@@ -104,17 +119,16 @@ function paintMine(){
     +(ownSeek&&!mine.some(([i])=>hasWords(`${i.name} ${i.file} ${i.base}`,ownSeek))?`<p class="dust">None of your models is called that. <button class="quiet" data-act="findown">Look for it on Civitai</button></p>`:"")+own("picture","Your picture models","Choose one in a film's settings, or let Auto decide",works)+own("video","Your video models","Choose one in a film's settings, under Look",works)+own("lora","Your style add-ons","Choose one in a film's settings",works)
     +[[idle.filter(([i])=>i.fit!=="large"),n=>`${n} more file${n===1?"":"s"} ${I.hardware.vram?`fit${n===1?"s":""} your card, but Slate Studio has no use for ${n===1?"it":"them"} yet`:"that Slate Studio has no use for yet"}`],[idle.filter(([i])=>i.fit==="large"),n=>`${n} more ${n===1?"is":"are"} too large for your card, and Slate Studio has no use for ${n===1?"it":"them"} either`]].map(([r,title])=>r.length?`<details class="odd"><summary>${title(r.length)}, ${gb(r.reduce((a,[i])=>a+i.size,0))}</summary><p class="dust small">Nothing is wrong with these files or with your card. Another program, such as ComfyUI, may use them.</p>${makeRoom}${reasons(r,([i,n])=>tile(i,"mine",n,esc([baseName(i.base)||"Kind unknown",gb(i.size)].join(", ")),newerHere(i)))}</details>`:"").join("")
     +(parts.length?`<details style="margin-top:42px"><summary>${parts.length} other file${parts.length===1?"":"s"}, for example text encoders and VAEs, ${gb(parts.reduce((a,[i])=>a+i.size,0))}</summary>${makeRoom}<table class="parts">${parts.map(([i])=>{const who=holders(i.path); return `<tr><td>${esc(i.path)}${who.length?`<br><span class="dust">Needed by ${esc(fewOf(who))}</span>`:""}</td><td>${gb(i.size)}</td></tr>`;}).join("")}</table></details>`:"")
-    +`<p class="dust small" style="margin-top:26px">You can also copy model files into ${esc(I.folder)} yourself. <button class="quiet" data-act="rescan">Look for new files</button></p>
+    +goneList()+`<p class="dust small" style="margin-top:26px">You can also copy model files into ${esc(I.folder)} yourself. <button class="quiet" data-act="rescan">Look for new files</button></p>
       <p class="dust small">Newer versions of your own models are looked for once a day; the sets get theirs with an update of Slate Studio. <button class="quiet" data-act="checknewer" data-k="checknewer"${findsBusy?" disabled":""}>${findsBusy?"Looking…":"Look for newer versions now"}</button></p>`);
 }
 
 // ---- search ----
-const VIDEOS=["Wan Video 2.2 I2V-A14B","Wan Video 2.2 T2V-A14B","Wan Video 2.2 TI2V-5B","LTXV 2.3","LTXV2","Hunyuan Video","MiniMax H3"];
 function paintFind(){
-  const has=bases(), good=goods(), all=Z.kind==="video"?VIDEOS:I?.families||[], mine=all.filter(b=>has.has(b)), list=(title,bs)=>bs.length?`<optgroup label="${title}">${bs.map(b=>opt(b,baseName(b)+(good[b]?`: ${good[b]}`:""),Z.base)).join("")}</optgroup>`:"";
+  const has=bases(), good=goods(), all=I?.families||[], mine=all.filter(b=>has.has(b)), list=(title,bs)=>bs.length?`<optgroup label="${title}">${bs.map(b=>opt(b,baseName(b)+(good[b]?`: ${good[b]}`:""),Z.base)).join("")}</optgroup>`:"";
   $("#find").innerHTML=field("Search",`<input type="search" data-z="q" value="${esc(Z.q)}" placeholder="film grain, or a model's web address">`)
     +field("What",`<select data-z="kind">${["picture","lora","video"].map(k=>opt(k,TYPES[k].replace(/ \(|$/,"s$&"),Z.kind)).join("")}</select>`)
-    +field("Made for",`<select data-z="base">${opt("","Any base model",Z.base)}${list("You have a model of these",mine)}${list(Z.kind==="video"?"Video models":mine.length?"Others":"Slate Studio works with",all.filter(b=>!has.has(b)))}</select>`)
+    +(Z.kind==="video"?"":field("Made for",`<select data-z="base">${opt("","Any base model",Z.base)}${list("You have a model of these",mine)}${list(mine.length?"Others":"Slate Studio works with",all.filter(b=>!has.has(b)))}</select>`))
     +field("From",`<select data-z="site">${opt("civitai","Civitai",Z.site)}${opt("huggingface","Hugging Face",Z.site)}</select>`)+`<button class="primary">Search</button>`;
 }
 let asked=0;
@@ -123,28 +137,26 @@ async function find(more){
   try{
     const r=await api("/models/search?"+new URLSearchParams({site:Z.site,q:Z.q,kind:Z.kind,base:Z.base,cursor:more?Z.next:"",order:foundBy()}));
     if(n!==asked) return;  // another search has started since
-    Z.left=(more?Z.left:0)+(r.left||0); const seen=new Set((more?Z.items:[]).map(c=>c.id)); Z.items=[...(more?Z.items:[]),...r.items.filter(c=>!seen.has(c.id))]; Z.next=r.next;
+    Z.left=(more?Z.left:0)+r.left; Z.lost=(more?Z.lost:0)+r.lost; const seen=new Set((more?Z.items:[]).map(c=>c.id)); Z.items=[...(more?Z.items:[]),...r.items.filter(c=>!seen.has(c.id))]; Z.next=r.next;
   }catch(e){if(n!==asked) return; Z.error=e.message;}
   Z.loading=false; paintFound();
 }
 const accountNote=()=>(!Z.on||Z.site==="civitai")&&I&&!I.keys.civitai?`<div class="note small keyless">Civitai gives most of its files only to people with a free account.<button type="button" data-act="addkey">Connect it in Setup</button></div>`:"";
 const RUNS=[["fits","Fits your card",""],["slow","Runs, but slowly","Part of it works from system memory"],["large","Needs a larger card","You can download it, but it will probably not run here"]];
-// made for other programs: those stand folded away below what is of use here
-const useless=c=>!!c.unused;
+const useless=c=>!!c.unused;  // only the address of a model brings one of these
 function paintFound(){
   const has=bases(), line=c=>{const missing=c.type==="LORA"&&c.base&&I&&!has.has(c.base); return `${esc([baseName(c.base)||"Kind unknown,",(!baseName(c.base)||c.site==="huggingface")&&"by "+c.by].filter(Boolean).join(" "))}${c.size?", "+gb(c.size):""}${missing&&!useless(c)?". You have no picture model for it yet":""}<br>${liked(c)}`;};
   if(!Z.on) return put($("#found"),accountNote()+fitsHtml());
-  const all=notMine(Z.items||[]), good=all.filter(([c])=>!useless(c)), odd=all.filter(([c])=>useless(c)), only=LISTED.works&&all.length>1, tiles=r=>r.map(([c,n])=>tile(c,"found",n,line(c))).join("");
-  put($("#found"),`<button type="button" class="quiet back" data-act="unfind">${icon("left")}What fits your card</button>`+accountNote()+(Z.kind==="video"?`<p class="note small">Slate Studio animates with Wan 2.2 models that start from a picture (I2V-A14B). Other video models are only for ComfyUI itself.</p>`:"")
-    +(Z.items?.length?listBar("What fits your card comes first.",Z.items,"found",foundSort(),"",`<button type="button" class="chip" data-act="onlyworks" data-k="onlyworks" aria-pressed="${!!LISTED.works}">Only what works here</button>`):"")
+  const all=notMine(Z.items||[]), good=all.filter(([c])=>!useless(c)), odd=all.filter(([c])=>useless(c)), tiles=r=>r.map(([c,n])=>tile(c,"found",n,line(c))).join("");
+  put($("#found"),`<button type="button" class="quiet back" data-act="unfind">${icon("left")}What fits your card</button>`+accountNote()+(Z.kind==="video"&&all.every(([c])=>c.kind==="video")?`<p class="note small">Slate Studio animates with Wan 2.2 models that start from a picture (I2V-A14B), so only those are listed.</p>`:"")
+    +(Z.items?.length?listBar("What fits your card comes first.",Z.items,"found",foundSort()):"")
     +(all.length?[...RUNS,["","Size unknown","Open one to see its files"]].map(([fit,title,note])=>{const r=good.filter(([c])=>(FIT[c.fit]?c.fit:"")===fit);
       return r.length?shelf(title,note,tiles(r)):"";}).join(""):"")
-    +(odd.length&&!good.length&&!only&&!Z.loading?`<p class="dust" style="margin-top:22px">Nothing here works with Slate Studio${Z.next?" on this page":""}.</p>`:"")
-    +(odd.length&&only&&!Z.loading?`<p class="dust" style="margin-top:22px">${good.length?`${odd.length} more ${odd.length===1?"does":"do"} not work with Slate Studio.`:`Nothing here works with Slate Studio${Z.next?" on this page":""}.`} <button type="button" class="quiet" data-act="onlyworks">Show ${odd.length===1?"it":"them"} and say why</button></p>`:"")
-    +(odd.length&&!only?`<details class="odd" open><summary>${odd.length} ${good.length?"more ":""}that Slate Studio cannot use</summary>${reasons(odd,([c,n])=>tile(c,"found",n,line(c)))}</details>`:"")
+    +(odd.length?reasons(odd,([c,n])=>tile(c,"found",n,line(c))):"")
     +(Z.error?`<div class="fail" role="alert">${esc(Z.error)}</div>`:"")
     +(Z.loading?`<p class="dust" style="margin-top:18px">Searching…</p>`:Z.items?.length&&!all.length?`<p class="dust">You have all of these already.</p>`:!Z.items?.length&&!Z.error?`<p class="dust">Nothing found${Z.next?" on this page":""}. Try another word${Z.base?" or base model":""}.</p><div class="btnrow">${Z.base?`<button data-act="othersite" data-v="${Z.site}">Search every base model</button>`:""}<button data-act="othersite" data-v="${Z.site==="civitai"?"huggingface":"civitai"}">Look on ${Z.site==="civitai"?"Hugging Face":"Civitai"}</button></div>`:"")
-    +(Z.left&&!Z.loading&&Z.on?`<p class="dust small" style="margin-top:22px">${Z.left} more result${Z.left===1?" is":"s are"} not shown, because ${Z.left===1?"it has":"they have"} no file that Slate Studio can use, only for example GGUF.</p>`:"")
+    +(Z.left&&!Z.loading&&Z.on?`<p class="dust small" style="margin-top:22px">${Z.left===1?"1 result is":Z.left+" results are"} left out, because Slate Studio cannot use ${Z.left===1?"it":"them"}. Paste a model's web address above to see why.</p>`:"")
+    +(Z.lost&&!Z.loading&&Z.on?`<p class="note small">${Z.lost===1?"1 result":Z.lost+" results"} could not be checked, because the site did not answer. Search again in a few minutes.</p>`:"")
     +(Z.next&&!Z.loading?`<div class="more"><button data-act="more">Show more</button></div>`:""));
 }
 
@@ -155,19 +167,20 @@ const labelOf=(x,n,c)=>x.name+(x.base&&x.base!==c.base&&!x.name.includes(x.base)
 // what a model costs and needs, and one file to take. For somebody who does not know the terms: the reason in words, the rest folded away
 function offerHtml(c,v,files,state){
   if(card.error) return `<p class="err">${esc(card.error)}</p>`; if(!files) return `<p class="dust">Asking which files there are…</p>`;
-  const lora=c.type==="LORA", base=(v||c).base, name=esc(baseName(base)), known=!I||!base||I.families.includes(base), missing=lora&&I&&base&&!bases().has(base), best=!card.many&&files[0]&&!files[0].part?files[0]:null, here=best&&state(best)==="Installed"&&I.items.findIndex(i=>(i.halves||[i]).some(x=>same(x.file,best.name))), paid=here===false||here===null?v?.paid:"", free=paid?c.versions.findIndex(x=>!x.paid):-1;
-  const video=c.kind==="video"&&!lora, able=lora?known:video?c.versions?base===VIDEOS[0]&&!!best?.mate:card.works:known, left=((v||card).left||[]).map(x=>x==="CKPT"?".ckpt":x);
-  const row=(f,n)=>{const s=state(f); return `<div class="file"><div><b>${esc(f.name)}</b><div class="tags"><span class="dust">${[gb(f.size),f.part?f.part==="LoRA"?"A style add-on, not the model":"Only a part of a model":lora?"":GRADE[f.grade],f.mate&&`Comes with its other half, together ${gb(f.size+f.mate.size)}`].filter(Boolean).join(". ")}</span>${!f.part&&FIT[f.fit]?`<span class="${FIT[f.fit][0]}" title="${FITNOTE[f.fit]||""}">${FIT[f.fit][1]}</span>`:""}</div></div><button data-act="get" data-n="${n}"${s?" disabled":""} aria-label="${s||"Download"} ${esc(f.name)}">${s||"Download"}</button></div>`;};
+  const lora=c.type==="LORA", base=(v||c).base, name=esc(baseName(base)), missing=lora&&I&&base&&!bases().has(base), best=!card.many&&files[0]&&!files[0].part?files[0]:null, here=best&&state(best)==="Installed"&&I.items.findIndex(i=>(i.halves||[i]).some(x=>same(x.file,best.name))), paid=here===false||here===null?v?.paid:"", free=paid?c.versions.findIndex(x=>!x.paid):-1;
+  const no=(v||c).unused, able=(v||card).works??c.works, left=((v||card).left||[]).map(x=>x==="CKPT"?".ckpt":x);
+  const row=(f,n)=>{const s=state(f); return `<div class="file"><div><b>${esc(f.name)}</b><div class="tags"><span class="dust">${[gb(f.size),f.part?f.part==="LoRA"?"A style add-on, not the model":f.part==="special"?"For a special job, such as retouching, not for making pictures":"Only a part of a model":lora?"":GRADE[f.grade],f.mate&&`Comes with its other half, together ${gb(f.size+f.mate.size)}`].filter(Boolean).join(". ")}</span>${!f.part&&FIT[f.fit]?`<span class="${FIT[f.fit][0]}" title="${FITNOTE[f.fit]||""}">${FIT[f.fit][1]}</span>`:""}</div></div><button data-act="get" data-n="${n}"${s?" disabled":""} aria-label="${s||"Download"} ${esc(f.name)}">${s||"Download"}</button></div>`;};
   const need=best&&able&&!lora&&!best.whole&&I?.parts[base]||0, says=best&&(state(best)||`${able?"Download":"Download anyway,"} ${gb(best.size+(best.mate?.size||0))}`), others=files.map((f,n)=>[f,n]).filter(([f])=>f!==best);
-  const warn=!able?`<p class="note warn">${c.unused&&(!v||v.base===c.base)?whyNot(c.unused):`Slate Studio cannot use this one: it is made for ${name||"another kind of program"}. It is of use only with other programs, such as ComfyUI itself.`}</p>${throughFlow((!v||v.base===c.base)&&c.unused)}`
-    :!base&&c.site==="huggingface"&&!video?`<p class="note small">Its page does not say which kind of model it is made for, so Slate Studio may not be able to use it.</p>`
+  const warn=!able?`<p class="note warn">${no?whyNot(no):`Slate Studio cannot use this one: it is made for ${name||"another kind of program"}. It is of use only with other programs, such as ComfyUI itself.`}</p>${throughFlow(no)}`
     :missing?`<div class="note"><p>This add-on works only together with a ${name} model, and you have none yet.</p><div class="btnrow"><button type="button" data-act="findbase" data-v="${esc(base)}">Find a ${name} model</button></div></div>`:"";
   const sold=paid?`<div class="note"><b>${paid==="always"?`The maker sells ${free<0&&c.versions.length>1?`all ${c.versions.length} versions`:"this version"} on Civitai`:`This version is paid until ${freeFrom(paid)}, then it is free`}</b><p class="small">This has nothing to do with your account or your key. Slate Studio can download it only after you bought it on its page.</p><div class="btnrow">${free>=0?`<button type="button" class="primary" data-act="setversion" data-n="${free}">Show the free version</button>`:`<button type="button" class="primary" data-act="findlike">Find free ones like it</button>`}${best?`<button type="button" class="quiet" data-act="get" data-n="0"${state(best)?" disabled":""}>${state(best)||"I have bought it, download it"}</button>`:""}</div></div>`:"";
-  return (c.versions?.length>1?field("Version",`<select data-z="version">${c.versions.map((x,n)=>opt(n,labelOf(x,n,c),card.v)).join("")}</select>${card.v===c.pick&&c.picked?`<p class="dust small">${esc(c.picked)}</p>`:""}`):"")+warn+sold
-    +(best&&!paid?`<div class="bestfile"><div><b>${!able?esc(best.name):best.why?esc(best.why):lora?"A small file that changes the style of your picture models.":esc(GRADE[best.grade])}</b><p class="dust small">${able?esc(best.name)+(best.mate?", with its other half":""):GRADE[best.grade]||""}${need?`. It also needs ${gb(need)} of other files, which come with it`:""}</p></div>${here!==false&&tryBtn(here)||`<button type="button"${able&&!state(best)&&best.fit!=="large"?` class="primary"`:""} data-act="get" data-n="0"${state(best)?" disabled":""}>${state(best)?"":icon("download")}${says}</button>`}</div>`:"")
+  const shutDoor=able&&card.door&&best&&!state(best)?`<div class="note"><p>${DOOR[card.door]}</p>${card.door==="none"?"":`<div class="btnrow">${doorBtn(card.door,c.url,"primary")}</div>`}</div>`:"";
+  return (c.versions?.length>1?field("Version",`<select data-z="version">${c.versions.map((x,n)=>opt(n,labelOf(x,n,c),card.v)).join("")}</select>${card.v===c.pick&&c.picked?`<p class="dust small">${esc(c.picked)}</p>`:""}`):"")+warn+sold+shutDoor
+    +(best&&!paid?`<div class="bestfile"><div><b>${!able?esc(best.name):best.why?esc(best.why):lora?"A small file that changes the style of your picture models.":esc(GRADE[best.grade])}</b><p class="dust small">${able?esc(best.name)+(best.mate?", with its other half":""):GRADE[best.grade]||""}${need?`. It also needs ${gb(need)} of other files, which come with it`:""}</p></div>${here!==false&&tryBtn(here)||`<button type="button"${able&&!state(best)&&best.fit!=="large"&&!doorBtn(card.door,c.url)?` class="primary"`:""} data-act="get" data-n="0"${state(best)?" disabled":""}>${state(best)?"":icon("download")}${says}</button>`}</div>`:"")
     +(best&&able&&!state(best)&&I&&best.size+(best.mate?.size||0)+need>I.hardware.free?`<p class="note warn">Your disk has only ${gb(I.hardware.free)} free. Make room first: on this page, “Free up space”.</p>`:"")
     +(card.many?`<p class="note small">This page holds several different models. Their names and the page itself say what each one is for.</p>${others.map(([f,n])=>row(f,n)).join("")}`
       :others.length?`<details class="others"${card.more?" open":""}><summary data-act="otherfiles">${others.length} other file${others.length===1?"":"s"}</summary>${others.map(([f,n])=>row(f,n)).join("")}</details>`:"")
+    +(card.others?`<p class="dust small">${card.others===1?"1 more file is":card.others+" more files are"} not listed, because Slate Studio cannot use ${card.others===1?"it":"them"}.</p>`:"")
     +(!files.length?`<p class="dust">There is no single file here that Slate Studio can use.${left.length?` It comes only as ${and(left)}.`:""}</p>`:left.length?`<p class="dust small">The ${and(left)} files of this model are not listed, because Slate Studio cannot use them.</p>`:"");
 }
 // from a model to work with it
@@ -180,8 +193,8 @@ function paintModel(){
   const {c,own,set}=card, d=$("#dialog"), had=d.open&&d.contains(document.activeElement)&&document.activeElement.dataset, got=!own&&!set&&isHere(c), v=c.versions?.[card.v], files=v?v.files:card.files, words=(v||c).words||[], base=(v||c).base, images=set?[]:(v?.images.length?v:c).images||[];  // the pictures of the sets are tables and diagrams
   const state=f=>{const l=loads.find(l=>same(l.file,f.name)&&(l.status==="waiting"||l.status==="running")); return l?"Downloading…":I?.items.some(i=>!i.damaged&&(i.halves||[i]).some(x=>same(x.file,f.name)))?"Installed":"";};
   const facts=[typeOf(set?{...c,kind:c.id==="picture"?"picture":c.id==="video"?"video":c.id==="music"?"music":""}:c)||c.job,baseName(base),c.by&&"by "+c.by,own||set?"":liked(c)].filter(Boolean).map(esc).join(", ");
-  d.innerHTML=(images.length?`<div class="shots">${images.map(u=>clipOf(u)?`<video src="${esc(clipOf(u))}" poster="${esc(u)}" preload="none" controls muted loop playsinline></video>`:`<img src="${esc(u)}" alt="" loading="lazy" referrerpolicy="no-referrer">`).join("")}</div>`:"")
-    +`<h2 tabindex="-1" autofocus style="overflow-wrap:anywhere">${esc(c.name||c.file)}</h2><p class="dust">${facts}</p>${got?tags({},"",true):""}${own||set?"":offerHtml(c,v,files,state)}${c.about?`<p class="about">${esc(c.about)}</p>`:own&&!c.site?`<p class="about dust">Neither Civitai nor the file itself says what this is.</p>`:""}`
+  d.innerHTML=(images.length?`<div class="shots" tabindex="0" role="group" aria-label="Its pictures">${images.map(u=>clipOf(u)?`<video src="${esc(clipOf(u))}" poster="${esc(u)}" preload="none" controls muted loop playsinline></video>`:`<img src="${esc(u)}" alt="" loading="lazy" referrerpolicy="no-referrer">`).join("")}</div>`:"")
+    +`<h2 tabindex="-1" autofocus style="overflow-wrap:anywhere">${esc(c.name||c.file)}</h2><p class="dust">${facts}</p>${got?tags({},"",true):""}${own||set?"":offerHtml(c,v,files,state)}${c.about?`<p class="about" tabindex="0">${esc(c.about)}</p>`:own&&!c.site?`<p class="about dust">Neither Civitai nor the file itself says what this is.</p>`:""}`
     +(own?newerNote(c):"")
     +(words.length?`<label>Words that switch it on. Slate Studio adds the first one itself.</label><div class="words">${words.slice(0,8).map(w=>`<code>${esc(w)}</code>`).join("")}</div>`:"")
     +(c.site||c.ads===false?`<p class="note ${c.ads===false?"warn":""}">${c.ads?"The maker allows you to use and sell what you make with it.":c.ads===false?"The licence does not allow ads or other paid work.":"Read the licence before you use it for ads or other paid work."}${c.licence?` Licence: ${esc(c.licence)}.`:""}</p>`:"")
@@ -195,7 +208,7 @@ async function openModel(from,n){
   const me=card={c:{mine:I?.items,set:I?.sets,found:Z.items,fit:finds?.items}[from][n],own:from==="mine",set:from==="set",v:0}; me.v=me.c.pick||0;
   const d=$("#dialog"); d.className="model"; d.onclose=()=>{card=null; d.innerHTML="";}; paintModel(); d.showModal(); d.scrollTop=0;
   if(from==="mine"||from==="set"||me.c.site!=="huggingface") return;
-  try{Object.assign(me,await api("/models/files?"+new URLSearchParams({repo:me.c.id,kind:me.c.type==="LORA"?"lora":me.c.kind||"picture"})));}catch(e){me.error=e.message;}
+  try{Object.assign(me,await modelFiles(me.c));}catch(e){me.error=e.message;}
   if(card===me) paintModel();
 }
 
@@ -215,8 +228,8 @@ function paintLocked(){
 }
 function paintLoads(){
   paintLocked();
-  const row=d=>{const run=d.status==="running", say={waiting:"Waiting for the one before it",running:d.step||`${gb(d.done)}${d.size?` of ${gb(d.size)}`:""}${d.left?`, ${about(d.left)} left`:""}`,done:"Installed",stopped:"Stopped. What has arrived is kept.",error:d.error}[d.status];
-    return `<div class="load"><div><b>${esc(d.name)}</b> <span class="dust small">${esc(d.file)}</span><div class="small ${d.status==="error"?"err":"dust"}">${esc(say)}</div></div><div>${d.status==="stopped"||d.status==="error"?`${d.shut&&d.page?`<button class="primary" data-act="seeversions" data-v="${esc(d.page)}">See its versions</button> `:""}<button data-act="again" data-id="${d.id}">Try again</button> `:""}${run&&d.step?"":`<button data-act="unload" data-id="${d.id}">${run||d.status==="waiting"?"Stop":"Remove from list"}</button>`}</div>${run?`<progress max="${d.size||1}"${d.step?"":` value="${d.done}"`} aria-label="${esc(d.name)}"></progress>`:""}</div>`;};
+  const row=d=>{const run=d.status==="running", say={waiting:"Waiting for the one before it",running:d.step||`${gb(d.done)}${d.size?` of ${gb(d.size)}`:""}${d.left?`, ${about(d.left)} left`:""}`,done:"Installed",stopped:"Stopped. What has arrived is kept.",error:DOOR[d.no]||d.error}[d.status];
+    return `<div class="load"><div><b>${esc(d.name)}</b> <span class="dust small">${esc(d.file)}</span><div class="small ${d.status==="error"?"err":"dust"}">${esc(say)}</div></div><div>${d.status==="stopped"||d.status==="error"?`${d.shut&&d.page?`<button class="primary" data-act="seeversions" data-v="${esc(d.page)}">See its versions</button> `:doorBtn(d.no,d.page,"primary")}<button data-act="again" data-id="${d.id}">Try again</button> `:""}${run&&d.step?"":`<button data-act="unload" data-id="${d.id}">${run||d.status==="waiting"?"Stop":"Remove from list"}</button>`}</div>${run?`<progress max="${d.size||1}"${d.step?"":` value="${d.done}"`} aria-label="${esc(d.name)}"></progress>`:""}</div>`;};
   const all=loads.filter(d=>!d.needs), past=all.filter(d=>d.status==="done");
   put($("#loads"),all.filter(d=>d.status!=="done").map(row).join("")+(past.length?`<details class="past"><summary>${past.length===1?"1 download is":past.length+" downloads are"} finished</summary>${past.map(row).join("")}${past.length>1?`<button type="button" class="quiet" data-act="unloadall" data-k="done">Clear this list</button>`:""}</details>`:""));
 }
@@ -228,7 +241,7 @@ function watchLoads(){
     const ready=r.filter(d=>d.status==="done"&&loads.some(o=>o.id===d.id&&o.status!=="done")), broke=r.find(d=>d.status==="error"&&loads.some(o=>o.id===d.id&&o.status!=="error"));
     for(const d of r) if(d.status==="running"){const [t,b]=pace[d.id]??=[Date.now(),d.done], s=(Date.now()-t)/1000; if(s>5&&d.done>b) d.left=(d.size-d.done)*s/(d.done-b);} else delete pace[d.id];
     loads=r; paintLoads(); if(page==="setup") paintSetup();
-    if(broke&&(card||!$("#loads"))) toast(broke.needs?`${broke.name} needs a free ${SITE[broke.needs][0]} account.`:`${broke.name}: ${broke.error}`,"showloads",broke.needs?"Show me how":"Show");
+    if(broke&&(card||!$("#loads"))) toast(broke.needs?`${broke.name} needs a free ${SITE[broke.needs][0]} account.`:`${broke.name}: ${DOOR[broke.no]||broke.error}`,"showloads",broke.needs?"Show me how":"Show");
     if(broke&&card) paintModel();  // its button said "Downloading…"
     if(ready.length){toast(`${ready[0].name} is installed.`,...page==="models"?[]:["showloads","Show"]); if(page==="models"){loadMine(); loadFound();} if(page==="setup") loadSetup(true); if(card) paintModel(); api("/models").then(m=>M=m,()=>{});}
     if(active()) watchLoads();
@@ -247,12 +260,11 @@ document.addEventListener("input",e=>{
   if(z==="own"){const at=e.target.selectionStart; ownSeek=e.target.value; paintMine(); $("#mbody [data-z=own]").setSelectionRange(at,at); return;}
   if(z==="version"){card.v=+e.target.value; card.more=false; paintModel(); return $("#dialog [data-z=version]").focus();}
   Z[z]=e.target.value; clearTimeout(typed);
-  if(z==="kind"){Z.base=Z.kind==="video"?VIDEOS[0]:""; paintFind(); $("#find [data-z=kind]").focus();}
+  if(z==="kind"){Z.base=""; paintFind(); $("#find [data-z=kind]").focus();}
   typed=setTimeout(()=>{if(page==="models"&&Z.tab==="find") find();},z==="q"?700:0);
 });
 Object.assign(acts,together(acts,{
   tab:b=>{Z.tab=b.dataset.v; paintTab();}, model:b=>openModel(b.dataset.from,+b.dataset.n), more:()=>find(true),
-  onlyworks:()=>{relist("works",!LISTED.works); paintFound(); $("#found [data-k=onlyworks]")?.focus();},
   hidemine:()=>{relist("hide",!LISTED.hide); paintFound();}, widen:b=>{wider.add(b.dataset.v); paintFound();},
   get:b=>{const {c,v,files}=card, n=+b.dataset.n; queue(b,c.versions?{site:"civitai",id:c.versions[v].id,file:c.versions[v].files[n].name}:{site:"huggingface",id:c.id,file:files[n].name});},
   instead:async b=>{try{I=await api("/models/instead",{id:b.dataset.id,on:b.checked}); paintMine();}catch(e){b.checked=!b.checked; oops(e);}},
@@ -268,6 +280,7 @@ Object.assign(acts,together(acts,{
   othersite:b=>searchModels({site:b.dataset.v,base:""}),
   throughflow:async()=>{if($("#dialog").open) await closed(); go("#/make/flow");},
   findbase:b=>searchModels({q:"",base:b.dataset.v,kind:"picture",site:"civitai"}), findlike:()=>{const {c,v}=card; searchModels({q:"",base:c.versions[v].base,kind:c.type==="LORA"?"lora":c.kind||"picture",site:"civitai"});},
+  accepting:()=>{accepting=true;},
   seeversions:async b=>{await searchModels({q:b.dataset.v.split("?")[0],base:"",kind:"picture",site:"civitai"}); if(Z.items?.length===1&&!$("#dialog").open) openModel("found",0);},
   showloads:()=>{$("#dialog").close(); if(!$("#loads")) location.hash="#/models"; else ($("#locked form")||$("#loads")).scrollIntoView({block:"center"});},
   unloadall:async b=>{b.disabled=true; try{let r; for(const d of loads.filter(b.dataset.k?d=>d.status==="done":d=>d.needs)) r=await api("/models/stop/"+d.id,{}); if(r) got(r);}catch(e){oops(e);}},

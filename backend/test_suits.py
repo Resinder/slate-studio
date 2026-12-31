@@ -46,6 +46,9 @@ def test_paid():
     assert [S.paid(v) for v in ({},{"paidAccess":None},{"paidAccess":{"permanent":True,"endsAt":None}},until("2099-01-01T06:29:02.348Z"),until("2020-01-01T06:29:02.348Z"))]==["","","always","2099-01-01T06:29:02.348Z",""]
     assert S.day("2027-01-01T06:29:02.348Z")=="1 January 2027" and S.day("soon")==""
 
+def test_odd():
+    for n in ("flux1-depth-dev-nvfp4","flux1-canny-dev","flux1-fill-dev","Flux-1-Kontext-Dev","Z-Image-Turbo-Fun-Controlnet-Union","x-inpainting","Photo Edit v2","flux1-depth-dev-lora","zimage_turbo_training_adapter"): assert S.ODD.search(n),n
+    for n in ("Ultimate Edition","Depth of field","In-depth detail","Editorial look","Refill","Expression control slider","Medieval Worlds"): assert not S.ODD.search(n),n
 def test_unused():
     """Why Slate cannot use a model, for somebody who knows no model names."""
     for kind,base,name,want in (("video","MiniMax H3","any","MiniMax H3"),("video","","dasiwa_minimax_h3_ref2va_int4.safetensors","MiniMax H3"),("lora","MiniMax H3","camera","MiniMax H3"),("video","MiniMaxAI/MiniMax-H3","x","MiniMax H3"),("video","Hunyuan Video","any","Hunyuan Video"),("video","","hunyuan_video_t2v_720p.safetensors","Hunyuan Video"),("lora","Hunyuan Video","4 steps","Hunyuan Video"),
@@ -59,4 +62,4 @@ def test_unused():
     through=lambda *a: S.unused(*a).get("flow",False); assert through("picture","Krea 2","") and through("lora","Krea 2","") and through("video","CogVideoX","") and not any(through(*a) for a in (("video","MiniMax H3",""),("video","Hunyuan Video",""),("picture","MiniMax H3",""),("lora","Wan Video 2.2 I2V-A14B","lightning"),("video","Wan Video 2.2 T2V-A14B",""),("picture","","who knows")))
     assert [S.base_of(b,n) for b,n in (("Pony","anima"),("","anima_v1"),("","panorama"),("","dasiwa_minimax_h3_x"),("","my_krea2_fp8"),("","wan2.2_t2v_low"),("","thing"))]==["Pony","Anima","","MiniMax H3","Krea 2","Wan Video 2.2 T2V-A14B",""]
 
-test_grades(); test_files(); test_versions(); test_paid(); test_unused(); print("ok: grades, the best file, the best version, what is sold, why something cannot be used")
+test_grades(); test_files(); test_versions(); test_paid(); test_odd(); test_unused(); print("ok: grades, the best file, the best version, what is sold, why something cannot be used")

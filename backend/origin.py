@@ -83,6 +83,7 @@ def put(f, src, by=(), out=None):
     part=out.with_name(f"{out.stem}_origin{end}")
     try:
         if end in (".png",".jpg",".jpeg",".webp"): part.write_bytes(picture(f.read_bytes(),src,by))
+        elif end==".gif": data=f.read_bytes(); part.write_bytes(data[:-1]+b"\x21\xff\x0bXMP DataXMP"+xmp(src,by)+b"\x01"+bytes(range(255,-1,-1))+b"\0"+data[-1:])  # XMP specification, part 3: whoever reads its letters as lengths lands in the numbers behind it, and those lead out
         elif end in (".mp4",".webm",".wav",".mp3",".flac"):
             more=["-movflags","+faststart"] if end==".mp4" else ["-id3v2_version","3","-metadata","id3v2_priv.XMP="+re.sub("[^ -~]",lambda m:"".join(rf"\x{b:02x}" for b in m[0].encode()),xmp(src,by).decode())] if end==".mp3" else []
             P.ff("-i",f,"-map","0:v?","-map","0:a?","-c","copy","-map_metadata","-1","-map_metadata:s","-1","-metadata","comment="+words(src,by),*more,part); x=xmp(src,by)

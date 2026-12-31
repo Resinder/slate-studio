@@ -29,7 +29,7 @@ An idea becomes a storyboard: scenes with pictures, words and sounds that you ca
 1. **Say what it is about.** A few sentences are enough, in any language. The writer turns them into scenes. <!-- #synopsis -->
 2. **Choose look and shape.** A look gives all scenes the same style. The shape decides where the film fits: 9:16 for phones, others under “More”. <!-- .setup -->
 3. **Set scenes and language.** Say how many scenes there are, which language is spoken, and whether the people in the film talk. <!-- .bar -->
-4. **Begin with what you have.** “From your files”: up to 8 pictures or videos, and every file becomes one scene. “From your library”: people, places and things that the film is about. “Finished script”: paste it, or open a PDF, Word, Final Draft or text file. Every word stays as you wrote it, you see at once which scenes it makes, and a long one becomes more films. A preset brings the settings of an earlier film. <!-- .kind -->
+4. **Begin with what you have.** “From your files”: up to 8 pictures or videos, and every file becomes one scene. “From your library”: people, places and things that the film is about. “Finished script”: paste it, or open a PDF, Word, Final Draft or text file. Every word stays as you wrote it, you see at once which scenes it makes (“Split here” and “Join with scene” change that), and a long one becomes more films. A preset brings the settings of an earlier film. <!-- .kind -->
 5. **Write the storyboard.** The writer loads first, so this can take a minute. “Start blank” gives you an empty storyboard without the writer. <!-- .go .primary -->
 
 ## Ad
@@ -57,24 +57,33 @@ Your own videos, photos and music on a timeline. No model is needed.
 <!-- words: undo redo scene take character cast consistent same geri al sahne çekim karakter oyuncu kadro aynı görün tutarlı açılış yeniden çiz kendiliğinden kaydet -->
 The storyboard and the timeline of a film or an ad. Changes are saved by themselves; Ctrl+Z takes them back.
 
-1. **Four steps.** Story holds the words and the cast, Storyboard the pictures, Shoot shows how far the scenes are, Edit is the timeline. Each says how far it is, and you can go to any of them at any time. <!-- #steps -->
+1. **Four steps.** Story holds the words and the cast, Storyboard the pictures, Shoot shows how far the scenes are, Edit is the timeline. Each says how far it is, and you can go to any at any time. <!-- #steps -->
 2. **Choose a scene.** Click its card, or its clip on the timeline. Drag it to move it; on the timeline, pull its edges to trim it. On a phone it opens in a sheet, with the rest under More. <!-- .board,#strip -->
-3. **Change it.** With a scene chosen, its picture, movement, sound and text are here. Without one, these are the settings of the whole film: look, voice, music, text and finish. <!-- #side -->
+3. **Change it.** With a scene chosen, its picture, movement, sound and text are here. You see its text while you type it. Without one: look, voice, music, text and finish of the whole film. <!-- #side -->
 4. **Press the yellow button.** It always names what comes next, and how long that takes: “Draw the pictures”, then “All fine, shoot”, and “Export” at the end. “Render film”, beside it, makes everything at once. <!-- #acts -->
 
 A changed scene is marked “Edited”, and “Update film” renders only what changed. You can stop at any time: what is finished is kept, and “Continue” goes on from there.
 
-When a scene goes on from the one before without a cut, you can still make either of them again alone: the new take starts where the scene before ends, and ends where the scene after starts. Scenes in which lips move or that follow your video cannot do this; then “Redo the shot from here” makes the scenes after it again too.
+When a scene goes on from the one before without a cut, you can still make either of them again alone: the new take starts where the scene before ends, and ends where the scene after starts. Scenes in which lips move or that follow your video cannot do this; then “Make the shot again from here” makes the scenes after it again too.
 
 Every render of a scene is kept as a take, and you choose which one is in the film. The writer can change one scene, add a scene, or go through the whole script: say what should be different, for example “make it night”.
 
-Under Voice, “Use my voice” sounds most natural. Or say how the film is told, and Slate Studio makes a narrator for it. “Who tells the film” gives the narration to somebody of the cast, in the voice of their own lines. How a character sounds, for example “male, elderly, deep and hoarse”, stands under Cast: change the words, and their lines get another voice.
+Under Voice, “Use your own voice” sounds most natural. Or say how the film is told, and Slate Studio makes a narrator for it. “Who tells the film” gives the narration to somebody of the cast, in the voice of their own lines. How a character sounds, for example “male, elderly, deep and hoarse”, stands under Cast: change the words, and their lines get another voice.
 
-“Try other openings”, in the step Story, suggests three other first scenes. Each one you choose becomes a film of its own beside this one, and only its first scene is made new. Show them to different people, and keep the one they stay for.
+“Try other openings”, in the step Story, suggests three other first scenes. Each you choose becomes a film of its own beside this one, and only its first scene is made new. Show them to different people, and keep the one they stay for.
 
 The cast holds people, places and things that come back. Slate Studio draws each one once and builds the scenes from that picture, so they stay the same; the time of day and the weather are those of the scene. This needs the model FLUX.2 klein.
 
 “Do they look the same?”, in the step Story under Cast, shows every person, thing and place that is seen in several scenes, side by side, and says where one looks different: another coat, another colour, a boy instead of a girl. Slate Studio checks this after each render. “Make scene 4 match” puts the right look into the cast and marks the scene; update the film to make it again. What comes from the library has “match the library” there: its picture counts. If the difference is meant, open the scene and press “It is fine like this”.
+
+## What happened stays
+<!-- stays #/make/film -->
+<!-- words: wound cut blood bruise sweat dirt torn broken heal continuity stays next scene yara kesik kan morluk ter kir yırtık kırık iyileşme devamlılık kalıcı sonraki sahne -->
+A cut above the eye, sweat, a torn shirt or a broken cup shows in every scene after it, until it changes or is over. For a new film the writer notes these by itself; for a film you have already, press “Let the writer find what stays” under Cast. Each card of the storyboard says what holds there, and “new” where it begins or changes.
+
+To set one yourself, open the scene in which it happens and press “Something happens here that stays”: choose a ready one or write your own, then say from which scene it looks different and from which it is over.
+
+For a memory, switch on “Before it happened to …” in that scene. In a series, what has not healed goes on into the next episode. Scenes that change by this are marked “Edited”.
 
 ## Check a film before it is animated
 <!-- check #/make/film -->
@@ -92,7 +101,7 @@ On the large cards, by keyboard: the arrows go from scene to scene, Space is “
 
 ## The storyboard of a film
 <!-- cards #/make/film -->
-<!-- words: storyboard card move order reorder several select print pdf kart taşı sırala sıra seç yazdır storyboard'u -->
+<!-- words: storyboard card move order reorder several select print pdf course tension mood thread arc gerilim gidişat hava ip merak kart taşı sırala sıra seç yazdır storyboard'u -->
 The storyboard shows every scene as a card. Click a card and the scene opens in the panel beside it; the board stays where it is.
 
 Name somebody or something from the cast in a scene’s words, also with a Turkish ending (Kaya’nın), and it is in the scene a moment later. Whoever you take off a scene stays off. Words under Sound that begin with a name, like “Kaya: Come on!”, offer “Kaya says this”.
@@ -100,6 +109,8 @@ Name somebody or something from the cast in a scene’s words, also with a Turki
 A card says who is in the scene and where it is, how the camera moves, how long it lasts, whether it is rendered, and how many notes and pictures it has. “Small” shows only the pictures, so that more fit on the screen; “Large” is for looking closely.
 
 To move a scene, drag its card; on a phone, hold it first. With the keyboard, Alt and an arrow moves it, and the arrows alone go from card to card. “Move to…”, beside the scene's name, puts it at a place far away. Ctrl or Shift and a click chooses several, which move together. A picture or video dropped on a card is for that scene; beside the cards it becomes a new one.
+
+**The course of the story.** “Course”, over the cards, shows the whole story at once: the tension of each scene as a line, the moods of the music, who appears where, and the threads, which are what the story has begun and the viewer waits for. “Let the writer guess” reads the scenes and fills it in. Drag a point up or down, or use the arrow keys on it; type a thread, and say in which scene it opens and closes. What you set yourself stays when the writer guesses again. A number at the top opens its scene. Nothing here has to be rendered again, and pictures and music do not follow it by themselves.
 
 “Print or PDF”, over the cards, puts the storyboard on paper: every scene with its picture, its words and its length, the cast, and a line to sign. In the print window, choose “Save as PDF” to send it to somebody who has to approve it.
 
@@ -113,6 +124,8 @@ The timeline of the Edit room.
 3. **Set each clip.** With a clip chosen: speed, loudness, text, and how it fits the frame. Without one: format, music, voice, captions and title. <!-- #side -->
 4. **Finish the film.** This makes one video file. After that you can export it. <!-- #acts -->
 
+Another format, such as upright instead of wide, leaves the length of your clips and all your cuts as they are. The clips are fitted when you finish the film.
+
 “Take out breaths and pauses”, on a clip with speech, listens and shows what it found: breaths, long pauses, filler words, words said twice. Listen to each, choose, and cut them all at once. A long pause gets as short as the speaker’s usual one. Filler words and repeats need the model Dubbing. “Closer” sets how near a clip is seen.
 
 “Improve sound and picture” measures a clip of yours: background noise, hum, echo, a voice too quiet or uneven, too dark, pale, a wrong colour, a shaky camera, grain. It ticks what is worth mending; you choose what and how much. Your own file never changes, and “Take back” returns to it. New details for a small picture take long and need SeedVR2; they are never ticked for you.
@@ -123,7 +136,7 @@ The + adds a scene from one sentence, a file, a title or a black moment.
 
 Pull the end of a sound to make it longer than its file: music goes on in time, wind without a gap, and a voice speaks slower. Its line sets how loud it is, its two dots fade it; so do its settings. Sounds move with their clips, unless you turn that off beside “T” or under Tools.
 
-A right click on a clip or a sound opens its menu. Drop files on the timeline at any time. A photo stands still, or the camera glides over it. The model Bernini-R can change a finished clip.
+A right click on a clip or a sound opens its menu. “Another file in its place”, there and in the settings, puts a better version of a file where the old one was: place, length, words, transition, speed and loudness stay. If the new one is shorter, you see its end, or a shorter clip. The old video stays as a take. Drop files on the timeline at any time; over a clip with Alt held, the file takes its place. A photo stands still, or the camera glides over it. “Turn, mirror, choose the part” in its settings shows all of a photo or clip of yours: turn it, mirror it, and drag the bright part to what the film should show. The model Bernini-R can change a finished clip.
 
 ## Video
 <!-- video #/make/video -->
@@ -135,7 +148,7 @@ One clip from words, from a picture that starts to move, or from a video of your
 3. **Start from your own file.** A picture is brought to life. A video stays as it is and gets a voice, music or effects. <!-- .dropzone -->
 4. **Make it.** You can order several versions at once. The result appears on this page. <!-- .send -->
 
-“Change my video” keeps the movement and the camera and changes the look, the light or who is in it (model Bernini-R). A person's lips follow the words when you start from a picture with a clear face and write what is said (model LTX-2).
+“Change your video” keeps the movement and the camera and changes the look, the light or who is in it (model Bernini-R). A person's lips follow the words when you start from a picture with a clear face and write what is said (model LTX-2).
 
 ## Picture
 <!-- picture #/make/picture -->
@@ -157,25 +170,39 @@ A mark and a name that stay sharp at any size.
 
 1. **Write the name.** A second line is possible. <!-- [name=name] -->
 2. **Describe the mark.** Say what it should show, or leave it empty for a logo of letters only. You can also bring a sketch. <!-- [name=topic] -->
-3. **Make it, then change it.** Words, lettering, layout and colours change at once, without waiting. <!-- .send -->
+3. **Make it, then change it.** Words, font, layout and colours change at once, without waiting. <!-- .send -->
 
 The download is a zip with SVG and PNG, in colour, white and black. A film can take the logo. Slate Studio does not check trademarks: look for similar logos before you use one.
 
 ## Poster
 <!-- poster #/make/poster -->
-<!-- words: flyer social post carousel print afiş poster broşür gönderi kaydırmalı sosyal medya instagram -->
-Posters and pictures for social media: words, picture and layout as one design in six sizes.
+<!-- words: flyer social post carousel print size afiş boyut baskı poster broşür gönderi kaydırmalı sosyal medya instagram -->
+Posters and pictures for social media: words, picture and layout as one design in every size you need.
 
 1. **Say what it is for.** The writer finds the words and the picture. Or write the words yourself. <!-- [name=topic] -->
 2. **One picture or several.** A post to swipe through has up to ten: a cover, and one thought on each picture after it. <!-- [name=pages] -->
-3. **Make it.** The same design comes in all six sizes, from a square post to A4. <!-- .send -->
-4. **Change what you like.** Words, colours, lettering, layout and the place of the picture: you see every size at once. <!-- #edit -->
+3. **Make it.** The same design comes in six sizes, from a square post to A4, and in others if you like. <!-- .send -->
+4. **Change what you like.** Words, colours, font, layout and the place of the picture: you see every size at once. One size can also be put right by itself. <!-- #edit -->
 
-Under the open poster, “Add a picture to swipe to” makes a post of any poster. Each picture has its own words, layout and, if you like, its own photo or drawing; colours, lettering and logo are shared. Earlier and Later change the order.
+Under the open poster, “Add a picture to swipe to” makes a post of any poster. Each picture has its own words, layout and, if you like, its own photo or drawing; colours, font and logo are shared. Earlier and Later change the order.
+
+**The same design again.** “Another like this”, under the open poster or in its three dots, makes the next one of a series: say what it is for, and the writer fills the same fields. Layout, colours, font, logo and the number of pictures stay. A new picture is drawn, or you bring your own; in a post, all pictures then show yours. Without the writer the fields are empty and wait for you. The first poster stays as it is. When you choose a brand in the form, “Your look” offers the last poster of this brand, or the newest one you marked as a favourite.
 
 When you have replaced or painted over a picture, “Bring back the picture before” gets the old one again. Press it once more to return to the new one.
 
-Downloads are a PNG for each size, a PDF for printing, or everything as a zip. In the zip of a post to swipe through, the square, portrait and story sizes are folders with the pictures in their order. LinkedIn takes such a post as one PDF: “PDF for LinkedIn”.
+**A QR code.** Put a web address, or any text up to 300 characters, into “QR code to” and every size carries a code that a phone reads, dark on a light plate. It is made on your computer and leads straight to what you wrote, with no link service in between. Letters like ş or ğ and emoji take more room than plain ones, so a text with many of them has to be shorter; Slate Studio says so when it is too long.
+
+Downloads are a PNG for each size, a PDF for printing, or all chosen sizes as a zip. In the zip of a post to swipe through, the square, portrait and story sizes and your own in pixels are folders with the pictures in their order. LinkedIn takes such a post as one PDF: “PDF for LinkedIn”.
+
+## The sizes of a poster
+<!-- postersizes #/make/poster -->
+<!-- words: poster size sizes only one different bleed cut marks print shop business card a3 a5 banner afiş boyut tek yalnız matbaa baskı kartvizit el ilanı taşma payı kesim -->
+
+**More sizes.** The poster begins with six. “More sizes”, at the end of their row, has more for the screen (YouTube cover, page header) and for print (A3, A4 lying, A5 flyer, business card, 2 × 1 m banner), and takes a size of your own in pixels or mm. A side has 250 to 8000 pixels or 40 to 3000 mm, and the longer one is at most three times the shorter one, because the words would not fit otherwise. A poster has up to 12 sizes, and you can take out those you do not need. A brand can have its own sizes too: choose them on its page, and its new posters come in them.
+
+**One size by itself.** What looks right in the story can spoil the square. Click the size that needs something else and choose “Only this size” under the row: its layout, where the words stand, and the place and size of the picture then change only there, and it is marked “By itself”. Words, colours, font and logo stay the same in all sizes. “As the others” takes it back. In a post to swipe through, this is for each picture. When you draw or bring another picture, it is placed anew in every size.
+
+**For a print shop.** “PDF to print” has the real size in mm: that of the size on show, or else the first one for print. Up to A3 it has 300 dots per inch; larger ones have fewer, because they are seen from further away. “3 mm bleed and cut marks” lets the picture go on 3 mm over each edge, as in a mirror, and shows where to cut. The colours are RGB, not CMYK: ask the print shop whether it takes that.
 
 ## 3D
 <!-- object #/make/object -->
@@ -199,10 +226,16 @@ things do, print on it is garbled. A flat drawing stays flat. This needs the mod
 <!-- words: song lyrics tempo background instrument müzi şarkı beste söz enstrüman melodi -->
 A song or a background for a film, from 5 to 240 seconds.
 
-1. **Say what it should sound like.** A style, instruments, a mood. <!-- [name=topic] -->
-2. **Set the length.** Tempo, key and time are optional. <!-- [name=musicseconds] -->
+1. **Say what it should sound like.** A style, instruments, a mood, in any language. One clear idea sounds best. <!-- [name=topic] -->
+2. **Set the length, and how it ends.** Tempo, key and time are optional. <!-- [name=musicseconds] -->
 3. **Add lyrics if someone should sing.** Leave them empty for music without singing. <!-- [name=lyrics] -->
 4. **Make it.** Order several versions and compare them. <!-- .send -->
+
+“How it ends” has three choices. “It comes to an end” makes a whole piece. When the model does not come to an end in time, Slate Studio tries again, up to three times, and else lets the piece fade out on a bar line. “A loop” is made of whole bars, and its end goes over into its beginning. “Part of a longer piece” stops on a bar line and dies away. So the piece can be some seconds shorter or longer than you asked for; its real length stands below it. A piece made from a song of yours always fades out, for the model does not write it an end.
+
+With the models for Dubbing, Slate Studio listens to every song: it composes up to four times and keeps the one in which most of your words are heard. So a song can take up to four times as long. Below the song you read how many. Singing is hard to write down, so take the number as a hint and trust your ear. Few words heard? Take fewer lines or more seconds.
+
+The writer turns your words into a description for the composer, with a tempo, a key and an order of sections. What you set yourself always counts. Below the music, “What the composer is told” shows it; “Change these words” puts it into the form, where it is then used as it is. Without the writer, Slate Studio sorts your words out by simple rules.
 
 ## Voice
 <!-- voice #/make/voice -->
@@ -210,7 +243,7 @@ A song or a background for a film, from 5 to 240 seconds.
 A text, spoken in a voice you describe or keep in your library.
 
 1. **Write what should be said.** <!-- [name=topic] -->
-2. **Choose who says it.** Take a voice from your library, or describe one: “a tired old sailor, hoarse”. “Make a voice” opens the voice studio; “Use your own voice” records yours, or takes a recording. <!-- [name=voice] -->
+2. **Choose who says it.** Take a voice from your library, or describe one: “a tired old sailor, hoarse”. “Voice studio” is where you make one and compare; “Use your own voice” records yours, or takes a recording. <!-- [name=voice] -->
 3. **Say how.** Whispering, excited, afraid: a few words are enough. <!-- [name=how] -->
 4. **Make it.** Listen, and make another version if it is not right yet. <!-- .send -->
 
@@ -228,7 +261,7 @@ The page where a voice is made, compared, changed and kept. It opens from the li
 3. **Make 4 voices.** Each time you get four other people. Listen and choose one, or ask for more. <!-- [data-act=fourvoices] -->
 4. **Or copy a real voice.** Record 10 to 30 seconds, or choose a recording, and say whose voice it is. Use only your own, or one whose owner agreed. <!-- #ownvoice -->
 
-To change one thing, choose a voice, move a slider and press “Change”. The person stays, and you hear before and after. Another sex or accent is another person: make new voices for that. The pace is heard at once.
+To change one thing, choose a voice, move a slider and press “Change”. The person stays, and you hear before and after. On a phone both buttons stay at the bottom, and the voices come above the sliders. Another sex or accent is another person: make new voices for that. The pace is heard at once.
 
 “Keep this voice” puts it into your library: with the person it belongs to, or under a name of its own. Opened from a film, it is used there too. Other films keep their copy and offer the new one under Cast.
 
@@ -240,7 +273,7 @@ Below a kept voice you hear it sad, whispering, shouting and in other moods. In 
 A video or a recording in another language, in the voices of the people who speak in it: a film, a podcast, a radio spot.
 
 1. **Choose the file.** It needs speech that can be understood. Music and sounds behind the voices stay. <!-- #dubform .dropzone -->
-2. **Choose the new language.** <!-- [name=to] -->
+2. **Choose the new languages.** One or several: Slate Studio listens once, and each language becomes a dub of its own with a line of its own in the queue. One that fails does not stop the others. <!-- #dubform .tongues -->
 3. **Confirm the voices.** Dub only voices you may use. <!-- [name=sure] -->
 4. **Listen and translate.** Slate Studio writes down who says what and translates it. Then you can correct every line. <!-- #dubform .submit -->
 
@@ -255,6 +288,8 @@ The lines of one video or recording, with their translation.
 2. **Put the lines right.** Split a line where the cursor is, join it with the next, or take it out. Choose Somebody else when Slate Studio mixed two people up. <!-- #dublines .shapers -->
 3. **Add what was not heard.** Stop the player there and press Add a line here. <!-- [data-act=dubadd] -->
 4. **Make it.** Only then the new voices are put in. You can correct lines afterwards and make it again. <!-- #dubnow -->
+
+“Also in” leads to the same video in its other languages, and “More languages” adds some without listening again. When you correct an original line, Slate Studio offers to translate it again in the others; what you corrected there by hand stays.
 
 Under Subtitles you get what is said as an SRT file, in both languages. When a name is read wrongly, open “How names are said”.
 
@@ -285,30 +320,43 @@ The licence of the model in it is yours to read before you use the result for pa
 
 ## Your work
 <!-- work #/work -->
-<!-- words: delete deleted restore trash bin recover project series episode dizi bölüm favourite folder sil çöp geri getir kurtar proje klasör sırala ara bul favori yaptıklarım işlerim -->
+<!-- words: delete deleted restore trash bin recover project favourite folder sil çöp geri getir kurtar proje klasör sırala ara bul favori yaptıklarım işlerim -->
 Everything you made, in one place.
 
 1. **Find something.** This field searches only your work: in the names, and in what you asked for or what a film is about. <!-- #seek -->
-2. **Show one kind.** Films, videos, pictures, music and so on. Click something to open it. The three dots on it hold its menu: rename, download, favourite, project, delete, and for a film, a logo or a poster also “Make a copy”. <!-- #all -->
+2. **Show one kind.** Films, videos, pictures, music and so on. Click something to open it. The three dots on it hold its menu: rename, download, favourite, project, delete, and for a film, a logo or a poster also “Make a copy”; a poster has “Another like this” too. <!-- #all -->
 3. **Put them in order.** Newest first, oldest first or by name. You can also show only one project or one brand. <!-- .selects -->
 
 A project keeps together what belongs together, like the film, poster and music of one client. Put things in from their three dots. Open the project here to rename it, download it, or “Make something for it”: until you press Stop, all you make goes in.
 
-**A series.** Open a project and press “Make this a series”. It keeps who is in it, how each one looks now, the places and things, a preset and theme music. Whoever an episode shows comes in by itself, and into your library. “Episode 2” begins with all of that: hair that was cut in the last scene is still short. “What has happened so far” holds a few sentences for each episode. The writer adds them and reads them before the next one. What you write there yourself is never written over. A film keeps its own copies: when somebody is newer in the library, Cast in the film says so, and you compare, take it over or leave it.
-
 To do one thing with many, click the round mark at the top left of a tile, then the others. Hold Shift to choose everything in between. The bar at the bottom works on all of them. Esc ends it.
 
-What you delete can be brought back for 30 days: press Undo at once, or open “Recently deleted” here. Until then it takes space on your disk; “Delete all for good” frees it. The same holds for the library, brands, presets and workflows.
+What you delete can be brought back for 30 days: press Undo at once, or open “Recently deleted” here. Until then it takes space on your disk; “Delete all for good” frees it. The same holds for the library, brands, presets, fonts and workflows.
+
+## Series
+<!-- series #/work -->
+<!-- words: series episode previously recap opening intro credits teaser secret spoiler notes truth reveal thread önceki açılış jenerik fragman dizi bölüm sır gizli gerçek not ipucu -->
+Films that go on from each other. Open a project and press “Make this a series”. It keeps who is in it, how each one looks now, the places and things, a preset and theme music. Whoever an episode shows comes in by itself, and into your library. “Episode 2” begins with all of that: hair that was cut in the last scene is still short. “What has happened so far” holds a few sentences for each episode. The writer adds them and reads them before the next one. What you write there yourself is never written over. “The course of the series” shows the tension of every episode in a row and which threads are open. A new episode begins with the open ones, and its writer knows them. A film keeps its own copies: when somebody is newer in the library, Cast in the film says so, and you compare, take it over or leave it.
+
+**How an episode begins and ends.** Open an episode, then its three dots and “Start and end”. The + at the beginning and at the end of the timeline has it too. <!-- #ends -->
+
+- **Previously**: choose scenes of earlier episodes. Write what the narrator says over each one, or let the writer propose the lines. Without a line you hear the scene as it was. To find a scene again later, open it and press “Recall later”: it then waits here with a star.
+- **Opening** and **End credits** are kept with the series, and every new episode gets them. Keep scenes of this film as one of them, or write words on black or add your own video on the page of the series. `{series}`, `{episode}`, `{title}` and `{cast}` in the words are filled in for each episode.
+- **Next time**: scenes of the episode after this one, or one line on black when it is not made yet.
+
+All of it goes into the film as ordinary scenes: move, cut or change them. Open “Start and end” again to choose others. If you change the opening of the series, an episode that has it stays as it is until you choose “Take it from the series again”.
+
+**What only you know.** “Your own notes”, on the page of a series, holds its secrets: what is really true, the episode in which it may come out, what the viewers see until then, and who knows it since when. Before that episode the writer is not told the secret, so it cannot give it away. It hears what is seen for now, and that somebody keeps something back. From that episode on it hears everything, also when you let it change a scene. Without an episode it never hears it. “Open threads” are the questions the story still has to answer; the writer reads them every time. The writer also reads what you type for an episode, what you write under “What has happened so far” and what is true about somebody in your library: keep the secret out of those. A finished script that you paste stays as you wrote it.
 
 ## Library
 <!-- library #/library -->
-<!-- words: import export folder several video aktar klasör toplu taşı character person people place room night rain light side view back ambience clothes hair older ill look reuse series karakter kişi insan mekan yer oda gece yağmur ışık arka taraf ortam sesi eşya kıyafet elbise saç yaşlı hasta görünüm kütüphane tekrar kullan dizi -->
+<!-- words: import export folder several video aktar klasör toplu taşı character person people place room night rain light side view back ambience clothes hair older younger child youth flashback memory ill look reuse series karakter kişi insan mekan yer oda gece yağmur ışık arka taraf ortam sesi eşya kıyafet elbise saç yaşlı çocuk çocukluk genç gençlik anı hasta görünüm kütüphane tekrar kullan dizi -->
 People, places, things and voices to use again, in any film.
 
-1. **Add someone or something.** A photo and a description; for a voice, a recording. You can record up to 29 seconds here. “Make up a voice” and “Change the voice” open the voice studio. From a video Slate Studio takes the face, and the voice too. For many at once, drop the files or a folder on this page: each picture becomes an entry, and a recording with the same name is its voice. <!-- [data-act=entry] -->
-2. **Use it again.** Open an entry to change it. “Sort this into fields” lets you change only the hair. “Another look” draws the same person with short hair, in a coat, ill or older; a place at night, in the rain or from the other side; the back of a thing. Each scene says which, under Picture. Tags help to find it. Choose “From your library” when you start a film or an ad. In an open film, choose “Add from the library” under Cast. The three dots rename, copy, delete or mark it, or choose several. “Save as a file” takes one or all that you chose to another computer: drop the file on any page there. <!-- #kept -->
+1. **Add someone or something.** A photo and a description; for a voice, a recording. You can record up to 29 seconds here. “Voice studio” makes a voice up, or changes the one that is there. From a video Slate Studio takes the face, and the voice too. For many at once, drop the files or a folder on this page: each picture becomes an entry, and a recording with the same name is its voice. <!-- [data-act=entry] -->
+2. **Use it again.** Open an entry to change it. “Sort this into fields” lets you change only the hair. “Another look” draws the same person with short hair, in a coat, ill or older; a place at night, in the rain or from the other side; the back of a thing. Each scene says which, under Picture. “As a child” and “As a youth” make the same person years ago, with a voice of their own; you judge whether it is them, and the writer uses them when a scene is a memory. Tags help to find it, and “All projects” above the list shows only what one project or series uses. Choose “From your library” when you start a film or an ad. In an open film, choose “Add from your library” under Cast. The three dots rename, copy, delete or mark it, or choose several. “Save as a file” takes one or all that you chose to another computer: drop the file on any page there. <!-- #kept -->
 
-**From your films.** Everybody and everything a film draws comes here by itself, with the voice that was made up for them. They stand apart from your own, and each says which film it is from. Save a change, or mark one as a favourite, and it is your own. When the library has the name already, the film asks under Cast: “Is this your Ayşe?” Say yes and it takes the one from the library; say no and both are kept. A new picture in the film also goes to the library, but the film asks first when the entry is your own or something else uses it. Deleting a film keeps its people here, and deleting them here keeps the film. “Keep the cast of my films here”, below the list, turns this off.
+**From your films.** Everybody and everything a film draws comes here by itself, with the voice that was made up for them. They stand apart from your own, and each says which film it is from. Save a change, or mark one as a favourite, and it is your own. When the library has the name already, the film asks under Cast: “Is this your Ayşe?” Say yes and it takes the one from the library; say no and both are kept. A new picture in the film also goes to the library, but the film asks first when the entry is your own or something else uses it. Deleting a film keeps its people here, and deleting them here keeps the film. “Keep the cast of your films here”, below the list, turns this off.
 
 A place can have a sound of its own, under “Sound of this place”: it runs on under every scene there. “Made up by Slate” marks a side that no picture shows; it is made once and then stays.
 
@@ -317,7 +365,7 @@ One large, clear face works best. For a recorded voice you confirm that you have
 ## Brands
 <!-- brands #/brands -->
 <!-- words: brand company colours corporate font website marka şirket firma renk kurumsal yazı tipi -->
-A brand keeps a logo, colours, a lettering, a line, a voice and a kind of music together, so that all your films, ads and posters match.
+A brand keeps logos, colours, fonts, a line, a voice and a kind of music together, so that all your films, ads and posters match.
 
 1. **Make a brand.** Give it a name, then add the logo. Slate Studio takes the colours from the logo, and you can change them. <!-- [data-act=brandnew] -->
 2. **Or take it from your website.** Choose “From your website” and give the address. Slate Studio reads the name and what the page says about you, and shows what could be the logo; you choose. <!-- [data-act=brandsite] -->
@@ -325,9 +373,15 @@ A brand keeps a logo, colours, a lettering, a line, a voice and a kind of music 
 
 Give it a voice too: choose one from your library, and it becomes the narrator of every film and ad in this brand. “Music in words” says what their music should sound like.
 
-Open a brand to change it. You see at once how an end card and a poster look in it, and everything is saved by itself. A logo from the Logo room becomes a brand with “Make a brand of it”.
+**Several logos.** A brand has up to four: a wide and a square one, each for a light and for a dark ground. Slate Studio sees which shape it is and guesses the ground; “For a dark ground” corrects it. The one that fits is taken by itself: the wide one on posters and in wide films, the square one on the end card of an upright film. Only when none can be seen on its ground is one recoloured. A new logo takes the place of the one of its kind.
 
-To use a brand, choose it when you start a film, an ad or a poster. In an open film the brands are under Text, in an open poster above the layout. The film gets the logo, the colours and the lettering of its titles, the line on its end card, the narrator’s voice and the kind of music, and its writer knows the brand. A voice you choose for a new film yourself comes first. Films and posters get copies: when you change or delete a brand, they stay as they are until you choose the brand again.
+**More colours, and a second font.** Besides ground, words and accent a brand can keep five more colours, which stand ready in every colour field. “Font of the headlines” is for titles and headlines, “Font of the smaller words” for the lines under them; without a choice Slate Studio finds one that goes with the first.
+
+Open a brand to change it. You see at once how an end card and a poster look in it, and everything is saved by itself. “Undo” at the top takes back one change after another, also a logo or a voice that you replaced, as long as the page of the brand is open. A logo from the Logo room becomes a brand with “Make a brand of it”.
+
+To use a brand, choose it when you start a film, an ad or a poster. In an open film the brands are under Text, in an open poster above the layout. The film gets a logo, the colours and the fonts of its titles, the line on its end card, the narrator’s voice and the kind of music, and its writer knows the brand. A voice you choose for a new film yourself comes first. Films and posters get copies: when you change or delete a brand, they stay as they are until you choose the brand again.
+
+Every colour field in Slate Studio opens the same small panel: in a brand, a logo, a poster, the texts of a film and the turntable video. It has the colours of the brand worn here, those of your other brands, the last eight you used, a place for a code such as #2f7d4f, and “Another colour” for any other. When words would be hard to read on the colour behind them, it says so.
 
 ## Models
 <!-- models #/models -->
@@ -335,19 +389,21 @@ To use a brand, choose it when you start a film, an ad or a poster. In an open f
 Models are the files that draw, film, speak and compose. They stay on your disk and work without the internet.
 
 1. **Get what suits your computer.** This button downloads the models that fit your graphics card. <!-- #rig -->
-2. **See what is there, and what else fits.** Installed shows the models you have, and newer versions of them. Find more shows what is popular on Civitai and Hugging Face and fits your card. Search, sort, or hide what you have. <!-- .tabs -->
+2. **See what is there, and what else fits.** Installed shows the models you have, and newer versions of them. Find more shows what is popular on Civitai and Hugging Face, fits your card and works with Slate Studio. Search, sort, or hide what you have. <!-- .tabs -->
 3. **Files that need an account.** Civitai gives most files only to people with a free account. Make a key there and paste it here once: everything that waits for it starts. Your accounts are under Setup. <!-- #unlock -->
-4. **Free up space.** Choose what you do not need and delete it. Files that another model needs stay. <!-- [data-act=freeup] -->
+4. **Free up space.** Choose what you do not need and delete it. Files that another model needs stay. Before anything goes, you see how many files and gigabytes it is, and which films and presets use them. <!-- [data-act=freeup] -->
 
 Slate Studio picks the version and file of a model that suit your card. “Paid on Civitai” means that its maker sells it there. “Not for ads”: its licence does not allow paid work. A video model you add must be a Wan 2.2 model that starts from a picture (I2V-A14B): two files, high and low, and Slate Studio downloads both. Choose it in a film under Look, or in the video room. LTX-2 video stands there too once installed: less than half the time, less true to the picture.
 
-For some work there is a second model set, for example ACE-Step 1.5 XL for the music, or another speed-up for Wan 2.2. It is never downloaded by itself. Once it is here, “Use it in place of …” on its card gives it the work, and switching that off brings the usual one back.
+For some work there is a second model set, for example ACE-Step 1.5 XL or ACE Music V1 Flash for the music, or another speed-up for Wan 2.2. It is never downloaded by itself. Once it is here, “Use it in place of …” on its card gives it the work, and switching that off brings the usual one back. ACE Music V1 Flash needs ComfyUI 0.49 or newer. It cannot change a song of your own: ACE-Step 1.5 goes on doing that.
 
 Newer versions are looked for once a day, or when you press “Look for newer versions now”. They come beside the old ones. The recommended sets get theirs with an update of Slate Studio.
 
 A file that is longer or shorter than it should be is damaged, and gives broken pictures. Slate Studio does not use it: it stands at the top of Installed, where you download it again or delete it.
 
-Some models fit your card, and Slate Studio still cannot use them. They stand together at the end of Installed, and each group says why. Where it can work, “Use it through a workflow” leads to the page Workflow, which says how. In Find more, Only what works here leaves them out of a search; switch it off to see them with the reasons.
+Deleted models are gone for good. They do not go to “Recently deleted”: the files are so large that keeping them would free no space. “Deleted lately” at the end of Installed shows the names and dates of the last ones, with a link where Slate Studio knows the page they came from, so that you can download them again.
+
+Some models fit your card, and Slate Studio still cannot use them. They stand together at the end of Installed, and each group says why. Where it can work, “Use it through a workflow” leads to the page Workflow, which says how. Find more does not list them: it shows only what Slate Studio can use, and says how many results it left out. Paste the web address of a model there to see why it is not listed.
 
 A download goes on after a restart.
 
@@ -356,12 +412,12 @@ A download goes on after a restart.
 <!-- words: install begin language dil türkçe backup phone mobile network laptop computer desktop shortcut disk move key api connect kur kurulum yedek telefon cep ağ bilgisayar masaüstü kısayol taşı bağla hesap -->
 What Slate Studio needs to work: the picture engine (ComfyUI), models, and the writer (Ollama).
 
-1. **Choose what to download.** “For my first film” is about 72 GB, “Everything” that suits your card up to 215 GB. <!-- #start -->
+1. **Choose what to download.** “For your first film” is about 72 GB, “Everything” that suits your card up to 215 GB. <!-- #start -->
 2. **Go from top to bottom.** Each line says whether it is ready. Only Ollama you install yourself, from ollama.com; then Slate Studio gets its model. A film from sentences needs it. <!-- #sheet -->
 3. **Connect your accounts.** Paste the free keys of Civitai and Hugging Face here once. The page says whether they work, and then looks for more models that fit your card. Everything else works without them. <!-- #accounts -->
 4. **Use another disk.** Move your films to it here. Below you can say where programs and models are. <!-- #filmsat -->
 5. **Have your films copied.** Choose a folder on another disk or a shared one, for example on a NAS. Films, takes and pictures are copied there by themselves while nothing is being made, and come back from there, also on a new computer. <!-- #copies -->
-6. **Save a backup.** Your library, brands, presets, series, names and workflows as one file. Bring it back here, or drop it on any page: it only adds what is missing. <!-- #backup -->
+6. **Save a backup.** Your library, brands, presets, fonts, series, names and workflows as one file. Bring it back here, or drop it on any page: it only adds what is missing. <!-- #backup -->
 7. **Use other devices.** Scan the code with a phone, or type it on another computer, and these pages open there. Off until you switch it on. Only your own devices can delete. Never open it to the internet: from elsewhere, use a VPN. <!-- #phones -->
 8. **Connect other tools.** Claude, Cursor, n8n, Make or your own scripts can order videos and films. <!-- #connect -->
 
@@ -385,7 +441,9 @@ Nothing is ever deleted in that folder: a film you delete here stays there, unti
 ## Updating Slate Studio
 <!-- renew #/setup -->
 <!-- words: update version new upgrade güncelle sürüm yeni versiyon yükselt news back downgrade previous release number geri dön önceki eski numara -->
-Open Setup. When there is a new version, a yellow frame at the top says what has changed: press “Update Slate Studio”. It gets the new version from GitHub and starts again. Films, files, models and settings stay as they are. While something renders, it waits: update when it is done. Slate Studio asks GitHub only when you open Setup.
+Open Setup. When there is a new version, a yellow frame at the top says what has changed: press “Update Slate Studio”. It gets the new version from GitHub and starts again. Films, files, models and settings stay as they are. While something renders, it waits: update when it is done.
+
+Slate Studio asks GitHub once a day whether there is a new version, and a line at the top tells you. “Not now” hides it for a week. Under “New versions of Slate Studio” in Setup you can have them installed whenever Slate Studio starts, or have it look only when you open Setup.
 
 After an update, the first page and Setup tell what is new until you press “Got it”. “What is new in each version” in Setup keeps all of it.
 
@@ -447,7 +505,7 @@ Music or effects that cover a line are made quieter under it. If that is not eno
 
 ## Position, pose and movement of people
 <!-- stage #/make/film -->
-<!-- words: head neck chin nod tilt baş boyun kafa çene pose stand position arm place gesture poz duruş konum yerleştir kol bacak dur oturt ayakta hareket -->
+<!-- words: head neck chin nod tilt baş boyun kafa çene pose stand position arm place gesture poz duruş konum yerleştir kol bacak dur oturt ayakta hareket moment blow punch hit dodge fight an vuruş yumruk kaçış dövüş camera crane zoom out kamera uzaklaş -->
 Open a film and choose a scene. Under Picture, the button “Position and pose” opens the stage: what the camera sees, and a plan from above. Up to four people and things can stand on it.
 
 To place somebody, drag them on the plan. “Turned” and “Looks” set where the body and the eyes point. To choose a pose, click the picture of the pose and search, for example for “phone”, “jab” or “yumruk”. For a fight there are punches, slips, a guard, being hit and going down. “Orthodox” boxes with the left foot in front, “southpaw” with the right one. A jab and a cross are there twice: as they land, with the arm still bent, and at full reach. To move one arm, one leg, the head or the upper body, drag its dot in the picture; “Nearer” and “Farther” move it toward the camera or away from it. The three sliders “Head turned to their left”, “Head tilted to their left” and “Head down” set the head on its own, as far as a neck goes; below zero it goes the other way. Then “Looks” moves only the eyes. “Take the pose from a photo” reads how somebody in a photo holds their body. This needs the pose reader from the Models page, a small download.
@@ -456,7 +514,44 @@ For a movement, choose something under “What happens until the end”, or plac
 
 “What moves”, under Movement, says what happens in a scene.
 
+When the camera goes up or down, pulls back (“zoom out”) or flies (“aerial”), Slate Studio draws a last picture from the first one, and the video goes from one to the other. You see both under Movement. This needs FLUX.2 klein and the video model on Automatic. A last picture of your own, or people placed for the end, go before it.
+
 To show the movement yourself, open Movement in the scene and choose a video under “Movement from a video”. Film yourself or somebody else, up to 30 seconds, with the whole body in the picture. The people in the scene then move the same way. With several people, the one on the left follows the one on the left. Lips do not follow the voice in such a scene. This needs SCAIL-2 from the Models page.
+
+## Sketch the picture yourself
+<!-- sketch #/make/film -->
+<!-- words: sketch draw drawing composition layout comic panel manga photo reference frame çiz çizim taslak eskiz kompozisyon düzen çizgi roman kare fotoğraf kadraj -->
+A rough drawing says best what stands where. Open a film, choose a scene, and press “Your sketch” under Picture. Stick figures are enough. Every person of the scene has their own colour, and the place and the things are grey. On a keyboard the arrows move the pen, Space makes a dot, and Shift with an arrow draws a line.
+
+You can also lay a photo or a comic panel under it, or drop or paste one there. Slate Studio keeps only its lines: how it is composed, not its colours or its style. The photo itself is not kept. With the pose reader from the Models page it finds up to four people, and you say who is who. Rub out speech balloons with the eraser.
+
+“Use it and place the people” opens “Position and pose” with a proposal: everybody stands about where you drew them, and takes the pose they have in the photo. Change what you like, then press “Use this”. “Only the sketch” leaves “Position and pose” empty: Slate Studio then places the people as you drew them for this picture only, and does so anew when you change the sketch. When the scene has a camera angle, the angle counts: from high up, who is farther away stands higher in the picture.
+
+“Move the frame”, in “Position and pose”, shifts what the camera sees without moving anybody, for example to put one person at the edge.
+
+This needs FLUX.2 klein. A scene that goes on from the one before, or shows your own picture, has no sketch.
+## Time inside a scene
+<!-- time #/make/film -->
+<!-- words: slow motion speed ramp freeze hold still moment fast punch hit ağır çekim yavaşlat hızlandır dondur an zaman yumruk vuruş -->
+A hit lands in slow motion, a look holds for a second, a run speeds up. This works in every scene that has a video: one that Slate Studio made, and one of your own.
+
+Choose the scene, then “Slow motion, hold, speed up” under Movement. Pull the line under the picture to the moment, for example to where the hit lands, and say what happens there: “Slow motion here”, “Hold it here” or “Faster from here”. Each puts points on the line. Choose a point to change when it is, how fast time runs there, and how long it stands still. Between two points the speed changes evenly.
+
+The play button shows it at once, without sound. “Make it” makes a new take.
+
+“The sound slows down with it” is for the sound of the video and the effects: they get deeper where it is slow, and are silent while a moment stands still. Off, they go on as they were. Voice and music never change.
+
+The take from before stays, and “Run evenly again” goes back to it. A take that is made new later begins at normal speed. In a scene whose lips follow the voice, time cannot change; and a scene cannot get shorter than what is said in it. The slow part is smoothest with the model Wan 2.2, which draws the pictures in between.
+For what happens in between, press the plus between “At the start” and “At the end”: that is a key moment. Choose its second, then place everybody as they are then, or press “A blow at this moment” and choose who strikes whom, with what, where it goes, and whether the other one is hit, blocks or gets out of the way. Under the picture you read when something does not work, for example when a blow comes too soon. “Play” shows the whole movement with mannequins.
+
+Key moments need SCAIL-2 (Models page) to be followed exactly; without it the video model only reads them as words. The lips of somebody who speaks do not follow the voice in such a scene. When you change one moment, only that part of the video is made again, as long as the camera stands still.
+
+## Correct one moment of a finished video
+<!-- mend #/make/film -->
+<!-- words: correct fix moment arm hand foot leg pose drag again seconds düzelt yanlış an kol el ayak bacak sürükle saniye yeniden elle -->
+To correct a finished video by hand, stop it at the moment you want to correct and press “Correct a moment”. A mannequin lies over each person in the picture. Drag a dot to where the hand, the elbow, the foot or the head belongs; the dot at the hips moves the whole body, and “Nearer” and “Farther” move a joint toward the camera or away from it. “Made again from” and “Made again to” say which seconds change. The people go on moving as before, with your correction in it; everything before and after stays, and so does the take you had. Several moments are corrected one after the other.
+
+This needs SCAIL-2 from the Models page and, unless the people were placed with key moments, the pose reader. Somebody who is small, covered or only partly in the picture may not be found: choose another moment. Only people can be moved, not things. In the corrected seconds the lips do not follow the voice, and a camera that moves may stand still.
 
 ## What the model gets
 <!-- told #/make/film -->
@@ -474,16 +569,75 @@ What stands on Automatic is not said at all: there the model decides. A picture 
 <!-- words: subtitle caption title logo end card credits altyazı alt yazı başlık yazı kapanış jenerik -->
 Open a film, choose no scene, and open Text among the settings. There are captions in several styles and languages, an opening title, your logo and an end card. For subtitles as files (SRT), press Export.
 
+An end card can carry a QR code: write a web address or other text into “QR code to”. It stands at the bottom of the card.
+
 With the model Dubbing, Slate Studio listens to the narrator, the characters and your own videos, so that Pop and Sing-along follow every spoken word. Without it, it guesses from how long the words are.
 
 In an upright film, “Buttons of the apps” shows about where TikTok, Reels and Shorts put theirs. Captions stay out of all three, and what you see there is never drawn into the film.
 
-Words on one scene are set in the scene itself, under Text.
+Words on one scene are set in the scene itself, under Text. “Rolls up” lets them move from the bottom to the top, as end credits do.
+
+## Your own fonts
+<!-- fonts #/brands -->
+<!-- words: font typeface lettering google fonts ttf otf zip letters weight licence yazı tipi font harf kalınlık lisans -->
+Wherever a font is chosen (a poster, a logo, a brand, the title and end card, the words on a scene, the captions) your own fonts come first, and “Add a font” brings more. Give it TTF or OTF files, several at once, or the ZIP that Google Fonts gives. You can also drop TTF and OTF files on a page. The fonts stay on your computer. Check that the licence of a font covers what you use it for.
+
+A font with several weights is one tile; choose it, and the weights appear below. Of a file that holds many weights in one, only its usual weight is used: for the others, add the ZIP. The three dots rename a font or delete it.
+
+Not every font has every letter. Slate Studio says which ones are missing, for Turkish and for the language of your film, and a sample that it cannot draw shows the name instead.
+
+Captions keep the font of their style until you choose another one under “Font of the captions”.
+
+When a font is deleted, everything that used it still opens and is drawn in Modern, and says so. Bring the font back, or choose another one. The backup in Setup has your fonts. A film saved as a file takes its font along when the maker of the font allows it; otherwise the film names the font, so that you can add it on the other computer.
 
 ## The look of the whole film
 <!-- finish #/make/film -->
 <!-- words: look tone colour color grade vintage cinematic black white görünüm renk ton sinematik siyah beyaz -->
 Look of the whole film, under Finish, gives all scenes one tone: natural, warm, cool, vintage, or black and white. You see it at once, and no scene is rendered again.
+
+## Change one thing from a scene on
+<!-- onward #/make/film -->
+<!-- words: coat clothes place voice later scenes all scenes from here swap replace somebody else wear hair palto kıyafet mekan ses sonraki sahneler bütün sahneler buradan sonra değiştir yerine başkası giy saç -->
+From one scene on, somebody wears a red coat, the story moves to another place, or the narrator has another voice. You change it once, not scene by scene.
+
+1. **Open the scene where it begins.** Under Picture, press “Change from here on”; for a voice, the same button is under Sound. <!-- [data-act=onward] -->
+2. **Choose who or what changes, and what it becomes.** A look, the light of a place, somebody or something else, or a voice, from this film or your library. Or say a new look in your own words, and Slate Studio draws it and keeps it in your library. <!-- .onpicks -->
+3. **Choose where.** From this scene on, or in all scenes. <!-- [data-act=onrange] -->
+4. **Read the list.** It says what would be made again in each scene, and how long that takes. Nothing has changed until you press “Change”, and then you can still undo it. “Update film” makes the scenes again. <!-- .onplan -->
+
+Scenes with a picture, a video or a recording of your own stay as they are, and the list says so. When the scene goes on from the one before without a cut, it begins with a cut then: nobody changes a coat in the middle of a shot.
+
+When somebody takes the place of somebody else, their name takes the place of the old one in what the pictures are made from, and they also speak the lines there. What is said aloud keeps its words. “The writer also goes over the words” is for descriptions such as “in his grey coat”.
+
+A scene that you add later does not know of the change: choose the look in it, or do it once more. The next episode of a series begins with the look of the last scene, but with the voice that is in the library.
+## Now, memories and dreams
+<!-- levels #/make/film -->
+<!-- words: level reality memory flashback dream imagined shadow ghost double katman gerçeklik anı hatıra rüya hayal gölge hayalet eş geçmiş -->
+A film can move between what happens now, what somebody remembers and what they only imagine. Each of these is a level, with a tone, a sound and, if you like, a style of its own.
+
+1. **Set the levels.** With no scene chosen, open Look: under “Levels of reality” are Memory and Imagined to begin with. Change them, copy them, remove them, or add your own. <!-- [data-act=leveladd] -->
+2. **Say which scene is which.** Choose a scene; under Picture, “Level of reality” has them all. Without one, a scene is now. Its card on the storyboard shows the name of its level. <!-- [data-act=level] -->
+
+Another tone or sound changes every scene of that level when you update the film, and nothing is drawn or spoken again. Only another style draws its scenes again. The tone is seen at once; “Hear it” plays the sound, which comes into the film when it is rendered, not into the quick preview. It is laid on who speaks in the scene, on the effects and on the place. Who only tells the film stands outside of it: a line without a speaker stays clear, also when somebody of the cast tells the film. Music stays as it is.
+
+A new episode of a series begins with the levels of the last one.
+
+A living shadow, a ghost or a reflection is a double: open the person under Cast and press “Make a double”. It is drawn from their picture and speaks with their voice, unless you give it another one, and it can stand beside them in a scene. Say in its description how it is drawn. When their picture changes, the double is drawn again too.
+
+## One style turns into another
+<!-- styles #/make/film -->
+<!-- words: style turn change slowly real photo anime cartoon drawing mix blend transition stil tarz dönüş dönüşüm geçiş yavaş gerçek fotoğraf çizim karışım -->
+A scene is drawn in the style of its level, or of the film. It can also have a style of its own, and it can turn into another one: any style into any other, for example from a photo into anime.
+
+1. **Choose the scenes.** On the storyboard, choose all scenes the turn should last for. The more there are, the slower it is. <!-- .board,#strip -->
+2. **Say which style it becomes.** Under Picture, open “Style of this scene” and choose the other style, or write it in your own words. Slate Studio spreads the way evenly: the first scene is still in the first style, the last one wholly in the other. <!-- [data-turn=to] -->
+3. **Change a step by hand.** Each scene says how much of the other style there is at its beginning and at its end, and whether the place or the people turn first. <!-- [data-turn=from] -->
+
+A step in between is drawn in the first style, and then once more from that picture, wholly in the other one. The second is laid into the first as far as the share says, so every step is as large as the one before, and place and people stay the same. The storyboard shows on each card how far a scene has turned.
+
+With one scene chosen, it turns while you watch. The video model goes from the first picture to a last one in the other style, and mostly turns near the end. When the people follow a video of yours, the scene is filmed once in each style and turns evenly from beginning to end. A scene with moving lips stays in the style it begins in.
+
+This needs FLUX.2 klein from the Models page, and SCAIL-2 when the place or the people should turn first. A style of the scene's own does not.
 
 ## Voices and moving lips in a film
 <!-- lips #/make/film -->
@@ -508,24 +662,45 @@ M mutes a channel and S lets you hear only that one. Both are for listening and 
 ## Music and sound effects in a film
 <!-- score #/make/film -->
 <!-- words: soundtrack effect volume loud quiet noise mute müzi efekt ses düzey gürültü kıs sustur fon -->
-Under Music, Slate Studio composes music that fits the scenes, or you upload your own. For sound effects, open a scene, choose Sound and say what is heard. When a scene continues the shot before it, its sound goes on too, and “Another version” changes it in all of these scenes. A place from the library can have a sound that runs on under all its scenes. At a cut to another place the sound changes with the picture. Set how loud voices, music and effects are under Finish.
+Under Music, Slate Studio composes music that fits the scenes, or you upload your own. When the mood changes from scene to scene, the music follows in that order with one theme, and it leaves room for the voices. “What the composer is told” shows the words it was made from; you can change them there. For sound effects, open a scene, choose Sound and say what is heard. When a scene continues the shot before it, its sound goes on too, and “Another version” changes it in all of these scenes. A place from the library can have a sound that runs on under all its scenes. At a cut to another place the sound changes with the picture. Set how loud voices, music and effects are under Finish.
 
 ## Exporting and downloading
 <!-- export #/work -->
 <!-- words: download save send share upload youtube tiktok reels instagram square short subtitle srt cover premiere resolve copy format dışa aktar indir paylaş gönder kare dikey kısa kapak altyazı kopya sürüm -->
-Open a finished film and press Export. Download the film as it is, or make versions for TikTok, Reels, Shorts, Instagram, a square or YouTube, several at once. Everything else is a line below that opens, such as the zip for DaVinci Resolve and Premiere Pro. A film with changes must be updated first.
+Open a finished film and press Export. Download the film as it is, or make versions for TikTok, Reels, Shorts, Instagram, a square or YouTube, several at once. Everything else is a line below that opens, such as the zip for DaVinci Resolve and Premiere Pro. A film with changes must be updated first. Its versions show the film before the change, so they go then. Export remembers which they were, and “Make them again” makes all of them, each as it was.
 
 “Shorter versions” makes the film fit into 6, 15, 30 or 60 seconds. The writer chooses the scenes that matter and shortens the words; you see each version before it is made. Each one you choose becomes a film of its own beside this one, with the takes it already has. A scene in which lips move, or which you spoke yourself, keeps its words.
 
 Under Subtitles you get what is said as a file (SRT) for YouTube or a player. Choose more languages and the writer translates it; the film itself stays as it is.
 
-“Title, text and tags”, under For the post, has the writer write what stands beside the film on YouTube, TikTok or Instagram, in the language of the film; change it and copy it. “Cover picture” takes a picture out of the film: stop where it looks best, then save it, or make a poster with words of it. The text and the cover stay with the film. “Poster” makes one for you: choose a scene, and it gets the words from your script and the logo, lettering and brand of the film; the poster opens in the Poster room, where you can change it. Slate Studio does not upload anything for you.
+“Title, text and tags”, under For the post, has the writer write what stands beside the film on YouTube, TikTok or Instagram, in the language of the film; change it and copy it. “Cover picture” takes a picture out of the film: stop where it looks best, then save it, or make a poster with words of it. The text and the cover stay with the film. “Poster” makes one for you: choose a scene, and it gets the words from your script and the logo, font and brand of the film; the poster opens in the Poster room, where you can change it. Slate Studio does not upload anything for you.
 
 “Everything in one zip” is for a client or your archive: the film, its versions for the platforms, the subtitles, the text for the post, the cover and the posters, in folders. Shorter versions, other openings and languages of the film can go in too, each in its own folder. A version with changes must be updated first.
 
 Everything else has a download button under its result, and it is also under Your work.
 
-The three dots beside the film's title have “Copy or save”. “Make a copy” gives a second film with the same scenes, takes, voices and music, for example for another format; the first one stays as it is. Choose a language there and the writer translates what is said and what is written on the picture. Read the lines of the copy, then press “Update film”: only the voices and the words are made again, and a scene is animated again only when its new line is longer than its take, or when lips move in it. Lines you recorded yourself stay in the old language. “Save the file” puts the whole film in one .slate file, as a backup or for another computer. To open such a file, drop it on any page or choose “Start from a file” on the first page. The models are not in it.
+The three dots beside the film's title have “Copy or save”. “Make a copy” gives a second film with the same scenes, takes, voices and music, for example for another format; the first one stays as it is. Choose one or several languages there: each becomes a film of its own, and the writer translates what is said and what is written on the picture. The films know each other: “Also in” above the settings leads from one to the next, and when you change a line in the first film, it offers to translate that line again in the others, but none you corrected by hand. Read the lines of the copy, then press “Update film”: only the voices and the words are made again, and a scene is animated again only when its new line is longer than its take, or when lips move in it. Lines you recorded yourself stay in the old language. “Save the file” puts the whole film in one .slate file, as a backup or for another computer. To open such a file, drop it on any page or choose “Start from a file” on the first page. The models are not in it.
+
+## The film as another file
+<!-- asfile #/work -->
+<!-- words: whatsapp email e-mail mail small smaller size megabyte mb compress too big mp3 wav sound only podcast radio gif animated television tv broadcast lufs loudness level küçült boyut sıkıştır e-posta gönder ses podcast radyo televizyon yayın hareketli -->
+Open a finished film, press Export and open “As another file”. Nothing is rendered again, each file is made from the finished film.
+
+- “Small to send” keeps the film under 16, 25 or 100 MB. Slate Studio works out how large the picture can stay and says so before it starts, also when it would look bad or the film is too long.
+- “Only the sound” gives an MP3 for a podcast or a page, or a WAV for a radio station or another program.
+- “GIF” takes up to 6 seconds. Choose where they start and how long they are; you see them at once. A GIF has no sound and is at most 480 points wide or high.
+- “For television” sets the sound to −23 LUFS (Europe) or −24 LUFS (USA), the level broadcasters ask for. The picture stays as it is.
+
+The files stand at the top of Export and go into “Everything in one zip”. When you change the film they go, and “Make them again” makes them anew.
+
+## The film in another shape
+<!-- shapes #/work -->
+<!-- words: crop crops cut off shape upright vertical square 9:16 4:5 reframe move picture faces kırp kadraj dikey kare biçim kaydır yüz kesiliyor -->
+A version for another platform often has another shape than the film. “Fill the frame” cuts off what does not fit and keeps faces in view; “Whole picture” shows all of it before a blurred copy.
+
+“See it, and move the picture” in Export shows every scene in that shape before the version is made, with its title, captions and logo. Drag the bright part to what should be seen, or use the arrow keys. The row below shows all scenes; a yellow dot marks those you moved. Scenes of one shot move together, and the picture stands still in the frame for the whole shot. “Place it by itself again” gives it back to Slate Studio. The same view opens from the settings of a scene.
+
+The film itself stays as it is. When a version was made before you moved the picture, Export says so, and “Make them again” makes it anew.
 
 ## Saying that AI made it
 <!-- madeby #/work -->
@@ -558,6 +733,6 @@ Open a finished film, choose no scene, and open Notes. “Make the page” gives
 ## Privacy, licences and costs
 <!-- private #/models -->
 <!-- words: privacy private data internet cloud cost price free licence commercial sell paid paying gizli internet bulut veri ücret bedava lisans ticari para satabil yüklen -->
-Slate Studio works on your computer. Your films, pictures, voices and questions are not sent to a server, unless you set up a writer that runs somewhere else. The internet is used to download models and programs, and to search for models.
+Slate Studio works on your computer. Your films, pictures, voices and questions are not sent to a server, unless you set up a writer that runs somewhere else. The internet is used to download models and programs, to search for models, and to look for new versions.
 
 Slate Studio is free (MIT licence). The models have licences of their own. LTX-2 is free below 10 million US dollars of yearly revenue, and Stable Audio 3 (sound effects) below 1 million. The Models page shows the licence of each model.

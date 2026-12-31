@@ -1,6 +1,6 @@
 """Slate Studio — configuration: service URLs, paths, model names and lookup tables. Nothing here is about one computer:
 the programs are looked for, and data/settings.json ({"comfyui","models","films"}: folders) says where when that fails."""
-import json, os, sys, time
+import json, math, os, sys, time
 os.environ.setdefault("OPENCV_IO_MAX_IMAGE_PIXELS",str(2**28))  # before cv2 is loaded: a small file can hold a picture that fills the memory. Phones make 200 million
 from pathlib import Path
 import imageio_ffmpeg
@@ -118,7 +118,7 @@ _CUT = [("Comfy-Org/BiRefNet","background_removal/birefnet.safetensors","backgro
     ("Comfy-Org/BiRefNet","background_removal/lucida.safetensors","background_removal",884878856)]
 _FIRE = "FireRedTeam/FireRedTTS3"
 _ACE_AIO = (_ACE,"checkpoints/ace_step_1.5_turbo_aio.safetensors","checkpoints",10025478736)
-MODEL_SETS = [  # what Slate itself works with. about: the repository that describes it; files: repository, path in it, model folder, bytes; credit: the words its licence asks for; instead: the set whose work it can do, for who chooses it (choice.py)
+MODEL_SETS = [  # what Slate itself works with. about: the repository that describes it; files: repository, path in it, model folder, bytes; credit: the words its licence asks for; url: where its name leads in the credits, else to about; instead: the set whose work it can do, for who chooses it (choice.py)
     {"id":"picture","name":"Z-Image Turbo","job":"Draws the first picture of every scene","about":"Tongyi-MAI/Z-Image-Turbo","ads":True,"licence":"Apache 2.0","files":[
         (_ZIT,"split_files/diffusion_models/z_image_turbo_bf16.safetensors","diffusion_models",12309866400),PARTS["qwen_3_4b"],PARTS["ae"]]},
     {"id":"references","name":"FLUX.2 klein","job":"Keeps characters and places the same, and changes pictures as you ask","about":"black-forest-labs/FLUX.2-klein-4B","ads":True,"licence":"Apache 2.0","files":[
@@ -167,6 +167,8 @@ MODEL_SETS = [  # what Slate itself works with. about: the repository that descr
         _ACE_AIO]},
     {"id":"music_xl","instead":"music","name":"ACE-Step 1.5 XL","job":"Composes the music with a model twice as large","about":"ACE-Music/acestep-v15-xl-turbo","ads":True,"licence":"MIT","files":[  # what reads the words, and the VAE, come out of the other file
         (_ACE,"split_files/diffusion_models/acestep_v1.5_xl_turbo_bf16.safetensors","diffusion_models",9974719892),_ACE_AIO]},
+    {"id":"music_flash","instead":"music","name":"ACE Music V1 Flash","job":"Composes the music with the newest model of the same makers. A song of your own is still changed by ACE-Step 1.5","about":"ACE-Music/ACE-Music-V1-Flash","url":"https://acemusic.ai","ads":True,"licence":"ACE Music Community: free below $500,000 yearly revenue, not for a music service you offer to others","credit":"ACE Music: https://acemusic.ai","files":[  # url: its licence wants a link there where music is made and in the credits
+        ("Comfy-Org/ACE-Music-V1-Flash","checkpoints/ace_music_v1_flash_int8_convrot.safetensors","checkpoints",6916029163),_ACE_AIO]},
     {"id":"effects","name":"Stable Audio 3","job":"Makes the sound effects, from what is heard in each scene","about":"stabilityai/stable-audio-3-medium","ads":True,"licence":"Stability AI Community: free below $1 million yearly revenue","credit":"Powered by Stability AI","files":[
         (_SA,"checkpoints/stable_audio_3_medium.safetensors","checkpoints",9222116660),
         (_SA,"text_encoders/t5gemma_b_b_ul2.safetensors","text_encoders",1187264003)]},
@@ -211,6 +213,7 @@ PLATFORMS = {
     "square": {"name":"Square","w":1080,"h":1080,"limits":_REEL},
     "youtube": {"name":"YouTube","w":1920,"h":1080,"limits":[[900,"YouTube takes videos over 15 minutes only from verified accounts."],[43200,"YouTube takes videos of up to 12 hours."]]},
 }
+for _p in PLATFORMS.values(): _g=math.gcd(_p["w"],_p["h"]); _p["shape"]=f"{_p['w']//_g}x{_p['h']//_g}"  # what a scene keeps its place under, see planner.normalize_scene: crops
 def base_rate(fps): up,nth=FPS[fps]; return fps*nth/up
 # what the user (or the writer) chooses by name -> the words the models are given
 # never the name of gear: the video model drew the tripod that the camera should have stood on. A camera move comes first in the text for the video model and says what the picture shows in the end: a short phrase at the end hardly moved the camera
@@ -245,6 +248,14 @@ TALK_MOVES = {
 # moves that go up or down need room: a wide first picture, and its angle where the move has one of its own. From a medium shot LTX-2 climbs and comes back to the face;
 # "sinks from above" in the words for the video sent the camera up
 STARTS = {"aerial":"","crane up":"","crane down":"seen from high above, looking down at the subject and the wide ground around it"}
+# where the camera is when such a move is over: from words alone Wan hardly makes it, so with Automatic it gets a last picture, drawn from the first one with these words, see film.lands().
+# Tilting up has none: over a harbour the picture model drew the ceiling of a room, see docs/needs-analysis.md
+ENDS = {"crane down":"The camera has sunk to the ground: it now stands low, just over the ground, and looks straight ahead. The subject is seen from its own height with the horizon behind it, nothing is seen from above any more",
+    "zoom out":"The camera is now much farther away: the subject is small, and the wide place around it fills the picture",
+    **dict.fromkeys(("aerial","crane up"),"The camera is now high up in the air and looks down: the subject is tiny far below, the whole place around it is seen from above")}
+# how the checker (reviewer.arrived) tells that the camera got there: from where the last picture may be seen. A zoom out is told by how small the people have become
+SEEN_FROM = {"crane down":("low","eye level"),**dict.fromkeys(("aerial","crane up"),("high above",))}
+FAR = ("zoom out","aerial","crane up")  # the people are too small in the end to tell who they are
 WIDE = ("wide","extreme wide")
 SHOTS = {"extreme wide":"extreme wide shot, the subject is tiny in a vast place", "wide":"wide shot, the whole subject and its surroundings", "full":"full-length shot from some distance, the whole subject from the hair to the shoes, with room above the head and below the feet",
     "medium":"medium shot, the subject from the waist up", "close-up":"close-up, the face or object fills the frame", "extreme close-up":"extreme close-up of one detail",
@@ -285,6 +296,7 @@ ACTING = {  # the same words for the model that acts: how, and the sounds before
     "whispering":("whispering very quietly, only breath, no voice",[],[],[]),"shouting":("shouting at the top of the lungs",[],["shouting"],[]),"excited":("thrilled, bright, fast, bursting with energy",["gasps"],[],["laughs"]),
     "laughing":("laughing so hard they can barely talk",["laughs"],["laughing"],["laughs"]),"sad":("deeply sad, quiet, voice full of grief",["sighs"],["sighs"],[]),
     "angry":("screaming in rage, furious",[],["angry breathing","shouting"],[]),"afraid":("terrified, voice shaking, hyperventilating",["gasps"],["whimpers"],[])}
+LOUDER = {"whispering":-6, "sad":-2, "sleepy":-2, "angry":2, "shouting":4}  # dB from a line that is just said; chosen by reason, not by ear yet
 SAMPLE = {  # what a narrator made for a film says first, when the film's own lines are too short to hear a melody in
     "en":"Every evening, just before the lamps are lit, somebody comes down to the quay and waits. Who is it? Nobody in the town has ever dared to ask.",
     "tr":"Her akşam, lambalar yanmadan hemen önce, biri rıhtıma iner ve bekler. Kim bu? Kasabada kimse sormaya cesaret edemedi.",
@@ -298,7 +310,8 @@ VOICE_EFFECTS = {  # what the recording goes through -> ffmpeg's filters
     "warm":"equalizer=f=220:t=q:w=0.8:g=4,lowpass=f=9000", "bright":"equalizer=f=200:t=q:w=1:g=-2,equalizer=f=5000:t=q:w=0.8:g=4",
     "telephone":"highpass=f=400,highpass=f=400,lowpass=f=3200,lowpass=f=3200,acompressor=threshold=0.05:ratio=6",
     "old radio":"highpass=f=250,lowpass=f=4000,equalizer=f=1500:t=q:w=1:g=5,acrusher=bits=8:mode=log:mix=0.4",
-    "large room":"aecho=0.8:0.8:45|90|160|260:0.35|0.25|0.18|0.1", "through a wall":"lowpass=f=500,lowpass=f=700"}
+    "large room":"aecho=0.8:0.8:45|90|160|260:0.35|0.25|0.18|0.1", "through a wall":"lowpass=f=500,lowpass=f=700",
+    "far away":"highpass=f=200,lowpass=f=2400,aecho=0.8:0.8:70|140|230:0.4|0.28|0.18"}
 KEYS = [f"{n} {m}" for m in ("major","minor") for n in ("C","D","E","F","G","A","B","Bb","Eb","F#")]
 LANG_NAMES = {"en":"English","tr":"Turkish","es":"Spanish","de":"German","fr":"French",
     "it":"Italian","pt":"Portuguese","ru":"Russian","ja":"Japanese","zh":"Chinese","ar":"Arabic","hi":"Hindi"}

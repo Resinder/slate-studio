@@ -15,6 +15,12 @@ for f in FRONTEND.glob("*.js"):
         asked.add(json.loads(text[0]))
 assert len(asked)>15, "the texts were not found"
 
+# ---- one word for one thing: docs/usability.md has the list ----
+for f in FRONTEND.glob("*.js"):
+    for old in (r'icon\("trash"\)\}Remove', r"(Save to|Put it in|Take from|Add from) the library", r"\bRestore<", r"\bRedo (this|the|scene|weak|from|below)\b",
+                r'"(Change this voice|Make a voice|Make up a voice|Give this person a voice)"', r"\b[Mm]y (?!(own )?voice\")", r">(Use|Remove) mine\b", r'"(Use|Remove) mine\b', r"<h2>Made here"):
+        found=re.search(old,f.read_text(encoding="utf-8")); assert not found, f"{f.name}: “{found[0]}” has another word now, see One word for one thing in docs/usability.md"
+
 # ---- each language has them all, and nothing else ----
 def parts(s): return sorted(re.findall(r"\{\w+\}|</?\w+",s))  # what is filled in, and the tags
 def once(pairs):

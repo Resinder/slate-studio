@@ -6,7 +6,6 @@ import models as M
 from config import *
 
 DAY, MOST = 86400, 24  # how long an answer holds; how many models of a kind are kept
-SHY = re.compile(r"babe|nice ?girl|sexy|waifu|sfw",re.I)  # in a name: fine to search for, not to suggest unasked
 plain = lambda name: re.sub(r"[^a-z0-9]","",name.lower())
 lock = threading.Lock()  # two pages that ask at once get one search
 
@@ -25,16 +24,14 @@ def has(got, n): return any(i["site"]==n["site"] and i["id"]==n["model"] and ver
 def discover(bases):
     """[card] of what people like and Slate can use at full speed on this card, or all of it when nobody knows the card. bases: the base models that the user has a picture model for."""
     sets={("huggingface",repo) for files in (*(s["files"] for s in MODEL_SETS),PARTS.values()) for repo,*_ in files}|{("huggingface",s["about"]) for s in MODEL_SETS}
-    whole_pair=lambda c: any(f.get("mate") for f in M.hugging_files(c["id"]))  # Wan 2.2 is two files: one alone is of no use
-    look=[("civitai","picture",list(BASES),lambda c:c["works"]),("huggingface","picture","",lambda c:c["base"] in BASES),
-          ("civitai","video",M.ANIMATES,lambda c:c["works"]),("huggingface","video",M.ANIMATES,whole_pair)]
-    if bases: look+=[("civitai","lora",list(bases),lambda c:c["base"] in bases),("huggingface","lora","",lambda c:c["base"] in bases)]
+    look=[("civitai","picture",""),("huggingface","picture",""),("civitai","video",M.ANIMATES),("huggingface","video",M.ANIMATES)]
+    if bases: look+=[("civitai","lora",list(bases)),("huggingface","lora","")]
     def one(x):
-        site,kind,base,good=x
-        return [c for c in M.search(site,"",kind,base,)["items"] if c["fit"] in ("fits","unknown") and not c.get("paid") and c["images"] and (site,c["id"]) not in sets and good(c)
-                and not SHY.search(c["name"]) and plain(c["name"]) not in map(plain,bases)]  # the base model itself, packed by somebody else
+        site,kind,base=x; r=M.search(site,"",kind,base,unasked=True); each.lost+=r["lost"]
+        return [c for c in r["items"] if c["fit"] in ("fits","unknown") and not c.get("paid") and c["images"] and (site,c["id"]) not in sets and (kind!="lora" or c["base"] in bases)
+                and plain(c["name"]) not in map(plain,bases)]  # the base model itself, packed by somebody else
     found={}
-    for (_,kind,_,_),cards in zip(look,each(one,look)):
+    for (_,kind,_),cards in zip(look,each(one,look)):
         if cards is None: continue
         nth={}  # the best of every base model first, then the second best of each: one family would fill the page otherwise
         for c in cards: nth[c["base"]]=c["nth"]=nth.get(c["base"],0)+1
@@ -93,7 +90,7 @@ def of_hugging(files, rel, i):
 def found(bases, again=False):
     """{"at", "items", "newer", "part"}: asked once a day, or again. part: a site did not answer, so there may be more."""
     with lock:
-        d=M.stored("found.json"); sign=["free",M.hardware()["vram"],MOST,*bases]  # the word changes when the cards hold something else
+        d=M.stored("found.json"); sign=["looked into",M.hardware()["vram"],MOST,*bases]  # the word changes when the cards hold something else
         if again or d.get("sign")!=sign or time.time()-d["at"]>(DAY if not d["part"] else 600):
             each.lost=0; d={"sign":sign,"items":discover(bases),"newer":newer(),"at":time.time(),"part":each.lost>0}; M.store("found.json",d)
     got=mine()

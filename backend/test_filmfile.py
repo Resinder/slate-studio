@@ -53,6 +53,15 @@ def test_filmfile():
     assert r["result"]["recordings"]==0 and d["title"]==title+" (German)" and d["settings"]["lang"]=="de" and d["status"]=="changed" and states(d)==states(v) and d["scenes"][0]["narration"]=="German 0" and not d.get("post") and not d.get("cover") and not d["scenes"][0]["line"]["fresh"] and not CALLS, d
     assert film.load(d["fid"])["root"]=={"film":fid,"as":"German"}; e=api("POST",f"/film/{d['fid']}/copy",{"name":"15 seconds"}); assert e["title"]==title+" (German) (15 seconds)" and film.load(e["fid"])["root"]=={"film":fid,"as":"German, 15 seconds"} and api("DELETE",f"/item/{e['fid']}")["ok"]
     assert same(v,api("GET",f"/film/{fid}")) and api("DELETE",f"/item/{d['fid']}")["ok"]
+    # several languages: they know each other, and hear of what is changed in the first one, but not where somebody wrote the words
+    kin=lambda i: (x:=api("GET",f"/film/{i}/also"),[y["lang"] for y in x["also"]],{y["lang"]:y["n"] for y in x["behind"]})[1:]; planner.dub=lambda lines,lang,shorter=False: [f"{lang} {t}" for _,t,_ in lines]
+    ids={k:abroad(k)["result"]["fid"] for k in ("de","tr")}; short=api("POST",f"/film/{ids['de']}/copy",{"name":"15 seconds"})["fid"]; assert sorted(kin(fid)[0])==["de","tr"] and sorted(kin(ids["de"])[0])==["en","tr"] and kin(short)==([],{}) and kin(new)==([],{}) and not kin(fid)[1],kin(fid)
+    line=v["scenes"][0]["narration"]; c=api("GET",f"/film/{ids['tr']}"); assert c["scenes"][0]["narration"]=="Turkish "+line; s=c["scenes"]; s[0]["narration"]="Elle yazıldı."; edit(c,scenes=s); api("POST",f"/film/{ids['de']}/follow",fail=400)
+    s=api("GET",f"/film/{fid}")["scenes"]; s[0]["narration"]="Another line."; edit(v,scenes=s); assert kin(fid)[1]=={"de":1}==kin(ids["de"])[1],kin(fid)
+    api("POST",f"/film/{ids['tr']}/follow",fail=400); api("POST",f"/film/{ids['de']}/follow"); c=wait(ids["de"]); assert c["scenes"][0]["narration"]=="German Another line." and c["status"]=="changed" and not kin(fid)[1] and api("GET",f"/film/{ids['tr']}")["scenes"][0]["narration"]=="Elle yazıldı.",c["scenes"][0]
+    s=api("GET",f"/film/{fid}")["scenes"]; s[0]["narration"]=line; edit(v,scenes=s); assert kin(fid)[1]=={"de":1}
+    for i in (*ids.values(),short): assert api("DELETE",f"/item/{i}")["ok"]
+    planner.dub=said; v=api("GET",f"/film/{fid}")
     def down(*a,**k): raise RuntimeError("The writer did not answer.")
     planner.dub=down; there=len(list(OUT.iterdir())); r=abroad("de"); planner.dub=said; assert r["status"]=="error" and "writer" in r["error"] and len(list(OUT.iterdir()))==there, r
     api("POST",f"/film/{fid}/copy",{"lang":"xx"},fail=400); w=api("POST",f"/film/{fid}/copy",{"lang":"en"}); assert w["title"]==title+" copy" and api("DELETE",f"/item/{w['fid']}")["ok"]; w=api("GET",f"/film/{new}")
@@ -90,6 +99,17 @@ def test_filmfile():
     finally: del jobs.JOBS[new]
     # an empty storyboard and a file of an older film without some fields
     v=api("POST","/film",{"synopsis":"x","settings":{"fmt":"Custom","cw":64,"ch":64}}); y=send("/film/open",again(fetch(f"/film/{v['fid']}/file"),lambda d:[d["film"]["scenes"][0].pop(k) for k in ("replies","fit")])); assert y["status"]=="draft" and len(y["scenes"])==3, y
+    # a photo of the user's own keeps its shape under the new name of its file, and with it how it lies in the frame
+    v=api("POST","/film",{"blank":True,"mode":"edit","settings":{"fmt":"Custom","cw":64,"ch":112}}); v=send(f"/film/{v['fid']}/upload",photo,use="picture",scene=v["scenes"][0]["id"]); at=lambda v: (c:=film.load(v["fid"]),c["scenes"][0])
+    c,s=at(v); assert film.whole(c,s) and s["shape"]=={s["image"]:1.5},s; data=fetch(f"/film/{v['fid']}/file")
+    for y in (send("/film/open",data),api("POST",f"/film/{v['fid']}/copy")): c,s=at(y); assert film.whole(c,s) and s["shape"]=={s["image"]:1.5} and s["image"].startswith(y["fid"]),s
+    before=sorted(f.name for f in OUT.iterdir())
+    # turned: an older Slate Studio, that knows nothing of it, does not open the file
+    slate=lambda data: json.loads(zipfile.ZipFile(io.BytesIO(data)).read("film.json"))["slate"]; assert slate(data)==1; how={"turn":1,"aim":[0,1]}; c,s=at(v); v=edit(v,scenes=[{**s,"placed":{s["image"]:how}}]); data=fetch(f"/film/{v['fid']}/file"); assert slate(data)==3
+    for y in (send("/film/open",data),api("POST",f"/film/{v['fid']}/copy")): c,s=at(y); assert film.placing(s)==how and len(s["placed"])==1 and not film.whole(c,s),s
+    y=send("/film/open",again(data,lambda d: [s["placed"].update({k:{"turn":"1,movie=x","aim":["0",9]} for k in s["placed"]}) for s in d["film"]["scenes"]])); assert not at(y)[1]["placed"]
+    before=sorted(f.name for f in OUT.iterdir())
+    for x in ({"../x.png":1.5},{"<b>.png":1.5},{"x.html":1.5},{"x.png":"1.5"},{"x.png":0},{"x.png":True},{"x.png":10**400},[1.5],"x"): send("/film/open",again(data,lambda d: d["film"]["scenes"][0].update(shape=x)),400); assert sorted(f.name for f in OUT.iterdir())==before,x
 def problem(fn):
     try: fn()
     except filmfile.Problem as e: return str(e)

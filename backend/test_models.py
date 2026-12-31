@@ -33,7 +33,7 @@ class Site(BaseHTTPRequestHandler):
             if p.endswith("page"): return self.wfile.write(self.send(b"<html>",Content_Type="text/html"))
             return self.send(b"",302,Location=f"http://localhost:{PORT}/store/"+p.rsplit("/",1)[1])
         if p.startswith("/store/"):
-            b=FILES[p[7:]]; at=int(rng[6:-1]) if rng else 0; b=self.send(b[at:],206 if rng else 200)
+            b=FILES[p[7:]]; at=int(rng[6:].split("-")[0]) if rng else 0; b=self.send(b[at:],206 if rng else 200)
             if p.endswith("lora") and cut[0]: cut[0]=False; b=b[:1_500_000]; self.close_connection=True
             return self.wfile.write(b)
         d={"/api/v1/models":{"items":[model(),model(id=8,nsfw=True),model(id=9,tags=["hentai"]),model(id=10,modelVersions=[version(2,"lora",availability="EarlyAccess")])],"metadata":{"nextCursor":"2|x"}},
@@ -47,6 +47,10 @@ class Site(BaseHTTPRequestHandler):
 web=ThreadingHTTPServer(("127.0.0.1",0),Site); PORT=web.server_port; threading.Thread(target=web.serve_forever,daemon=True).start()
 M.CIVITAI=M.HUGGING=f"http://127.0.0.1:{PORT}"; M.SITES={"civitai":M.CIVITAI,"huggingface":M.HUGGING}; M.hardware=lambda: {"gpu":"card","vram":16*M.GB,"ram":32*M.GB}
 
+ZIMAGE={"cap_embedder.1.weight":[3840,2560],"cap_pad_token":[1,3840]}; STYLE={"diffusion_model.layers.0.attention.to_q.lora_A.weight":[16,3840]}; WAN={"patch_embedding.weight":[5120,36,1,2,2]}
+def inside(**names):
+    """Files on Hugging Face hold these tensors, by a word in their address; the others hold nothing that Slate knows."""
+    M._inside.cache_clear(); M.head=lambda url: next((t for n,t in names.items() if n in url.rsplit("/resolve/main/",1)[-1]),{"x":[1]})
 def get(id, file):
     M.DOWNLOADS.clear(); M.download("civitai",id,file+".safetensors")
     for _ in range(300):
@@ -76,7 +80,7 @@ def main():
         except M.Problem as e: assert "no model at this address" in str(e)
     try: M.search("civitai","https://civitai.com/models/8"); assert False
     except M.Problem as e: assert "for adults" in str(e)
-    ask,M.hugging_info=M.hugging_info,lambda repo: M.hugging_card({"id":repo,"tags":["lora"]}); c,=M.search("civitai","https://huggingface.co/a/b/tree/main")["items"]; M.hugging_info=ask; assert (c["id"],c["kind"],c["size"])==("a/b","lora",5),c
+    head=M.head; inside(x=STYLE); ask,M.hugging_info=M.hugging_info,lambda repo: M.hugging_card({"id":repo,"tags":["lora"]}); c,=M.search("civitai","https://huggingface.co/a/b/tree/main")["items"]; M.hugging_info=ask; assert (c["id"],c["kind"],c["size"])==("a/b","lora",5),c
     more=version(1,"lora"); more["files"]=[{"name":"vae.safetensors","type":"VAE","sizeKB":9e3},{"name":"NoUse.safetensors","type":"Model","sizeKB":1},{"name":"m.safetensors","type":"Model","sizeKB":9e3}]
     assert [(f["name"],f["part"]) for f in M.civitai_card(model(modelVersions=[more]))["versions"][0]["files"]]==[("m.safetensors",""),("vae.safetensors","VAE")]  # the model first, no placeholders
     # what a maker sells is not the choice, and said; so is what comes in a kind of file that the engine does not read
@@ -159,6 +163,22 @@ def main():
     # what its maker sells is not the key's fault, and has nothing to do with one
     for body,word in ((b'{"error":"Early Access","deadline":"2099-01-01T06:29:02.348Z"}',"free from 1 January 2099"),(b'{"error":"Early Access"}',"another version"),(b"<html>","Add your Civitai API key")):
         d={"url":M.CIVITAI+"/x","info":{}}; e=str(M.closed(d,io.BytesIO(body))); assert word in e and bool(d.get("shut"))==("key" not in e),e
+    # Hugging Face: what is asked for follows from its answer, and is never money
+    keep,real,sites=M.has_keys,M.ask,M.SITES; page="https://huggingface.co/a/b"; url=page+"/resolve/main/x.safetensors"; answers=[]; M.SITES={**sites,"huggingface":"https://huggingface.co"}
+    def no(code,said="",gated=True): return M.urllib.error.HTTPError(url,code,"",{**({"X-Error-Code":"GatedRepo"} if gated else {}),"X-Error-Message":said},io.BytesIO(b"no"))
+    def asked(*a,**k): raise answers[-1]
+    M.has_keys=lambda: {"civitai":True,"huggingface":True}; M.ask=asked
+    for e,want in ((no(401,"Access to model a/b is restricted. You must have access to it and be authenticated to access it. Please log in."),"key"),(no(401,"",False),"key"),
+        (no(403,"Access to model a/b is restricted and you are not in the authorized list. Visit the page to ask for access."),"terms"),(no(403,"Your request to access model a/b is awaiting a review from the repo authors."),"waits"),
+        (no(403,"Please enable access to public gated repositories in your fine-grained token settings",False),"token"),(no(403,"",False),"")):
+        d={"url":url,"info":None}; why=str(M.closed(d,e)); assert d["no"]==want and why==M.NO[want] and "paid" not in why and not d.get("shut"),(want,d,why)
+        answers.append(e); assert M.door("a/b")==want
+    assert "Its page says why" in str(M.closed({"url":M.CIVITAI+"/x","info":{}},io.BytesIO(b"no")))
+    M.has_keys=lambda: {"civitai":False,"huggingface":False}; assert M.door("a/b")=="none"
+    answers.append(OSError("no network")); assert M.door("a/b")==""; M.ask,M.has_keys=real,keep
+    with M.lock: M.DOWNLOADS["try"]={"id":"try","name":"x","file":"x","size":1,"done":0,"status":"error","error":M.NO["terms"],"step":"","how":"","info":None,"url":url,"no":"terms"}
+    d=next(d for d in M.downloads()["items"] if d["id"]=="try"); assert d["no"]=="terms" and not d["needs"] and d["page"]==page,d; M.SITES=sites
+    with M.lock: del M.DOWNLOADS["try"]
     for wrong in ("wrong","ş"):
         try: M.set_keys({"civitai":wrong}); assert False
         except M.Problem as e: assert "Copy it again" in str(e)
@@ -185,7 +205,7 @@ def main():
     tiny=M.fetch_json; M.fetch_json=lambda url: ({"modelId":7,"files":[{"name":"NoUse.safetensors","sizeKB":24,"downloadUrl":M.CIVITAI+"/api/download/x"}]},{})
     try: M.download("civitai",1,"NoUse.safetensors"); assert False
     except M.Problem as e: assert "placeholder" in str(e)
-    urls=[]; M.fetch_json=lambda url: (urls.append(url) or [],{}); M.search("huggingface","","video",M.ANIMATES); assert "search=Wan2.2+I2V+A14B" in urls[0],urls  # its own name for the family
+    urls=[]; M.fetch_json=lambda url: (urls.append(url) or [],{}); M.search("huggingface","","video",M.ANIMATES); assert "search=Wan2.2+I2V+A14B" in urls[0],urls; urls.clear(); M.search("huggingface","","video"); assert "search=Wan2.2+I2V+A14B" in urls[0],urls  # its own name for the family
     # the order: the site sorts. With words Civitai is asked about all times, because it finds next to nothing in a month
     from urllib.parse import parse_qs, urlsplit
     def asks(site,q,order): urls.clear(); M.fetch_json=lambda url: (urls.append(url) or ({"items":[]} if site=="civitai" else []),{}); M.search(site,q,"lora",order=order); p=parse_qs(urlsplit(urls[0]).query); return p["sort"][0],p.get("period",[""])[0]
@@ -195,22 +215,63 @@ def main():
     except M.Problem: pass
     # a card from Hugging Face says how large the model is that suits this computer, with the other half of a pair
     M.fetch_json=lambda url: ([{"type":"file","path":f"wan2.2_{s}.safetensors","size":n,"lfs":{}} for s,n in (("high",5),("low",6),("text_encoder",1))],{}) if "/tree/" in url else ([{"id":"a/wan","siblings":[{"rfilename":"wan2.2_high.safetensors"}],"tags":["lora"],"likes":4,"downloads":9,"createdAt":"2026-01-02"}],{})
-    readme,M.hugging_readme=M.hugging_readme,lambda repo: ""; c,=M.search("huggingface","","lora")["items"]; M.hugging_readme=readme
+    inside(wan=STYLE); readme,M.hugging_readme=M.hugging_readme,lambda repo: ""; c,=M.search("huggingface","","lora")["items"]; M.hugging_readme=readme
     assert (c["size"],c["fit"],c["likes"],c["downloads"],c["at"])==(11,"fits",4,9,"2026-01-02"),c
-    M.fetch_json=lambda url: 1/0 if "/tree/" not in url else (_ for _ in ()).throw(OSError("down")); assert M.suited("a/b","lora")=={"fit":None,"size":0,"works":True}  # nothing is known, so nothing is said against it
+    M.fetch_json=lambda url: 1/0 if "/tree/" not in url else (_ for _ in ()).throw(OSError("down")); assert M.suited("a/b","lora")=={"fit":None,"size":0,"works":False,"lost":True}  # nothing is known, so nothing is claimed
     parts=[{"type":"file","path":p,"size":5,"lfs":{}} for p in ("vae/flux2-vae.safetensors","ae.safetensors","split_files/text_encoders/qwen.safetensors","x_lora.safetensors")]; M.fetch_json=lambda url: (parts,{})
-    assert M.suited("a/b","picture")["none"] and M.suited("a/b","lora")["size"]==5  # parts are not a model to suggest
+    inside(x_lora=STYLE,eclipse=ZIMAGE); assert not M.suited("a/b","picture")["size"] and M.suited("a/b","lora")["size"]==5  # parts are not a model to suggest
     parts.append({"type":"file","path":"eclipse.safetensors","size":6*10**9,"lfs":{}}); assert M.suited("a/b","picture")["size"]==6*10**9
     # a repository with models for many jobs: of the pairs that start from a picture the one that fits
-    sizes=(("ti2v_5B",10),("t2v_high_noise",14),("t2v_low_noise",14),("i2v_high_noise_fp16",28),("i2v_low_noise_fp16",28),("i2v_high_noise_fp8",14),("i2v_low_noise_fp8",14)); parts[:]=[{"type":"file","path":f"wan2.2_{n}.safetensors","size":s*10**9,"lfs":{}} for n,s in sizes]
+    sizes=(("ti2v_5B",10),("t2v_high_noise",14),("t2v_low_noise",14),("i2v_high_noise_fp16",28),("i2v_low_noise_fp16",28),("i2v_high_noise_fp8",14),("i2v_low_noise_fp8",14)); parts[:]=[{"type":"file","path":f"wan2.2_{n}.safetensors","size":s*10**9,"lfs":{}} for n,s in sizes]; inside(wan=WAN)
     r=M.hugging_models("a/wan2.2","video"); f=r["files"][0]; assert (f["name"],r["works"],r["size"],r["fit"])==("wan2.2_i2v_high_noise_fp8.safetensors",True,28*10**9,"fits") and "too large" in f["why"],r
     parts[:]=parts[:3]; assert not M.hugging_models("a/wan2.2","video")["works"]
     # nothing that the engine reads: the reason has a name, and a search counts it instead of showing it
     parts[:]=[{"type":"file","path":p,"size":5*10**9,"lfs":{}} for p in ("svdq-int4-x.safetensors","x-nf4.safetensors","x.gguf")]; r=M.hugging_models("a/z-image-turbo","picture"); assert not r["size"] and r["left"]==["GGUF","NF4","Nunchaku"],r
     parts[:]=[{"type":"file","path":"taef1.safetensors","size":9*10**6,"lfs":{}}]; listing=[{"id":"a/"+n,"siblings":[{"rfilename":"taef1.safetensors"}],"tags":t} for n,t in (("z-turbo",[]),("add-on",["lora"]),("mac",["mlx"]),("wan-animate",[]))]
     M.fetch_json=lambda url: (parts if "/tree/" in url else listing if "/api/models?" in url else listing[0],{}); M.hugging_readme=lambda repo: ""; r=M.search("huggingface"); assert not r["items"] and r["left"]==1,r
-    parts.append({"type":"file","path":"z.safetensors","size":6*10**9,"lfs":{}}); r=M.search("huggingface"); assert [c["id"] for c in r["items"]]==["a/z-turbo"] and not r["left"],r
+    inside(**{"z.safetensors":ZIMAGE}); parts.append({"type":"file","path":"z.safetensors","size":6*10**9,"lfs":{}}); r=M.search("huggingface"); assert [c["id"] for c in r["items"]]==["a/z-turbo"] and not r["left"],r
     c,=M.search("huggingface","a/z-turbo")["items"]; assert (c["id"],c["size"],c["fit"])==("a/z-turbo",6*10**9,"fits"); M.hugging_readme=readme  # its name there is an address too
+
+    # only what Slate can use is listed, as the file itself tells, whatever its page says; the address of the others still opens them and says why not
+    M.hugging_readme=lambda repo: M.fetch_json.pages.get(repo,""); at=lambda path,size=6e9: {"type":"file","path":path,"size":int(size),"lfs":{}}
+    def hub(files, pages={}, **bases):
+        listing=[{"id":r,"tags":["lora"] if "lora" in r else [],"cardData":{"base_model":bases.get(r.split("/")[1])},"siblings":[{"rfilename":f["path"]} for f in f_]} for r,f_ in files.items()]
+        def answer(url):
+            if "/tree/" in url: return files[url.split("/api/models/")[1].split("/tree/")[0]],{}
+            return (listing if "/api/models?" in url else next(m for m in listing if url.endswith(m["id"]))),{}
+        answer.pages=pages; M.fetch_json=answer
+    flux={"img_in.weight":[3072,64],"txt_in.weight":[3072,4096],"vector_in.in_layer.weight":[3072,768]}
+    hub({"a/realistic":[at("real.safetensors")],"a/nobody":[at("odd.safetensors")],"c/flux.1-dev":[at("flux1-dev.safetensors",17e9),at("split/flux1-depth-dev-nvfp4.safetensors",8.9e9),at("split/flux1-fill-dev.safetensors",8e9)],"a/flux.1-kontext-dev":[at("k.safetensors")],"a/ming-image":[at("ming_image_layer.safetensors")]})
+    inside(real=ZIMAGE,ming=ZIMAGE,flux1=flux,k=flux); r=M.search("huggingface","real"); by={c["id"]:c for c in r["items"]}
+    assert set(by)=={"a/realistic","c/flux.1-dev"} and r["left"]==3 and not r["lost"] and all(c["works"] and "unused" not in c for c in by.values()),r
+    assert by["a/realistic"]["base"]=="ZImageTurbo" and (by["c/flux.1-dev"]["size"],by["c/flux.1-dev"]["fit"])==(17*10**9,"slow")  # not the small one, which draws from a depth map
+    files=M.hugging_models("c/flux.1-dev","picture")["files"]; assert [f["part"] for f in files]==["","special","special"],files
+    for repo,why in (("a/nobody","Nobody says"),("a/flux.1-kontext-dev","special jobs")): c,=M.search("huggingface",repo)["items"]; assert not c["works"] and why in c["unused"]["title"],c
+    M._inside.cache_clear()
+    def off(url): raise OSError("down")
+    def shut(url): raise M.urllib.error.HTTPError(url,401,"",{},None)
+    M.head=off; r=M.search("huggingface","real"); assert not r["items"] and r["lost"]==3 and r["left"]==2,r  # two are out by their names alone
+    M.head=shut; r=M.search("huggingface","real"); assert [c["id"] for c in r["items"]]==["c/flux.1-dev"],r  # closed until its terms are accepted: its page is believed
+    # add-ons: a page that mixes kinds shows those that work here; to suggest, none of real people and nothing for adults, whatever the page itself is called
+    few=[at("K2 Ann.safetensors",7e7),at("ZI Ann.safetensors",7e7)]; one=[at("ZI grain.safetensors",7e7)]
+    hub({"a/faces-lora":few,"a/many-lora":[at(f"ZI {n}x.safetensors",7e7) for n in "abcdefghijklmnop"],"a/grain-lora":one,"a/told-lora":one,"a/bad-lora":[at("ZI nude.safetensors",7e7)]},{"a/faces-lora":"A lookalike of somebody who is well known, made from many photographs of that person."},**{f"{n}-lora":"Tongyi-MAI/Z-Image-Turbo" for n in ("faces","many","grain","bad")},told="krea/Krea-2")
+    inside(ZI=STYLE); r=M.search("huggingface","","lora"); assert len(r["items"])==5,r
+    f=M.hugging_models("a/faces-lora","lora","ZImageTurbo"); assert [x["name"] for x in f["files"]]==["ZI Ann.safetensors"] and f["others"]==1,f
+    assert {c["id"] for c in M.search("huggingface","","lora",unasked=True)["items"]}=={"a/grain-lora","a/told-lora"}
+    kind=lambda id,name="Grain",**more: model(id=id,name=name,modelVersions=[version(id,"lora",**more)]); urls=[]
+    M.fetch_json=lambda url: (urls.append(url) or {"items":[kind(1),{**kind(2),"poi":True},kind(3,name="Style"),{**kind(4),"modelVersions":[version(4,"lora",name="Porn v2")]},{**kind(5),"modelVersions":[version(5,"lora",files=[{"name":"nude.safetensors","type":"Model","sizeKB":7e4}])]},kind(6,name="Depth-map lora"),kind(7,baseModel="Krea 2")]},{})
+    r=M.search("civitai","","lora"); assert [c["id"] for c in r["items"]]==[1,2,3,4,5] and r["left"]==2 and "baseModels=ZImageTurbo" in urls[0] and "Krea" not in urls[0],(r["left"],urls)
+    assert [c["id"] for c in M.search("civitai","","lora",unasked=True)["items"]]==[1,3]
+    M.search("civitai","","video"); assert urls[-1].count("baseModels=")==1 and "I2V-A14B" in urls[-1] and "period=AllTime" in urls[-1]
+    M.hugging_readme=readme; M.head=head; M._inside.cache_clear()
+    # a checkpoint without its text encoder is smaller than a whole one, and of no use
+    v=version(1,"lora",baseModel="SD 1.5",files=[{"name":n,"type":"Model","sizeKB":k} for n,k in (("whole.safetensors",2.08e6),("cut-fp16.safetensors",1.84e6))]); assert [f["name"] for f in M.civitai_versions(model(type="Checkpoint",modelVersions=[v]))[0]["files"]]==["whole.safetensors"]
+    # only the beginning of a file is fetched, however long its list of tensors is
+    long={f"layer.{n}.weight":{"dtype":"U8","shape":[n,1],"data_offsets":[0,1]} for n in range(4000)}; raw=json.dumps({"__metadata__":{"a":"b"},**long}).encode(); FILES["long"]=len(raw).to_bytes(8,"little")+raw+b"\0"*5_000_000; seen.clear()
+    assert M.head(f"{M.HUGGING}/store/long")=={k:v["shape"] for k,v in long.items()} and len(seen)==2 and all(x[1] for x in seen) and len(raw)>1<<17,seen
+    for name in ("pickle","page"):
+        try: M.head(f"{M.HUGGING}/store/{name}"); assert False
+        except ValueError: pass
     assert M.usable("a/z.safetensors") and not M.usable("transformer/0.safetensors")  # one piece of many
     M.fetch_json=tiny
 
