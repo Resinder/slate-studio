@@ -1,6 +1,6 @@
 """Slate Studio — configuration: service URLs, paths, model names and lookup tables. Nothing here is about one computer:
 the programs are looked for, and data/settings.json ({"comfyui","models","films"}: folders) says where when that fails."""
-import json, os, sys, time
+import json, math, os, sys, time
 os.environ.setdefault("OPENCV_IO_MAX_IMAGE_PIXELS",str(2**28))  # before cv2 is loaded: a small file can hold a picture that fills the memory. Phones make 200 million
 from pathlib import Path
 import imageio_ffmpeg
@@ -213,6 +213,7 @@ PLATFORMS = {
     "square": {"name":"Square","w":1080,"h":1080,"limits":_REEL},
     "youtube": {"name":"YouTube","w":1920,"h":1080,"limits":[[900,"YouTube takes videos over 15 minutes only from verified accounts."],[43200,"YouTube takes videos of up to 12 hours."]]},
 }
+for _p in PLATFORMS.values(): _g=math.gcd(_p["w"],_p["h"]); _p["shape"]=f"{_p['w']//_g}x{_p['h']//_g}"  # what a scene keeps its place under, see planner.normalize_scene: crops
 def base_rate(fps): up,nth=FPS[fps]; return fps*nth/up
 # what the user (or the writer) chooses by name -> the words the models are given
 # never the name of gear: the video model drew the tripod that the camera should have stood on. A camera move comes first in the text for the video model and says what the picture shows in the end: a short phrase at the end hardly moved the camera

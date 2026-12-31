@@ -2,7 +2,7 @@
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from test_film import *
-import base64, io, re, uuid, zipfile
+import base64, io, re, urllib.request, uuid, zipfile
 import xml.etree.ElementTree as ET
 import export, faces, origin, review
 from test_titles import grey
@@ -59,7 +59,7 @@ def test_editor():
 
     # a transition, fades and an end card: they are on the second track, and the timeline is still the film
     old=OUT/v["exports"][0]["file"]; v=edit(v,scenes=[{**s,"enter":["","","dissolve"][i],"enter_sec":1} for i,s in enumerate(v["scenes"])],settings={"fade":True})
-    api("POST",f"/film/{fid}/export",{"to":"editor"},fail=400); v=run(v); assert v["exports"]==[] and v["had"]==[{"to":"editor","look":"fill"}] and v["status"]=="done" and not old.exists()
+    api("POST",f"/film/{fid}/export",{"to":"editor"},fail=400); v=run(v); assert v["exports"]==[] and v["had"]==[{"to":k,"look":"fill"} for k in ("square","editor")] and v["status"]=="done" and not old.exists()
     v=make(v,"editor"); assert played(v)[1]==["fade-in","scene-03-dissolve","fade-out"]
     v=run(edit(v,settings={"card":True,"card_sec":2,"card_text":"The end","music":False,"sfx":False,"upscale":"1080p"})); v=make(v,"editor")
     d,above=played(v); assert above==["fade-in","scene-03-dissolve","end-card"] and not (d/"music.wav").exists() and not (d/"effects.wav").exists() and P.ff_size(d/"end-card.mp4")==(320,192), above
@@ -146,17 +146,44 @@ def test_review(v):
     for bad in ({"text":" "},{"text":"Version: 1"},{"text":"x","at":-1}): api("POST",to,bad,fail=400)
     api("POST",f"{to}/{calm['id']}",{"done":True},fail=404); api("DELETE",f"{to}/{calm['id']}",fail=404); api("POST","/film/f_nothing/notes",{"text":"x"},fail=404)
 
+def test_shapes(v):
+    """What a version shows of each scene: seen before it is made, put somewhere else by hand, and only that version is old then."""
+    fid=v["fid"]; get=lambda path: urllib.request.urlopen(f"http://127.0.0.1:{PORT}/film/{fid}/{path}",timeout=60); decoded=lambda b: cv2.imdecode(np.frombuffer(b,np.uint8),cv2.IMREAD_UNCHANGED).astype(int)
+    v=run(edit(v,scenes=[{**s,"enter":"","text":["Look","",""][i]} for i,s in enumerate(v["scenes"])],settings={"card":False,"fade":False,"upscale":"None"})); v=make(v,["editor","square","tiktok"]); assert v["moved"]==[]
+    first=v["scenes"][0]["id"]; put=lambda v,sid,crops: edit(v,scenes=[{**s,"crops":crops} if s["id"]==sid else s for s in v["scenes"]])
+    # what is seen beforehand is what the version shows, words and all: the picture of the take, cut as it says, with the words over it
+    def beforehand(v, sid, shape, W, H, at, sec):
+        im=decoded(get(f"seen/{sid}?at={sec}").read()); h,w=im.shape[:2]; k=max(W/w,H/h); im=cv2.resize(im.astype(np.uint8),(round(w*k),round(h*k)),interpolation=cv2.INTER_LANCZOS4).astype(int); y,x=(round((im.shape[n]-s)*a) for n,s,a in ((0,H,at[1]),(1,W,at[0]))); im=im[y:y+H,x:x+W]
+        if (r:=get(f"letters?shape={shape}&at={sec}")).status==204: return im
+        over=decoded(r.read()); assert over.shape[2]==4; over=cv2.resize(over.astype(np.uint8),(W,H)).astype(int); a=over[:,:,3:]/255; return im*(1-a)+over[:,:,:3]*a
+    def made(v, to, sec): return decoded(Path(P.frame_at(OUT/next(x["file"] for x in v["exports"] if x["to"]==to),sec,TMP/"made.png")).read_bytes())
+    def off(v, at): return np.abs(cv2.blur(beforehand(v,first,"9x16",1080,1920,at,1).astype(np.float32),(25,25))-cv2.blur(made(v,"tiktok",1).astype(np.float32),(25,25))).mean()
+    assert api("GET",f"/film/{fid}/place/{first}?shape=9x16")=={"at":[.5,.5]} and off(v,(.5,.5))<6<off(v,(0,.5)), (off(v,(.5,.5)),off(v,(0,.5)))
+    over=decoded(get("letters?shape=9x16&at=1").read()); assert over.shape[:2]==(1280,720) and over[...,3].max()==255 and (over[...,3]==0).mean()>.5   # words, and nothing around them
+    # moved by hand: the film is as it was, and only the version of that shape is made again
+    v=put(v,first,{"9x16":[0,.5]}); assert v["status"]=="done" and v["built"] and v["moved"]==["tiktok"] and v["scenes"][0]["crops"]=={"9x16":[0,.5]}
+    was={x["to"]:x["file"] for x in v["exports"]}; api("POST",f"/film/{fid}/export",{"again":True}); v=wait(fid); now={x["to"]:x["file"] for x in v["exports"]}
+    assert v["moved"]==[] and {k for k in now if now[k]!=was[k]}=={"tiktok"} and off(v,(0,.5))<6<off(v,(.5,.5)) and api("GET",f"/film/{fid}/place/{first}?shape=9x16")=={"at":[.5,.5]}
+    api("POST",f"/film/{fid}/export",{"again":True},fail=400); v=put(v,first,{}); assert v["moved"]==["tiktok"]; v=put(v,first,{"9x16":[0,.5],"1x1":[1,1]}); assert v["moved"]==["square"]
+    # another film with the same scenes has it too; a version that shows the whole picture has nothing to move
+    ctx=film.load(fid); assert film.crops(ctx,"square","fill")=={first:[1,1]} and film.crops(ctx,"square","fit")==film.crops(ctx,"editor","fill")=={}
+    # a scene that continues the shot has no place of its own
+    ctx["scenes"][1].update(crops={"9x16":[1,1]},continues=True); assert film.crops(ctx,"reels","fill")=={first:[0,.5]}; ctx["scenes"][1]["continues"]=False; assert len(film.crops(ctx,"reels","fill"))==2
+    for bad in ("place/nothing?shape=9x16","seen/nothing","letters?shape=2x1",f"place/{first}?shape=x"): api("GET",f"/film/{fid}/{bad}",fail=404)
+    kept=lambda x: planner.normalize_scene({"visual":"x","crops":x})["crops"]; assert kept({"9x16":[.12345,1],"4x5":[0,2],"x":[0,0],"1x1":"ab",3:[0,0],"16x9":[True,0]})=={"9x16":[.123,1]} and kept(None)==kept([1])=={}
+    return v
+
 def test_window():
     was=faces.ready,faces.read,faces.find; media("wide.mp4","-f","lavfi","-i","testsrc=s=320x180:d=1"); clip=[(TMP/"wide.mp4",0,1)]
     class Im: shape=(180,320,3)
-    def at(*boxes, W=1080, H=1920): faces.find=lambda im: [(None,b) for b in boxes]; return export.window(clip,W,H,TMP)
+    def at(*boxes, W=1080, H=1920): export.found.cache_clear(); faces.find=lambda im: [(None,b) for b in boxes]; return export.window(clip,W,H)
     try:
         faces.ready=lambda: False; assert at((280,40,30,30))==(.5,.5)
         faces.ready=lambda: True; faces.read=lambda p: Im
         assert at()==(.5,.5) and at((280,40,30,30))[0]>.95 and at((280,40,30,30))[1]==.5 and abs(at((145,40,30,30))[0]-.5)<.02
         assert .6<at((200,40,60,60),(10,40,10,10))[0]<.95   # not all of them fit: the large one
         assert at((100,5,30,30),W=1920,H=540)[0]==.5 and at((100,5,30,30),W=1920,H=540)[1]<.05   # a wider frame moves up and down
-    finally: faces.ready,faces.read,faces.find=was
+    finally: faces.ready,faces.read,faces.find=was; export.found.cache_clear()
 
 if __name__ == "__main__":
-    test_window(); v=test_platform(test_editor()); test_package(v); test_review(api("GET",f"/film/{v['fid']}")); shutil.rmtree(TMP,ignore_errors=True); print("export self-check OK")
+    test_window(); v=test_platform(test_editor()); test_package(v); v=test_shapes(v); test_review(api("GET",f"/film/{v['fid']}")); shutil.rmtree(TMP,ignore_errors=True); print("export self-check OK")

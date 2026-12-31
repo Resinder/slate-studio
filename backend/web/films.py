@@ -346,6 +346,29 @@ def film_uncut(fid:str, sid:str, at:float=0):
     try: return Response(film.uncut(get_film(fid),sid,at if at==at else 0),media_type="image/jpeg")
     except (KeyError,OSError,RuntimeError): raise HTTPException(404,"There is no video of your own in this scene.")
 
+def in_shape(fid, shape):
+    p=next((p for p in PLATFORMS.values() if p["shape"]==shape),None)
+    if not p: raise HTTPException(404,"There is no such shape.")
+    return get_film(fid),p
+@router.get("/film/{fid}/seen/{sid}")
+def film_seen(fid:str, sid:str, at:float=0):
+    """What a scene's take shows at this second of it, without words: to see how it lies in the shape of a platform."""
+    try: return Response(film.glimpse(get_film(fid),sid,at if at==at else 0),media_type="image/jpeg")
+    except (KeyError,OSError,RuntimeError): raise HTTPException(404,"This scene has no video.")
+@router.get("/film/{fid}/letters")
+def film_letters(fid:str, shape:str, at:float=0):
+    """The words, captions and logo of a version in this shape (9x16) at this second of the film: a PNG to lay over its picture. 204: it has none."""
+    ctx,p=in_shape(fid,shape)
+    try: pic=export.letters(ctx,p,at if at==at else 0)
+    except (KeyError,TypeError,OSError,RuntimeError): raise HTTPException(404,"This film is not finished.")
+    return Response(pic,media_type="image/png") if pic else Response(status_code=204)
+@router.get("/film/{fid}/place/{sid}")
+def film_place(fid:str, sid:str, shape:str):
+    """Which part of a shot a version in this shape shows by itself, with the faces in view: {at: [0-1 across, 0-1 down]}. sid: the scene that begins it. A scene's own `crops` {shape: at} take its place."""
+    ctx,p=in_shape(fid,shape)
+    try: return {"at":[round(x,3) for x in export.placed(ctx,sid,p,own=False,check=lambda:None)]}
+    except (KeyError,OSError,RuntimeError): raise HTTPException(404,"This scene has no video.")
+
 @router.post("/film/{fid}/render")
 def film_render(fid:str, what:str=Body("film"), scene:str=Body(""), text:str=Body(""), who:list[str]=Body([]), moment:dict|None=Body(None)):
     """what: film (everything missing or edited, then the mix), sheet (what the page on which every scene is approved still lacks) / approved (animate the scenes that are fine there): see sheet.py; take / animate / image (one scene), rest (it and the scenes that continue its shot), stills (preview images);
@@ -449,11 +472,11 @@ def film_clear_out(fid:str):
 
 @router.post("/film/{fid}/export")
 def film_export(fid:str, to:str|list[str]=Body([]), look:str=Body("fill"), again:bool=Body(False)):
-    """The finished film for a video editor (to: editor, a zip), as a page for whoever has to approve it (review) or for PLATFORMS, one or several. look: fill the frame, or fit into it. again: instead of that, the versions it had before its last change (`had`), each with its own look."""
+    """The finished film for a video editor (to: editor, a zip), as a page for whoever has to approve it (review) or for PLATFORMS, one or several. look: fill the frame, or fit into it. again: instead of that, the versions it had before its last change (`had`) and those in which the picture was moved since (`moved`), each with its own look."""
     to=list(dict.fromkeys([to] if isinstance(to,str) else to))
     with film.lock:
         idle(fid); ctx=get_film(fid)
-        pairs=[(x["to"],x["look"]) for x in ctx.get("had",[])] if again else [(k,look) for k in to]
+        pairs=[(x["to"],x["look"]) for x in ctx.get("had",[])+film.shifted(ctx)] if again else [(k,look) for k in to]
         if not pairs or not {k for k,_ in pairs}<={"editor","review",*PLATFORMS} or look not in ("fill","fit"): raise HTTPException(400,"unknown export")
         if film.view(ctx)["status"]!="done": raise HTTPException(400,"The film is not up to date. Update it first.")
         film_job(ctx, lambda j: export.make(j,ctx,pairs), ["export",{"again":True} if again else {"to":to,"look":look}], what="export")

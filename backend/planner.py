@@ -120,6 +120,7 @@ def normalize_scene(s):
         "vol":100 if s.get("vol") is None else max(0,min(200,int(s["vol"]))),"fit":pick("fit",("fill","whole")),  # vol: how loud its own sound is; fit: how a photo sits in the frame, see film.whole
         "text":str(s.get("text") or "").strip()[:2000 if s.get("text_at")=="roll" else 300],"text_at":pick("text_at",("top","middle","bottom","roll"),"bottom"),"text_size":pick("text_size",("small","medium","large"),"medium"),
         "placed":{n:y for n,x in list(p.items())[:50] if isinstance(n,str) and re.fullmatch(r"(?a:[\w-]{1,80}\.\w{1,5})",n) and (y:=lying(x))} if isinstance(p:=s.get("placed"),dict) else {},  # per picture, so that each photo keeps its own: see film.placing
+        "crops":{k:v["aim"] for k,x in list(c.items())[:20] if isinstance(k,str) and re.fullmatch(r"(?a:\d{1,4}x\d{1,4})",k) and (v:=lying({"aim":x}))} if isinstance(c:=s.get("crops"),dict) else {},  # per shape of a version, which part of the picture it shows, chosen by hand: see export.placed
         "continues":str(s.get("continues","")).lower()=="true","reworded":reworded(s.get("reworded")),
         "tension":min(10,round(float(v))) if re.fullmatch(r"\d{1,3}(\.\d+)?",v:=str(s.get("tension")).strip()) else 0,"tension_own":s.get("tension_own") is True}  # 0: nobody has said it; tension_own: the user did, so the writer leaves it
 

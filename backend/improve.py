@@ -230,7 +230,7 @@ def apply(j, ctx, sid, kinds, strength=.7):
     aims={}
     def aim(turn=0, mirror=False):
         """Where the faces are, in the picture as the user turned it."""
-        if (turn,mirror) not in aims: import export; tell("Looking for faces"); aims[turn,mirror]=[round(x,3) for x in export.window([(OUTDIR/source,0,P.ff_dur(OUTDIR/source))],*film.frame_size(ctx),OUTDIR,P.laid(turn,mirror))]
+        if (turn,mirror) not in aims: import export; tell("Looking for faces"); aims[turn,mirror]=[round(x,3) for x in export.window([(OUTDIR/source,0,P.ff_dur(OUTDIR/source))],*film.frame_size(ctx),P.laid(turn,mirror))]
         return aims[turn,mirror]
     done={}
     for s,x in pieces:
