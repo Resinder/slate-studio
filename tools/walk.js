@@ -14,7 +14,7 @@ function wide(){ // runs in the page: what stands out on the right, unless somet
   return [...document.querySelectorAll("main *,header *,nav *")].filter(e=>e.checkVisibility()&&!e.closest("svg")&&e.getBoundingClientRect().right>w+2&&!held(e.parentElement)).slice(0,3).map(e=>`<${e.tagName.toLowerCase()} class="${e.className}">`);
 }
 async function walk(name){
-  const [engine,look]=KINDS[name], browser=await engine.launch(), page=await (await browser.newContext(look)).newPage(); let at="";
+  const [engine,look]=KINDS[name], browser=await engine.launch(), page=await (await browser.newContext({locale:"en-GB",...look})).newPage(); let at="";
   const found=text=>{FOUND.push(`${name}, #/${at}: ${text}`); console.log("  "+FOUND.at(-1));};
   page.setDefaultTimeout(15000); page.on("pageerror",e=>found(e.message+"\n"+e.stack)); page.on("dialog",d=>d.accept());
   await page.addInitScript(()=>{try{localStorage.setItem("slate.guide.off","1");}catch{}});  // about:blank has none
@@ -152,8 +152,8 @@ async function walk(name){
   });
   await does("deletes a scene by key only from the timeline, not from a button of the settings",async()=>{
     await open("film/"+fid); const count=()=>page.evaluate(()=>F.scenes.length); await press("[data-k=stepedit]"); await press(".shot"); await page.locator("#side.ofscene, #side [data-k=drop]").first().waitFor();
-    const chip=page.locator("#side button:enabled:visible").first(), shot=page.locator(".shot[aria-current=true]");
-    for(const k of ["Delete","Backspace"]){await chip.focus(); assert.equal(await page.evaluate(()=>document.activeElement.closest("#side")?"side":document.activeElement.outerHTML.slice(0,90)),"side"); await page.keyboard.press(k); assert.equal(await count(),3,k+" on a button of the settings took the scene");}
+    const chip=page.locator("#side button:enabled:visible").first(), /* WebKit on Windows goes back a page on Backspace */ shot=page.locator(".shot[aria-current=true]");
+    for(const k of ["Delete",...(["webkit","phone"].includes(name)?[]:["Backspace"])]){await chip.focus(); assert.equal(await page.evaluate(()=>document.activeElement.closest("#side")?"side":document.activeElement.outerHTML.slice(0,90)),"side"); await page.keyboard.press(k); assert.equal(await count(),3,k+" on a button of the settings took the scene");}
     await shot.focus(); await page.keyboard.press("Delete"); assert.equal(await count(),2,"Delete on the timeline"); await page.keyboard.press("Control+z"); await until("saved",async()=>(await get("film/"+fid)).scenes.length===3);
   });
   await does("paints only the clip whose words are typed",async()=>{
@@ -275,7 +275,7 @@ async function walk(name){
   await does("leads to every room from every page",async()=>{
     await open("library"); const video=page.locator("#rooms a[href='#/make/video']");
     if(look.hasTouch){for(const [v,to,n] of [["make","make/video",12],["more","setup",3]]){await press(`[data-v=${v}].onbar`); assert.equal(await page.locator("#deeds a:visible").count(),n); await press(`#deeds [href="#/${to}"]`); await page.waitForURL(U+"#/"+to); await page.locator(`[data-v=${v}].onbar[aria-current]`).waitFor();} return;}
-    assert.equal(await video.count(),0,"the tools are not folded"); await press("[data-act=foldtools]"); assert.equal(await page.evaluate(()=>document.activeElement.dataset.act),"foldtools","the button lost the keyboard"); await page.reload(); await video.click(); await page.waitForURL(/make.video/);
+    assert.equal(await video.count(),0,"the tools are not folded"); await page.locator("[data-act=foldtools]").focus(); await page.keyboard.press("Enter"); assert.equal(await page.evaluate(()=>document.activeElement.dataset.act),"foldtools","the button lost the keyboard"); await page.reload(); await video.click(); await page.waitForURL(/make.video/);
     await press("[data-act=foldtools]"); assert.equal(await video.count(),1,"the open tool is not in the menu"); assert.equal(await page.locator("#rooms a[href='#/make/music']").count(),0);
   });
   await does("has one yellow button on a page, and misses the writer only where it writes",async()=>{
@@ -308,6 +308,17 @@ async function walk(name){
     for(let n=0;n<4;n++){await page.keyboard.press("Escape"); await pause(150); assert(await isOpen(),`gone at Escape ${n+1}`);}
     await page.evaluate(()=>history.back()); await pause(600); assert(await isOpen()&&page.url().endsWith("#/library"),"gone at Back");
     await press("#dialog [data-act=leavenow]"); await until("it closes",async()=>!await isOpen());
+  });
+  await does("closes a dialog by a click beside it, but never with unsaved work in it",async()=>{
+    const out=()=>page.mouse.click(3,3), still=async why=>{await pause(300); assert(await isOpen(),why);}, gone=()=>until("it closes",async()=>!await isOpen());
+    await open("work"); await press("[data-act=trash]"); await page.locator("#dialog h2").first().waitFor();
+    const r=await page.locator("#dialog").evaluate(d=>{const r=d.getBoundingClientRect(); return {x:r.left,y:r.top,w:r.width,h:r.height};}); assert(r.x>5||r.y>5,"there is nothing beside it");
+    await page.mouse.click(r.x+r.w/2,r.y+4); await still("a click on its own edge closed it");
+    await page.mouse.move(r.x+r.w/2,r.y+4); await page.mouse.down(); await page.mouse.move(3,3); await page.mouse.up(); await still("a pull from inside to outside closed it"); await out(); await gone();
+    await open("brands"); await press("[data-act=brandnew]"); await out(); await gone();
+    await press("[data-act=brandnew]"); await page.locator("#dialog input").fill("Kahve"); await out(); await says("#toast",/changed something/); await still("what was typed is lost"); await press("#dialog .end button >> nth=0"); await gone();
+    await press("[data-act=brandnew]"); await out(); await gone();  // it was asked anew
+    await open("library"); await press(".mhead [data-act=entry]"); await page.locator("[data-l=look]").fill("words"); await out(); await still("the entry is lost"); await press("#dialog [data-act=leavenow]"); await gone();
   });
   await does("takes many files into the library at once, and what fails stays with the reason",async()=>{
     await open("library"); await page.evaluate(async()=>{

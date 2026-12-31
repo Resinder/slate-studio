@@ -46,7 +46,7 @@ const failed=(el,e,back)=>put(el,`<div class="empty failed" role="alert">${icon(
 let opener=null;
 document.addEventListener("focusin",e=>{if(!$("#dialog").contains(e.target)) opener=e.target;});
 new MutationObserver(()=>{const d=$("#dialog"), k=opener?.dataset.k, a=document.activeElement;
-  if(d.open) d.setAttribute("aria-label",d.querySelector("h2")?.textContent||"");
+  if(d.open){reworked=false; d.setAttribute("aria-label",d.querySelector("h2")?.textContent||"");}
   else if(k&&!opener.isConnected&&(a===document.body||d.contains(a))) document.querySelector(`[data-k="${CSS.escape(k)}"]`)?.focus();
 }).observe($("#dialog"),{attributes:true,attributeFilter:["open"]});
 let toastTimer=0;

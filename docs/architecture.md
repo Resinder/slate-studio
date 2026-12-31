@@ -677,6 +677,7 @@ Somebody who says only a few words gets a voice that is less like theirs. The so
 - `gets.js`: what the models are told about a scene, part by part.
 - `mend.js`: correcting one moment of a finished clip: its picture, the mannequins over it, and the dots that move a joint.
 - `stage.js`: placing people: what the camera sees, a plan from above to drag them on, and the poses. The server draws and calculates (`POST /stage`, `/stage/pull`, `/stage/photo`).
+- `beside.js`: a click beside a dialog closes it, except where unsaved work would be lost. A new dialog whose buttons change something, or that saves at once, is named there.
 - `sketch.js`: the dialog where a scene's picture is sketched (`POST /sketch/photo`, `/sketch/stage`; the drawing is sent like any file of the user, `use=sketch`).
 - `stage.js`: placing people: what the camera sees, a plan from above to drag them on, the poses, and the key moments between beginning and end. The server draws and calculates (`POST /stage`, `/stage/play`, `/stage/pull`, `/stage/photo`); the page plays the movement from the joints.
 - `sheet.js`: the storyboard with large cards: every scene, to say fine, new picture or change before it is animated. What was said stands beside the film (`film.beside`, `POST /film/{fid}/sheet`) with a hash of the picture and the words, and counts only as long as they are the same.
