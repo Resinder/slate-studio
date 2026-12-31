@@ -353,7 +353,7 @@ def film_render(fid:str, what:str=Body("film"), scene:str=Body(""), text:str=Bod
         if what=="retouch" and not (text.strip() and ((someone or one or {}).get("image"))): raise HTTPException(400,"Say what should change, in a picture that exists.")
         if what=="change":
             if not M.has("change"): raise HTTPException(400,NO_CHANGE)
-            if not (one and film.take(ctx,one)): raise HTTPException(400,"This scene has no video yet.")
+            if not (one and film.take(ctx,one)): raise HTTPException(400,novideo(ctx,one))
             if len(who)>4 or not all(any(c["id"]==w and c["image"] for c in ctx["cast"]) for w in who): raise HTTPException(400,"Choose up to four of the cast who have a picture.")
             if not (text.strip() or who): raise HTTPException(400,"Say what should change.")
         if what=="mend" and not (moment:=mending(ctx,one,moment))["people"]: raise HTTPException(400,"Move somebody first.")
@@ -376,7 +376,7 @@ def film_render(fid:str, what:str=Body("film"), scene:str=Body(""), text:str=Bod
         if what=="sound" and not (one and film.sounds(ctx,one)): raise HTTPException(400,"Say first what is heard in this scene.")
         if (what=="sound" or ctx["settings"]["sfx"] and what in ("film","approved","take","animate","rest")) and not M.has("effects"):  # said now, not after an hour of work
             raise HTTPException(400,"Sound effects need Stable Audio 3. You can download it on the Models page, or turn the effects off under Finish.")
-        for model in {film.mover(ctx,s) for s in ctx["scenes"] if (s["id"]==scene if what in ("take","animate") else s in todo if what=="approved" else what in ("film","rest") and not film.take(ctx,s))}: can_animate(model)
+        for model in {film.mover(ctx,s) for s in ctx["scenes"] if not s["photo"] and (s["id"]==scene if what in ("take","animate") else s in todo if what=="approved" else what in ("film","rest") and not film.clip_of(ctx,s))}: can_animate(model)
         if what in ("film","approved") and film.finer(ctx) and not M.has("detail"): raise HTTPException(400,NO_DETAIL)
         if what=="end" and not (one and (one["ending"] or one["stage_end"] and one["motion"]!="orbit" or film.lands(ctx,one) or levels.turns(one))): raise HTTPException(400,"Describe first how the scene ends.")
         if what=="cast" and not (someone["look"] if someone else not scene and any(c["look"] for c in ctx["cast"])): raise HTTPException(400,"Describe first how they look.")
@@ -405,10 +405,11 @@ def film_render(fid:str, what:str=Body("film"), scene:str=Body(""), text:str=Bod
         film_job(ctx, work, ["render",{"what":what,"scene":scene,"text":text,"who":who,**({"moment":moment} if moment else {})}], what=what, scene=scene or None)
     return shown(ctx,was)
 
+def novideo(ctx, s): return "Finish the film first: this video still has the format from before." if s and film.clip_of(ctx,s) else "This scene has no video yet."
 def mending(ctx, s, m):
     """The correction of one moment as the page sent it, with nothing impossible in it. Raises when this scene has none to correct, or a model is missing."""
     t=s and film.take(ctx,s)
-    if not t: raise HTTPException(400,"This scene has no video yet.")
+    if not t: raise HTTPException(400,novideo(ctx,s))
     if t.get("photo"): raise HTTPException(400,"This scene shows a photo: nobody moves in it.")
     if not M.has("follow"): raise HTTPException(400,"Correcting a moment needs SCAIL-2. You can download it on the Models page.")
     if not mend.known(t) and not M.has("pose"): raise HTTPException(400,"Correcting a moment needs the pose reader. You can download it on the Models page.")
@@ -594,7 +595,7 @@ def film_enhance(fid:str, scene:str=Body(...), lang:str=Body("")):
     if lang and lang not in LANG_NAMES: raise HTTPException(400,"unknown language")
     idle(fid); ctx=get_film(fid); s=next((s for s in ctx["scenes"] if s["id"]==scene),None)
     if not s: raise HTTPException(404,"This scene does not exist any more.")
-    t=film.take(ctx,s)
+    t=film.clip_of(ctx,s)
     if not t or not t.get("source") or not t.get("sound"): raise HTTPException(400,"Choose a video of your own that has sound.")
     def work(j): j["step"]="Listening"; return enhance.listen(ctx,scene,lang,lambda k: j.__setitem__("step",f"Writing down what is said, {min(99,int(k*100))}%"))
     return start_job(uuid.uuid4().hex[:12],work)
@@ -619,7 +620,7 @@ def film_heard(fid:str, scene:str):
     """What was heard in a video of the user's own: {sound, language, lines: [{from, to: numbers of words, start, end: seconds of the sound, text}]}."""
     ctx=get_film(fid); s=next((s for s in ctx["scenes"] if s["id"]==scene),None); x=s and captions.entry(ctx,s)
     if not x: raise HTTPException(404,"Nothing was written down for this clip yet.")
-    return {"sound":x["wav"],"language":x["lang"],"lines":[{**l,"at":round(captions.onto(film.take(ctx,s),l["start"]),3)} for l in captions.lines(ctx,s)]}
+    return {"sound":x["wav"],"language":x["lang"],"lines":[{**l,"at":round(captions.onto(film.clip_of(ctx,s),l["start"]),3)} for l in captions.lines(ctx,s)]}
 @router.post("/film/{fid}/heard/{scene}")
 def film_correct(fid:str, scene:str, lines:list[Line]=Body(...,embed=True)):
     """Correct what was heard: [{from, to, was, text}]. Without text a line is not shown. One step to undo."""

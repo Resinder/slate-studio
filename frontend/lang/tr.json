@@ -1171,5 +1171,7 @@
 "Terms to accept once": "Bir kez kabul edilecek koşulları var",
 "You changed something here. Use the buttons to keep it or to close.": "Burada bir şey değiştirdin. Saklamak ya da kapatmak için düğmeleri kullan.",
 "As it happened: {name}": "Olanlara göre: {name}",
+"This video is fitted to the new format when the film is finished. Its length and your cuts stay.": "Bu video, film bitirilirken yeni biçime uydurulur. Süresi ve yaptığın kesmeler aynı kalır.",
+"Your own videos are only fitted to another format, which is quick. Their length and your cuts stay.": "Kendi videoların başka bir biçime yalnızca uydurulur, bu da kısa sürer. Süreleri ve yaptığın kesmeler aynı kalır.",
 "A quick preview. The words are drawn into the film when it is rendered.": "Hızlı bir önizleme. Yazılar filme, film işlenirken çizilir."
 }

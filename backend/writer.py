@@ -219,7 +219,7 @@ def shorter(ctx, sec):
         if long>max(2,room*.6): raise ValueError(f"{long:.1f} seconds too long")
         return got
     def line(n,s):
-        t=film.take(ctx,s); fixed=film.said_for_good(ctx,s)
+        t=film.clip_of(ctx,s); fixed=film.said_for_good(ctx,s)
         return f"Scene {n} ({film.length(t):.0f} s): {shown(ctx,s,('visual','speaker','narration','replies'))}"+(f" Its words cannot be changed; it needs {film.least(ctx,n-1,film.saying(ctx,s,pace)):.1f} seconds." if fixed else "")+"\n"
     ad=ctx["mode"]=="ad"
     got=ask(f"{about(ctx)}"+(f"What the viewer should do: {ctx['cta']}\n" if ctx["cta"] else "")+"".join(line(n,s) for n,s in enumerate(old,1))+
@@ -293,7 +293,7 @@ def say_in(ctx, lang, was, tell, only=None):
     """What is said, from one language (was) in another. A line gets the room its take has: one that is longer would have the scene animated again. only: the keys of these lines."""
     pace=dub.LETTERS.get(was,14); names={c["id"]:c["name"] for c in ctx["cast"]}; keys={id(x):k for k,x in spoken(ctx).items()}; rows=[]  # [the scene or the answer the line is in, who, words, most letters]
     for s in ctx["scenes"]:
-        said=[x for x in (s,*s["replies"]) if x["narration"].strip()]; t=film.take(ctx,s); whole=sum(len(x["narration"]) for x in said)
+        said=[x for x in (s,*s["replies"]) if x["narration"].strip()]; t=film.clip_of(ctx,s); whole=sum(len(x["narration"]) for x in said)
         if film.recording(s): continue  # the user's own voice stays
         sec=(film.length(t) if t else max(s["seconds"],whole/pace+1))-.5-film.ANSWER*(len(said)-1)  # a scene without a take still grows with its words
         rows+=[(x,names.get(x["speaker"]) or "Narrator",x["narration"],max(6,round(sec*dub.LETTERS.get(lang,14)*len(x["narration"])/whole))) for x in said if only is None or keys[id(x)] in only]
