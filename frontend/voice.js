@@ -14,6 +14,8 @@ const asVoice=words=>words.length?`a ${words.join(", ")} voice`:"";  // "a" and 
 const inTurkish=t=>/[ığşĞŞİ]/.test(t);
 let V=null;  // the open studio: {key, entry: its id or "", fid, member, room, who, film, lines, text, own: whether the user wrote the text, asks, pace, tries, pick, name, busy, left, gone, from, whose, by}
 
+let voiceScene=null;  // the scene in whose settings the studio was opened
+
 const voiceEntry=()=>kept.find(e=>e.id===V.entry), voicePick=()=>V.tries.find(t=>t.n===V.pick), voiceBase=()=>voicePick()?.rec?null:voicePick()||(voiceEntry()?.sample?{file:"lib:"+V.entry,asks:voiceEntry().asks}:null);
 const voiceDiffers=base=>[...SAME_TRAITS,"own"].filter(k=>(V.asks[k]||"").trim()&&(V.asks[k]||"").trim()!==(base.asks[k]||""));  // what the changed voice should have and the one before has not
 const voiceUrl=()=>`#/voice/${[V.entry||"new",...V.fid?[V.fid,V.member||"narrator"]:V.room?[V.room]:[]].join("/")}`;
@@ -129,7 +131,7 @@ function voiceTyped(k,v,el){
 document.addEventListener("change",e=>{const file=e.target.name==="voicefile"&&e.target.files[0]; if(!file) return; e.target.value=""; const url=URL.createObjectURL(file), a=new Audio(url); voiceRecorded(V,{file,name:file.name,url}); a.onloadedmetadata=()=>{const t=V?.tries.find(t=>t.file===url); if(t&&a.duration<10){t.short=true; if(page==="voicestudio") paintVoices();}};});
 function voiceRecorded(mine,{file,name,url,sec=99}){const t=voiceArrives(mine,{file:url,rec:file,called:name,asks:{},about:name,text:"",short:sec<10}); mine.pick=t.n; paintOwn(); paintVoices(); $("#keepvoice")?.scrollIntoView({block:"nearest"});}
 const voiceActs={
-  voice:b=>{const id=b.dataset.id||"", c=F.cast.find(c=>c.id===id); go(`#/voice/${(c?c.saved:F.narrator_saved)||"new"}/${F.fid}/${id||"narrator"}`);},
+  voice:b=>{const id=b.dataset.id||"", c=F.cast.find(c=>c.id===id); voiceScene=sel; go(`#/voice/${(c?c.saved:F.narrator_saved)||"new"}/${F.fid}/${id||"narrator"}`);},
   voiceroom:()=>go(`#/voice/new/${Q.kind}`), voicenew:()=>go("#/voice/new"),
   trait:b=>{V.asks[b.dataset.f]=b.dataset.v; paintTraits(); paintVoices();}, fourvoices:()=>fourVoices(), changevoice:()=>changeVoice(),
   pickvoicetry:b=>{const n=+b.dataset.n; V.pick=V.pick===n?0:n; paintVoices(); if(V.pick) $("#keepvoice").scrollIntoView({block:"nearest"});},
