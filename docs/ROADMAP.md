@@ -145,9 +145,9 @@ Feature design docs live beside this file in `docs/`.
 
 **1 January 2027**
 - Somebody with many pictures opens at the pictures, not below them (#365)
+- One choice for the quality of a new film, with its time on this computer: 1080p, fine detail and sound effects where the computer can (#304)
 
 ## Under way
-- 1080p with detail and sound effects by default where the computer can (#304)
 - Checks for covered words, lips against the voice, and add-ons without effect (#307)
 
 ## Prioritized backlog
