@@ -134,6 +134,7 @@ Feature design docs live beside this file in `docs/`.
 - The voice studio leads back to where it was opened, and its voices come into sight on a phone (#351, #353)
 - Words on a scene are seen while they are typed (#352)
 - A page opens once, so nothing that was pressed right after the start is forgotten (#357)
+- A notice that comes while you press a button no longer pushes it away (#359)
 - A change of format leaves your own clips as they are (#354)
 - Film files with your own photos open again (#355)
 - Another file in the place of your own clip, photo or sound, all else stays (#358)
