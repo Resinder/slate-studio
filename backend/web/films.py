@@ -340,13 +340,19 @@ def film_back(fid:str, to:str=Body(...,embed=True)):
         was=film.snapshot(ctx); film.go_back(ctx,snap); film.save(ctx)
     return shown(ctx,was)
 
+@router.get("/film/{fid}/uncut/{sid}")
+def film_uncut(fid:str, sid:str, at:float=0):
+    """All of the user's own video, as it came, at this second of the scene's take: to choose which part of it is seen (render: place)."""
+    try: return Response(film.uncut(get_film(fid),sid,at if at==at else 0),media_type="image/jpeg")
+    except (KeyError,OSError,RuntimeError): raise HTTPException(404,"There is no video of your own in this scene.")
+
 @router.post("/film/{fid}/render")
 def film_render(fid:str, what:str=Body("film"), scene:str=Body(""), text:str=Body(""), who:list[str]=Body([]), moment:dict|None=Body(None)):
     """what: film (everything missing or edited, then the mix), sheet (what the page on which every scene is approved still lacks) / approved (animate the scenes that are fine there): see sheet.py; take / animate / image (one scene), rest (it and the scenes that continue its shot), stills (preview images);
-    end / voice / sound / score / cast / retouch / change / mend (moment: one moment of the scene's video, corrected by hand, see mend.py) / same / alike / hear (write down what is said in a video of the user's own, or in all of them; text: its language): see film.render. pace: time runs differently in a scene, text is {"points": [[second, speed 0.1 to 4, seconds it stands still]], "sync": the sound follows}; no points: evenly again. alike without a scene: as the library shows it. scene: also the id of a cast member, for cast and retouch. who: the cast members change puts in the video."""
+    end / voice / sound / score / cast / retouch / change / mend (moment: one moment of the scene's video, corrected by hand, see mend.py) / same / alike / hear (write down what is said in a video of the user's own, or in all of them; text: its language): see film.render. place: how a video of the user's own lies in the frame, text is {"fit", "turn": quarter turns clockwise, "mirror", "aim": [0-1 across, 0-1 down] of what is seen when not all of it fits}. pace: time runs differently in a scene, text is {"points": [[second, speed 0.1 to 4, seconds it stands still]], "sync": the sound follows}; no points: evenly again. alike without a scene: as the library shows it. scene: also the id of a cast member, for cast and retouch. who: the cast members change puts in the video."""
     with film.lock:
         idle(fid); ctx=get_film(fid)
-        if what not in ("film","stills","sheet","approved","take","animate","image","rest","end","voice","sound","score","cast","retouch","change","mend","speed","fit","pace","same","alike","hear"): raise HTTPException(400,"unknown render")
+        if what not in ("film","stills","sheet","approved","take","animate","image","rest","end","voice","sound","score","cast","retouch","change","mend","speed","fit","place","pace","same","alike","hear"): raise HTTPException(400,"unknown render")
         if what in ("end","cast","retouch","alike") and not M.has("references"): raise HTTPException(400,"This needs FLUX.2 klein. You can download it on the Models page.")
         someone=next((c for c in ctx["cast"] if c["id"]==scene),None) if what in ("cast","retouch") else None; one=next((s for s in ctx["scenes"] if s["id"]==scene),None)
         todo=sheet.ready(ctx) if what=="approved" else []
@@ -357,9 +363,12 @@ def film_render(fid:str, what:str=Body("film"), scene:str=Body(""), text:str=Bod
             if len(who)>4 or not all(any(c["id"]==w and c["image"] for c in ctx["cast"]) for w in who): raise HTTPException(400,"Choose up to four of the cast who have a picture.")
             if not (text.strip() or who): raise HTTPException(400,"Say what should change.")
         if what=="mend" and not (moment:=mending(ctx,one,moment))["people"]: raise HTTPException(400,"Move somebody first.")
-        if what in ("speed","fit"):
+        if what in ("speed","fit","place"):
             if not (one and film.own_take(one)): raise HTTPException(400,"This works with videos of your own.")
-            if not (text in ("fill","whole") if what=="fit" else re.fullmatch(r"\d(\.\d+)?",text) and .25<=float(text)<=8): raise HTTPException(400,"unknown choice")
+            if what=="place":
+                try: asked=json.loads(text); fit=asked.get("fit"); text=json.dumps({"fit":fit if fit in ("fill","whole") else "",**planner.lying(asked)})
+                except (AttributeError,ValueError): raise HTTPException(400,"unknown choice")
+            elif not (text in ("fill","whole") if what=="fit" else re.fullmatch(r"\d(\.\d+)?",text) and .25<=float(text)<=8): raise HTTPException(400,"unknown choice")
         if what=="pace":
             try: asked=json.loads(text); points=film.may_pace(ctx,one,asked["points"]); text=json.dumps({"points":points,"sync":bool(asked.get("sync",True))})
             except (KeyError,TypeError,AttributeError,json.JSONDecodeError): raise HTTPException(400,"unknown time")

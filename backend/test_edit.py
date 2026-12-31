@@ -196,6 +196,66 @@ def test_in_place():
     w=send(at,hum("short.wav",.6,600),use="sound",scene=x["id"]); [y]=w["sounds"]; assert kept(y)==kept(x) and y["from"]==0 and abs(y["len"]-.48)<.05, y
     send(at,hum("none.wav",1,600),404,use="sound",scene="ffffff"); send(at,plain("none.mp4","blue",1),404,scene="nobody"); assert not CALLS
 
+def quarters(name, w=256, h=144):
+    """A picture whose corners tell how it lies: red, green / blue, white."""
+    import cv2; im=np.zeros((h,w,3),np.uint8); im[:h//2,:w//2]=0,0,255; im[:h//2,w//2:]=0,255,0; im[h//2:,:w//2]=255,0,0; im[h//2:,w//2:]=255; cv2.imwrite(str(TMP/name),im); return (TMP/name).read_bytes()
+def corners(name, at=.5, near=.2):
+    """What is seen near the corners of a film: "rg/bw" is as it was drawn."""
+    import cv2; f=TMP/"corners.png"; P.frame_at(OUT/name,at,f); im=cv2.imread(str(f)); h,w=im.shape[:2]
+    one=lambda x,y: {(0,0,1):"r",(0,1,0):"g",(1,0,0):"b",(1,1,1):"w"}.get(tuple(int(c>128) for c in im[int(h*y),int(w*x)]),"?")
+    far=1-near; return one(near,near)+one(far,near)+"/"+one(near,far)+one(far,far)
+
+def test_placed():
+    """A photo or video of the user's own turned, mirrored and moved in the frame, until the last step: the film."""
+    CALLS.clear(); new=lambda: api("POST","/film",{"blank":True,"mode":"edit","settings":{"fmt":"Custom","cw":256,"ch":144,"upscale":"None"}}); v=new(); at=f"/film/{v['fid']}/upload"
+    def moving(name, sec=2, **size): quarters(f"{name}.png",**size); return media(f"{name}.mp4","-loop","1","-i",TMP/f"{name}.png","-t",str(sec),"-r","30","-pix_fmt","yuv420p")
+    shown=lambda v: (s:=v["scenes"][0])["takes"][s["take"]]
+    def lies(v, **how): v=run(v,"place",v["scenes"][0]["id"],json.dumps(how)); assert v["status"]=="changed" and states(v)==["ok"], v; return run(v)
+    ways=[({},"rg/bw"),({"mirror":True},"gr/wb"),({"turn":1},"br/wg"),({"turn":2},"wb/gr"),({"turn":3},"gw/rb"),({"turn":1,"mirror":True},"rb/gw"),({"turn":3,"mirror":True},"wg/br")]
+
+    # a video: each way it can lie; one that was made before is used again; the file stays as it is
+    v=send(at,moving("four")); sid=v["scenes"][0]["id"]; source=OUT/film.load(v["fid"])["scenes"][0]["takes"][0]["source"]; file=source.read_bytes(); v=run(v)
+    for how,seen in ways[1:]: v=lies(v,**how); assert corners(v["file"])==seen and {k:shown(v)[k] for k in how}==how, (how,corners(v["file"]))
+    n=len(v["scenes"][0]["takes"]); v=lies(v); assert corners(v["file"])=="rg/bw" and len(v["scenes"][0]["takes"])==n==len(ways) and v["scenes"][0]["take"]==0
+    v=lies(v,turn=1); assert len(v["scenes"][0]["takes"])==n and corners(v["file"])=="br/wg" and source.read_bytes()==file and not CALLS
+    v=lies(v,turn=1,fit="whole"); assert shown(v)["blur"] and corners(v["file"],near=.4)=="br/wg", corners(v["file"],near=.4)   # an upright picture now, all of it, with the blurred one beside it
+    v=run(v,"fit",sid,"fill"); assert shown(v)["turn"]==1 and not shown(v)["blur"]; v=run(v,"speed",sid,"2"); assert shown(v)["turn"]==1 and corners(shown(v)["clip"],.2)=="br/wg"
+    for bad in ("","[]","7","{","null"): api("POST",f"/film/{v['fid']}/render",{"what":"place","scene":sid,"text":bad},400)
+    w=run(v,"place",sid,json.dumps({"turn":9,"mirror":"yes","aim":[2,"0,movie=x"],"fit":"x"})); assert not {"turn","mirror","aim"}&{*shown(w)} and shown(w)["fit"]==""
+
+    # larger, the clip is cut from the user's file once more; and a picture of it goes on as a photo that lies the same
+    big=f"/film/{(b:=new())['fid']}/upload"; b=send(big,moving("big",w=512,h=288)); b=run(edit(b,settings={"upscale":"1080p"})); b=run(b,"place",b["scenes"][0]["id"],json.dumps({"turn":3,"mirror":True})); b=run(b); assert min(P.ff_size(OUT/b["file"]))==1080 and corners(b["file"])=="wg/br"
+    b=send(big,quarters("bigger.png",512,288),scene=b["scenes"][0]["id"]); s=b["scenes"][0]; assert s["placed"][s["image"]]=={"turn":3,"mirror":True}; b=run(b); assert min(P.ff_size(OUT/b["file"]))==1080 and corners(b["file"])=="wg/br" and not CALLS
+
+    # which part fills the frame: of a picture that is too wide, or too high; seen larger it is still the part that was chosen
+    v=new(); at=f"/film/{v['fid']}/upload"; v=run(send(at,moving("wide",w=512)))
+    for x,seen in ((0,"rr/bb"),(1,"gg/ww"),(.5,"rg/bw")): v=lies(v,fit="fill",aim=[x,.5]); assert corners(v["file"])==seen, (x,corners(v["file"]))
+    v=lies(v,fit="fill",aim=[1,1],turn=1); assert corners(v["file"])=="wg/wg" and shown(v)["aim"]==[1,1], corners(v["file"])   # turned it is upright: its lower end
+    v=run(edit(v,scenes=[{**words(v["scenes"][0]),"closer":50}]))
+    for y,red in ((0,True),(1,False)): v=lies(v,fit="fill",aim=[0,y]); a,b=pixel(v["file"],.5,.9)[::2]; assert (a>128)==red==(b<128), (y,a,b)   # half way down: above or below the middle of the picture
+    v=edit(v,scenes=[{**words(v["scenes"][0]),"closer":0}])
+
+    # all of the video as it came, for choosing
+    get=lambda sid,at=0: urllib.request.urlopen(f"http://127.0.0.1:{PORT}/film/{v['fid']}/uncut/{sid}?at={at}")
+    import cv2; r=get(v["scenes"][0]["id"],.5); im=cv2.imdecode(np.frombuffer(r.read(),np.uint8),1); assert r.headers["Content-Type"]=="image/jpeg" and im.shape==(144,512,3) and not list(OUT.glob("*_uncut*"))
+    for odd in (99,-5,"nan","inf"): assert get(v["scenes"][0]["id"],odd).status==200, odd
+    api("GET",f"/film/{v['fid']}/uncut/ffffff",fail=404)
+
+    # another file in its place lies the same when it has the same shape, else as it came
+    v=lies(v,fit="fill",turn=3,aim=[.5,0]); w=send(at,moving("again",w=512),scene=v["scenes"][0]["id"]); assert (shown(w)["turn"],shown(w)["aim"])==(3,[.5,0]), shown(w)
+    w=send(at,moving("other"),scene=v["scenes"][0]["id"]); assert not {"turn","aim"}&{*shown(w)}, shown(w)
+    w=send(at,quarters("still.png",512),scene=v["scenes"][0]["id"]); assert not any(w["scenes"][0]["placed"].values()); v=lies(edit(w,scenes=[{**words(w["scenes"][0]),"take":0}]),fit="fill",turn=2,aim=[1,0]); w=send(at,quarters("still2.png",512),scene=v["scenes"][0]["id"]); s=w["scenes"][0]
+    assert s["photo"] and s["placed"][s["image"]]=={"turn":2,"aim":[1,0]}, s; w=run(w); assert corners(w["file"])=="bb/rr", corners(w["file"])
+
+    # a photo: the page says it, the next render shows it, and each photo keeps its own
+    v=new(); at=f"/film/{v['fid']}/upload"; v=run(send(at,quarters("photo.png"))); s=v["scenes"][0]; name=s["image"]; keep=lambda v: {k:x for k,x in v["scenes"][0].items() if k in (*words(v["scenes"][0]),"placed","closer")}
+    for how,seen in ways[1:]:
+        v=edit(v,scenes=[{**keep(v),"placed":{name:how}}]); assert states(v)!=["ok"] and v["scenes"][0]["placed"]=={name:how}, v["scenes"][0]; v=run(v); assert corners(v["file"])==seen and v["status"]=="done" and not CALLS, (how,corners(v["file"]))
+    assert edit(v,scenes=[{k:x for k,x in keep(v).items() if k!="placed"}])["scenes"][0]["placed"]=={name:how} and api("GET",f"/film/{v['fid']}")["status"]=="done"   # one that says nothing about it changes nothing
+    w=edit(v,scenes=[{**keep(v),"take":0}]); s=w["scenes"][0]; assert not s["placed"][name] and s["state"]=="ok" and corners(s["takes"][0]["clip"])=="rg/bw", s   # the first take: the page says how that one lies
+    w=edit(w,scenes=[{**keep(w),"placed":{name:{"turn":1},"../x.png":{"turn":1},"a b.png":{"turn":2},"c.png":{"turn":7,"mirror":1,"aim":[3,0]}}}]); assert w["scenes"][0]["placed"]=={name:{"turn":1}}, w["scenes"][0]["placed"]
+    assert not CALLS
+
 if __name__=="__main__":
-    try: test_edit(); test_format(); test_studio(); test_in_place(); print("edit self-check OK")
+    try: test_edit(); test_format(); test_studio(); test_in_place(); test_placed(); print("edit self-check OK")
     finally: shutil.rmtree(TMP,ignore_errors=True)
