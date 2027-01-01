@@ -282,7 +282,8 @@ async function walk(name){
   });
   await does("says when the lyrics will not be sung",async()=>{ // a song to start from keeps its own words, unless it becomes a new one
     await open("make/music"); const q=s=>page.locator("#quick "+s), note=q(".oldwords"), want=q("[name=change]"); assert(!await want.isVisible(),"asked without a song");
-    await q("[name=file]").setInputFiles({name:"song.wav",mimeType:"audio/wav",buffer:Buffer.alloc(900)}); await want.waitFor(); await q("[name=lyrics]").fill("one two"); assert(!await note.isVisible(),"a new song sings them");
+    // the form is painted again when the models arrive, and a file put in at that moment is lost with the old field
+    await until("the song is taken",async()=>{await q("[name=file]").setInputFiles({name:"song.wav",mimeType:"audio/wav",buffer:Buffer.alloc(900)}); return want.isVisible();}); await q("[name=lyrics]").fill("one two"); assert(!await note.isVisible(),"a new song sings them");
     await want.selectOption("0.5"); await note.waitFor(); await q("[name=lyrics]").fill(""); assert(!await note.isVisible(),"no lyrics, no note"); await want.selectOption({index:0});
   });
   for(const [room,made] of [["picture","img"],["video","video"],["music","audio"],["voice","audio"]]) await does(`makes one: ${room}`,async()=>{
