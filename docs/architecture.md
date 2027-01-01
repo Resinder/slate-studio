@@ -11,12 +11,12 @@ backend/    (one short group per line: add a file to its group, so that two bran
             logo.py, poster.py, brands.py, typefaces.py
             solid.py
             dub.py, split.py, sung.py, natural.py, spoken.py, enhance.py, improve.py, captions.py, stretch.py, pace.py
-            library.py, keeper.py, looks.py, faces.py
+            library.py, keeper.py, looks.py, sides.py, faces.py
             onward.py
             dub.py, split.py, natural.py, spoken.py, enhance.py, improve.py, captions.py, stretch.py, pace.py
-            library.py, keeper.py, looks.py, ages.py, faces.py
+            library.py, keeper.py, looks.py, sides.py, ages.py, faces.py
             webpage.py, screenplay.py, scriptfile.py
-            projects.py, series.py, presets.py, stars.py, trash.py
+            projects.py, series.py, presets.py, quality.py, stars.py, trash.py
             filmfile.py, backup.py, copies.py, report.py
             models.py, suits.py, room.py, finds.py, made.py
             setup.py, place.py, awake.py, fresh.py
@@ -38,10 +38,10 @@ frontend/   (plain JavaScript, no build step)
             solid.js
             dub.js, names.js
             onward.js
-            library.js, looks.js, intake.js, voice.js
-            library.js, looks.js, ages.js, intake.js, voice.js
+            library.js, looks.js, sides.js, intake.js, voice.js
+            library.js, looks.js, sides.js, ages.js, intake.js, voice.js
             writer.js, script.js, tell.js
-            presets.js, serial.js, flow.js
+            presets.js, quality.js, serial.js, flow.js
             sheet.js, export.js, asfile.js, review.js, post.js, filmfile.js, parcel.js
             models.js, freeing.js, finds.js, made.js
             setup.js, accounts.js, place.js, copies.js, backup.js
@@ -66,7 +66,7 @@ Look here first, then at the module below. The largest files have parts, each un
 | Slow motion and held moments in a scene | `pace.js` | `pace.py`, `film.py` `repace` | `test_pace.py` |
 | How a line is spoken | `voice.js` | `pipeline.py`, `natural.py`, `spoken.py` | `test_voice.py`, `test_voices.py` |
 | A room for one thing | `quick.js`; `logo.js`, `poster.js`, `solid.js`, `dub.js`, `flow.js` for their results | `web/quick.py` and the module of that name | the test of that name |
-| The library, brands, presets | `library.js`, `looks.js`, `brands.js`, `presets.js` | `web/kept.py`, `library.py`, `brands.py`, `presets.py` | the test of that name |
+| The library, brands, presets | `library.js`, `looks.js`, `sides.js`, `brands.js`, `presets.js` | `web/kept.py`, `library.py`, `sides.py`, `brands.py`, `presets.py` | the test of that name |
 | Models and downloads | `models.js`, `finds.js`, `freeing.js` | `models.py`, `finds.py`, `suits.py` | `test_models.py` |
 | Setup, copies, backups, other devices | `setup.js`, `copies.js`, `backup.js`, `phone.js`, `connect.js` | `setup.py`, `copies.py`, `backup.py`, `phones.py` | `test_setup.py`, `test_copies.py`, `test_backup.py` |
 | A word on a button | wherever it stands; the list is in `usability.md` | – | `test_words.py` |
@@ -161,6 +161,10 @@ Look here first, then at the module below. The largest files have parts, each un
   shortcut: the sound is tuned on 39 trial recordings, the words tried on 105 (87 Turkish, 18 English): no false alarm, every wrong word, missing end and added words found; other languages are untried.
   `picture` finds black and frozen parts of a take (kept as `flaws` on the take; `film.check` makes it again like any weak take), `whole` looks at the finished file: length, black parts,
   sound that ends early or clips. `film.examined` keeps both, with what was really looked at and made again, as the film's `checked`.
+  `covered` hears the voice, the music and the effects as they are in the mix (`P.master_mix(under=…)`) and says what to turn down under which line; what still covers one is in `checked.covered`.
+  `lips` compares how the mouth moves (`faces.mouth`) with the voice the take was made for, kept as `lips` on the take; it says nothing (None) unless the two match clearly.
+  `style` tells whether two pictures look alike: `film.try_addon` draws one with and one without the add-on from the same seed, kept in `data/addons.json` by add-on and model.
+  shortcut: the limit of `style` is tuned on filters laid over real pictures, that of `lips` on a drawn mouth; set them again after trials with real add-ons and real talking takes.
 - **reviewer.py**: scores a frame against its description (`verify_scene`) and decides about retries (`improve`). `describe` puts a picture into words.
   `missing` names what an action touches and the first picture does not show: `film.stills` draws it again with these things (`needs`) before anything is animated, because the video model
   would move the camera to bring them in. Nobody looks for a third
@@ -189,7 +193,7 @@ Look here first, then at the module below. The largest files have parts, each un
 - **finds.py**: what the two sites have for this computer: popular models that fit the card and that Slate can use (`discover`; `models.search` with `unasked` leaves out what is for adults, real people and collections), and newer versions of the installed ones (`newer`, all models of Civitai in one request: it refuses who asks one by one). `here` tells what is on this computer, so that the page can mark or hide it. The site sorts (`models.ORDERS`); the choice of every list is in `LISTED` of `works.js`, kept by the browser. Asked once a day and kept in `found.json`; again when the picture models or the card change.
 - **room.py**: deleting models. Every model is a row with its files and what it needs; what goes are the files of the chosen rows that no other row needs. A file that an engine has open is let go first. `named` tells which films and presets ask for a file, for the question before. Every press writes one line to the log, also when it stops half way, and `data/gone.json` keeps the last 20 for the page.
 - **suits.py**: which version of a model and which of its files suit this computer, and the reason in words. `fit` says whether a file runs on the card, `grade` how it keeps its numbers (name first, then what the site says, then the size), `rank` sorts the files of a version (full quality when it fits, else the compressed kind this card counts with), `pick` chooses among versions: free, for a base model that Slate or the user has, that fits, the newest. `recognise`, `recognise_lora` and `animates` tell from the tensors what a file is, installed or on a site; `ODD` knows the names of models for special jobs (fill, depth, edit), which never count as the model. It reads and asks nothing, so `test_suits.py` tries it with any card.
-- **models.py**: the Models page. Knows the graphics card (the engine, `nvidia-smi`, or the system tells it), marks which model sets suit it (`advise`), finds what is installed, searches Civitai and Hugging Face and lists only what Slate can use (of a file on Hugging Face `head` fetches the first bytes, which name its tensors; what Civitai says of a model is believed), downloads (resumable, checked)
+- **models.py**: the Models page. Knows the graphics card (the engine, `nvidia-smi`, or the system tells it), marks which model sets suit it (`advise`: what was tried on smaller cards, `TRIED`, counts more than the size; the numbers are in [measurements.md](measurements.md)), finds what is installed, searches Civitai and Hugging Face and lists only what Slate can use (of a file on Hugging Face `head` fetches the first bytes, which name its tensors; what Civitai says of a model is believed), downloads (resumable, checked)
   and says what fits this computer's graphics card and memory. A safetensors file says how long it must be: `whole` compares, and a damaged one counts as
   missing everywhere, because ComfyUI would load it without a word. `renew` gets it again. `MODEL_SETS` in `config.py` lists what Slate itself needs.
   A set with `instead` can do the work of another one, for who downloaded it and switched it on; **choice.py** says which of the two works (`used`). `SLATE_INSTEAD` (ids, or 0) decides it for one start,
@@ -271,6 +275,7 @@ Look here first, then at the module below. The largest files have parts, each un
   `draw.usable()` or `animate.usable()`, so Auto and the writer cannot choose it. `film.workflows_ready()` asks ComfyUI about all that a job needs, as the first step of that job.
   A style add-on goes into a second loader behind the one in the workflow. `rig.loras()` adds those that only a workflow can use to `pipeline.loras()` (`only`); what goes together is told by `family`, for a kind
   that Slate does not know the name of its base model. `suits.unused()` says with `flow` which kinds the Models page sends to the workflow page.
+- **sides.py**: a person from the left, from behind, from above…, one picture for each side of a look, in `pictures` of the entry. `facing` tells from the stage, the angle or the words which side a scene shows, `chosen` takes that picture from the library for `film.drawn_first`, and `unseen` leaves the looks of somebody out of the words who is seen from behind.
 - **looks.py**: other looks of a person in the library, always drawn from the base picture. `draw` tries up to three times: the close-up of the face joins in when it was somebody else,
   stronger words when nothing changed (`STILL`, measured in a trial). `library.mark` says what the page tells about it.
   Places and things have them too (`view`): the light of a place comes from its picture, another side is made up once (`made`), and the light of that side is drawn from it (`after`). `sight` knows whether a place is a room (rain then stays behind the panes) and what stands on its other side: the writer looks at the
@@ -318,6 +323,9 @@ Look here first, then at the module below. The largest files have parts, each un
   a poster keeps two copies, `<id>.logo.png` and `<id>.logo_dark.png`, because its ground may still change. `textfont` of a brand, a poster and a film is the lettering of the smaller words, "" as before there were two. What is taken out stands in `gone` for a day, so that the page can undo it. The samples on its page are drawn by the same code as the films and posters. `planner.for_brand` puts the name and `about` above the brief, and `planner.tongue` finds the language of the brief first, because a local model would take that of the background; a film keeps both, so `writer.py` has them too.
 - **presets.py**: the look and settings of a film under a name, all in `data/presets.json`. What belongs to one film is left out
   (`MINE`; also its synopsis, scenes, cast, uploaded song and logo). A narrator's voice is kept as an entry of the library.
+- **quality.py**: Quick look, Good or Best for a new film: each is a set of the settings `upscale`, `detail` and `sfx`, by the models that are here; Best also takes the shape in HD where the computer has the memory
+  (`short_of`). `POST /film` and `/film/pictures` take it as `quality` and keep only the settings; without it (the public API, a preset) `film.DEFAULTS` counts as before. `POST /quality` says how long each takes: `film.estimate` of a film
+  that is not written yet. `times.py` learns fine detail too (`detail`), and `guessed` says when a model was never measured here in that size.
 - **api.py**: the public API under `/api/v1` ([api.md](api.md)), and `Gate`, the first middleware, which decides who gets in. The API
   makes nothing itself: it calls the same functions of `web/` as the pages. A job is described from `JOBS`, and
   after a restart from the files in `outputs/`. By default the server listens on 127.0.0.1 and `Gate` only checks the Host. With `api_open` or `phones_open`
@@ -668,6 +676,7 @@ Somebody who says only a few words gets a voice that is less like theirs. The so
 - `vector.js`: draws an SVG into a PNG. `api()` does so with every SVG in a form, so the server never reads one; in an `<img>` nothing of it can run or load.
 - `writer.js`: asking the writer, and putting its changes into the open film; other openings (`POST /film/{fid}/openings`), each of which becomes a copy (`/copy` with `opening`), and shorter versions (`POST /film/{fid}/shorter`, `/copy` with `shorter`). `writer.shorter` chooses scenes and words; `film.shorten` leaves the other scenes out of the copy; `film.into` trims the takes in the first mix, when the new words are spoken and their real length is known.
 - `presets.js`: saving a film's settings, and using them in a new film or, as an edit that can be undone, in the open one.
+- `quality.js`: the quality of a new film (`DRAFT.quality`), with the time of each from `POST /quality`; "" is what the preset says.
 - `names.js`: how names are said (`/names`), one dialog for films, the Voice room and dubs.
 - `pictures.js`: the pictures in the brief of a new film (`POST /film/pictures`, a job: look at each, write, save the film).
 - `cast.js`: who and what a new film is about (`DRAFT.cast`, ids of the library), products read from their web pages (`POST /page`), and one ad for each product.
@@ -709,6 +718,7 @@ Somebody who says only a few words gets a voice that is less like theirs. The so
 - `flow.js`: the workflow room: `#/make/flow` adds and lists them, `#/make/flow/<id>` is the form of one, or a work it made with the settings of that work; `#flowrig` below the form makes it a model (rig.py).
 - `ages.js`: the same person as a child and as a youth, between the looks and the form.
 - `looks.js`: the looks of a person, above the form of an entry; kept at once, without its Save button.
+- `sides.js`: the sides of a person and of each of their looks, and the question “Whose picture is this?” for a result that goes to somebody in the library.
 - `intake.js`: many files at once into the library, also a folder: one `POST /library` for each, so what fails stays in the list and costs nobody else.
 - `library.js`: `#/library`, recording a voice, and saving to and adding from the library.
   `models.js`: `#/models`. `freeing.js`: deleting models, one or many (room.py counts the same way). `finds.js`: what fits the card and newer versions, on that page. `accounts.js`: the keys of the two sites, on the Setup page. `setup.js`: `#/setup`, where a new user begins. `place.js`: its part about the folder of the films. `phone.js`: its section about phones and other devices, and what those see instead of the Setup page. `connect.js`: its section about the API, other computers and keys.

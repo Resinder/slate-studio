@@ -720,7 +720,7 @@ def where(ctx, s):
 def describe(ctx, s, still=False, log=None, say=lambda text, who="": text):
     """What is to be seen in the scene, with the looks of the cast. say: puts the user's words into those that are sent."""
     here=seen(ctx,s); here=here+[c for c in seen(ctx,s,end=True) if c not in here] if s["stage_end"] and not still else here; plain=sky(ctx,s).get("plain",{})
-    visual=s["visual"].rstrip(" .,"); at=where(ctx,s); looks=[(c,look) for c in here if (look:=looking(c))]
+    visual=s["visual"].rstrip(" .,"); at=where(ctx,s); looks=[(c,look) for c in here if (look:=looking(c)) and (c["id"] not in s.get("unseen",()) or "look_"+c["id"] in s.get("reworded",{}))]
     return ". ".join(x for x in [wording(s,"visual",visual,log,say(visual)),wording(s,"where",at,log,say(at))]+[wording(s,"look_"+c["id"],f"{c['name']}: {look}",log,f"{say(c['name'])}: {looking({**c,'look':plain.get(c['id']) or c['look']},lambda text: say(text,c['id']))}") for c,look in looks] if x)
 def begins(s):
     """The first picture's shot and angle in words, as the camera's move needs them. A stage has its own camera."""
@@ -940,7 +940,7 @@ def estimate(ctx):
     for i,s in enumerate(ctx["scenes"]):
         t=take(ctx,s); new=to_render(ctx,s)
         if new: sec+=cost(ctx,s)
-        if finer(ctx) and (new or not t or redraws(ctx,t) and not large(ctx,t).is_file()): w,h=P.larger(*frame_size(ctx)); sec+=(t["sec"] if t and not new else s["seconds"])*st["fps"]*w*h/1e6*P.DETAIL_RATE
+        if finer(ctx) and (new or not t or redraws(ctx,t) and not large(ctx,t).is_file()): w,h=P.larger(*frame_size(ctx)); sec+=(t["sec"] if t and not new else s["seconds"])*st["fps"]*w*h/1e6*(times.per("detail",w*h) or P.DETAIL_RATE)
         if new and not s["image"] and not (i and s["continues"]): sec+=still+(8+2*bool(motion.action(s)))*(st["qc_check"] and st["autofix"])
         if new and lands(ctx,s): sec+=still+20*(st["qc_check"] and st["autofix"])  # the last picture: three looks at it and the first one
         if st["narrate"] and not recording(s): had=[n["key"] for n in recorded(s)]; sec+=11*sum(narr_key(ctx,x) not in had for x in turns(s))
@@ -1003,6 +1003,9 @@ def one_look(j, ctx, name, sid):
         if s["id"] in there and c["id"] not in s["cast"]: s["cast"].append(c["id"])
         if there.get(s["id"])=="other": outdate(s)
 
+def misheard(ctx, s):
+    """What the check of the finished film found at the lines of a scene."""
+    c=ctx.get("checked") or {}; return [{"n":x["n"],"what":"covered","by":x["by"]} for x in c.get("covered",[]) if x["scene"]==s["id"]]+[{"n":0,"what":"lips","sec":x["sec"]} for x in c.get("late",[]) if x["scene"]==s["id"]]
 def doubts(ctx, s):
     """What the check of the recordings (see proof.py) could not cure, by the number of the line. unsure: whisper hears it so in every take, so it may be right."""
     now=lines_of(s["narr"]) if current(ctx,s) else []; return {k:[{"n":i,**x} for i,p in enumerate(now) for x in (p.get("proof") or {}).get(k,[])] for k in ("weak","unsure")}
@@ -1020,8 +1023,10 @@ def view(ctx, job=None, brief=False):
     states=[s["state"] for s in scenes]; f=ctx.get("file"); f=f if f and (OUTDIR/f).is_file() else None
     kept=beside(ctx["fid"])
     built=bool(f and set(states)<={"ok"} and ctx.get("built")==signature(ctx))  # the file has every change in it, also while a job makes something from it
+    for s,x in zip(ctx["scenes"],scenes) if built else ():
+        if x["line"]: x["line"]["weak"]=x["line"]["weak"]+misheard(ctx,s)
     status=("running" if job else "done" if built else "changed" if f else "partial" if set(states)-{"new"} else "draft")
-    return {**{k:ctx.get(k) for k in ("fid","title","synopsis","mode","cta","style","levels","settings","error","failed","brand")},"sounds":ctx.get("sounds",[]),"threads":ctx.get("threads",[]),**{k:(ctx.get(k) or {}).get("name") for k in ("song","narrator")},"fonts":ctx.get("fonts") or {},"narrator_file":(ctx.get("narrator") or {}).get("wav"),"narrator_saved":(ctx.get("narrator") or {}).get("saved"),"teller":None if ctx["settings"]["voice"] or ctx.get("narrator") else (teller(ctx) or {}).get("wav"),"logo":ctx.get("logo"),"music":(m if (m:=ctx.get("score")) and m["tags"]==music_key(ctx) else None) or ctx.get("song"),"subtitles":list(subtitles(ctx)) if f else [],"holds":holds(ctx),**{k:kept.get(k) for k in ("post","cover","review")},"file":f,"checked":ctx.get("checked") if built else None,"built":built,"exports":[x for x in ctx.get("exports",[]) if x["film"]==f],"had":ctx.get("had",[]),"moved":[x["to"] for x in shifted(ctx)] if f else [],"status":status,"interrupted":None if job else interrupted(ctx,status,states),
+    return {**{k:ctx.get(k) for k in ("fid","title","synopsis","mode","cta","style","levels","settings","error","failed","brand")},"sounds":ctx.get("sounds",[]),"threads":ctx.get("threads",[]),**{k:(ctx.get(k) or {}).get("name") for k in ("song","narrator")},"fonts":ctx.get("fonts") or {},"narrator_file":(ctx.get("narrator") or {}).get("wav"),"narrator_saved":(ctx.get("narrator") or {}).get("saved"),"teller":None if ctx["settings"]["voice"] or ctx.get("narrator") else (teller(ctx) or {}).get("wav"),"logo":ctx.get("logo"),"music":(m if (m:=ctx.get("score")) and m["tags"]==music_key(ctx) else None) or ctx.get("song"),"subtitles":list(subtitles(ctx)) if f else [],"holds":holds(ctx),**{k:kept.get(k) for k in ("post","cover","review")},"file":f,"checked":ctx.get("checked") if built else None,"addon_plain":bool(ctx["settings"]["qc_check"] and addon_plain(ctx)),"built":built,"exports":[x for x in ctx.get("exports",[]) if x["film"]==f],"had":ctx.get("had",[]),"moved":[x["to"] for x in shifted(ctx)] if f else [],"status":status,"interrupted":None if job else interrupted(ctx,status,states),
             "cast":[{**c,"fits":first_voice(c["look"])} for c in ctx["cast"]],"tunes":[{"wav":t["wav"],"sec":t["sec"],"used":t["wav"]==(ctx.get("score") or {}).get("wav"),"told":{k:v for k,v in (t.get("told") or {}).items() if k!="of"} or None,"sung":t.get("sung")} for t in ctx["tunes"]],"references":with_klein(ctx),"auto":auto,"same":compared(ctx),
             "size":frame_size(ctx),**({} if brief else {"change_time":round(change_time(ctx)),"estimate":round(estimate(ctx)),"guessed":guessed(ctx,[s for s in ctx["scenes"] if to_render(ctx,s) or job and job.get("what") in ("take","animate","rest") and s["id"]==job.get("scene")]),"rev":mark(ctx)}),"scenes":scenes,
             "job":job and {"what":job.get("what"),"part":job.get("part"),"step":job["step"],"scene":job.get("scene"),"eta":left(ctx,job)}}
@@ -1634,14 +1639,15 @@ def presented(here, placed, first): return "".join((f"{c['name']} is the {c['kin
 def tells(ctx, i):
     """What the models are told about scene i, for the page: {picture, movement}, each {parts: see wording(), before, after: what Slate Studio itself adds} or {none: why nothing is told}.
     shortcut: without the pictures of faces that go along with a close shot, those are looked for when it is drawn."""
+    import sides  # which needs this module itself
     s=ctx["scenes"][i]; out={}
     def put(k, words, before="", after=""): log=[]; words(log); out[k]={"parts":log,"before":before.strip(),"after":after.strip(" ,")}
     if own_take(s): return {k:{"none":"video"} for k in ("picture","movement")}
     if s["continues"] and i: out["picture"]={"none":"before"}
     elif s["own"]: out["picture"]={"none":"own"}
     else:
-        s=as_drawn(ctx,s); staged,placed,here=shown(ctx,s); drawn_from=here is not None; f=drawing(s); n=1+staged+bool(f)
-        put("picture",lambda log: (picture_words(ctx,s,here or (),n,log),levels.step(s) and models.has("references") and other_style(ctx,s,log)),nameless(ctx,(figures(ctx,s,here,n) if staged else "")+(layout.told(staged) if f else ""),here or (),n)+presented(here,placed,n) if drawn_from else "","" if drawn_from else P.FINE)
+        s=as_drawn(ctx,s); staged,placed,here=shown(ctx,s); drawn_from=here is not None; f=drawing(s); n=1+staged+bool(f); side=sides.chosen(ctx,s,here,staged) if drawn_from else {}; s=sides.unseen(s,side)
+        put("picture",lambda log: (picture_words(ctx,s,here or (),n,log),levels.step(s) and models.has("references") and other_style(ctx,s,log)),nameless(ctx,(figures(ctx,s,here,n) if staged else "")+(layout.told(staged) if f else ""),here or (),n)+presented(here,placed,n)+sides.told(side,here,n) if drawn_from else "","" if drawn_from else P.FINE)
         out["picture"]["later"]=any(english(ctx,*x) is None for x in drawn_words(ctx,s))  # the writer puts them into English before it is drawn
         s=ctx["scenes"][i]
     if s["photo"]: out["movement"]={"none":"photo"}
@@ -1719,18 +1725,20 @@ def draw(j, ctx, s):
     return new
 def drawn_first(j, ctx, s):
     """The same, in the style the scene begins in."""
+    import sides  # which needs this module itself
     P.check_stop(); j["scene"]=s["id"]; own_scene,s=s,as_drawn(ctx,s); staged,placed,here=shown(ctx,s)
     if here is not None:
         for c in here:
             if not (c["image"] and (OUTDIR/c["image"]).is_file()): portrait(j,ctx,c)
         turned={b.who["who"] for v in [stage.setting(s,*frame_size(ctx))] for b in v[0] if not b.box and stage.away(b,v[1],v[0])} if staged else ()
-        P.check_stop(); j["step"]="Drawing the first image"; refs=[OUTDIR/c["image"] for c in here]; mine=drawing(s); n=1+staged+bool(mine); plan,who=sketch(ctx,s,here,n) if staged else (None,""); own=None
+        side=sides.chosen(ctx,s,here,staged); s=sides.unseen(s,side); hidden=s.get("unseen",[])
+        P.check_stop(); j["step"]="Drawing the first image"; refs=[side[c["id"]]["file"] if c["id"] in side else OUTDIR/c["image"] for c in here]; mine=drawing(s); n=1+staged+bool(mine); plan,who=sketch(ctx,s,here,n) if staged else (None,""); own=None
         if mine:
             im,how=layout.fitted(faces.read(mine),*frame_size(ctx)); own=OUTDIR/f"{ctx['fid']}_{s['id']}_{uuid.uuid4().hex[:6]}_sketch.png"; own.write_bytes(cv2.imencode(".png",im)[1].tobytes()); who+=layout.told(staged)
-        who+=presented(here,placed,n); refs=[f for f in (plan,own) if f]+refs
-        people={c["id"]:OUTDIR/c["image"] for c in here if c["kind"]=="person"} if faces.ready() else {}
+        who+=presented(here,placed,n)+sides.told(side,here,n); refs=[f for f in (plan,own) if f]+refs
+        people={c["id"]:OUTDIR/c["image"] for c in here if c["kind"]=="person" and c["id"] not in hidden} if faces.ready() else {}
         for c in here if s["shot"] not in ("extreme wide","wide","full") else []:  # there a close-up makes the person appear twice
-            if len(refs)<5 and c["id"] in people and c["id"] not in turned and (up:=faces.close_up(people[c["id"]])): refs.append(up); who+=f"Image {len(refs)} shows the face of {c['name']} up close. "
+            if len(refs)<5 and c["id"] in people and c["id"] not in turned and (up:=side.get(c["id"],{}).get("face") or faces.close_up(people[c["id"]])): refs.append(up); who+=f"Image {len(refs)} shows the face of {c['name']} up close. "
         like={}
         def likest(): pic,who_=faces.likest(lambda: drawn(lambda w,h: P.klein(nameless(ctx,who,here,n)+picture_words(ctx,s,here,n),refs,w,h),*frame_size(ctx)),people,alone(ctx,s,here)); like.update(who_); return pic
         try: img=pictured(ctx,s["id"],likest)
@@ -1744,7 +1752,9 @@ def drawn_first(j, ctx, s):
         ctx["auto_model"]=mdl
     elif lora and mdl not in P.image_models(lora): raise RuntimeError(f"The style add-on “{lora}” does not work with the picture model “{mdl}”. Set the picture model to Auto, or choose another add-on.")
     j["step"]="Drawing the first image"
-    return pictured(ctx,s["id"],lambda: COMFY_IN/_retry(lambda: P.first_frame(picture_words(ctx,s), mdl, *frame_size(ctx), f"{ctx['fid']}{s['id']}", lora, st.get("lora_weight",0.8))))
+    img=pictured(ctx,s["id"],lambda: COMFY_IN/_retry(lambda: P.first_frame(picture_words(ctx,s), mdl, *frame_size(ctx), f"{ctx['fid']}{s['id']}", lora, st.get("lora_weight",0.8))))
+    if lora: try_addon(j,ctx,s,mdl)
+    return img
 
 def one_by_one(ctx, s, start, there, here):
     """The last picture of a scene with several people, in layers: the place is emptied, everybody who moves is drawn alone in it, and those who stay come from the first picture.
@@ -2278,8 +2288,9 @@ def enlarge(j, ctx, takes):
         if (dst:=large(ctx,t)).is_file(): continue
         P.check_stop(); step=f"{'Fine detail' if redraws(ctx,t) else 'Enlarging'}, scene {n}"; j["step"]=step; part=dst.with_name(dst.stem+"_part.mp4"); fps=t.get("fps",32); src=original(t)
         if redraws(ctx,t):
+            t0=time.time()
             with made.noting() as by: P.detail(OUTDIR/t["clip"],part,fps,lambda more:j.__setitem__("step",step+(f", {more}" if more else "")))
-            keep_credit(ctx,dst.name,made.got(by))
+            keep_credit(ctx,dst.name,made.got(by)); times.learn("detail",w*h,(time.time()-t0)/(t["sec"]*fps*w*h/1e6))
         else:
             whole_,to=(t["plain"]["sec"],dst.with_name(dst.stem+"_even.mp4")) if src and t.get("pace") else (t["sec"],part)  # time changes only once it has its size
             if src and t.get("photo"): P.photo(OUTDIR/src,to,w,h,whole_-1/fps,fps,t["move"],t.get("blur",False),**as_laid(t))
@@ -2335,6 +2346,40 @@ def tracks(ctx, takes, secs, voices, starts, dur, out):
     under=[x and (through(files[x[0]],s),x[1],long[x[0]]+more-x[1]-d) for x,d,s in zip(under,secs,ctx["scenes"])]
     return voice, P.build_track([*scenes(heard_in),*([back,*scenes(under,AIR)] if files else []),*laid(False)], dur, out("sfx.wav"))
 
+def lines_at(ctx, secs, voices, starts):
+    """When each line is said in the film: [(scene, number of the line, from, to)]."""
+    out=[]; at=0
+    for s,d,(wav,sec),(on,skip) in zip(ctx["scenes"],secs,voices,starts):
+        if wav: out+=[(s["id"],n,max(at+on,at+on-skip+p["at"]),min(at+d,at+on-skip+p["at"]+p["sec"])) for n,p in enumerate((s.get("narr") or {}).get("parts") or [{"at":0,"sec":sec}])]
+        at+=d
+    return [x for x in out if x[3]>x[2]]
+def lips_match(j, ctx, s, t):
+    """Kept with the take: {wav: the voice, late: seconds by which its lips are later than that voice, None when it cannot be told}. None: nobody's lips had to follow a voice here, or the faces cannot be found."""
+    n=s.get("narr"); wav=n and n["wav"]
+    if not wav or not t.get("lead") or t.get("small") or not t.get("said") or outdated(ctx,s) or not faces.ready(): return None
+    if (t.get("lips") or {}).get("wav")!=wav:
+        P.check_stop(); j["step"]="Checking the lips against the voice"; rate=25; moves=faces.mouth(OUTDIR/t["clip"],rate)
+        t["lips"]={"wav":wav,"late":None if moves is None else proof.lips(moves,rate,P.read_wav(OUTDIR/wav),t["lead"])}
+    return t["lips"]
+
+def addon_key(ctx, model): st=ctx["settings"]; return f"{st['lora']}|{model}",{"weight":st.get("lora_weight",.8),"words":P.trigger(st["lora"])}
+def addon_plain(ctx):
+    """The film's add-on was tried with the model that draws, as it is set now, and the pictures looked the same with and without it. None: not tried."""
+    st=ctx["settings"]; model=st["imgmodel"] if st["imgmodel"]!="auto" else ctx.get("auto_model")
+    if not st.get("lora") or not model: return None
+    k,how=addon_key(ctx,model); x=models.stored("addons.json").get(k); return None if not x or not x["shows"] and x["how"]!=how else not x["shows"]
+def try_addon(j, ctx, s, model):
+    """Does the add-on change how this model draws? One small picture with it and one without, from the same seed, and one more pair when they look the same; once for the two of them, and again only when it did nothing and its strength or its words are others now."""
+    st=ctx["settings"]; k,how=addon_key(ctx,model); was=models.stored("addons.json").get(k)
+    if not st["qc_check"] or was and (was["shows"] or was["how"]==how): return
+    j["step"]="Checking the style add-on"; w,h=frame_size(ctx); z=min(1,(400000/(w*h))**.5); w,h=(max(256,round(x*z/16)*16) for x in (w,h)); words=picture_words(ctx,s)+P.FINE
+    pair=lambda seed: proof.style(*(faces.read(P.picture(words,model,w,h,lora,how["weight"],seed=seed)) for lora in (st["lora"],"")))
+    try:
+        far=pair(7)
+        if far<proof.STYLE: far=max(far,pair(8))  # before a good add-on is said to do nothing
+    except Exception as e: print("trying the add-on:",repr(e)[:300]); return  # the film goes on, nothing is said about it
+    with models.lock: models.store("addons.json",{**models.stored("addons.json"),k:{"shows":far>=proof.STYLE,"far":far,"how":how}})
+
 def examined(ctx, takes, secs, file):
     """What was looked at in this film, what was made again by itself, and what is wrong with the finished file: {faults, scenes, pictures, clips, lines, voices, words, again}. Only what really was looked at is counted."""
     st=ctx["settings"]; card=titles.card_sec(st); plan=sum(secs)+card; free=[]; at=0
@@ -2366,8 +2411,9 @@ def mix(j, ctx):
     if st["music"]:
         if stale: m=compose(j,ctx,dur,told)
         music=OUTDIR/m["wav"]
-    ctx["models"]=sorted({*ctx.get("models",[]),*origin.named()})
-    P.check_stop(); j["step"]="Mixing the sound"; mixed=P.master_mix(silent, voice, music, sfx, out("mixed.mp4"), [st[k]/100 for k in ("vol_voice","vol_music","vol_sfx")], any(map(speech,takes,ctx["scenes"])) or any(x["talk"] for x in ctx.get("sounds",[])))
+    ctx["models"]=sorted({*ctx.get("models",[]),*origin.named()}); at=lines_at(ctx,secs,voices,starts); clear={}
+    def under(heard): found,low=proof.covered(heard,at,st["autofix"]); clear.update(found); return low
+    P.check_stop(); j["step"]="Mixing the sound"; mixed=P.master_mix(silent, voice, music, sfx, out("mixed.mp4"), [st[k]/100 for k in ("vol_voice","vol_music","vol_sfx")], any(map(speech,takes,ctx["scenes"])) or any(x["talk"] for x in ctx.get("sounds",[])),*([under] if st["qc_check"] and at else []))
     final=OUTDIR/f"{fid}_film{uuid.uuid4().hex[:8]}.mp4"  # a new name each time: the browser may still be playing the old file
     pic=logo(ctx); pic=pic and OUTDIR/pic
     if text: j["step"]="Adding the text"; titles.finish(mixed, final, short, lettered(ctx), lang, said, pic, st["fps"], st["fade"], words)
@@ -2377,7 +2423,9 @@ def mix(j, ctx):
     ctx["checked"]=None
     if st["qc_check"]:
         j["step"]="Checking the film"
-        try: ctx["checked"]=examined(ctx,takes,secs,final.name)
+        try:
+            lips=[(s["id"],x["late"]) for s,t in zip(ctx["scenes"],takes) if (x:=lips_match(j,ctx,s,t)) and x["late"] is not None]; plain=addon_plain(ctx)
+            ctx["checked"]={**examined(ctx,takes,secs,final.name),"clear":clear.get("looked",0),"spoken":len(at),"lowered":clear.get("lowered",0),"covered":clear.get("covered",[]),"lips":len(lips),"late":[{"scene":s,"sec":x} for s,x in lips if abs(x)>=proof.OFF_LIPS],"addon":plain is not None}
         except Exception as e: print("checking the film:",repr(e)[:300])  # the film is there, only nobody looked at it
     old=[ctx.get("file"),*(x["file"] for x in ctx.get("exports",[]))]; ctx["file"]=final.name; ctx["had"]=had(ctx); ctx["exports"]=[]; ctx["said"]=said; ctx["spoke"]=spoke; ctx["words"]=words; ctx["built"]=signature(ctx); ctx["credited"]=made.rows(uses(ctx)); save(ctx)
     for f in tmp+[OUTDIR/x for x in old if x]:

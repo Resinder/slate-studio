@@ -24,8 +24,10 @@ async function walk(name){
 
   let fid="";
   await does("writes a storyboard",async()=>{
-    await open("make/film"); await page.locator("textarea:visible").first().fill("A robot finds a flower."); await page.getByText("Write storyboard").first().click();
-    await page.waitForURL(/film\/\w{12}/); fid=page.url().split("/").pop(); await until("three scenes",async()=>await page.locator(".card").count()===3);
+    await open("make/film"); await page.locator("textarea:visible").first().fill("A robot finds a flower.");
+    await until("how long each quality takes",()=>page.evaluate(()=>[...document.querySelectorAll("#quality small")].filter(x=>x.textContent).length>=2)); assert.equal(await page.locator("#quality input:checked").inputValue(),"good"); await press("#quality label:has([value=quick])");  // the walk makes this film many times: 1080p would take it minutes
+    await page.getByText("Write storyboard").first().click();
+    await page.waitForURL(/film\/\w{12}/); fid=page.url().split("/").pop(); await until("three scenes",async()=>await page.locator(".card").count()===3); assert.equal(await page.evaluate(()=>F.settings.upscale),"None");
   });
   await does("keeps the maker's notes of a series, typed one after the other, and shows what the series uses in the library",async()=>{
     const say=(to,b)=>fetch(U+to,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)}), S="Walk "+name, k=s=>page.locator(`[data-k=${s}]`), f=new FormData(); f.append("name",S+" Ada"); f.append("look","a woman");
@@ -393,6 +395,30 @@ async function walk(name){
     await press("[data-act=brandnew]"); await page.locator("#dialog input").fill("Kahve"); await out(); await says("#toast",/changed something/); await still("what was typed is lost"); await press("#dialog .end button >> nth=0"); await gone();
     await press("[data-act=brandnew]"); await out(); await gone();  // it was asked anew
     await open("library"); await press(".mhead [data-act=entry]"); await page.locator("[data-l=look]").fill("words"); await out(); await still("the entry is lost"); await press("#dialog [data-act=leavenow]"); await gone();
+  });
+  await does("opens somebody with many pictures at the top, where the pictures are",async()=>{
+    await open("library"); const id=await page.evaluate(async()=>{
+      const c=Object.assign(document.createElement("canvas"),{width:300,height:400}); c.getContext("2d").fillRect(0,0,300,400); const pic=await new Promise(r=>c.toBlob(r,"image/png")), f=new FormData();
+      for(const [k,v] of Object.entries({kind:"person",name:"Walk Top",look:"a tall woman"})) f.append(k,v); f.append("photo",pic,"a.png"); const {id}=await api("/library",f); await loadKept(); paintKept(); return id;
+    });
+    await press(`#kept [data-act=entry][data-id="${id}"]`); const at=await page.evaluate(()=>[$("#dialog").scrollTop,document.activeElement.tagName,!!$("#dialog .lookgrid")]);
+    await page.keyboard.press("Escape"); await page.locator("dialog[open]").waitFor({state:"hidden"}); await fetch(U+"library/"+id,{method:"DELETE"}); assert.deepEqual(at,[0,"H2",true]);
+  });
+  await does("keeps somebody from several sides: a photo at its side, and a picture from elsewhere",async()=>{
+    await open("library"); const id=await page.evaluate(async()=>{
+      const c=Object.assign(document.createElement("canvas"),{width:300,height:400}); c.getContext("2d").fillRect(0,0,300,400); window.sidePic=await new Promise(r=>c.toBlob(r,"image/png")); const f=new FormData();
+      for(const [k,v] of Object.entries({kind:"person",name:"Walk Side",look:"a tall woman"})) f.append(k,v); f.append("photo",sidePic,"a.png"); const {id}=await api("/library",f); await loadKept(); paintKept(); return id;
+    });
+    const side=(r,look="")=>page.locator(`#dialog [data-k="side${look}:${r}"] img`), fits=()=>page.evaluate(()=>$("#dialog").scrollWidth<=$("#dialog").clientWidth);
+    await press(`#kept [data-act=entry][data-id="${id}"]`); assert.equal(await page.locator("#dialog [data-act=sideopen]").count(),8); await press(`#dialog [data-k="side:back"]`);
+    await page.locator("#dialog [name=sidefile]").setInputFiles({name:"b.png",mimeType:"image/png",buffer:Buffer.from(await page.evaluate(async()=>[...new Uint8Array(await sidePic.arrayBuffer())]))}); await side("back").waitFor(); assert(await fits(),"wider than the window");
+    await page.keyboard.press("Escape"); await page.locator("dialog[open]").waitFor({state:"hidden"});
+    const give=async()=>{await page.evaluate(()=>giveTo(new File([sidePic],"c.png",{type:"image/png"}))); await page.locator("#give [data-give=who]").selectOption(id);};
+    await give(); await page.locator("#give [data-give=role]").selectOption("back"); await says("#give",/takes its place/); await page.locator("#give [data-give=role]").selectOption("left"); assert(await fits(),"wider than the window"); await press("#give .primary"); await side("left").waitFor();
+    await page.keyboard.press("Escape"); await page.locator("dialog[open]").waitFor({state:"hidden"}); await give(); await page.locator("#give [name=given]").fill("Walk coat"); await press("#give .primary"); await says("#dialog",/Walk coat/);
+    await press("#dialog .lookdiff summary"); await page.locator("#dialog [data-differs=clothes]").fill("yellow coat"); await page.keyboard.press("Tab"); await says("#dialog .lookdiff summary",/yellow coat/); assert(await fits(),"wider than the window"); await until("kept",async()=>(await get("library")).items.find(e=>e.id===id).looks[0].changes.clothes==="yellow coat");
+    const e=(await get("library")).items.find(e=>e.id===id); await page.keyboard.press("Escape"); await page.locator("dialog[open]").waitFor({state:"hidden"}); await fetch(U+"library/"+id,{method:"DELETE"});
+    assert.deepEqual([e.pictures.map(p=>p.role).sort(),e.looks.map(l=>l.name)],[["back","left"],["Walk coat"]]);
   });
   await does("takes many files into the library at once, and what fails stays with the reason",async()=>{
     await open("library"); await page.evaluate(async()=>{

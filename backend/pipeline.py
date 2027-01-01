@@ -1082,10 +1082,20 @@ def build_track(items, total_dur, out):
     ff(*cmd)
     return out
 
-def master_mix(video, voice, music, sfx, out, volume=(1,1,1), mixed=False):
+def turned_down(parts, soft=.3):
+    """The filter that makes a sound quieter in some parts of it, [(from, to, dB)], and goes there and back softly."""
+    one=[]
+    for a,b,d in sorted(parts):
+        if one and a-one[-1][1]<2*soft: one[-1]=(one[-1][0],max(b,one[-1][1]),max(d,one[-1][2]))  # two lines close together: not up and down again between them
+        else: one.append((a,b,d))
+    how=lambda some: "volume=eval=frame:volume='pow(10,-("+"+".join(f"{d:.1f}*clip(min(t-{a-soft:.2f},{b+soft:.2f}-t)/{soft},0,1)" for a,b,d in some)+")/20)'"
+    return ",".join(["asetnsamples=256:p=0",*(how(one[n:n+50]) for n in range(0,len(one),50))])  # ffmpeg takes no more than 100 in one formula
+
+def master_mix(video, voice, music, sfx, out, volume=(1,1,1), mixed=False, under=None):
     """Film audio master: loudnorm narration, duck music under it, then bring the whole mix to -14 LUFS, the level of
     streaming sites, with peaks under -1.5 dB. volume: of voice, music and effects; 1 is Slate's own balance. Copies video if no audio.
-    The voice keeps its own loud and soft. mixed: sounds of the user's own speak in it too, and those are as loud as they are: then it is evened out."""
+    The voice keeps its own loud and soft. mixed: sounds of the user's own speak in it too, and those are as loud as they are: then it is evened out.
+    under: hears {voice, music, sfx} as they are in the mix, one row of numbers each, 16000 a second, only what words are made of, and says what is turned down where: {music|sfx: [(from, to, dB)]}."""
     vdur=ff_dur(video); cmd=["-i",video]; idx={}; n=1
     for key,path in (("voice",voice),("music",music),("sfx",sfx)):
         if path: cmd+=["-i",str(path)]; idx[key]=n; n+=1
@@ -1108,6 +1118,16 @@ def master_mix(video, voice, music, sfx, out, volume=(1,1,1), mixed=False):
         mix.append("[m]")
     if "sfx" in idx:
         fc.append(f"[{idx['sfx']}:a]volume={0.7*volume[2]:.3f}[s]"); mix.append("[s]")
+    if under and "voice" in idx and len(mix)>1:
+        parts={k:Path(out).with_name(f"{Path(out).stem}_{k}.raw") for k in idx}
+        try:
+            ff(*cmd,"-filter_complex",";".join(fc+[f"{x}highpass=f=300,lowpass=f=4000,aresample=16000,aformat=sample_fmts=flt:channel_layouts=mono[h{k}]" for k,x in zip(idx,mix)]),*(y for k,f in parts.items() for y in ("-map",f"[h{k}]","-t",f"{vdur:.3f}","-f","f32le",f)))
+            low=under({k:np.fromfile(f,np.float32) for k,f in parts.items()})
+            for n,k in enumerate(idx):
+                if low.get(k): fc.append(f"{mix[n]}{turned_down(low[k])}[l{k}]"); mix[n]=f"[l{k}]"
+        except Exception as e: print("is a line covered:",repr(e)[:300])  # the film is mixed as it is
+        finally:
+            for f in parts.values(): f.unlink(missing_ok=True)
     fc.append("".join(mix)+f"amix=inputs={len(mix)}:duration=longest:normalize=0"); gain=0
     if "voice" in idx or "music" in idx:  # effects alone keep their level: a quiet scene stays quiet
         lufs=float(re.findall(r"I:\s+(\S+) LUFS",ff(*cmd,"-filter_complex",";".join(fc)+",ebur128[a]","-map","[a]","-t",f"{vdur:.3f}","-f","null","-"))[-1])

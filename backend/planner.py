@@ -3,6 +3,7 @@ Any OpenAI-compatible chat API works (local Ollama by default, others through SL
 import http.client, os, re, json, queue, threading, uuid, urllib.error, urllib.request
 import draw, finish, levels, moments, stage
 from config import ACTING, VOICE_HOW, MOTION_EN, SHOTS, ANGLES, LENSES, LIGHTS, TRANSITIONS, LANG_NAMES
+from words import languages
 
 SAME = "the language of the text above"  # instead of the name of a language
 LLM_BASE  = os.getenv("SLATE_LLM_BASE", "http://127.0.0.1:11434/v1")
@@ -470,18 +471,25 @@ def sorted_out(look, kind, fields):
 
 SEEN = {"place":("light, state, view","light: the time of day and the light. state: the weather and what has happened to the place, such as wet ground, broken windows, decorated for a feast. view: only when another side or part of it is wanted, which one"),
     "object":("state, view","state: what has happened to it, such as broken, dirty, wrapped. view: only when it is seen from another side or opened, such as seen from behind")}
+LOOK_FIELDS = {"person":("hair","build","clothes","state","age","view"),**{k:tuple(names.split(", ")) for k,(names,_) in SEEN.items()}}
+QUOTED = 'For each field that changes, "words" holds the words of the text that say so, copied exactly and no more than that field needs, and "seen" what is to be seen then. Everything the text says stands in a field, nothing is lost. Leave every other field out: what the text does not speak of stays as it is, so no colour, no clothes and no light of your own. '
 def look_change(words, who="person", kind="person"):
-    """What a user says is different about somebody (or a place: light, state, view; or a thing: state, view) -> ({hair, build, clothes, state, age}, how they speak now), in English and as things that can be seen; None when the writer does not answer."""
-    ask=(f"A picture model draws the same {who} again, but: {words}\nSay what is to be seen, in English, in these fields: hair, build, clothes, state, age. Leave out what does not change, and never describe the face itself. "
-         "build: name the parts, such as round full cheeks, double chin, broad waist. state: illness, tiredness or a wound shown by the skin, the eyes and the hair, such as pale skin, dark circles under the eyes, sweaty forehead; never a red nose. "
-         "age: the age and its signs, such as at 50, first grey hairs, fine lines round the eyes. how: how the voice sounds then, in at most five words of the language of the user, or empty when it stays the same. "
-         "Output ONLY JSON: {\"hair\":\"\",\"build\":\"\",\"clothes\":\"\",\"state\":\"\",\"age\":\"\",\"how\":\"\"}")
+    """What a user says is different about somebody (or a place: light, state, view; or a thing: state, view) -> ({hair, build, clothes, state, age, view}, how they speak now), in English and as things that can be seen; None when the writer does not answer.
+    Each answer has to name the words it comes from: what comes from none, or only from those that name the side, was made up."""
+    said=in_english(words) or words  # sorting and translating at once goes wrong too often
+    ask=(f"A picture model draws the same {who} again. What is different: {said}\nSort it into these fields: hair, build, clothes, state, age, view, how. {QUOTED}Never describe the face itself. "
+         "build: words such as heavier or thinner become the parts that show it, such as round full cheeks, double chin, broad waist. clothes: also what is on the head, put on or taken off. state: what they do with the body or hold, such as the arms raised, and wounds; only illness and tiredness become their signs on the skin, the eyes and the hair, such as pale skin, dark circles under the eyes, sweaty forehead; never a red nose. "
+         "age: time that has passed becomes an age and its signs, such as at 50, first grey hairs, fine lines round the eyes. view: only the side they are seen from and where they face, such as seen from behind. how: only the voice, when an illness or the age changes it: how it sounds, in at most five words; state or age is filled then too. "
+         'Output ONLY JSON: {"field":{"words":"","seen":""}}')
     if kind!="person":
-        names,told=SEEN[kind]; ask=f"A picture model draws the same {who} again, but: {words}\nSay what is to be seen, in English, in these fields: {names}. Leave out what does not change. {told}. Output ONLY JSON: "+json.dumps(dict.fromkeys(names.split(", "),""))
+        names,told=SEEN[kind]; ask=f"A picture model draws the same {who} again. What is different: {said}\nSort it into these fields: {names}. {QUOTED}{told}. Output ONLY JSON: "+'{"field":{"words":"","seen":""}}'
     try:
         got=json.loads(re.search(r"\{.*\}",_llm_chat([{"role":"system","content":f"You describe pictures of {'people' if kind=='person' else 'places and things'}. Output ONLY valid JSON."},{"role":"user","content":ask}],as_json=True),re.S).group(0))
-        say=lambda k: v if (v:=" ".join(str(got.get(k) or "").split()))[:200] and not NO_MOOD.fullmatch(v) else ""
-        out={k:v[:200] for k in (("hair","build","clothes","state","age") if kind=="person" else SEEN[kind][0].split(", ")) if (v:=say(k))}; return (out,say("how")[:120]) if out else None
+        bag=lambda x: set(re.findall(r"\w+",str(x or "").casefold())); got={k:x for k,x in got.items() if isinstance(x,dict)}; side=bag(got.get("view",{}).get("words")); all_=bag(said)
+        def say(k):
+            x=got.get(k,{}); v=" ".join(str(x.get("seen") or "").split()); of=bag(x.get("words"))
+            return v if v and not NO_MOOD.fullmatch(v) and of and of<=all_ and (k=="view" or not of<=side) else ""
+        out={k:v[:200] for k in LOOK_FIELDS[kind] if (v:=say(k))}; return out or {"state":said[:200]},say("how")[:120]
     except Exception as e: print("look_change:", repr(e)[:200])
 
 def younger(look, years):
@@ -498,8 +506,9 @@ def younger(look, years):
     except Exception as e: print("younger:", repr(e)[:200]); return {}
 
 def in_english(words):
-    """A description of a voice, of how somebody speaks, of sounds or of a change to a video, in English. None when the writer does not answer."""
-    try: return " ".join(_llm_chat([{"role":"system","content":"You translate short descriptions of a voice, of a way to speak, of sounds or of a change to a video into plain English. Keep the meaning and names like image 1, and add nothing. Output ONLY the translation, in lower case."},{"role":"user","content":words}],timeout=120).split()).strip(' ."“”')[:600] or None
+    """A description of a voice, of how somebody speaks, of sounds, of a change to a video or of how somebody looks, in English. None when the writer does not answer.
+    shortcut: it is told the languages of the pages, or else a single word such as "hasta" is taken for Spanish; tell it the one of the user when there are many."""
+    try: return " ".join(_llm_chat([{"role":"system","content":f"You translate short descriptions of a voice, of a way to speak, of sounds, of a change to a video, or of how somebody or something looks and from where they are seen, into plain English. The text is in {' or '.join(LANG_NAMES[x] for x in reversed(languages()))}. Keep the meaning and names like image 1, and add nothing. Output ONLY the translation, in lower case."},{"role":"user","content":words}],timeout=120).split()).strip(' ."“”')[:600] or None
     except Exception as e: print("in_english:", repr(e)[:200])
 
 def music(words, parts, story, seconds, spoken, lyrics, ends, given):

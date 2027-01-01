@@ -94,7 +94,7 @@ Feature design docs live beside this file in `docs/`.
 - A film or an ad about people, places and products of your library, chosen before the storyboard is written
 - An ad from a web page: the product's name, description and picture, read from the shop's page
 - One ad for each of several products, from one brief; what is true about a product is kept with it in the library, for every later ad
-- A film or an ad from a finished script, word for word: pasted, or from a PDF, Word, Final Draft or text file
+- A film or an ad from a finished script, word for word: pasted, or from a PDF, Word, Final Draft or text file; the column of what is said in a table may be headed voice or narrator
 - Other openings of a film or an ad to compare: three first scenes to choose from, each a film of its own
 - Shorter versions of a finished film or ad, 6 to 60 seconds long, from the scenes it already has
 - With the keyboard: past the menu in one step, and into each new page; a page that cannot be read says why and tries again
@@ -144,9 +144,13 @@ Feature design docs live beside this file in `docs/`.
 - Export: small enough to send, sound only, a GIF, and the loudness of television (#363)
 - On a phone, what is new after an update no longer covers your own work (#364)
 
-## Under way
-- 1080p with detail and sound effects by default where the computer can (#304)
-- Checks for covered words, lips against the voice, and add-ons without effect (#307)
+**1 January 2027**
+- Measured with 12, 8 and 6 GB of a card: films and moving lips work there, and Setup and Models advise by that and no longer by the size of the files (#368)
+- Somebody with many pictures opens at the pictures, not below them (#365)
+- One choice for the quality of a new film, with its time on this computer: 1080p, fine detail and sound effects where the computer can (#304)
+- The check of a film finds words that something covers, lips that are late, and an add-on that does nothing (#307)
+- Somebody from every side, drawn or from your own photos, for each look; a scene is drawn from the side it shows, and a result goes to somebody in the library (#366)
+- A new look says only what was said, and the opened look shows what scenes are told, to change or to empty (#367)
 
 ## Prioritized backlog
 The reasons behind this order are in [needs-analysis.md](needs-analysis.md).
@@ -154,6 +158,9 @@ The reasons behind this order are in [needs-analysis.md](needs-analysis.md).
 **P1 — clear and easy to use (next)**
 - #347 Models page: which files your own workflows can use, and sound, upscalers and VAEs sorted by what they do;
   a newer version compared with the one you have, and updated with one button
+- #366 Sides of a place and of a thing, a scene that says which side it took and lets you choose another, and a 3D model kept with a person or a place. The sides of a person are there: drawn or your own, for each look, and a scene takes the one it shows
+- The check of lips and of style add-ons tried on real takes and real add-ons: until now only on made-up ones (#307)
+- #368 Setup says before the download about how long a scene takes, and offers films from still pictures where no video model runs. What works on 6, 8 and 12 GB is measured ([measurements.md](measurements.md)); HD scenes, the speech engines and a real small card are not
 - Several words on a picture, each with its own time, place and colour
 - The rest of the interface in Turkish
 

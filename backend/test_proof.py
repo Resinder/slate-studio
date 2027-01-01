@@ -118,6 +118,84 @@ def test_examined():
     x=look(); assert x=={"faults":[{"what":"black","at":2.0,"to":3.0}],"scenes":2,"pictures":1,"clips":1,"lines":0,"voices":0,"words":0,"again":1},x
     assert [f["what"] for f in look((3,5))["faults"]]==["length","black"]
     takes[0]["source"]="a.mp4"; assert look()["faults"]==[]
+def test_covered():
+    """In the real mix: music goes down under a voice by itself, a loud effect is turned down under the line it covers and nowhere else, and what cannot be cured is named."""
+    from pathlib import Path
+    import tempfile
+    d=Path(tempfile.mkdtemp()); sec=8; P.ff("-f","lavfi","-i",f"color=s=64x64:r=10:d={sec}",d/"v.mp4"); a=np.zeros(sec*RATE,np.float32); one=voice(140,.8,-.2,.8); a[RATE:RATE+len(one)]=one; a[5*RATE:5*RATE+len(one)]=one; P.write_wav(d/"voice.wav",a)
+    def hiss(level, *at):
+        x=np.fft.rfft(RNG.normal(0,1,sec*RATE)); hz=np.fft.rfftfreq(sec*RATE,1/RATE); x[(hz<300)|(hz>4000)]=0; x=np.fft.irfft(x); x*=level/x.std()*np.repeat([n in at for n in range(sec)],RATE); P.write_wav(d/"fx.wav",x); return d/"fx.wav"
+    lines=[("a",0,1,2.8),("b",1,5,6.8)]
+    def mixed(fx, music=False, mend=True, level=1):
+        got=[]; out=d/"m.mp4"
+        def under(heard): got.append(proof.covered(heard,lines,mend)); return got[0][1]
+        P.master_mix(d/"v.mp4",d/"voice.wav",fx if music else None,None if music else fx,out,(1,1,level),False,under); assert not list(d.glob("*.raw")); return *got[0],P.read_wav(out)
+    good={"looked":2,"lowered":0,"covered":[]}
+    x,low,_=mixed(hiss(.02,*range(sec))); assert x==good and not low["sfx"],x                       # a calm sea under it
+    x,low,_=mixed(hiss(.3,0,3,4,7)); assert x==good and not low["sfx"],x                              # loud, but between the lines
+    x,low,_=mixed(hiss(.1,*range(sec)),music=True); assert x==good and not low["music"],x             # music makes room by itself
+    fx=hiss(.2,1,2,3); x,low,after=mixed(fx); assert x=={**good,"lowered":1} and len(low["sfx"])==1 and low["sfx"][0][:2]==(1,2.8),(x,low)
+    P.master_mix(d/"v.mp4",d/"voice.wav",None,fx,d/"n.mp4"); plain=P.read_wav(d/"n.mp4"); db=lambda x,s: 20*np.log10(np.sqrt((x[int(s*RATE):int((s+.15)*RATE)]**2).mean())+1e-9)
+    assert db(plain,1.82)-db(after,1.82)>4 and abs((db(plain,3.5)-db(plain,5.1))-(db(after,3.5)-db(after,5.1)))<1.5                 # in the rest between two words it is quieter, after the line as loud as before
+    x,low,_=mixed(fx,mend=False); assert x=={**good,"covered":[{"scene":"a","n":0,"by":"sfx"}]} and not low["sfx"],x
+    x,low,_=mixed(hiss(.3,5,6),level=2); assert x=={**good,"covered":[{"scene":"b","n":1,"by":"sfx"}]} and low["sfx"][0][2]==proof.MOST,(x,low)
+    many=P.turned_down([(n*3,n*3+2,6) for n in range(150)]); P.write_wav(d/"long.wav",np.full(RATE,.1,np.float32)); P.ff("-i",d/"long.wav","-af",many,d/"out.wav")  # a long film
+    assert P.turned_down([(1,2,5),(2.2,3,9)]).count("clip")==1
+def mouth_of(a, late, n, rate=25):
+    """How a mouth moves that says a: where the voice changes, with a tremble."""
+    step=RATE//rate; e=np.sqrt((a[:len(a)//step*step].reshape(-1,step)**2).mean(1)); o=np.zeros(n); at=round((.3+late)*rate); e=e[:n-at]; o[at:at+len(e)]=(e/e.max())**.6; return np.abs(np.diff(o,prepend=0))+abs(RNG.normal(0,.02,n))
+def test_lips():
+    talk=voice(130,.7,-.3,1.1,-.5,.4,-.2,.9); n=round((len(talk)/RATE+.8)*25)
+    for late in (0,.08,.48,-.2): x=proof.lips(mouth_of(talk,late,n),25,talk,.3); assert x is not None and abs(x-late)<=.08,(late,x)
+    assert proof.lips(np.abs(RNG.normal(0,1,n)),25,talk,.3) is None and proof.lips(np.zeros(n),25,talk,.3) is None      # somebody who chews, and nobody who moves
+    assert proof.lips(mouth_of(talk,0,n)[:20],25,talk,.3) is None
+def test_mouth():
+    """A drawn face, and a finder that knows where it is: only the mouth counts, not the head."""
+    import cv2
+    from pathlib import Path
+    import tempfile
+    d=Path(tempfile.mkdtemp()); at=lambda n: 160+10*np.sin(n/9); faces=film.faces; n=75; row=lambda n,w=120.: [at(n)-60,50,w,150,at(n)-25,100,at(n)+25,100,at(n),125,at(n)-20,155,at(n)+20,155,.9]
+    def clip(open_):
+        for i in range(n):
+            im=np.full((240,320,3),90,np.uint8); x=int(at(i)); cv2.ellipse(im,(x,125),(60,80),0,0,360,(170,190,220),-1); [cv2.circle(im,(x+k,100),7,(40,30,30),-1) for k in (-25,25)]; cv2.ellipse(im,(x,155),(20,2+int(14*open_(i))),0,0,360,(30,20,90),-1); cv2.imwrite(str(d/f"{i:03}.png"),im)
+        P.ff("-framerate","25","-i",d/"%03d.png","-c:v","libx264","-crf","12","-pix_fmt","yuv420p",d/"c.mp4"); return d/"c.mp4"
+    class Net:
+        def __init__(self, *more): self.n=0; self.more=more
+        def setInputSize(self, size): self.size=size
+        def detect(self, im): i=min(self.n*5,n-1); self.n+=1; return 1,np.array([[*(v/2 for v in r[:14]),.9] for r in (row(i),*self.more)],np.float32)
+    was=faces.nets
+    try:
+        talks=clip(lambda i: abs(np.sin(i/3)) if 25<=i<50 else 0); faces.nets=lambda net=Net(): (net,None); m=faces.mouth(talks); assert len(m)==n and m[27:48].mean()>4*max(m[2:23].mean(),m[53:].mean()),(m[27:48].mean(),m[2:23].mean())
+        faces.nets=lambda net=Net(row(0)): (net,None); assert faces.mouth(talks) is None                 # two people: nobody knows who speaks
+    finally: faces.nets=was
+def test_checks_in_film():
+    """What the film keeps of these checks, and what the page is told."""
+    ctx=film.create("x","film","",{"lang":"en","fade":False,"card":False},planner.normalize_plan({"scenes":[{"visual":"sea","narration":"One."},{"visual":"sky","narration":"Two."}]}))
+    ctx["scenes"][0]["narr"]={"wav":"a.wav","sec":2,"parts":[{"at":0,"sec":.8,"wav":"b.wav"},{"at":1.2,"sec":.8,"wav":"c.wav"}]}; ctx["scenes"][1]["narr"]={"wav":"d.wav","sec":3}; a,b=(s["id"] for s in ctx["scenes"])
+    got=film.lines_at(ctx,[4,3],[(OUT/"a.wav",2),(OUT/"d.wav",3)],[(.5,.3),(.3,0)]); assert [(x[0],x[1],round(x[2],2),round(x[3],2)) for x in got]==[(a,0,.5,1),(a,1,1.4,2.2),(b,0,4.3,7)],got  # without what a trim took away, and not longer than its scene
+    ctx["checked"]={"covered":[{"scene":a,"n":1,"by":"music"}],"late":[{"scene":b,"sec":.5}]}; assert film.misheard(ctx,ctx["scenes"][0])==[{"n":1,"what":"covered","by":"music"}] and film.misheard(ctx,ctx["scenes"][1])==[{"n":0,"what":"lips","sec":.5}]
+def test_addon():
+    """An add-on that changes nothing is said, after two tries, and once: again only when its strength or its words are others. One that shows is never tried again."""
+    import cv2
+    was=P.picture,P.trigger; drawn=[]; word=[""]; P.trigger=lambda l: word[0]; y,x=np.mgrid[:270,:480]
+    def photo(seed): r=np.random.default_rng(seed); im=np.dstack([90+60*np.sin(x/70+seed+c)+40*np.cos(y/50+c) for c in range(3)]); return np.clip(im+cv2.resize(r.normal(0,25,(60,100,3)),(480,270)),0,255).astype(np.uint8)
+    kind=[""]
+    def picture(words, model, w, h, lora="", weight=.8, src=None, change=1., seed=None):
+        drawn.append((lora,seed)); im=photo(seed)
+        if lora: im={"pixels":lambda: cv2.resize(cv2.resize(im,(48,27)),(480,270),interpolation=0)//64*64,"grey":lambda: cv2.cvtColor(cv2.cvtColor(im,6),8),"":lambda: np.clip(im*1.02+1,0,255).astype(np.uint8)}[kind[0]]()
+        f=OUT/f"drawn{len(drawn)}.png"; cv2.imwrite(str(f),im); return f
+    P.picture=picture; home=film.models.DATA; film.models.DATA=OUT; ctx=film.create("x","film","",{"lang":"en","lora":"none","imgmodel":"m"},planner.normalize_plan({"scenes":[{"visual":"sea"}]})); s=ctx["scenes"][0]
+    def tried(lora, how="", **settings): kind[0]=how; ctx["settings"]|={"lora":lora,**settings}; drawn.clear(); film.try_addon({},ctx,s,"m"); return len(drawn),film.addon_plain(ctx)
+    try:
+        assert film.addon_plain(ctx) is None
+        assert tried("none")==(4,True) and {n for _,n in drawn}=={7,8} and tried("none")==(0,True) and film.view(ctx)["addon_plain"]
+        assert film.addon_plain({**ctx,"settings":{**ctx["settings"],"lora_weight":1.2}}) is None and tried("none","pixels",lora_weight=1.2)==(2,False) and tried("none")==(0,False)
+        assert tried("grey","grey")==(2,False)
+        assert tried("worded")==(4,True); word[0]=", pixel art"; assert tried("worded","pixels")==(2,False)
+        assert tried("off",qc_check=False)==(0,None)
+        def broken(*a,**k): raise RuntimeError("out of memory")
+        P.picture=broken; assert tried("bad",qc_check=True)[1] is None
+    finally: P.picture,P.trigger=was; film.models.DATA=home
 def test_film():
     takes=[]; said=[]; ears=[]; n=iter(range(999)); real=P.g_voice,P.g_lines,P.release,captions.heard_in,captions.dub.hears; P.release=lambda e: None; P.g_lines=lambda *a,**k: None
     def speak(text, like=None, plain=None, **more):

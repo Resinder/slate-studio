@@ -182,6 +182,8 @@ the good ones too, for the people at the edge are too small for it. So Slate Stu
 **5. Two of the three engines could go, and are gone (December 2026).** SwarmUI only passed work on to ComfyUI, and of
 VoiceStudio only the speech model was used. ComfyUI is worth keeping. The reasons and the steps are in #60 and in [architecture.md](architecture.md).
 
+What was tried and measured, with its limits, is in [measurements.md](measurements.md).
+
 ## Not planned
 
 - **User accounts, teams, cloud.** Slate runs on one machine for one person.

@@ -13,7 +13,7 @@ def fill():
     """One of everything, with the oddities a real one has."""
     pic,wav=TMP/"p.png",TMP/"v.wav"; pic.write_bytes(cv2.imencode(".png",np.full((40,60,3),(20,20,200),np.uint8))[1].tobytes()); wav.write_bytes(b"RIFF"+b"\1"*3_000_000)
     ada=library.put(image=pic,sample={"wav":wav,"name":"From “A <b>film</b>”","sec":3.5},name="Ada & Söhne",look="a <tall> woman",kind="person",own=True,speed=1.2); cup=library.put(name="Cup",kind="object",about="Keeps <tea> hot.")
-    library.put(ada["id"],looks=[{"name":"Ill","words":"pale","file":pic,"alike":.4,"of":ada["image"]}],samples=[{"mood":"sad","wav":wav,"sec":3}],pictures=[{"role":"back","file":pic}],facts={"age":"34"},tags=["lead"],liked=True)
+    library.put(ada["id"],looks=[{"id":"a1b2c3","name":"Ill","words":"pale","file":pic,"alike":.4,"of":ada["image"]}],samples=[{"mood":"sad","wav":wav,"sec":3}],pictures=[{"role":"back","file":pic},{"role":"left","look":"a1b2c3","file":pic,"alike":.7,"agreed":True}],facts={"age":"34"},tags=["lead"],liked=True)
     sign=np.full((60,200,3),255,np.uint8); sign[10:50,20:180]=(20,150,30); b=brands.put(sign=sign,name="Kahve",line="Since 1921",about="a\nb",voice="lib:"+ada["id"]); brands.put(name="Bare")
     presets.write([{"id":"a"*12,"name":"Mine","at":5.0,"style":"oil"*1300,"voice":"lib:"+ada["id"],"settings":{"fmt":"Custom","cw":64,"musicstyle":"jazz & <soul>"}}])
     spoken.keep([{"write":"Nguyen","say":"win","lang":""},{"write":"Slate","say":"sleyt","lang":"tr"}]); flow.write({"id":"b"*12,"name":"Sky","at":1.0,"makes":["image"],"graph":GRAPH,"use":{"as":"picture","at":{"words":"1.text"},"values":{}}}); return ada,cup,b

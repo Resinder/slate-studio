@@ -5,6 +5,9 @@ The first number below is the version of this copy: the program shows it, and .g
 
 ## 0.9
 
+- New films are made in 1080p, with fine detail and sound effects when their models are there. Quality offers a quick look, good or best, and says how long each takes on your computer.
+- Smaller graphics cards: films with moving lips, music and effects were tried with 12, 8 and 6 GB, and work. Setup now suggests them there too.
+- Words stay clear: where music or a sound covers what somebody says, it goes down for that line. The check of a film also names lips that are late and a style add-on that changes nothing.
 - What happened to somebody stays: a cut, sweat or a torn shirt shows in every scene after it, changes and heals from scene to scene, and goes on into the next episode. The writer notes it, the storyboard shows it, and you can change all of it.
 - Slate Studio tells you when there is a new version of it. In Setup you can also have new versions installed by themselves whenever it starts.
 - This is the first version with a number. Setup shows it, tells what is new after an update, and can go back to the version before.
@@ -25,6 +28,9 @@ The first number below is the version of this copy: the program shows it, and .g
 - See the course of the story over the storyboard: how tense each scene is, who appears where, and what is still open. The writer guesses, you move it, and the next episode of a series begins with what is open.
 - Scenes in which somebody speaks stay sharp. Before, small squares could cover the picture from beginning to end.
 - False subtitles in invented words are much rarer in scenes in which somebody speaks. Slate now also looks for them in every clip, and makes a clip that has them again.
+- Keep somebody from every side: from the left, from behind, from above, the face up close. One click draws what is missing, or use your own photos. A scene that shows them from a side is drawn from that picture, so the back of the coat stays the same in the whole film.
+- A look in the library shows under “What is different” what your scenes are told about it, and you can change or empty each part. Slate Studio no longer adds clothes or hair that you did not speak of.
+- A picture that you made or found can go to somebody in the library straight from its result: as one of their sides, or as another look.
 - Before a picture is animated, Slate Studio looks whether somebody of the cast is in it twice, or as a body without a head, and draws it again.
 - A series keeps your own notes: what is really true, and from which episode it may come out. Until then the writer does not hear it. The library can show only what one project or series uses.
 - The film page has four steps, with one main button for what comes next.

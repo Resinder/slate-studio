@@ -58,8 +58,10 @@ def changes(e, ideas, words, inside=False):
             else: out[f]=", ".join(x for x in (out.get(f),older(e["facts"]) if k=="Older" else v) if x)
     if words:
         got,said=planner.look_change(words,e["facts"].get("who") or e["facts"].get("what") or {"object":"thing"}.get(e["kind"],e["kind"]),e["kind"]) or ({"state":words},"")  # without the writer their own words have to do
-        for f,v in got.items(): out[f]=", ".join(x for x in (out.get(f),v) if x)
+        for f,v in got.items():
+            if not set(re.findall(r"[^\W_]+",v.casefold()))<=set(re.findall(r"[^\W_]+",e["facts"].get(f,"").casefold())): out[f]=", ".join(x for x in (out.get(f),v) if x)  # what the entry says already is no change
         if said: how.append(said)
+        out=out or {"state":words}
     return {f:v[:200] for f,v in out.items()},", ".join(how)[:120]
 
 def asked(e, new, strong=False, close=False):
@@ -161,10 +163,13 @@ def make(j, eid, ideas=(), words="", name="", lid="", after=""):
             pic=turned(j,e,YAW[new["view"]],Path(tmp)) if set(new)=={"view"} and new["view"] in YAW and e["kind"]=="object" and M.has("solid") else None
             made=not pic and "view" in new; pic=pic or view(j,base,e,new,here,after)
         return keep(eid,lid,changes=new,how=how,file=Path(pic),of=of,after=after,made=made,alike=like,still=still,agreed=False,words=said,name=name,sorted=bool(known))
+def own(e, pic):
+    """What a look with this picture of the user's own is like."""
+    base=e["image"] and library.file(e["id"],e["image"]); return {"file":pic,"of":"","alike":likeness(base,pic) if base and e["kind"]=="person" else None,"still":False,"made":False,"agreed":True}
 def photo(eid, lid, pic, painted=False):
     """The user's own picture of a look. painted: it is the picture of the look with a part drawn anew, so what is known about that one stays, and only the face is compared again."""
-    e=library.get(eid); old=one(e,lid); base=e["image"] and library.file(eid,e["image"]); like=likeness(base,pic) if base and e["kind"]=="person" else None
-    return keep(eid,lid,file=pic,alike=old["alike"] if like is None else like) if painted else keep(eid,lid,file=pic,of="",alike=like,still=False,made=False,agreed=True)
+    e=library.get(eid); old=one(e,lid); new=own(e,pic)
+    return keep(eid,lid,file=pic,alike=old["alike"] if new["alike"] is None else new["alike"]) if painted else keep(eid,lid,**new)
 
 def heard(eid):
     """The entry, when it can have an ambience."""

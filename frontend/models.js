@@ -7,8 +7,8 @@ let I=null, loads=[], loadTimer=0, scanTimer=0;
 let card=null;                       // what the dialog shows: {c, own (installed), set, v (version), files}
 
 const gb=n=>n>=1e12?(n/1e12).toFixed(1)+" TB":n>=1e9?(n/1e9).toFixed(n<1e10?1:0)+" GB":Math.max(1,Math.round(n/1e6))+" MB";
-const FIT={fits:["good","Fits your card"],slow:["mid","Runs, but slowly"],large:["low","Needs a larger card"]};
-const FITNOTE={slow:"It is larger than your card's memory, so part of it works from the much slower system memory.",large:"It is larger than your card and system memory together can handle. You can download it, but it will probably not run here."};
+const FIT={fits:["good","Fits your card"],works:["good",tr("Works on your card")],slow:["mid","Runs, but slowly"],large:["low","Needs a larger card"]};
+const FITNOTE={works:tr("It is larger than your card's memory, so part of it works from system memory. That was tried with this much memory, and hardly takes longer."),slow:"It is larger than your card's memory, so part of it works from the much slower system memory.",large:"It is larger than your card and system memory together can handle. You can download it, but it will probably not run here."};
 const tags=(c,fit=c.fit,got)=>`<div class="tags">${got?`<span class="good">On this computer</span>`:""}${FIT[fit]?`<span class="${FIT[fit][0]}">${FIT[fit][1]}</span>`:""}${c.paid?`<span class="mid">${c.paid==="always"?"Paid on Civitai":"Paid until "+freeFrom(c.paid)}</span>`:""}${c.gated&&!got?`<span class="mid">${tr("Terms to accept once")}</span>`:""}${c.ads===false?`<span class="mid">Not for ads</span>`:""}</div>`;
 // what stands before a file on Hugging Face (NO in models.py; none: no account yet), and the way through
 const DOOR={none:tr("The maker gives this model only to people with a free Hugging Face account who accept its terms. Press Download, and Slate Studio shows how."),
@@ -67,7 +67,7 @@ async function loadMine(){
 // what suits this computer, and one button that gets all of it
 const bytesOf=sets=>[...new Map(sets.flatMap(s=>s.files).filter(f=>!f.here).map(f=>[f.path,f.size])).values()].reduce((a,x)=>a+x,0);  // sets share files
 function paintRig(){
-  if(!I||!$("#rig")) return; const h=I.hardware, sets=I.sets.filter(s=>!s.instead), good=sets.filter(s=>s.advised), fast=good.filter(s=>s.fit==="fits").length, slow=good.filter(s=>s.fit==="slow").length, rest=sets.length-good.length;
+  if(!I||!$("#rig")) return; const h=I.hardware, sets=I.sets.filter(s=>!s.instead), good=sets.filter(s=>s.advised), fast=good.filter(s=>["fits","works"].includes(s.fit)).length, slow=good.filter(s=>s.fit==="slow").length, rest=sets.length-good.length;
   const get=good.filter(s=>lacks(s)&&!coming(s)), size=bytesOf(get), room=size+5e9<h.free, lack=get.map(s=>s.name+(s.program?"":" (its program)"));
   put($("#rig"),`<section class="rig"><p class="vram">${h.vram?`${Math.round(h.vram/2**30)}<small>GB</small>`:"?"}</p>
     <div><h2>${h.vram?esc(h.gpu):"Unknown graphics card"}</h2><p class="dust">${h.vram?`Of the ${sets.length} model sets that Slate Studio recommends for its work, ${fast||"none"} run${fast>1?"":"s"} at full speed on this card${slow?`, ${slow} more slowly`:""}${rest?`, and ${rest} ${rest===1?"is":"are"} not worth the download`:""}.`:"Slate Studio cannot say what fits, and suggests everything."}</p>

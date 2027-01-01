@@ -30,6 +30,12 @@ A look states only what is different; everything else comes from the usual look.
 
 In a scene the face is compared with the picture of the look that is worn, because that is what the viewer saw before.
 
+**Sides are apart from looks.** A look is other clothes or other hair; a side is the same person from the left, the right, behind, above, below, three quarters, the face near and the face in profile. Every look has its own sides, because the back of a coat is not the back of a shirt. They are drawn from the picture of that look, or are the user's own photos, which count as agreed. The right side is the left one in a mirror: drawn by itself it came out as somebody else. Only the sides that show the face are compared with it.
+
+**A scene takes the side it shows** (`sides.chosen`): from the stage when people stand there, else from the angle, else from the words, and from words only with one person in the scene. The side takes the place of the front as a reference. Sides are read from the library when the picture is drawn, a film holds no copies of them: one that is added later helps the next picture, and a scene that is drawn already has to be drawn again to get it. They are used only while the film shows the person exactly as the library does.
+
+**From behind, nothing is said about the face.** Trial on a real card (1 January 2027, FLUX.2 klein, an old man with a beard and a hood, a woman with a sign on her back): with the back as the reference and the usual words, a beard or a face came out on the back of the head; with front and back together a person could stand in a wide picture twice. With the back alone and no words about their looks, 9 of 9 scenes were right, wide, medium and close. A closer shot gets the upper half of the back, or the hood gets lost. Drawn from the front, as before, 3 of 3 close shots “from behind” showed the face.
+
 **A child is an entry of its own.** A face at 8 and at 40 cannot be compared by the model, and voice and height differ too. The two are tied together ("Ayşe as a child"): one is made from the other, they stand side by side in the library, and the writer takes the right one in a flashback. Whether they look like one person is for the user to judge.
 
 **A film keeps its copies.** That is so today, and it is what a series needs: a finished episode never changes by itself. The copy remembers which files it came from. When the library has others now, the film says so and offers three things: compare, take it over (with the number of scenes that are drawn again and the time that takes), or leave this episode as it is. Only another picture, voice or look counts as newer; a new name or tag does not.
@@ -76,8 +82,8 @@ One folder per entry, as now. `entry.json` gets fields; none is renamed or taken
 ```
 facts     {age, face, eyes, skin, height, build, hair, marks, clothes, rest}   short texts, all optional; others for places and things (library.FACTS)
 said      the look that the facts make
-pictures  [{id, file, role}]            role: face, front, side, back, body; for places and things: a side or view
 looks     [{id, name, words, changes: {hair, build, clothes, state, age, ...}, file, of, after, made, alike, agreed, still, sorted, how}]     still: hardly changed; of: the picture it was drawn from; after: the side of a place it is the light of; made: a side that Slate made up
+pictures  [{id, role, look, file, of, alike, agreed}]     the sides of a person: role is one of library.SIDES; look: the id of the look, "" for the usual one; of: the picture it was drawn from, "" for the user's own
 samples   [{id, mood, wav, name, sec}]  the same voice in other moods; gone when `sample` becomes another recording
 asks      {gender, age, pitch, timbre, energy, mood, accent, own}   how the voice was described when it was made
 sorted    {of, facts}      only without facts: the look in fields, as the writer sorted it before a look was drawn; of: the text it was made from
@@ -89,6 +95,8 @@ tags      [text]      liked  true/false      from  {fid, title, cid}   only when
 `image`, `look` and `sample` stay what they are: the base. The facts make the `look`, so films need to know nothing about them. When a film or an older Slate writes another look, that one counts and the fields are empty again. A look whose `of` is not the present `image` was drawn from an earlier picture. An entry without the new fields is a character with one look.
 
 In the words of a look, what is different takes the place of the usual. That needs fields, so a look without facts is sorted by the writer when a look is drawn, and kept in `sorted`; the look itself stays as it is, and counts again as soon as it is another text. A look drawn before that (without `sorted`) keeps its words until it is drawn again, so that no scene grows old by itself.
+
+**A look says only what was said.** The writer turns the words of the user into fields, and it likes to add: "seen from behind" came back with another hair colour and a vest. So the words are put into English first, and then each field has to name the ones it comes from (`planner.look_change`); both at once goes wrong too often, above all with single words. A field that names none, or only those that name the side, is dropped, and so is what the entry says already. What is left stands in the opened look under "What is different", where every field can be changed or emptied.
 
 A `sample` that Slate made has `said`, the words in it: the natural voice needs them to copy it. `speed` is the pace, and goes into a film with the voice.
 

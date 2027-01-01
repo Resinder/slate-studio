@@ -1,7 +1,7 @@
 """Slate Studio — HTTP: what is kept for every film: the library, brands, presets and how names are said, and all of it as one file."""
-import json, re, time, uuid
+import contextlib, json, re, time, uuid
 from urllib.parse import quote
-import ages, backup, brands, faces, film, keeper, library, logo, looks, planner, poster, presets, projects, reviewer, series, setup, spoken, typefaces, webpage
+import ages, backup, brands, faces, film, keeper, library, logo, looks, planner, poster, presets, projects, reviewer, series, setup, sides, spoken, typefaces, webpage
 import models as M
 import pipeline as P
 from config import OUTDIR
@@ -18,6 +18,19 @@ router=APIRouter()
 def by_hand(e):
     """What the user gives an entry makes it their own: a film asks before it changes it (keeper.py)."""
     return library.show(library.put(e["id"],**{"from":None}) if e["from"] else e)
+
+@contextlib.contextmanager
+def one_picture(file):
+    """An uploaded picture, upright, as a file that is gone afterwards."""
+    tag=f"lib_{uuid.uuid4().hex[:12]}"
+    try:
+        raw=receive(file,tag)
+        if P.probe(raw)[0]!="image": raise ValueError("There is no picture in this file.")
+        yield P.own_photo(raw,OUTDIR/f"{tag}.png")
+    except ValueError as e: raise HTTPException(400,str(e))
+    except RuntimeError as e: print("library picture:",e); no_room(e); raise HTTPException(400,"Slate Studio cannot read this file. Save it as JPG or PNG and try again.")
+    finally:
+        for f in OUTDIR.glob(f"{tag}*"): f.unlink(missing_ok=True)
 
 @router.get("/library")
 def library_all(): return {"items":[library.show(e) for e in library.entries()],"keeps":keeper.on()}
@@ -134,22 +147,42 @@ def ambience_file(id:str, file:UploadFile=File(...)):
 def ambience_drop(id:str): from_library(looks.heard,id); return by_hand(from_library(library.put,id,sample=False))
 @router.post("/library/{id}/looks/{look}")
 def look_change(id:str, look:str, change:dict=Body(...)):
-    """Its name, how the voice changes, or agreed: the user says that this is them."""
-    from_library(lambda: looks.one(library.get(id),look)); return by_hand(from_library(looks.keep,id,look,**{k:v for k,v in change.items() if k in ("name","how","agreed")}))
+    """Its name, how the voice changes, what is different in it as scenes are told ({field: words}, the whole of it: GET /options look_fields), or agreed: the user says that this is them."""
+    from_library(lambda: looks.one(library.get(id),look))
+    if not isinstance(change.get("changes",{}),dict): raise HTTPException(400,"not a text")
+    return by_hand(from_library(looks.keep,id,look,**{k:v for k,v in change.items() if k in ("name","how","agreed","changes")}))
 @router.post("/library/{id}/looks/{look}/photo")
 def look_photo(id:str, look:str, file:UploadFile=File(...), painted:bool=Form(False)):
     """Another picture for a look. painted: it is the one from before with a part drawn anew, not a photo that the user vouches for."""
-    tag=f"lib_{uuid.uuid4().hex[:12]}"; from_library(lambda: looks.one(library.get(id),look))
-    try:
-        raw=receive(file,tag)
-        if P.probe(raw)[0]!="image": raise ValueError("There is no picture in this file.")
-        return by_hand(from_library(looks.photo,id,look,P.own_photo(raw,OUTDIR/f"{tag}.png"),painted is True))
-    except ValueError as e: raise HTTPException(400,str(e))
-    except RuntimeError as e: print("look:",e); no_room(e); raise HTTPException(400,"Slate Studio cannot read this file. Save it as JPG or PNG and try again.")
-    finally:
-        for f in OUTDIR.glob(f"{tag}*"): f.unlink(missing_ok=True)
+    from_library(lambda: looks.one(library.get(id),look))
+    with one_picture(file) as pic: return by_hand(from_library(looks.photo,id,look,pic,painted is True))
 @router.delete("/library/{id}/looks/{look}")
 def look_drop(id:str, look:str): return by_hand(from_library(looks.drop,id,look))
+
+@router.post("/library/{id}/sides")
+def sides_draw(id:str, look:str=Body(""), roles:list[str]=Body([])):
+    """Draw a person from other sides (GET /options: sides), as they are in this look or, without one, usually. Without roles: those that are missing or drawn from an earlier picture. Each is kept as soon as it is there.
+    A job; its result is the entry."""
+    from_library(sides.checked,id,look,roles)
+    def work(j):
+        try: return by_hand(sides.make(j,id,look,roles))
+        except KeyError: raise RuntimeError("This is not there any more.")
+    return start_job(uuid.uuid4().hex[:12],work)
+@router.post("/library/{id}/photos")
+def photo_add(id:str, file:UploadFile=File(...), role:str=Form(""), look:str=Form(""), name:str=Form("")):
+    """The user's own picture of somebody or something in the library: with a role one side of a person, in this look or the usual one; without a role a new look with this name."""
+    from_library(sides.checked,id,look,[role]) if role else from_library(looks.checked,id)
+    with one_picture(file) as pic: return by_hand(from_library(sides.photo,id,look,role,pic) if role else from_library(looks.keep,id,uuid.uuid4().hex[:6],**looks.own(library.get(id),pic),name=" ".join(name.split())[:60] or "Another look",words=""))
+@router.post("/library/{id}/sides/{side}")
+def side_agreed(id:str, side:str, agreed:bool=Body(...,embed=True)):
+    """Say that this side does show them, whatever the face check says, or take that back."""
+    return by_hand(from_library(sides.agree,id,side,agreed))
+@router.delete("/library/{id}/sides/{side}")
+def side_drop(id:str, side:str): return by_hand(from_library(sides.drop,id,side))
+@router.post("/library/{id}/looks/{look}/side")
+def side_from_look(id:str, look:str, role:str=Body(...), of:str=Body("")):
+    """A look that only shows the person from another side becomes that side, of the usual look or of this other one (of)."""
+    from_library(sides.checked,id,of,[role]); return by_hand(from_library(sides.turn,id,look,role,of))
 
 @router.get("/library/{id}/{name:path}")
 def library_file(id:str, name:str, small:bool=False):
