@@ -62,3 +62,12 @@ FLUX.2 klein draws the sides of a person from the picture from the front, and sc
 - A face or a beard in the words is drawn on the back of the head. For somebody seen from behind those words are left out (`sides.unseen`).
 - The whole back view makes a close shot wider, and what is on the head gets lost. Its upper half keeps both (`sides.near`).
 - The face check says something only about three quarters, from below and close (`sides.MEASURED`). On the other sides it sees too little of the face.
+
+**Sides that agree (1 January 2027).** Eleven people whose picture ends above the feet, looked at by eye, on an RTX 5070 Ti.
+
+- Each side by itself made up its own shoes, bag and hair at the back. With a side that is there already as a second reference, they agree.
+- The whole second picture helps only the back. Three quarters became a profile, a close-up became wide, and “from below” lost its view. The legs alone do not do that (`sides.rest`).
+- “The hair behind the head” in the words drew long hair on men with short hair. “The same hair” did not.
+- The right side, drawn by itself with the legs of the left one, faced left. With the legs in a mirror 11 of 12 faced right.
+- Without a word about shoes 2 of 11 were barefoot.
+- Most “three quarters” still come out close to a profile.

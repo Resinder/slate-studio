@@ -28,7 +28,7 @@ The first number below is the version of this copy: the program shows it, and .g
 - See the course of the story over the storyboard: how tense each scene is, who appears where, and what is still open. The writer guesses, you move it, and the next episode of a series begins with what is open.
 - Scenes in which somebody speaks stay sharp. Before, small squares could cover the picture from beginning to end.
 - False subtitles in invented words are much rarer in scenes in which somebody speaks. Slate now also looks for them in every clip, and makes a clip that has them again.
-- Keep somebody from every side: from the left, from behind, from above, the face up close. One click draws what is missing, or use your own photos. A scene that shows them from a side is drawn from that picture, so the back of the coat stays the same in the whole film.
+- Keep somebody from every side: from the left, from behind, from above, the face up close. One click draws what is missing, or use your own photos. A scene that shows them from a side is drawn from that picture, so the back of the coat stays the same in the whole film. The sides agree on what the first picture does not show, such as the shoes.
 - A look in the library shows under “What is different” what your scenes are told about it, and you can change or empty each part. Slate Studio no longer adds clothes or hair that you did not speak of.
 - A picture that you made or found can go to somebody in the library straight from its result: as one of their sides, or as another look.
 - Before a picture is animated, Slate Studio looks whether somebody of the cast is in it twice, or as a body without a head, and draws it again.
