@@ -855,7 +855,7 @@ def test_small():
     def stop(graph,**k): made.append(graph); raise InterruptedError
     for gb in (6,16):
         models.hardware=lambda: {"gpu":"card","vram":gb*models.GB,"ram":32*models.GB}; sets={s["id"]:s for s in models.installed()["sets"] if s["first"]}
-        assert {"video","speech","picture" if gb==16 else "references"}<=set(sets) and ("music" in sets)==(gb==16) and len(sets)==(4 if gb==16 else 3), (gb,set(sets))
+        assert set(sets)=={"video","speech","music","picture" if gb==16 else "references"}, (gb,set(sets))
     models.hardware=real; has,run_,at=models.has,P.comfy_run,P.MODELS; models.has=lambda sid: sid in sets; files={f["file"] for s in sets.values() for f in s["files"]}
     try:
         v=api("POST","/film",{"synopsis":"a robot","settings":{"fmt":"Custom","cw":64,"ch":64}}); s=v["scenes"]; s[0]["ending"]="It waves"
