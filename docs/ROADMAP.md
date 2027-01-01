@@ -148,6 +148,7 @@ Feature design docs live beside this file in `docs/`.
 - One choice for the quality of a new film, with its time on this computer: 1080p, fine detail and sound effects where the computer can (#304)
 - The check of a film finds words that something covers, lips that are late, and an add-on that does nothing (#307)
 - Somebody from every side, drawn or from your own photos, for each look; a scene is drawn from the side it shows, and a result goes to somebody in the library (#366)
+- A new look says only what was said, and the opened look shows what scenes are told, to change or to empty (#367)
 
 ## Prioritized backlog
 The reasons behind this order are in [needs-analysis.md](needs-analysis.md).
@@ -156,7 +157,6 @@ The reasons behind this order are in [needs-analysis.md](needs-analysis.md).
 - #347 Models page: which files your own workflows can use, and sound, upscalers and VAEs sorted by what they do;
   a newer version compared with the one you have, and updated with one button
 - #366 Sides of a place and of a thing, a scene that says which side it took and lets you choose another, and a 3D model kept with a person or a place. The sides of a person are there: drawn or your own, for each look, and a scene takes the one it shows
-- #367 A new look says only what was said
 - The check of lips and of style add-ons tried on real takes and real add-ons: until now only on made-up ones (#307)
 - #368 Smaller graphics cards: measured, and Setup says before the download what works
 - Several words on a picture, each with its own time, place and colour

@@ -11,7 +11,7 @@ def paint(f, n): im=np.full((40,60,3),n,np.uint8); im[:,:20]=(0,0,200); cv2.imen
 def fake():
     config.DATA=TMP/"sides"; fake_engines()
     def klein(words,refs,w,h,*a): DREW.append((words,[Path(r).name for r in refs],(w,h))); return paint(TMP/f"side{(n:=next(made_))}.png",n)
-    P.klein=klein; faces.ready=lambda: True; faces.known=lambda p: (Path(p).name,(0,0,9,9)); faces.alike=lambda a,b: SCORES.pop(0) if SCORES else .9; faces.close_up=lambda p: TMP/"up.png"
+    P.klein=klein; faces.ready=lambda: True; faces.find=lambda im: []; faces.known=lambda p: (Path(p).name,(0,0,9,9)); faces.alike=lambda a,b: SCORES.pop(0) if SCORES else .9; faces.close_up=lambda p: TMP/"up.png"
 def refused(code, do):
     try: do()
     except HTTPException as e: assert e.status_code==code,e

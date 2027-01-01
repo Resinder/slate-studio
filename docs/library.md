@@ -96,6 +96,8 @@ tags      [text]      liked  true/false      from  {fid, title, cid}   only when
 
 In the words of a look, what is different takes the place of the usual. That needs fields, so a look without facts is sorted by the writer when a look is drawn, and kept in `sorted`; the look itself stays as it is, and counts again as soon as it is another text. A look drawn before that (without `sorted`) keeps its words until it is drawn again, so that no scene grows old by itself.
 
+**A look says only what was said.** The writer turns the words of the user into fields, and it likes to add: "seen from behind" came back with another hair colour and a vest. So the words are put into English first, and then each field has to name the ones it comes from (`planner.look_change`); both at once goes wrong too often, above all with single words. A field that names none, or only those that name the side, is dropped, and so is what the entry says already. What is left stands in the opened look under "What is different", where every field can be changed or emptied.
+
 A `sample` that Slate made has `said`, the words in it: the natural voice needs them to copy it. `speed` is the pace, and goes into a film with the voice.
 
 The sound of a place is its `sample`, with `air`: true, so that it is never taken for a voice. In a film, a cast member gets `looks`: copies `{id, name, look, how, of, file}`, with the words already put together and `of`, the file it was copied from. A scene gets `wears`: `{cast id: look id}`, for people, places and things alike; nothing there means the base.

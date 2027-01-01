@@ -147,8 +147,10 @@ def ambience_file(id:str, file:UploadFile=File(...)):
 def ambience_drop(id:str): from_library(looks.heard,id); return by_hand(from_library(library.put,id,sample=False))
 @router.post("/library/{id}/looks/{look}")
 def look_change(id:str, look:str, change:dict=Body(...)):
-    """Its name, how the voice changes, or agreed: the user says that this is them."""
-    from_library(lambda: looks.one(library.get(id),look)); return by_hand(from_library(looks.keep,id,look,**{k:v for k,v in change.items() if k in ("name","how","agreed")}))
+    """Its name, how the voice changes, what is different in it as scenes are told ({field: words}, the whole of it: GET /options look_fields), or agreed: the user says that this is them."""
+    from_library(lambda: looks.one(library.get(id),look))
+    if not isinstance(change.get("changes",{}),dict): raise HTTPException(400,"not a text")
+    return by_hand(from_library(looks.keep,id,look,**{k:v for k,v in change.items() if k in ("name","how","agreed","changes")}))
 @router.post("/library/{id}/looks/{look}/photo")
 def look_photo(id:str, look:str, file:UploadFile=File(...), painted:bool=Form(False)):
     """Another picture for a look. painted: it is the one from before with a part drawn anew, not a photo that the user vouches for."""

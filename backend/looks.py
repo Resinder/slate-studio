@@ -58,8 +58,10 @@ def changes(e, ideas, words, inside=False):
             else: out[f]=", ".join(x for x in (out.get(f),older(e["facts"]) if k=="Older" else v) if x)
     if words:
         got,said=planner.look_change(words,e["facts"].get("who") or e["facts"].get("what") or {"object":"thing"}.get(e["kind"],e["kind"]),e["kind"]) or ({"state":words},"")  # without the writer their own words have to do
-        for f,v in got.items(): out[f]=", ".join(x for x in (out.get(f),v) if x)
+        for f,v in got.items():
+            if not set(re.findall(r"[^\W_]+",v.casefold()))<=set(re.findall(r"[^\W_]+",e["facts"].get(f,"").casefold())): out[f]=", ".join(x for x in (out.get(f),v) if x)  # what the entry says already is no change
         if said: how.append(said)
+        out=out or {"state":words}
     return {f:v[:200] for f,v in out.items()},", ".join(how)[:120]
 
 def asked(e, new, strong=False, close=False):
