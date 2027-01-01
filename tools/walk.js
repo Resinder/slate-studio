@@ -404,6 +404,21 @@ async function walk(name){
     await press(`#kept [data-act=entry][data-id="${id}"]`); const at=await page.evaluate(()=>[$("#dialog").scrollTop,document.activeElement.tagName,!!$("#dialog .lookgrid")]);
     await page.keyboard.press("Escape"); await page.locator("dialog[open]").waitFor({state:"hidden"}); await fetch(U+"library/"+id,{method:"DELETE"}); assert.deepEqual(at,[0,"H2",true]);
   });
+  await does("keeps somebody from several sides: a photo at its side, and a picture from elsewhere",async()=>{
+    await open("library"); const id=await page.evaluate(async()=>{
+      const c=Object.assign(document.createElement("canvas"),{width:300,height:400}); c.getContext("2d").fillRect(0,0,300,400); window.sidePic=await new Promise(r=>c.toBlob(r,"image/png")); const f=new FormData();
+      for(const [k,v] of Object.entries({kind:"person",name:"Walk Side",look:"a tall woman"})) f.append(k,v); f.append("photo",sidePic,"a.png"); const {id}=await api("/library",f); await loadKept(); paintKept(); return id;
+    });
+    const side=(r,look="")=>page.locator(`#dialog [data-k="side${look}:${r}"] img`), fits=()=>page.evaluate(()=>$("#dialog").scrollWidth<=$("#dialog").clientWidth);
+    await press(`#kept [data-act=entry][data-id="${id}"]`); assert.equal(await page.locator("#dialog [data-act=sideopen]").count(),8); await press(`#dialog [data-k="side:back"]`);
+    await page.locator("#dialog [name=sidefile]").setInputFiles({name:"b.png",mimeType:"image/png",buffer:Buffer.from(await page.evaluate(async()=>[...new Uint8Array(await sidePic.arrayBuffer())]))}); await side("back").waitFor(); assert(await fits(),"wider than the window");
+    await page.keyboard.press("Escape"); await page.locator("dialog[open]").waitFor({state:"hidden"});
+    const give=async()=>{await page.evaluate(()=>giveTo(new File([sidePic],"c.png",{type:"image/png"}))); await page.locator("#give [data-give=who]").selectOption(id);};
+    await give(); await page.locator("#give [data-give=role]").selectOption("back"); await says("#give",/takes its place/); await page.locator("#give [data-give=role]").selectOption("left"); assert(await fits(),"wider than the window"); await press("#give .primary"); await side("left").waitFor();
+    await page.keyboard.press("Escape"); await page.locator("dialog[open]").waitFor({state:"hidden"}); await give(); await page.locator("#give [name=given]").fill("Walk coat"); await press("#give .primary"); await says("#dialog",/Walk coat/);
+    const e=(await get("library")).items.find(e=>e.id===id); await page.keyboard.press("Escape"); await page.locator("dialog[open]").waitFor({state:"hidden"}); await fetch(U+"library/"+id,{method:"DELETE"});
+    assert.deepEqual([e.pictures.map(p=>p.role).sort(),e.looks.map(l=>l.name)],[["back","left"],["Walk coat"]]);
+  });
   await does("takes many files into the library at once, and what fails stays with the reason",async()=>{
     await open("library"); await page.evaluate(async()=>{
       const c=document.createElement("canvas"); c.width=c.height=64; c.getContext("2d").fillRect(0,0,64,64); const png=await new Promise(r=>c.toBlob(r,"image/png")), t=new DataTransfer();
