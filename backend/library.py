@@ -2,7 +2,7 @@
 One folder per entry under DATA/library, with entry.json, its picture and its voice; one that breaks never costs the others.
 An entry is shaped like a cast member (film.new_member), with what is true about it (about) for the writer; kind "voice" is a voice without a person.
 image, look and sample are the base. More of them (docs/library.md): facts, the look in fields; looks, the same one in other clothes or another state;
-pictures of other sides; samples of the same voice in other moods; tags. Their files are in the folder more/ of the entry, which an older Slate Studio cannot
+pictures, the same one from other sides (sides.py); samples of the same voice in other moods; tags. Their files are in the folder more/ of the entry, which an older Slate Studio cannot
 delete; small/ holds the picture for the lists, made when it is first asked for.
 A film always gets copies, so changing or deleting an entry never changes a film."""
 import copy as copying, filecmp, json, re, shutil, threading, time, uuid
@@ -15,8 +15,9 @@ FACTS = {"person":("who","age","face","eyes","skin","height","build","hair","mar
          "object":("what","material","colour","shape","size","marks","rest")}  # who, what: a noun, which the picture model needs first. rest: what fits nowhere else
 MORE = {"facts":{},"said":None,"looks":[],"pictures":[],"samples":[],"tags":[],"liked":False,"from":None,"sight":None,"sorted":None,"asks":{},"young":None,"double":""}  # what an older entry does not have. said: the look that the facts make; sorted: a look without facts in fields, for the words of its looks; sight: what the writer saw in the picture of a place; asks: how the voice was described when it was made; young: whom this one is as a child or a youth, see young(); double: the entry whose shadow or ghost this one is
 AGES = {"child":(8,3,12), "youth":(16,13,19)}  # the usual years, the fewest, the most
-LISTS = {"looks":("file",40),"pictures":("file",20),"samples":("wav",12)}  # where the name of their file is, and how many there can be
-ROLES = ("","face","front","side","back","body")
+LISTS = {"looks":("file",40),"pictures":("file",330),"samples":("wav",12)}  # where the name of their file is, and how many there can be
+SIDES = ("quarter","left","right","back","above","below","face","profile")  # of a person; the front is the picture itself
+ROLES = ("","front","side","body",*SIDES)
 SMALL = 400  # pixels
 lock = threading.RLock()  # taken after film.lock, never before it
 
@@ -32,9 +33,9 @@ def tags(given): return list({t.casefold():t for x in given if (t:=text(x,30))}.
 def one(what, x, kind):
     """A look, a picture or a sample, with nothing but what belongs there. Its file is checked by the caller."""
     e={"id":x["id"] if re.fullmatch("[0-9a-f]{6}",x.get("id") or "") else uuid.uuid4().hex[:6]}
-    if what=="pictures": return {**e,"role":x["role"] if x.get("role") in ROLES else "","name":text(x.get("name") or "",60)}
     if what=="samples": return {**e,"mood":text(x.get("mood") or "",60),"name":text(x.get("name") or "",200),"sec":max(0,min(1e5,float(x.get("sec") or 0)))}
     alike=x.get("alike")  # to the base picture; of: the base picture it was drawn from, so that a newer one can be told
+    if what=="pictures": return {**e,"role":x["role"] if x.get("role") in ROLES else "","name":text(x.get("name") or "",60),"look":x["look"] if re.fullmatch("[0-9a-f]{6}",x.get("look") or "") else "","of":text(x.get("of") or "",40),"alike":None if alike is None else max(-1,min(1,float(alike))),"agreed":x.get("agreed") is True}  # look: the look that it shows from this side
     return {**e,"name":text(x["name"],60),"words":text(x.get("words") or "",500),"changes":facts(x.get("changes") or {},kind,"state","view"),"how":text(x.get("how") or "",120),"of":text(x.get("of") or "",40),
             "alike":None if alike is None else max(-1,min(1,float(alike))),"agreed":x.get("agreed") is True,"still":x.get("still") is True,
             "after":x["after"] if re.fullmatch("[0-9a-f]{6}",x.get("after") or "") else "","made":x.get("made") is True,"sorted":x.get("sorted") is True}  # sorted: drawn since the entry has its look in fields; after: the side of a place it is the light of; made: a side that nobody has seen
@@ -116,7 +117,7 @@ def put(eid="", image=None, sample=None, **more):
         if sample is not None:
             was=(e["sample"] or {}).get("wav"); e["sample"]={**sample,"wav":keep(sample["wav"],was)} if sample else None
             if (e["sample"] or {}).get("wav")!=was: more={"samples":[],"asks":{},**more}  # the moods and the description belong to the voice from before
-        e.update(more,at=time.time())
+        e.update(more,at=time.time()); e["pictures"]=[p for p in e["pictures"] if not p.get("look") or any(l["id"]==p["look"] for l in e["looks"])]  # a look takes its sides with it
         e["face"]=faces.known(d/e["image"]) is not None if e["image"] and e["kind"]=="person" and faces.ready() else None
         config.put(d/"entry.json",json.dumps(e).encode())
         used={"entry.json",e["image"],(e["sample"] or {}).get("wav"),*extras(e),*("small/"+Path(n).stem+".webp" for n in (e["image"],*extras(e)) if n),*([f"small/{Path(e['image']).stem}.glb"] if e["image"] else [])}
@@ -150,15 +151,18 @@ def small(eid, name):
         to.parent.mkdir(exist_ok=True); tmp=to.with_name(uuid.uuid4().hex+".tmp"); tmp.write_bytes(data); config.swap(tmp,to); return to  # two lists may ask at once
     except Exception as ex: print("library: no small picture",repr(ex)[:200]); return src
 
+def state(e, lid):
+    """The picture of this look, seen from the front; lid "": the usual one. None when there is none."""
+    return next((l["file"] for l in e["looks"] if l["id"]==lid),None) if lid else e["image"]
 def mark(look, e):
-    """What to say about the picture of a look of this entry: made (a side that Slate made up), old (drawn from an earlier base picture), agreed (the user said it is them), still (hardly anything changed), same, close, other (somebody else), or "" when nobody can tell."""
+    """What to say about the picture of a look of this entry, or about one of its sides: made (a side that Slate made up), old (drawn from an earlier base picture), agreed (the user said it is them), still (hardly anything changed), same, close, other (somebody else), or "" when nobody can tell."""
     if not look["file"]: return "none"
-    before=next((l["file"] for l in e["looks"] if l["id"]==look["after"]),look["of"]) if look.get("after") else e["image"]  # a side that was deleted takes nothing from its light
-    if look["of"] and look["of"]!=before: return "old"
-    if look["agreed"]: return "agreed"
-    if look["still"]: return "still"
+    before=state(e,look.get("look","")) if "role" in look else next((l["file"] for l in e["looks"] if l["id"]==look["after"]),look["of"]) if look.get("after") else e["image"]  # a side that was deleted takes nothing from its light
+    if look.get("of") and look["of"]!=before: return "old"
+    if look.get("agreed"): return "agreed"
+    if look.get("still"): return "still"
     if look.get("made"): return "made"
-    return "" if (n:=look["alike"]) is None else "same" if n>=faces.SAME else "close" if n>=faces.STRANGER else "other"
+    return "" if (n:=look.get("alike")) is None else "same" if n>=faces.SAME else "close" if n>=faces.STRANGER else "other"
 
 def worded(e, l):
     """The person, place or thing with this look in words. What is different takes the place of the usual: with both, the picture model would draw either."""
@@ -244,7 +248,7 @@ def leave_newer(ctx, cid): c=film.member(ctx,cid); c["left"]=stand(get(c.get("sa
 
 def show(e):
     at=lambda name: name and f"/library/{e['id']}/{name}"
-    return {**e,"image":at(e["image"]),"small":e["image"] and at(e["image"])+"?small=1","sample":e["sample"] and {**e["sample"],"wav":at(e["sample"]["wav"])},**{k:[{**x,key:at(x[key]),**({"mark":mark(x,e),"small":x[key] and at(x[key])+"?small=1"} if k=="looks" else {})} for x in e[k]] for k,(key,_) in LISTS.items()}}
+    return {**e,"image":at(e["image"]),"small":e["image"] and at(e["image"])+"?small=1","sample":e["sample"] and {**e["sample"],"wav":at(e["sample"]["wav"])},**{k:[{**x,key:at(x[key]),**({"mark":mark(x,e),"small":x[key] and at(x[key])+"?small=1"} if key=="file" else {})} for x in e[k]] for k,(key,_) in LISTS.items()}}
 
 def used(ctx):
     """The entries a film shows or lets speak."""

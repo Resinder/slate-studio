@@ -720,7 +720,7 @@ def where(ctx, s):
 def describe(ctx, s, still=False, log=None, say=lambda text, who="": text):
     """What is to be seen in the scene, with the looks of the cast. say: puts the user's words into those that are sent."""
     here=seen(ctx,s); here=here+[c for c in seen(ctx,s,end=True) if c not in here] if s["stage_end"] and not still else here; plain=sky(ctx,s).get("plain",{})
-    visual=s["visual"].rstrip(" .,"); at=where(ctx,s); looks=[(c,look) for c in here if (look:=looking(c))]
+    visual=s["visual"].rstrip(" .,"); at=where(ctx,s); looks=[(c,look) for c in here if (look:=looking(c)) and (c["id"] not in s.get("unseen",()) or "look_"+c["id"] in s.get("reworded",{}))]
     return ". ".join(x for x in [wording(s,"visual",visual,log,say(visual)),wording(s,"where",at,log,say(at))]+[wording(s,"look_"+c["id"],f"{c['name']}: {look}",log,f"{say(c['name'])}: {looking({**c,'look':plain.get(c['id']) or c['look']},lambda text: say(text,c['id']))}") for c,look in looks] if x)
 def begins(s):
     """The first picture's shot and angle in words, as the camera's move needs them. A stage has its own camera."""
@@ -1639,14 +1639,15 @@ def presented(here, placed, first): return "".join((f"{c['name']} is the {c['kin
 def tells(ctx, i):
     """What the models are told about scene i, for the page: {picture, movement}, each {parts: see wording(), before, after: what Slate Studio itself adds} or {none: why nothing is told}.
     shortcut: without the pictures of faces that go along with a close shot, those are looked for when it is drawn."""
+    import sides  # which needs this module itself
     s=ctx["scenes"][i]; out={}
     def put(k, words, before="", after=""): log=[]; words(log); out[k]={"parts":log,"before":before.strip(),"after":after.strip(" ,")}
     if own_take(s): return {k:{"none":"video"} for k in ("picture","movement")}
     if s["continues"] and i: out["picture"]={"none":"before"}
     elif s["own"]: out["picture"]={"none":"own"}
     else:
-        s=as_drawn(ctx,s); staged,placed,here=shown(ctx,s); drawn_from=here is not None; f=drawing(s); n=1+staged+bool(f)
-        put("picture",lambda log: (picture_words(ctx,s,here or (),n,log),levels.step(s) and models.has("references") and other_style(ctx,s,log)),nameless(ctx,(figures(ctx,s,here,n) if staged else "")+(layout.told(staged) if f else ""),here or (),n)+presented(here,placed,n) if drawn_from else "","" if drawn_from else P.FINE)
+        s=as_drawn(ctx,s); staged,placed,here=shown(ctx,s); drawn_from=here is not None; f=drawing(s); n=1+staged+bool(f); side=sides.chosen(ctx,s,here,staged) if drawn_from else {}; s=sides.unseen(s,side)
+        put("picture",lambda log: (picture_words(ctx,s,here or (),n,log),levels.step(s) and models.has("references") and other_style(ctx,s,log)),nameless(ctx,(figures(ctx,s,here,n) if staged else "")+(layout.told(staged) if f else ""),here or (),n)+presented(here,placed,n)+sides.told(side,here,n) if drawn_from else "","" if drawn_from else P.FINE)
         out["picture"]["later"]=any(english(ctx,*x) is None for x in drawn_words(ctx,s))  # the writer puts them into English before it is drawn
         s=ctx["scenes"][i]
     if s["photo"]: out["movement"]={"none":"photo"}
@@ -1724,18 +1725,20 @@ def draw(j, ctx, s):
     return new
 def drawn_first(j, ctx, s):
     """The same, in the style the scene begins in."""
+    import sides  # which needs this module itself
     P.check_stop(); j["scene"]=s["id"]; own_scene,s=s,as_drawn(ctx,s); staged,placed,here=shown(ctx,s)
     if here is not None:
         for c in here:
             if not (c["image"] and (OUTDIR/c["image"]).is_file()): portrait(j,ctx,c)
         turned={b.who["who"] for v in [stage.setting(s,*frame_size(ctx))] for b in v[0] if not b.box and stage.away(b,v[1],v[0])} if staged else ()
-        P.check_stop(); j["step"]="Drawing the first image"; refs=[OUTDIR/c["image"] for c in here]; mine=drawing(s); n=1+staged+bool(mine); plan,who=sketch(ctx,s,here,n) if staged else (None,""); own=None
+        side=sides.chosen(ctx,s,here,staged); s=sides.unseen(s,side); hidden=s.get("unseen",[])
+        P.check_stop(); j["step"]="Drawing the first image"; refs=[side[c["id"]]["file"] if c["id"] in side else OUTDIR/c["image"] for c in here]; mine=drawing(s); n=1+staged+bool(mine); plan,who=sketch(ctx,s,here,n) if staged else (None,""); own=None
         if mine:
             im,how=layout.fitted(faces.read(mine),*frame_size(ctx)); own=OUTDIR/f"{ctx['fid']}_{s['id']}_{uuid.uuid4().hex[:6]}_sketch.png"; own.write_bytes(cv2.imencode(".png",im)[1].tobytes()); who+=layout.told(staged)
-        who+=presented(here,placed,n); refs=[f for f in (plan,own) if f]+refs
-        people={c["id"]:OUTDIR/c["image"] for c in here if c["kind"]=="person"} if faces.ready() else {}
+        who+=presented(here,placed,n)+sides.told(side,here,n); refs=[f for f in (plan,own) if f]+refs
+        people={c["id"]:OUTDIR/c["image"] for c in here if c["kind"]=="person" and c["id"] not in hidden} if faces.ready() else {}
         for c in here if s["shot"] not in ("extreme wide","wide","full") else []:  # there a close-up makes the person appear twice
-            if len(refs)<5 and c["id"] in people and c["id"] not in turned and (up:=faces.close_up(people[c["id"]])): refs.append(up); who+=f"Image {len(refs)} shows the face of {c['name']} up close. "
+            if len(refs)<5 and c["id"] in people and c["id"] not in turned and (up:=side.get(c["id"],{}).get("face") or faces.close_up(people[c["id"]])): refs.append(up); who+=f"Image {len(refs)} shows the face of {c['name']} up close. "
         like={}
         def likest(): pic,who_=faces.likest(lambda: drawn(lambda w,h: P.klein(nameless(ctx,who,here,n)+picture_words(ctx,s,here,n),refs,w,h),*frame_size(ctx)),people,alone(ctx,s,here)); like.update(who_); return pic
         try: img=pictured(ctx,s["id"],likest)

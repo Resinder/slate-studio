@@ -11,10 +11,10 @@ backend/    (one short group per line: add a file to its group, so that two bran
             logo.py, poster.py, brands.py, typefaces.py
             solid.py
             dub.py, split.py, sung.py, natural.py, spoken.py, enhance.py, improve.py, captions.py, stretch.py, pace.py
-            library.py, keeper.py, looks.py, faces.py
+            library.py, keeper.py, looks.py, sides.py, faces.py
             onward.py
             dub.py, split.py, natural.py, spoken.py, enhance.py, improve.py, captions.py, stretch.py, pace.py
-            library.py, keeper.py, looks.py, ages.py, faces.py
+            library.py, keeper.py, looks.py, sides.py, ages.py, faces.py
             webpage.py, screenplay.py, scriptfile.py
             projects.py, series.py, presets.py, quality.py, stars.py, trash.py
             filmfile.py, backup.py, copies.py, report.py
@@ -38,8 +38,8 @@ frontend/   (plain JavaScript, no build step)
             solid.js
             dub.js, names.js
             onward.js
-            library.js, looks.js, intake.js, voice.js
-            library.js, looks.js, ages.js, intake.js, voice.js
+            library.js, looks.js, sides.js, intake.js, voice.js
+            library.js, looks.js, sides.js, ages.js, intake.js, voice.js
             writer.js, script.js, tell.js
             presets.js, quality.js, serial.js, flow.js
             sheet.js, export.js, asfile.js, review.js, post.js, filmfile.js, parcel.js
@@ -66,7 +66,7 @@ Look here first, then at the module below. The largest files have parts, each un
 | Slow motion and held moments in a scene | `pace.js` | `pace.py`, `film.py` `repace` | `test_pace.py` |
 | How a line is spoken | `voice.js` | `pipeline.py`, `natural.py`, `spoken.py` | `test_voice.py`, `test_voices.py` |
 | A room for one thing | `quick.js`; `logo.js`, `poster.js`, `solid.js`, `dub.js`, `flow.js` for their results | `web/quick.py` and the module of that name | the test of that name |
-| The library, brands, presets | `library.js`, `looks.js`, `brands.js`, `presets.js` | `web/kept.py`, `library.py`, `brands.py`, `presets.py` | the test of that name |
+| The library, brands, presets | `library.js`, `looks.js`, `sides.js`, `brands.js`, `presets.js` | `web/kept.py`, `library.py`, `sides.py`, `brands.py`, `presets.py` | the test of that name |
 | Models and downloads | `models.js`, `finds.js`, `freeing.js` | `models.py`, `finds.py`, `suits.py` | `test_models.py` |
 | Setup, copies, backups, other devices | `setup.js`, `copies.js`, `backup.js`, `phone.js`, `connect.js` | `setup.py`, `copies.py`, `backup.py`, `phones.py` | `test_setup.py`, `test_copies.py`, `test_backup.py` |
 | A word on a button | wherever it stands; the list is in `usability.md` | – | `test_words.py` |
@@ -275,6 +275,7 @@ Look here first, then at the module below. The largest files have parts, each un
   `draw.usable()` or `animate.usable()`, so Auto and the writer cannot choose it. `film.workflows_ready()` asks ComfyUI about all that a job needs, as the first step of that job.
   A style add-on goes into a second loader behind the one in the workflow. `rig.loras()` adds those that only a workflow can use to `pipeline.loras()` (`only`); what goes together is told by `family`, for a kind
   that Slate does not know the name of its base model. `suits.unused()` says with `flow` which kinds the Models page sends to the workflow page.
+- **sides.py**: a person from the left, from behind, from above…, one picture for each side of a look, in `pictures` of the entry. `facing` tells from the stage, the angle or the words which side a scene shows, `chosen` takes that picture from the library for `film.drawn_first`, and `unseen` leaves the looks of somebody out of the words who is seen from behind.
 - **looks.py**: other looks of a person in the library, always drawn from the base picture. `draw` tries up to three times: the close-up of the face joins in when it was somebody else,
   stronger words when nothing changed (`STILL`, measured in a trial). `library.mark` says what the page tells about it.
   Places and things have them too (`view`): the light of a place comes from its picture, another side is made up once (`made`), and the light of that side is drawn from it (`after`). `sight` knows whether a place is a room (rain then stays behind the panes) and what stands on its other side: the writer looks at the
@@ -717,6 +718,7 @@ Somebody who says only a few words gets a voice that is less like theirs. The so
 - `flow.js`: the workflow room: `#/make/flow` adds and lists them, `#/make/flow/<id>` is the form of one, or a work it made with the settings of that work; `#flowrig` below the form makes it a model (rig.py).
 - `ages.js`: the same person as a child and as a youth, between the looks and the form.
 - `looks.js`: the looks of a person, above the form of an entry; kept at once, without its Save button.
+- `sides.js`: the sides of a person and of each of their looks, and the question “Whose picture is this?” for a result that goes to somebody in the library.
 - `intake.js`: many files at once into the library, also a folder: one `POST /library` for each, so what fails stays in the list and costs nobody else.
 - `library.js`: `#/library`, recording a voice, and saving to and adding from the library.
   `models.js`: `#/models`. `freeing.js`: deleting models, one or many (room.py counts the same way). `finds.js`: what fits the card and newer versions, on that page. `accounts.js`: the keys of the two sites, on the Setup page. `setup.js`: `#/setup`, where a new user begins. `place.js`: its part about the folder of the films. `phone.js`: its section about phones and other devices, and what those see instead of the Setup page. `connect.js`: its section about the API, other computers and keys.
