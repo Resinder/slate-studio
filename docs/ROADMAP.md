@@ -142,9 +142,9 @@ Feature design docs live beside this file in `docs/`.
 - The versions of a film made again with one click after a change (#361)
 - Export: see every shape before it is made, and move the picture in the frame (#362)
 - Export: small enough to send, sound only, a GIF, and the loudness of television (#363)
-- On a phone, what is new after an update no longer covers your own work (#364)
 
 **1 January 2027**
+- On a phone, what is new after an update no longer covers your own work (#376)
 - Measured with 12, 8 and 6 GB of a card: films and moving lips work there, and Setup and Models advise by that and no longer by the size of the files (#368)
 - Somebody with many pictures opens at the pictures, not below them (#365)
 - One choice for the quality of a new film, with its time on this computer: 1080p, fine detail and sound effects where the computer can (#304)
