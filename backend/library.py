@@ -25,7 +25,7 @@ lock = threading.RLock()  # taken after film.lock, never before it
 def text(x, most):
     if not isinstance(x,str): raise ValueError("not a text")
     return " ".join(x.split())[:most]
-def facts(given, kind, *more): return {k:v for k in (*FACTS.get(kind,()),*more) if (v:=text(given.get(k) or "",200))}
+def facts(given, kind, *more): return {k:v for k in (*FACTS.get(kind,()),*more) if (v:=text(given.get(k) or "",560 if k=="view" else 200))}
 def said(facts):
     """The fields as the one text that films and older versions know."""
     return ", ".join((v if k in ("who","what","rest") else f"{k} {v}").strip(" .,") for k,v in facts.items())
@@ -39,7 +39,7 @@ def one(what, x, kind):
     return {**e,"name":text(x["name"],60),"words":text(x.get("words") or "",500),"changes":facts(x.get("changes") or {},kind,"state","view"),"how":text(x.get("how") or "",120),"of":text(x.get("of") or "",40),
             "alike":None if alike is None else max(-1,min(1,float(alike))),"agreed":x.get("agreed") is True,"still":x.get("still") is True,
             "after":x["after"] if re.fullmatch("[0-9a-f]{6}",x.get("after") or "") else "","made":x.get("made") is True,"sorted":x.get("sorted") is True}  # sorted: drawn since the entry has its look in fields; after: the side of a place it is the light of; made: a side that nobody has seen
-def sight(x): return x and {"of":text(x["of"],40),"inside":x["inside"] is True,**{k:text(x.get(k) or "",n) for k,n in (("light",60),("far",60),("seen",200),("opposite",160))}}
+def sight(x): return x and {"of":text(x["of"],40),"inside":x["inside"] is True,**{k:text(x.get(k) or "",n) for k,n in (("light",60),("far",60),("seen",200),("opposite",500))}}
 def in_fields(x, kind): return x and {"of":x["of"][:1000],"facts":facts(x["facts"],kind)}
 def usual(e):
     """The look in fields: the facts, or what the writer made of the look (looks.usual) as long as it is the same text. {}: nobody has sorted it."""

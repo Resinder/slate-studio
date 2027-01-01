@@ -146,6 +146,7 @@ Feature design docs live beside this file in `docs/`.
 **1 January 2027**
 - Start from a song: say what you want from it, and new lyrics are really sung in a new song that sounds like it. Before, the old song mostly just played again
 - The sides of a person agree on the shoes, the hair at the back, a bag and the length of a coat, and three quarters shows both eyes (#366)
+- The other side of a place is as rich as the place, in the same light, and drawing it again invents something else (#366)
 - On a phone, what is new after an update no longer covers your own work (#376)
 - Measured with 12, 8 and 6 GB of a card: films and moving lips work there, and Setup and Models advise by that and no longer by the size of the files (#368)
 - Somebody with many pictures opens at the pictures, not below them (#365)
