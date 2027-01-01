@@ -35,9 +35,9 @@ def older(facts):
     n=re.search(r"\d{1,3}",facts.get("age","")); n=int(n[0])+20 if n else 0
     return f"at {n}, "+("a few first grey hairs, fine lines round the eyes" if n<50 else "greying hair, lines round the eyes and the mouth" if n<65 else "white hair, deep wrinkles, thin skin") if n>=30 else IDEAS["person"]["Older"]["age"]
 
-def sight(j, e, whole=False):
-    """What is known about the picture of a place: {inside, and with whole also far, seen, opposite}. The writer looks at it once, and the answer is kept with the entry until it has another picture. {}: nobody can tell."""
-    told=e["facts"].get("what") or e["look"]; room,out=bool(ROOM.search(told)),bool(OPEN.search(told)); got=e["sight"] if (e["sight"] or {}).get("of")==e["image"] else None
+def sight(j, e, whole=False, anew=False):
+    """What is known about the picture of a place: {inside, and with whole also far, seen, opposite}. The writer looks at it once, and the answer is kept with the entry until it has another picture or its other side is drawn again (anew). {}: nobody can tell."""
+    told=e["facts"].get("what") or e["look"]; room,out=bool(ROOM.search(told)),bool(OPEN.search(told)); got=e["sight"] if (e["sight"] or {}).get("of")==e["image"] and not anew else None
     if not got and (whole or room==out):
         j["step"]="Looking at the place"; P.release("comfy")
         if got:=reviewer.place(str(library.file(e["id"],e["image"])),", ".join(x for x in (e["name"],e["look"]) if x)): got=library.put(e["id"],sight={**got,"of":e["image"]})["sight"]
@@ -150,11 +150,11 @@ def make(j, eid, ideas=(), words="", name="", lid="", after=""):
     old=one(library.get(eid),lid) if lid else {}; after=after or old.get("after",""); e=checked(eid,lid,ideas,after); new,how=old.get("changes"),old.get("how","")
     if new and new=={"state":old["words"][:200]}: new=None  # kept without the writer: it reads them now
     turn=new["view"].startswith(OTHER) if new and "view" in new and not ideas and not words else "The other side" in ideas
-    e=usual(j,e); known=library.usual(e); here=sight(j,e,turn) if e["kind"]=="place" else {}
+    e=usual(j,e); known=library.usual(e); here=sight(j,e,turn,turn and bool(lid)) if e["kind"]=="place" else {}
     if ideas or words or not new: j["step"]="Reading what is different"; new,how=changes({**e,"facts":known},ideas,words if ideas or words else old.get("words",""),here.get("inside"))
     if not new: raise RuntimeError("Say first what is different.")
     if after: new={k:v for k,v in new.items() if k!="view"} or new  # its side is said already
-    if turn: new={**new,"view":": ".join(x for x in (OTHER,here.get("opposite")) if x)[:200]}
+    if turn: new={**new,"view":": ".join(x for x in (OTHER,here.get("opposite")) if x)[:560]}
     P.check_stop(); of=one(e,after)["file"] if after else e["image"]; base=library.file(eid,of); said=", ".join(x for x in (*ideas,words) if x) or old.get("words",""); like=None; still=made=False
     name=(name or old.get("name") or (f"{one(e,after)['name']}, {said}" if after else said))[:60]
     with tempfile.TemporaryDirectory(prefix="slate_",ignore_cleanup_errors=True) as tmp:

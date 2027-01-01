@@ -72,6 +72,11 @@ FLUX.2 klein draws the sides of a person from the picture from the front, and sc
 - Without a word about shoes 2 of 11 were barefoot.
 - “Three quarters” turned the head too far: with “half way between front and profile” all of 6 people came out close to a profile. “About 40 degrees, both eyes can be seen” was better, but one of 3 was still nearly a profile. “Almost facing the camera, turned only slightly, about 20 degrees” draws what people call three quarters: both eyes in 8 of 8 drawings of 4 people, and then with each of 18 others.
 
+**The other side of a place (1 January 2027).** Ten places, looked at by eye. The writer looks at the picture and invents what stands behind the camera, and the picture model draws that.
+
+- Asked for a “plain” other side in at most 25 words, it gave bare walls with a bench and a few crates, lit by day although the place was dark. Beside the first picture it looked like another film.
+- Asked for the largest thing, then five or six more with their material and colour, and then for the light, in 40 to 60 words, 8 of 10 have the life and the light of the first picture. A roof terrace got a stone ruin, and a metro platform lost its rails.
+
 ## A new song from a song (1 January 2027)
 
 Somebody gave a song to start from, with new lyrics, and mostly got the old song back. The composer starts from the sound of the given song, and `change` says how much of the way it goes again. How much stays?
