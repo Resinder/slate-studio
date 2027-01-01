@@ -144,6 +144,7 @@ Feature design docs live beside this file in `docs/`.
 - Export: small enough to send, sound only, a GIF, and the loudness of television (#363)
 
 **1 January 2027**
+- Start from a song: say what you want from it, and new lyrics are really sung in a new song that sounds like it. Before, the old song mostly just played again
 - The sides of a person agree on the shoes, the hair at the back, a bag and the length of a coat (#366)
 - On a phone, what is new after an update no longer covers your own work (#376)
 - Measured with 12, 8 and 6 GB of a card: films and moving lips work there, and Setup and Models advise by that and no longer by the size of the files (#368)
@@ -162,6 +163,11 @@ The reasons behind this order are in [needs-analysis.md](needs-analysis.md).
 - #366 Sides of a place and of a thing, a scene that says which side it took and lets you choose another, and a 3D model kept with a person or a place. The sides of a person are there: drawn or your own, for each look, and a scene takes the one it shows
 - The check of lips and of style add-ons tried on real takes and real add-ons: until now only on made-up ones (#307)
 - #368 Setup says before the download about how long a scene takes, and offers films from still pictures where no video model runs. What works on 6, 8 and 12 GB is measured ([measurements.md](measurements.md)); HD scenes, the speech engines and a real small card are not
+- #373 A scene just over five seconds that does not repeat its action
+- #374 Words of the style and of a camera move only in the scenes they fit
+- #375 A file that Windows refuses for a moment does not cost a finished clip
+- #378 The side of a thing drawn, where its 3D model shows it worse
+- #379 Your work: short names, tries of the same wish together, and no doubles
 - Several words on a picture, each with its own time, place and colour
 - The rest of the interface in Turkish
 

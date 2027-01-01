@@ -74,7 +74,7 @@ const voiceArrived=e=>{const el=$("#quick [name=voice]"); if(el&&e.sample){el.in
 const howMany=()=>pill(tr("How many"),"copy",`<select name="count">${[1,2,3,4].map(n=>opt(n,n,1)).join("")}</select>`);
 function paintQuick(){
   const k=Q.kind, d=O.defaults, [ask,hint]=QUICK[k], r=roomOf(k);
-  const crafts=list=>`<div class="choices4">${list.map(c=>choice(c,Q[c]||(c==="motion"?"static":""))).join("")}</div>`, change=field("How much AI may change it",`<select name="change">${REMIX.slice(1).map(([v,n])=>opt(v,n,.5)).join("")}</select>`);
+  const crafts=list=>`<div class="choices4">${list.map(c=>choice(c,Q[c]||(c==="motion"?"static":""))).join("")}</div>`, change=field("How much AI may change it",`<select name="change">${REMIX.map(([v,n])=>opt(v,n,.5)).join("")}</select>`);
   const pictures=`<div class="choices4">${brush("imgmodel",`name="imgmodel"`,"auto")}${brush("lora",`name="lora"`,"")}</div>`;
   $("#quick").innerHTML=`<h1>${r.name}</h1>`
     +(k==="logo"?field("Name",`<input type="text" name="name" maxlength="60" placeholder="As it is written">`)+field("Second line (optional)",`<input type="text" name="tagline" maxlength="90" placeholder="What you do, or since when">`):"")
@@ -111,7 +111,7 @@ function paintQuick(){
         +(can("references")?check(`name="label"`,false,"It has a label or print","For bottles, boxes and cans: the sides that the picture does not show come out clean, without garbled letters. This also takes off wear and grain."):"")
         +`<p class="note small">Best is one object, seen as a whole and a little from the side. That side looks as in the picture, print and all; the others are made up. A flat drawing stays flat.</p>`,
       music:()=>genres(Q.topic)+field("Seconds",`<input type="number" name="musicseconds" min="5" max="240" value="30">`)+field(tr("How it ends"),`<select name="musicend">${opt("end",tr("It comes to an end"),"end")}${opt("loop",tr("A loop, to play round and round"),"end")}${opt("part",tr("Part of a longer piece"),"end")}</select>`)+songFields(d)
-        +`<div class="field"><span class="lab">Start from a song (optional)</span>${drop("file","A song: drop or paste it, or click",ACCEPT.music)}</div>`+change+madeWith("music"),
+        +`<div class="field"><span class="lab">Start from a song (optional)</span>${drop("file","A song: drop or paste it, or click",ACCEPT.music)}</div>`+`<div class="ifown">${field(tr("What you want from it"),`<select name="change">${LIKE().map(([v,n])=>opt(v,n,.8)).join("")}</select>`)}${oldWords()}</div>`+madeWith("music"),
       voice:()=>speechFields(d),
     })[k]()+`<div class="send">${howMany()}<button class="primary">Make ${{image:"the picture",voice:"the voice",music:"the music",logo:"the logo",poster:"the poster",object:"the 3D model"}[k]||"the video"}</button></div>`;
 }

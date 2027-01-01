@@ -20,6 +20,7 @@ def brief(j, p, sec, **more):
     """What the composer is told about this piece, see tune.py."""
     was=j["step"]; j["step"]="Thinking about the music"; said={k:v for k,v in p["song"].items() if k!="language"}
     told=P.music_brief(words=p["musicstyle"] or p["topic"],seconds=round(sec),fixed=p["musicbrief"],**said,**more); P.check_stop(); j["step"]=was; return told
+FREE = .8  # so far from the user's own song that new words are sung, in a sound like it; up to .5 the old song and its words stay (docs/measurements.md). The first of LIKE in panels.js
 def score(told): return {k:told[k] for k in ("tempo","key","beat","course")}
 def run_job(j, jid, p):
     clip=False; told=part=None
@@ -117,11 +118,12 @@ def roomy(shot, src): return shot in WIDE or not shot and not src  # is its firs
 def generate(kind:str=Form("video"),topic:str=Form(""),motion:str=Form("static"),seconds:float=Form(5),imgmodel:str=Form("auto"),vidmodel:str=Form("auto"),lora:str=Form(""),
     sfx:bool=Form(False),music:bool=Form(False),musicstyle:str=Form(""),musicbrief:str=Form(""),voicetext:str=Form(""),voice:str=Form(""),
     musicseconds:float=Form(30),fmt:str=Form("Square 1:1 (640²)"),cw:int=Form(0),ch:int=Form(0),upscale:str=Form("None"),detail:bool=Form(False),
-    file:UploadFile=File(None),change:float=Form(0.5),restyle:bool=Form(False),cutout:bool=Form(False),refs:list[UploadFile]=File([]),look:str=Form(""),shot:str=Form(""),angle:str=Form(""),lens:str=Form(""),light:str=Form(""),fps:int=Form(24),lips:bool=Form(False),
+    file:UploadFile=File(None),change:float=Form(None),restyle:bool=Form(False),cutout:bool=Form(False),refs:list[UploadFile]=File([]),look:str=Form(""),shot:str=Form(""),angle:str=Form(""),lens:str=Form(""),light:str=Form(""),fps:int=Form(24),lips:bool=Form(False),
     tempo:int=Form(0),key:str=Form(""),beat:str=Form("4"),lyrics:str=Form(""),lyrics_lang:str=Form("en"),musicend:str=Form("end"),instruct:str=Form(""),how:str=Form(""),speed:float=Form(1.0),effect:str=Form(""),seed:int=Form(0),take:int=Form(0)):
-    """file: the user's own picture (image, video), video (video) or song (music) to start from; change: how far a redraw or remix may go.
+    """file: the user's own picture (image, video), video (video) or song (music) to start from; change: how far a redraw or remix may go; not said: .5, and FREE for a song.
     refs: pictures to draw a new one from, or for restyle to put in the video, called image 1, image 2, ... in the topic. restyle: change the video as the topic says. kind voice: the topic is spoken.
     cutout: a picture with a clear ground; without a topic only the background of the file goes. take: which of several with the same words this is; its title says so."""
+    if change is None: change=FREE if kind=="music" else .5
     asked={k:v for k,v in locals().items() if isinstance(v,(str,int,float)) and v and k!="take"}|{"files":bool(file and file.filename or any(f.filename for f in refs))}  # kept with the result, so that the page can ask again with a change
     if kind not in ("video","image","music","voice") or fps not in FPS or motion not in MOTION_EN or beat not in ("2","3","4","6") or key not in ("",*KEYS) or musicend not in bars.WAYS: raise HTTPException(400,"unknown choice")
     cutout=cutout and kind=="image"; topic=topic.strip()

@@ -7,7 +7,10 @@ const SIDES=[["picture","Picture"],["move","Movement"],["sound","Sound"],["text"
 const joint=s=>F.mode==="edit"&&!s.continues&&(s.photo||s.state!=="new"&&!!current(s)?.source);
 const sidesOf=s=>joint(s)?[["move",s.photo?"Photo":"Clip"],["sound","Sound"],["text","Text"]]:SIDES;
 const sideOf=s=>sidesOf(s).some(([v])=>v===side)?side:"move";
-const REMIX=[[0,"Not at all"],[.3,"A little"],[.5,"Clearly"],[.7,"A lot"]];
+const REMIX=[[.3,"A little"],[.5,"Clearly"],[.7,"A lot"]];
+// what stays of a song that the user gives, as measured (docs/measurements.md): up to OLDSONG its own words are sung, and no others. app.css shows oldWords only when there are lyrics
+const LIKE=()=>[[.8,tr("A new song that sounds like it")],[.7,tr("A new song with some of its tune")],[.5,tr("The same song, played another way")],[.3,tr("The same song, almost as it is")]], OLDSONG=.5;
+const oldWords=()=>`<p class="note warn small oldwords">${tr("It keeps the words of that song, and yours are not sung. For your own lyrics, choose a new song.")}</p>`;
 const STRENGTH=[[.4,"Light"],[.6,"Soft"],[.8,"Normal"],[1,"Strong"],[1.2,"Very strong"]];
 const BEATS=[["4","Automatic"],["3","3/4, a waltz"],["2","2/4, a march"],["6","6/8, rocking"]];
 const GENRES=["orchestral film score","solo piano","ambient pads","acoustic guitar folk","lo-fi hip hop","synthwave","jazz trio","epic trailer drums","electronic house","indie rock","string quartet","oud and ney"];
@@ -19,7 +22,8 @@ const needs=(what,model)=>`<p class="note small">${what} needs ${model}. <a href
 // what the composer was told, see tune.py: the user can take these words over and change them
 const toldFacts=t=>`${t.tempo} BPM, ${t.key}, ${t.beat}/${t.beat==="6"?8:4}`;
 // of a song that whisper listened to, see sung.py
-const sungPart=x=>x.sung==null?"":`<p class="dust small sungpart">${tr("{n}% of the words are heard in it.",{n:Math.round(x.sung*100)})}</p>`;
+const sungPart=x=>x.sung==null?"":x.sung<.4?`<p class="note warn small sungpart">${tr("Hardly any of your words are heard in it: {n}%. Make another version, or take fewer lines or more seconds.",{n:Math.round(x.sung*100)})}</p>`
+  :`<p class="dust small sungpart">${tr("{n}% of the words are heard in it.",{n:Math.round(x.sung*100)})}</p>`;
 const briefField=(ctl,own)=>field(tr("The exact words for the composer, in English"),ctl)+`<p class="dust small">${own?tr("These words are used as they are, instead of the description above."):tr("Leave this empty and Slate Studio writes them from your description.")}</p>`;
 const beats=cur=>BEATS.map(([v,n])=>opt(v,n,cur)).join("");
 const keys=cur=>opt("","Automatic",cur)+O.keys.map(k=>opt(k,k,cur)).join("");
@@ -74,7 +78,7 @@ function musicPanel(){
   const st=F.settings, song=F.song, ai=!song||st.remix, heard=F.tunes.find(t=>t.used)?.told;
   if(!st.music) return check(`data-s="music"`,false,"Music");
   return check(`data-s="music"`,true,"Music")+mine("music",song,"Use your own music")
-    +(song?field("AI may change it",`<select data-s="remix">${REMIX.map(([v,n])=>`<option value="${v}"${v===(st.remix||0)?" selected":""}>${n}</option>`).join("")}</select>`):"")
+    +(song?field(tr("What you want from it"),`<select data-s="remix">${[[0,tr("Your song, as it is")],...LIKE().reverse()].map(([v,n])=>opt(v,n,st.remix||0)).join("")}</select>`)+(st.remix&&st.remix<=OLDSONG?oldWords():""):"")
     +(!ai?"":field("What it should sound like",`<textarea data-s="musicstyle" placeholder="From the moods of the scenes">${esc(st.musicstyle)}</textarea>`)+genres(st.musicstyle)
       +`<div class="pair">${field("Tempo (BPM)",`<input type="number" data-s="tempo" data-auto="1" min="40" max="220" value="${st.tempo||""}" placeholder="Automatic">`)}${field("Time",`<select data-s="beat">${beats(st.beat)}</select>`)}</div>`
       +field("Key: major sounds bright, minor sad",`<select data-s="key">${keys(st.key)}</select>`)

@@ -497,7 +497,7 @@ dialog.entry .end .quiet{margin-right:auto} dialog.entry .check{margin-top:18px}
 .made h2{font-size:22px;margin:16px 0 12px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden} .made .btnrow{display:flex;flex-wrap:wrap;gap:8px}
 /* a logo and the drawer to change it: the sheet it lies on follows the version */
 .proof{height:clamp(220px,44vh,460px);border-radius:var(--R);background:#fff;padding:clamp(20px,4vw,52px);transition:background .25s} .proof[data-on=white]{background:#17181b} .proof[data-on=black]{background:#e9e4da} .proof img{width:100%;height:100%;object-fit:contain;display:block}
-#edit .made{display:contents} #edit .proof{position:sticky;top:12px;z-index:2;box-shadow:0 0 0 12px var(--ink)} .field:has(>.dropzone:not(.full))+.ifown{display:none}
+#edit .made{display:contents} #edit .proof{position:sticky;top:12px;z-index:2;box-shadow:0 0 0 12px var(--ink)} .field:has(>.dropzone:not(.full))+.ifown{display:none} #quick:has([name=change] option:is([value="0.8"],[value="0.7"]):checked) .oldwords,:is(#quick,#side):has(:is([name=lyrics],[data-s=lyrics]):placeholder-shown) .oldwords{display:none}
 .made .versions{justify-content:space-between;margin:12px 0}
 .setting{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:28px;margin-top:28px}
 .fonts{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px} .fonts button{height:64px;padding:10px 14px;background:var(--s1)} .fonts button[hidden]{display:none} .fonts img{width:100%;height:100%;object-fit:contain} .fonts button[aria-pressed=true]{border-color:var(--yellow);background:color-mix(in srgb,var(--yellow) 12%,var(--s1))}
