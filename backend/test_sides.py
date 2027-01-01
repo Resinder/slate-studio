@@ -7,7 +7,7 @@ from fastapi import HTTPException, UploadFile
 from web import kept, jobs
 
 SCORES=[]; DREW=[]; made_=iter(range(1,250))
-def paint(f, n): im=np.full((40,60,3),n,np.uint8); im[:,:20]=(0,0,200); cv2.imencode(".png",im)[1].tofile(f); return f
+def paint(f, n, w=60): im=np.full((40,w,3),n,np.uint8); im[:,:20]=(0,0,200); cv2.imencode(".png",im)[1].tofile(f); return f
 def fake():
     config.DATA=TMP/"sides"; fake_engines()
     def klein(words,refs,w,h,*a): DREW.append((words,[Path(r).name for r in refs],(w,h))); return paint(TMP/f"side{(n:=next(made_))}.png",n)
@@ -26,7 +26,7 @@ def test_kept():
     assert len(DREW)==10,len(DREW)  # quarter twice (.3, .7), left, back, above, below once (.6), the face three times, profile
     left,right=(faces.read(library.file(eid,side(e,r)["file"])) for r in ("left","right")); assert np.array_equal(left[:,::-1],right) and not np.array_equal(left,right)
     assert (mark(e,"quarter"),mark(e,"left"),mark(e,"face"),side(e,"face")["alike"])==("same","","close",.3); assert all(w.startswith("The same young woman from image 1") and "long" not in w for w,_,_ in DREW)
-    assert next(r for w,r,_ in DREW if "Extreme close-up" in w)==[e["image"],"up.png"] and all(len(r)==1 for w,r,_ in DREW if "Extreme close-up" not in w) and sides.missing(e)==[]
+    assert next(r for w,r,_ in DREW if "Extreme close-up" in w)==[e["image"],"up.png"] and next(r for w,r,_ in DREW if "the same hair, the same shoes" in w)==[e["image"],Path(side(e,"left")["file"]).name] and sum(len(r)==1 for _,r,_ in DREW)==6 and sides.missing(e)==[],DREW
     DREW.clear(); sides.make({},eid); assert not DREW  # nothing is missing
     was=side(e,"right")["file"]; e=sides.make({},eid,roles=["right"]); assert len(DREW)==1 and "right edge" in DREW[0][0] and side(e,"right")["file"]!=was and len(e["pictures"])==8  # again: by itself, in the place of the old one
     # the user's own picture, and their word that it is them
@@ -36,7 +36,7 @@ def test_kept():
     e=library.put(eid,paint(TMP/"base2.png",240)); assert mark(e,"left")=="old" and "back" not in sides.missing(e) and len(sides.missing(e))==7
     # a look has sides of its own, and takes them with it
     e=looks.keep(eid,"",name="Ill",words="ill",file=base,of=e["image"],alike=.6,still=False,made=False,agreed=False); lid=e["looks"][-1]["id"]; DREW.clear(); e=sides.make({},eid,lid,["left","back"])
-    assert [r for _,r,_ in DREW]==[[Path(e["looks"][-1]["file"]).name]]*2 and set(sides.of(e,lid))=={"left","back"} and len(sides.of(e))==7,DREW
+    at=Path(e["looks"][-1]["file"]).name; assert [r for _,r,_ in DREW]==[[at],[at,Path(side(e,"left",lid)["file"]).name]] and set(sides.of(e,lid))=={"left","back"} and len(sides.of(e))==7,DREW
     lost=side(e,"back",lid)["file"]; e=looks.drop(eid,lid); assert len(e["pictures"])==7 and not library.file(eid,lost)
     # a look that only shows another side becomes that side: nothing is drawn, its file stays
     e=looks.keep(eid,"",name="From above",words="",file=base,of=e["image"],alike=.6,still=False,made=False,agreed=False); x=e["looks"][-1]; DREW.clear(); e=sides.turn(eid,x["id"],"above"); assert side(e,"above")["file"]==x["file"] and library.file(eid,x["file"]) and not e["looks"] and mark(e,"above")=="agreed" and not DREW
@@ -49,7 +49,21 @@ def test_kept():
     try: sides.make({},eid); raise AssertionError("went on")
     except RuntimeError as x: assert str(x)=="no"
     finally: P.klein,film._retry=real,film_retry
-    assert [p["role"] for p in library.get(eid)["pictures"]]==["quarter"]
+    assert [p["role"] for p in library.get(eid)["pictures"]]==["left"]
+
+def test_agree():
+    """The sides agree on what the picture from the front does not show: each sees a kept one, as much of it as does not turn it round."""
+    fake(); DREW.clear(); real=P.klein; P.klein=lambda *a: paint(real(*a),next(made_),20); eid=library.put(image=paint(TMP/"half.png",250),name="Can",kind="person")["id"]; e=sides.make({},eid); left=side(e,"left")["file"]; stem=Path(left).stem; shod="The feet are in shoes"
+    said=lambda text: next((w,r) for w,r,_ in DREW if text in w)
+    assert shod in DREW[0][0] and len(DREW[0][1])==1 and sum(shod in w for w,_,_ in DREW)==1,DREW  # the first one is told to wear shoes, as the picture is cut above them; the others see them
+    assert said("same length of the clothes")[1][1]==Path(left).name and sum("only the legs" in w for w,_,_ in DREW)==2  # the back sees all of it; three quarters and above see the legs
+    legs=lambda role: sides.rest(library.get(eid),"",role); whole=faces.read(library.file(eid,left)); assert f"legs_{stem}" in legs("quarter")[0].name and np.array_equal(faces.read(legs("quarter")[0]),whole[20:])
+    assert np.array_equal(faces.read(legs("right")[0]),whole[20:,::-1]) and not any(legs(r) for r in ("below","face","profile"))
+    # not from one that is drawn again itself, nor from one of an earlier picture
+    DREW.clear(); sides.make({},eid,roles=["left","quarter","back"]); assert len(DREW[0][1])==1 and len(DREW)==3,DREW
+    e=library.get(eid); assert sides.rest(e,"","back",["left","quarter"]) is None; library.put(eid,paint(TMP/"half2.png",240)); assert sides.rest(library.get(eid),"","back") is None
+    # a picture from head to foot has its own shoes
+    DREW.clear(); tall=library.put(image=paint(TMP/"full.png",250,20),name="Ece",kind="person")["id"]; sides.make({},tall,roles=["left"]); assert shod not in DREW[0][0]
 
 def test_http():
     fake(); base=paint(TMP/"h.png",230); eid=library.put(image=base,name="Bo",kind="person")["id"]; cup=library.put(image=base,name="Cup",kind="object")["id"]; bare=library.put(name="No",kind="person")["id"]
@@ -100,4 +114,4 @@ def test_scene():
     # two people: the words could mean either, the angle means both
     o={**c,"id":"cccccc","name":"Oya","looks":[]}; ctx["cast"]=[c,o]; assert role(cast=["aaaaaa","cccccc"],visual="Kaya in profile beside Oya") is None and role(cast=["aaaaaa","cccccc"],angle="overhead")=="above"
 
-if __name__=="__main__": test_kept(); test_http(); test_scene(); shutil.rmtree(TMP,ignore_errors=True); print("sides self-check OK")
+if __name__=="__main__": test_kept(); test_agree(); test_http(); test_scene(); shutil.rmtree(TMP,ignore_errors=True); print("sides self-check OK")

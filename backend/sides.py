@@ -54,24 +54,31 @@ def turn(eid, lid, role, look=""):
         return library.put(eid,looks=[l for l in e["looks"] if l is not x],pictures=[*others(e,look,role),{"role":role,"look":look,"file":x["file"],"of":library.state(e,look),"alike":x["alike"],"agreed":True}])
 
 def missing(e, look=""): have=of(e,look); return [r for r in library.SIDES if r not in have or library.mark(have[r],e)=="old"]
-def draw(e, base, role):
-    """One side of the person in the picture base -> (a file, how much the face looks like theirs, or None)."""
-    w,h,view=VIEWS[role]; up=faces.close_up(base) if role=="face" and faces.ready() else None; got=[]
-    words=f"The same {e['facts'].get('who') or 'person'} from image 1, with the same face, the same hair, the same build and the same clothes"+(", the face as in the close-up in image 2" if up else "")+f". {view} Plain light grey studio background, soft even light, one single person, in the same style as image 1."
+def rest(e, look, role, anew=()):
+    """What a kept side shows of this person that the picture from the front often does not -> (a picture, what it is), or None. Without it the shoes, a bag and the hair behind the head are made up anew for every side.
+    Measured: only the back may see the whole of it. The others then stand as the person in it does, so they see the legs, and the right side sees them in a mirror. anew: sides that are drawn again themselves."""
+    have=of(e,look); pic=next((library.file(e["id"],have[r]["file"]) for r in ("left","quarter","back") if r!=role and r not in anew and r in have and library.mark(have[r],e) in GOOD),None)
+    if not pic or role in ("below","face","profile"): return None
+    if role=="back": return pic,"Image 2 shows the same person from another side: the same hair, the same shoes, the same length of the clothes, and everything that is carried."
+    im=faces.read(pic); im=cv2.flip(im,1) if role=="right" else im; return (faces.write(im[int(im.shape[0]*.52):],"legs_"+Path(pic).stem),"Image 2 shows only the legs and the shoes of this person: the same clothes there and the same shoes.") if im.shape[0]>=1.5*im.shape[1] else None
+def draw(e, base, role, seen=None):
+    """One side of the person in the picture base -> (a file, how much the face looks like theirs, or None). seen: from rest()."""
+    w,h,view=VIEWS[role]; up=faces.close_up(base) if role=="face" and faces.ready() else None; im=faces.read(base); shod=not seen and BODY in view and im.shape[0]<1.5*im.shape[1]; got=[]  # without a word about shoes, 2 of 11 came out barefoot
+    words=f"The same {e['facts'].get('who') or 'person'} from image 1, with the same face, the same hair, the same build and the same clothes"+(", the face as in the close-up in image 2" if up else "")+"."+(" "+seen[1] if seen else " The feet are in shoes that go with the clothes." if shod else "")+f" {view} Plain light grey studio background, soft even light, one single person, in the same style as image 1."
     for _ in range(looks.TRIES if role in MEASURED else 1):
-        P.check_stop(); pic=film._retry(lambda: P.klein(words,[base,*([up] if up else [])],w,h)); like=looks.likeness(base,pic) if role in MEASURED else None; got.append((pic,like))
+        P.check_stop(); pic=film._retry(lambda: P.klein(words,[base,*([up] if up else []),*([seen[0]] if seen else [])],w,h)); like=looks.likeness(base,pic) if role in MEASURED else None; got.append((pic,like))
         if like is None or like>=faces.SAME: return got[-1]
     return max(got,key=lambda x:x[1])
 def make(j, eid, look="", roles=()):
     """Draw these sides, or without any those that are missing, and keep each as soon as it is there -> the entry. j["sides"]: [which one, of how many]."""
-    e=checked(eid,look,roles); todo=[r for r in library.SIDES if r in roles] or missing(e,look)
+    e=checked(eid,look,roles); todo=sorted([r for r in library.SIDES if r in roles] or missing(e,look),key=lambda r: r!="left")  # the left one first: it shows the most of what the others take from it
     for n,role in enumerate(todo):
         P.check_stop(); j.update(step=f"Drawing side {n+1} of {len(todo)}",sides=[n+1,len(todo)]); e=checked(eid,look); name=library.state(e,look); base=library.file(eid,name); have=of(e,look)
         with tempfile.TemporaryDirectory(prefix="slate_",ignore_cleanup_errors=True) as tmp:
             left=have.get("left") if role=="right" and not (len(todo)==1 and "right" in have) else None
             if left and library.mark(left,e) in GOOD:  # shortcut: the other side is this one in a mirror, so that both fit; a scar or a parting changes sides with it. Drawing the right side again draws it by itself
                 pic=Path(tmp)/"right.png"; cv2.imencode(".png",cv2.flip(faces.read(library.file(eid,left["file"])),1))[1].tofile(pic); like=None
-            else: pic,like=draw(e,base,role)
+            else: pic,like=draw(e,base,role,rest(e,look,role,todo[n:]))
             e=keep(eid,look,role,Path(pic),of=name,alike=like)
     return e
 
