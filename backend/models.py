@@ -326,16 +326,22 @@ def hardware():
     hardware.known,hardware.at=hw,time.time(); return hw
 hardware.known,hardware.at=None,0
 
+TRIED = {"references":6,"video":6,"effects":6,"music":8,"lips":12,"quick":12}  # {model set: from this many GB of the card on it hardly takes longer than with 16}, docs/measurements.md
+def works(sid, hw):
+    """Was this set tried on a card like this one, although it is larger than the card: "works", "slow", or "" when nobody has? Tried down to 6 GB with 32 GB of system memory, and with 8 and 16 GB.
+    shortcut: on one fast card of which only a part was given; a Mac and other makes were not tried."""
+    card,ram=round(hw["vram"]/GB),round(hw["ram"]/GB); return "" if sid not in TRIED or hw.get("shared") or card<6 or card+ram<24 else "works" if card>=TRIED[sid] else "slow"
 def advise(sets, hw):
     """Mark which of Slate's model sets suit this computer: advised (get it), needed (no film without it), first (what a first film with a voice and music takes), and why not.
-    shortcut: by size alone; measure on smaller cards when somebody has one."""
+    What was tried counts (works), and for the others the size."""
     need=lambda s: s["heavy"]+2*GB; by={s["id"]:s for s in sets}; card=hw["vram"]
     small=bool(card) and need(by["picture"])>1.25*card  # then klein draws everything: a third of the size
     for s in sets:
-        s["needed"]=s["id"] in ("video","references" if small else "picture"); s["why"]=""
+        s["needed"]=s["id"] in ("video","references" if small else "picture"); s["why"]=""; tried=works(s["id"],hw)
+        if tried and s["fit"]!="fits": s["fit"]=tried
         if s["fit"]=="large": s["why"]="It needs a larger card."
         elif s["id"]=="picture" and small: s["why"]="FLUX.2 klein draws the pictures on your card: it is much smaller."
-        elif card and need(s)>1.75*card and not s["needed"]: s["why"]="Most of it would run from system memory here, which takes very long."
+        elif card and need(s)>1.75*card and not s["needed"] and not tried: s["why"]="Most of it would run from system memory here, which takes very long."
         elif s["ads"] is False: s["why"]="Its licence does not allow ads."
         elif s.get("instead"): s["why"]=f"{by[s['instead']]['name']} does this work already. This one is there for who wants to choose it."
         s["advised"]=not s["why"]; s["first"]=s["needed"] or s["id"]=="speech" or s["id"]=="music" and s["advised"]  # without a voice a film that speaks stops

@@ -304,6 +304,10 @@ def main():
         sets={s["id"]:s for s in M.installed()["sets"]}; good={i for i,s in sets.items() if s["advised"]}; advice.append(good)
         assert {i for i,s in sets.items() if s["needed"]}=={"video","picture" if n>=12 else "references"}<=good and all(bool(s["why"])!=s["advised"] for s in sets.values()),(n,good)
         assert not any(sets[i]["fit"]=="large" for i in good)
+        assert {"lips","quick","music","effects"}<=good and sets["lips"]["fit"] in (("slow",) if n<12 else ("works","fits")),"tried down to 6 GB, docs/measurements.md"
+    for card,ram,lips in ((8,16,True),(7.99,15.9,True),(6,16,False),(4,32,False)):
+        M.hardware=lambda: {"gpu":"card","vram":card*M.GB,"ram":ram*M.GB}; assert next(s for s in M.installed()["sets"] if s["id"]=="lips")["advised"]==lips,(card,ram)
+    M.hardware=lambda: {"gpu":"Apple","vram":12*M.GB,"ram":16*M.GB,"shared":True}; assert not next(s for s in M.installed()["sets"] if s["id"]=="lips")["advised"],"not tried on a Mac"
     M.hardware=real; assert all(a<=b for a,b in zip(advice,advice[1:])) and "change" not in advice[0] and "lips" in advice[-1], advice
     assert "picture" not in advice[1]
 

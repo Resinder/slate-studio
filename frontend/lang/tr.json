@@ -1336,5 +1336,7 @@
 "Close. Have a look yourself": "Yakın. Kendin de bak",
 "Looks like somebody else": "Başka birine benziyor",
 "Hardly changed": "Neredeyse hiç değişmedi",
-"Clothes, hair, health, weight, years. The face and the voice stay.": "Kıyafet, saç, sağlık, kilo, yaş. Yüzü ve sesi aynı kalır."
+"Clothes, hair, health, weight, years. The face and the voice stay.": "Kıyafet, saç, sağlık, kilo, yaş. Yüzü ve sesi aynı kalır.",
+"Works on your card": "Kartında çalışır",
+"It is larger than your card's memory, so part of it works from system memory. That was tried with this much memory, and hardly takes longer.": "Kartının belleğinden büyük, bu yüzden bir kısmı sistem belleğinden çalışır. Bu kadar bellekle denendi ve neredeyse hiç daha uzun sürmüyor."
 }
