@@ -77,16 +77,18 @@ python backend/server.py --open
 
 ### What you need
 
-- A graphics card from NVIDIA. Slate Studio is tested with 16 GB. It chooses smaller models for a smaller card by itself, and the Models page says what fits yours:
+- A graphics card from NVIDIA. Slate Studio is made on one with 16 GB, and was measured with less. It chooses smaller models for a smaller card by itself, and the Models page says what fits yours:
 
   | Memory of the card | What to expect |
   |---|---|
-  | 16 GB or more | Everything. This is what Slate Studio is made and tested on. |
-  | 8 to 12 GB | Pictures, voices, music and films. The video model does not fit whole, so a part of it works from system memory and a scene takes longer; have 32 GB of that. Moving lips are not advised. |
-  | 6 GB | Pictures and voices. Films take very long. |
-  | Less | Not advised. The video model is too large. |
+  | 16 GB or more | Everything. This is what Slate Studio is made on. |
+  | 8 to 12 GB | Films with pictures, music, effects and moving lips, as good as with 16 GB. A scene of five seconds took about as long, moving lips up to a third longer. |
+  | 6 GB | The same, but at the limit: close other programs that use the card. Music takes longer. |
+  | Less | Not advised. The video model needs about 5 GB for itself. |
 
-  Below 16 GB this is worked out from the size of the models, not measured. [Tell us](https://github.com/Resinder/slate-studio/issues/368) how it goes on yours.
+  Have 32 GB of system memory. A card with 8 GB also managed with 16 GB of it, with little to spare. Keep the models on an SSD.
+
+  This was measured on a fast card of which Slate Studio was given only a part, so an older card takes longer. Read [all the numbers](docs/measurements.md), and what nobody has measured yet. [Tell us](https://github.com/Resinder/slate-studio/issues/368) how it goes on yours.
 - About 80 GB of disk space for a first film with a voice and music, about 215 GB for all the models.
 - Windows 10 or 11 for the easy way above. Elsewhere you install Python 3.11 or newer yourself.
 

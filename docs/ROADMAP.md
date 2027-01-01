@@ -144,6 +144,7 @@ Feature design docs live beside this file in `docs/`.
 - Export: small enough to send, sound only, a GIF, and the loudness of television (#363)
 
 **1 January 2027**
+- Measured with 12, 8 and 6 GB of a card: films and moving lips work there, and Setup and Models advise by that and no longer by the size of the files (#368)
 - Somebody with many pictures opens at the pictures, not below them (#365)
 - One choice for the quality of a new film, with its time on this computer: 1080p, fine detail and sound effects where the computer can (#304)
 - The check of a film finds words that something covers, lips that are late, and an add-on that does nothing (#307)
@@ -158,7 +159,7 @@ The reasons behind this order are in [needs-analysis.md](needs-analysis.md).
   a newer version compared with the one you have, and updated with one button
 - #366 Sides of a place and of a thing, a scene that says which side it took and lets you choose another, and a 3D model kept with a person or a place. The sides of a person are there: drawn or your own, for each look, and a scene takes the one it shows
 - The check of lips and of style add-ons tried on real takes and real add-ons: until now only on made-up ones (#307)
-- #368 Smaller graphics cards: measured, and Setup says before the download what works
+- #368 Setup says before the download about how long a scene takes, and offers films from still pictures where no video model runs. What works on 6, 8 and 12 GB is measured ([measurements.md](measurements.md)); HD scenes, the speech engines and a real small card are not
 - Several words on a picture, each with its own time, place and colour
 - The rest of the interface in Turkish
 
