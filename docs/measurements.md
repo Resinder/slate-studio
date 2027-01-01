@@ -71,3 +71,41 @@ FLUX.2 klein draws the sides of a person from the picture from the front, and sc
 - The right side, drawn by itself with the legs of the left one, faced left. With the legs in a mirror 11 of 12 faced right.
 - Without a word about shoes 2 of 11 were barefoot.
 - Most “three quarters” still come out close to a profile.
+
+## A new song from a song (1 January 2027)
+
+Somebody gave a song to start from, with new lyrics, and mostly got the old song back. The composer starts from the sound of the given song, and `change` says how much of the way it goes again. How much stays?
+
+**How.** ACE-Step 1.5 XL on an RTX 5070 Ti, songs of 60 seconds with the words of another song. “Words” is the share of the new words that whisper hears (`sung.share`). “Melody” compares the notes over time with the given song: the same song is 1, songs that have nothing to do with each other come to about .1. For “sound”, three very different songs (metal, lo-fi, dance) were given three times each, with a description that says nothing of the style, and the result had to be nearest to its own song in timbre. By chance that is 3 of 9.
+
+Two sung ballads:
+
+| `change` | Melody | New words |
+|---|---|---|
+| no song | .07 to .12 | .11 to .87 |
+| .3 | .88 to .94 | 0 to .12 |
+| .5 | .72 to .84 | 0 to .25 |
+| .7 | .23 to .35 | 0 to .73 |
+| .8 | .10 to .29 | .15 to .70 |
+| .85 | .09 to .22 | .15 to .85 |
+| .9 | .02 to .16 | .42 to .86 |
+
+Three styles:
+
+| `change` | Right sound, of 9 | New words, mean | Melody, mean |
+|---|---|---|---|
+| no song, only its tempo | 2 | – | – |
+| .7 | 7 | .69 | .50 |
+| .8 | 7 | .84 | .40 |
+| .8, another tempo than the song | 7 | .82 | .39 |
+| .85 | 5 | .87 | .32 |
+
+**What follows.**
+
+- Up to .5 it is the same song, and the new lyrics are not sung. The page now says so.
+- .8 keeps the sound and sings the new words. It is what you get when you choose nothing.
+- Single takes differ a lot, so `sung.compose` listens and tries again, up to four times.
+- The tempo of the given song need not be found first.
+- ComfyUI's `ReferenceTimbreAudio` is no help: over the whole way 0 to .09 of the words were heard. The model's own plan (`generate_audio_codes`) together with a song brought nothing either.
+
+**Not measured:** how it sounds to an ear, songs without singing, whole songs of some minutes, and the smaller and the older model.

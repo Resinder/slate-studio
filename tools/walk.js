@@ -280,6 +280,11 @@ async function walk(name){
     await press(go); await until("the clip lies as chosen",async()=>(await lies()).takes===was.takes+1); assert.deepEqual(await lies(),{takes:was.takes+1,fit:"fill",turn:1,mirror:true,aim:[.5,down]});
     if(!await page.locator(button).isVisible()) await press("[data-act=scenemore]"); await open(); assert.deepEqual(await aim(),[.5,down],"the window forgot it"); await page.keyboard.press("Escape"); await until("the window is gone",()=>page.evaluate(()=>!framed)); assert.equal((await lies()).takes,was.takes+1);
   });
+  await does("says when the lyrics will not be sung",async()=>{ // a song to start from keeps its own words, unless it becomes a new one
+    await open("make/music"); const q=s=>page.locator("#quick "+s), note=q(".oldwords"), want=q("[name=change]"); assert(!await want.isVisible(),"asked without a song");
+    await q("[name=file]").setInputFiles({name:"song.wav",mimeType:"audio/wav",buffer:Buffer.alloc(900)}); await want.waitFor(); await q("[name=lyrics]").fill("one two"); assert(!await note.isVisible(),"a new song sings them");
+    await want.selectOption("0.5"); await note.waitFor(); await q("[name=lyrics]").fill(""); assert(!await note.isVisible(),"no lyrics, no note"); await want.selectOption({index:0});
+  });
   for(const [room,made] of [["picture","img"],["video","video"],["music","audio"],["voice","audio"]]) await does(`makes one: ${room}`,async()=>{
     const words=`Something for ${name}`; await open("make/"+room); await page.locator("#quick textarea:visible").first().fill(words); await page.evaluate(()=>document.querySelector("#quick").requestSubmit());
     await until("the result",()=>page.evaluate(([w,t])=>{const m=document.querySelector(".made"); return m?.innerText.includes(w)&&!!(m.querySelector(t)||document.querySelector(t));},[words,made]),40);
