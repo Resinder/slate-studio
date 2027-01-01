@@ -8,7 +8,7 @@ import pipeline as P
 from config import OUTDIR
 
 BODY = "Full body from head to feet, standing, "
-VIEWS = {"quarter":(768,1344,BODY+"turned three quarters to the left, half way between front and profile."),  # {role: width, height, words}; the words come from a trial with a real person of the library
+VIEWS = {"quarter":(768,1344,BODY+"almost facing the camera, the body and the head turned only slightly to the left, about 20 degrees. Both eyes, both cheeks and the whole mouth can be seen, the eyes look just past the camera."),  # {role: width, height, words}; the words come from a trial with a real person of the library
     "left":(768,1344,BODY+"seen exactly from the side in strict profile, facing the left edge of the picture."),
     "right":(768,1344,BODY+"seen exactly from the side in strict profile, facing the right edge of the picture."),
     "back":(768,1344,BODY+"seen exactly from behind, the back to the camera, only the back of the head and of the clothes can be seen, no face."),

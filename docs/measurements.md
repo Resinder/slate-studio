@@ -70,7 +70,7 @@ FLUX.2 klein draws the sides of a person from the picture from the front, and sc
 - “The hair behind the head” in the words drew long hair on men with short hair. “The same hair” did not.
 - The right side, drawn by itself with the legs of the left one, faced left. With the legs in a mirror 11 of 12 faced right.
 - Without a word about shoes 2 of 11 were barefoot.
-- Most “three quarters” still come out close to a profile.
+- “Three quarters” turned the head too far: with “half way between front and profile” all of 6 people came out close to a profile. “About 40 degrees, both eyes can be seen” was better, but one of 3 was still nearly a profile. “Almost facing the camera, turned only slightly, about 20 degrees” draws what people call three quarters: both eyes in 8 of 8 drawings of 4 people, and then with each of 18 others.
 
 ## A new song from a song (1 January 2027)
 
