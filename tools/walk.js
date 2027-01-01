@@ -416,6 +416,7 @@ async function walk(name){
     const give=async()=>{await page.evaluate(()=>giveTo(new File([sidePic],"c.png",{type:"image/png"}))); await page.locator("#give [data-give=who]").selectOption(id);};
     await give(); await page.locator("#give [data-give=role]").selectOption("back"); await says("#give",/takes its place/); await page.locator("#give [data-give=role]").selectOption("left"); assert(await fits(),"wider than the window"); await press("#give .primary"); await side("left").waitFor();
     await page.keyboard.press("Escape"); await page.locator("dialog[open]").waitFor({state:"hidden"}); await give(); await page.locator("#give [name=given]").fill("Walk coat"); await press("#give .primary"); await says("#dialog",/Walk coat/);
+    await press("#dialog .lookdiff summary"); await page.locator("#dialog [data-differs=clothes]").fill("yellow coat"); await page.keyboard.press("Tab"); await says("#dialog .lookdiff summary",/yellow coat/); assert(await fits(),"wider than the window"); await until("kept",async()=>(await get("library")).items.find(e=>e.id===id).looks[0].changes.clothes==="yellow coat");
     const e=(await get("library")).items.find(e=>e.id===id); await page.keyboard.press("Escape"); await page.locator("dialog[open]").waitFor({state:"hidden"}); await fetch(U+"library/"+id,{method:"DELETE"});
     assert.deepEqual([e.pictures.map(p=>p.role).sort(),e.looks.map(l=>l.name)],[["back","left"],["Walk coat"]]);
   });

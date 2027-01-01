@@ -11,7 +11,7 @@ REAL=planner.plan_film  # fake_engines puts another one in its place
 def test_looks():
     config.DATA=TMP/"looks"; fake_engines(); base=TMP/"base.png"; base.write_bytes(b"base"); scores=[]; asked=[]; made=iter(range(99))
     def klein(prompt,refs,w,h): asked.append((prompt,[Path(r).name for r in refs])); f=TMP/f"look{next(made)}.png"; f.write_bytes(f.name.encode()); return f
-    P.klein=klein; faces.ready=lambda: True; faces.known=lambda p: (Path(p).name,(0,0,99,99)); faces.alike=lambda a,b: scores.pop(0); up=TMP/"up.png"; faces.close_up=lambda p: up; chat=planner._llm_chat
+    P.klein=klein; faces.ready=lambda: True; faces.known=lambda p: (Path(p).name,(0,0,99,99)); faces.alike=lambda a,b: scores.pop(0); up=TMP/"up.png"; faces.close_up=lambda p: up; chat=planner._llm_chat; planner.in_english=lambda words: words
     e=library.put(image=base,name="Ayşe",kind="person",facts={"who":"young woman","age":"34","hair":"long"}); eid=e["id"]; assert e["look"].startswith("young woman, age 34")
     def go(*s,**k): scores[:]=s; asked.clear(); r=looks.make({"step":""},eid,**k); assert not scores,scores; return r["looks"][-1]
     says=lambda x: library.show(library.get(eid))["looks"][-1]["mark"]==x
@@ -30,7 +30,14 @@ def test_looks():
     # older is asked by the age itself
     go(.4,ideas=["Older"]); assert "at 54, greying hair" in asked[0][0]; assert looks.older({"age":"70"}).startswith("at 90, white") and looks.older({}).startswith("about 20") and looks.older({"age":"6"}).startswith("about 20")
     # the user's own words go through the writer; without it they are taken as they are
-    planner._llm_chat=lambda m,**k: json.dumps({"state":"pale skin","hair":"none","how":"kısık"}); x=go(.5,ideas=["Short hair"],words="hasta"); assert x["changes"]=={"hair":"hair cut very short","state":"pale skin"} and x["how"]=="kısık" and x["words"]=="Short hair, hasta",x
+    planner._llm_chat=lambda m,**k: json.dumps({"state":{"words":"hasta","seen":"pale skin"},"hair":{"words":"hasta","seen":"none"},"how":{"words":"Hasta","seen":"kısık"}}); x=go(.5,ideas=["Short hair"],words="hasta"); assert x["changes"]=={"hair":"hair cut very short","state":"pale skin"} and x["how"]=="kısık" and x["words"]=="Short hair, hasta",x
+    # what the writer adds of its own is not kept: it has to name the user's words, other ones than those that only name the side. What the entry says already is no change
+    def read(words,**got): planner._llm_chat=lambda m,**k: json.dumps({k:{"words":a,"seen":b} for k,(a,b) in got.items()}); return looks.changes(library.get(eid),(),words)
+    assert read("arkadan",view=("arkadan","seen from behind"),hair=("arkadan","long grey hair"),clothes=("","a brown vest"),age=("yaşlı","at 70"),how=("arkadan","muffled"))==({"view":"seen from behind"},"")
+    assert read("from behind, in a red coat",view=("from behind","seen from behind"),clothes=("in a red coat","red coat"),state=("golden light","golden light"))[0]=={"clothes":"red coat","view":"seen from behind"}
+    assert read("long hair",hair=("long hair","Long"))[0]=={"state":"long hair"} and read("very long hair",hair=("very long hair","very long"))[0]=={"hair":"very long"}
+    # they are translated first and sorted then: what the writer names stands in the English text. When no field is left, the English text has to do
+    planner.in_english=lambda words: {"arkadan, hasta":"from behind, sick"}[words]; assert read("arkadan, hasta",view=("from behind","seen from behind"),state=("sick","pale skin"),hair=("hasta","until"))[0]=={"view":"seen from behind","state":"pale skin"} and read("arkadan, hasta",hair=("x","red"))[0]=={"state":"from behind, sick"}; planner.in_english=lambda words: words
     def down(*a,**k): raise OSError("no Ollama")
     planner._llm_chat=down; x=go(.5,words="a scar on the cheek"); assert x["changes"]=={"state":"a scar on the cheek"},x
     # again: the same look, the same place in the list, no writer; a new base picture is told, and a look follows it when it is drawn again
@@ -53,6 +60,7 @@ def test_looks():
     with mine.open("rb") as f: x=kept.look_photo(eid,lid,UploadFile(f,filename="mine.png"))["looks"][-1]; assert x["mark"]=="agreed" and x["id"]==lid and x["file"]!=shown["looks"][-1]["file"],x
     with (TMP/"up.txt").open("wb+") as f: refused(400,lambda: kept.look_photo(eid,lid,UploadFile(f,filename="up.txt")))
     assert kept.look_change(eid,lid,{"name":"Wedding","file":"entry.json","id":"x"})["looks"][-1]["name"]=="Wedding" and library.get(eid)["looks"][-1]["file"]
+    say=lambda **c: kept.look_change(eid,lid,{"changes":c})["looks"][-1]["changes"]; assert say(hair=" red ",clothes="",evil="x")=={"hair":"red"} and "red" in library.worded(e:=library.get(eid),e["looks"][-1]) and say()=={}; refused(400,lambda: kept.look_change(eid,lid,{"changes":"red"})); refused(400,lambda: say(hair=5))
     refused(404,lambda: kept.look_change(eid,"ffffff",{"name":"x"})); refused(400,lambda: kept.look_change(eid,lid,{"name":5})); assert len(kept.look_drop(eid,lid)["looks"])==n+1; refused(404,lambda: kept.look_drop(eid,lid))
     planner._llm_chat=chat
 
@@ -62,7 +70,7 @@ def test_unsorted():
     def klein(prompt,refs,w,h): f=TMP/f"kaya{next(n)}.png"; f.write_bytes(f.name.encode()); return f
     def writer(m,**k):
         if "Sort this description" in m[1]["content"]: sorts.append(1); return json.dumps({"who":"boksör","age":"27 yaşında","hair":"kısa siyah saç","clothes":"kırmızı şort, kırmızı boks eldiveni"})
-        return json.dumps({"clothes":"grey T-shirt"})
+        return json.dumps({"clothes":{"words":m[1]["content"].split("What is different: ")[1].splitlines()[0],"seen":"grey T-shirt"}})
     def down(*a,**k): raise OSError("no Ollama")
     P.klein=klein; text="27 yaşında bir boksör, kısa siyah saç, kırmızı şort, kırmızı boks eldiveni"; eid=library.put(image=base,name="Kaya",kind="person",look=text)["id"]
     go=lambda **k: looks.make({"step":""},eid,**k)["looks"]; told=lambda i: library.worded(e:=library.get(eid),e["looks"][i])
@@ -131,8 +139,8 @@ def test_places():
     looks.drop(eid,side["id"]); assert marks()==["",""]
     try: go(lid=dark["id"]); assert 0
     except ValueError as x: assert "not there" in str(x)
-    planner._llm_chat=lambda m,**k: json.dumps({"light":"neon light","state":"none","view":"behind the counter"}) if "ONLY JSON" in m[1]["content"] else 1/0
-    own=go(words="tezgahın arkası"); assert own["changes"]=={"light":"neon light","view":"behind the counter"} and own["made"]; planner._llm_chat=chat
+    planner._llm_chat=lambda m,**k: json.dumps({"light":{"words":"neon","seen":"neon light"},"state":{"words":"neon","seen":"none"},"view":{"words":"tezgahın arkası","seen":"behind the counter"}}) if "ONLY JSON" in m[1]["content"] else 1/0
+    own=go(words="tezgahın arkası, neon"); assert own["changes"]=={"light":"neon light","view":"behind the counter"} and own["made"]; planner._llm_chat=chat
     # a room: it rains behind the panes. The writer looks once at a picture; without it, or when the words leave no doubt, it goes on without
     assert looked==[1] and library.get(eid)["sight"]["of"]==library.get(eid)["image"]; reviewer.place=lambda *a: looked.append(2); cafe=library.put(image=base,name="Cafe",kind="place",look="ein Kaffeehaus")["id"]; do=lambda i,**k: looks.make(j,i,**k)["looks"][-1]
     do(cafe,ideas=["The other side"]); assert "camera turned round" in asked[-1][0] and looked==[1,2]; do(cafe,ideas=["Rain"]); assert "behind" not in asked[-1][0] and looked==[1,2,2]  # not known: asked again the next time
